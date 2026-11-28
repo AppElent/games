@@ -1,3 +1,4 @@
+import { legalPageUrl } from "@arcadeclub/core/legal";
 /**
  * Profile: who this phone plays as (account or guest, and the display name
  * other players see), then phone-local preferences.
@@ -37,11 +38,6 @@ import {
 } from "../../players/identity/use-player-identity";
 import { AccountNameCard } from "../account/account-name-card";
 import { useExportData } from "./use-export-data";
-
-/** The web app's policy page; EAS sets the origin for every build it ships. */
-const PRIVACY_URL = env.webOrigin
-	? `${env.webOrigin.replace(/\/+$/, "")}/privacy`
-	: null;
 
 const APPEARANCES: readonly AppearancePreference[] = [
 	"system",
@@ -206,18 +202,21 @@ export function ProfileScreen() {
 				/>
 			</Section>
 			<Section title={copy.about}>
-				{PRIVACY_URL ? (
-					<>
-						<Button
-							variant="secondary"
-							label={t.privacy.title}
-							accessibilityHint={copy.opensInBrowser}
-							onPress={() => void openInBrowser(PRIVACY_URL, setPrivacyFailed)}
-							testID="profile-privacy-policy"
-						/>
-						<Notice message={privacyFailed ? copy.privacyFailed : null} />
-					</>
-				) : null}
+				<>
+					<Button
+						variant="secondary"
+						label={t.privacy.title}
+						accessibilityHint={copy.opensInBrowser}
+						onPress={() =>
+							void openInBrowser(
+								legalPageUrl("privacy", locale),
+								setPrivacyFailed,
+							)
+						}
+						testID="profile-privacy-policy"
+					/>
+					<Notice message={privacyFailed ? copy.privacyFailed : null} />
+				</>
 				{sentryEnabled ? (
 					<Button
 						variant="secondary"

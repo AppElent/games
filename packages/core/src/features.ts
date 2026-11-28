@@ -124,12 +124,13 @@ export const FEATURES = defineFeatures([
 		routes: {},
 	},
 	{
-		// The app opens the web page in an in-app browser from Profile.
+		// The web and the phone link to the shared policy on appelent.nl
+		// (APP-630); the web's old /privacy answers 301 there from src/server.ts.
 		id: "privacy",
 		kind: "floor",
 		status: "parity",
 		platforms: ["web", "mobile"],
-		routes: { web: ["privacy"] },
+		routes: {},
 	},
 
 	// Share targets
