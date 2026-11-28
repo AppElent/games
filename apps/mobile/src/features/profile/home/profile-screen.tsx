@@ -202,21 +202,20 @@ export function ProfileScreen() {
 				/>
 			</Section>
 			<Section title={copy.about}>
-				<>
-					<Button
-						variant="secondary"
-						label={t.privacy.title}
-						accessibilityHint={copy.opensInBrowser}
-						onPress={() =>
-							void openInBrowser(
-								legalPageUrl("privacy", locale),
-								setPrivacyFailed,
-							)
-						}
-						testID="profile-privacy-policy"
-					/>
-					<Notice message={privacyFailed ? copy.privacyFailed : null} />
-				</>
+				<Button
+					variant="secondary"
+					label={t.privacy.title}
+					accessibilityHint={copy.opensInBrowser}
+					onPress={() =>
+						void openInBrowser(
+							legalPageUrl("privacy", locale),
+							setPrivacyFailed,
+						)
+					}
+					testID="profile-privacy-policy"
+				/>
+				<Notice message={privacyFailed ? copy.privacyFailed : null} />
+
 				{sentryEnabled ? (
 					<Button
 						variant="secondary"
