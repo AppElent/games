@@ -1,4 +1,3 @@
-import { legalPageUrl } from "@arcadeclub/core/legal";
 /**
  * Profile: who this phone plays as (account or guest, and the display name
  * other players see), then phone-local preferences.
@@ -6,6 +5,7 @@ import { legalPageUrl } from "@arcadeclub/core/legal";
 
 import { ACCOUNT_PORTAL_URL } from "@arcadeclub/core/account-portal";
 import { gameErrorMessage } from "@arcadeclub/core/errors";
+import { legalPageUrl } from "@arcadeclub/core/legal";
 import { LOCALES } from "@arcadeclub/core/messages";
 import { useAuth, useUser } from "@clerk/expo";
 import Constants from "expo-constants";
