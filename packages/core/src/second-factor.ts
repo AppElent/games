@@ -308,8 +308,10 @@ export function createSecondFactorFlow(
 		resend: async (): Promise<boolean> => {
 			const { strategy } = state;
 			if (!strategy || !idle() || !sendsCode(strategy)) return false;
+			// After a failed first send this is the first code, not a new one.
+			const again = state.sent.includes(strategy);
 			if (!(await send(strategy))) return false;
-			set({ resent: true });
+			set({ resent: again });
 			return true;
 		},
 		/** Switches method, sending its code first when it needs one. */

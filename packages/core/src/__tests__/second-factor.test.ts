@@ -94,6 +94,10 @@ describe("createSecondFactorFlow", () => {
 		expect(prompt()).toBe("We'll email a 6-digit code to a***@b.com.");
 		expect(await flow.resend()).toBe(true);
 		expect(prompt()).toBe("We sent a 6-digit code to a***@b.com.");
+		// The first code to arrive is not "a new code".
+		expect(flow.getState().resent).toBe(false);
+		expect(await flow.resend()).toBe(true);
+		expect(flow.getState().resent).toBe(true);
 		expect(await flow.switchTo("backup_code")).toBe(true);
 		expect(secondFactorCodeSent(flow.getState())).toBe(true);
 	});
@@ -212,6 +216,8 @@ describe("createSecondFactorFlow", () => {
 
 	it("unlocks an emailed code with a new one", async () => {
 		const { flow, message } = setup([EMAIL], refused("verification_failed"));
+		flow.start();
+		await vi.waitFor(() => expect(flow.getState().busy).toBeNull());
 		await flow.verify("000000");
 		expect(secondFactorOpen(flow.getState())).toBe(false);
 		expect(message()).toBe("Too many wrong codes. Send a new one.");

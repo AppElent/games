@@ -54,8 +54,9 @@ every Convex call. The UI in `src/lib/auth` is copied from the shared
   (`useOpenSecondFactor`). Reloading the web page reopens the step on the method last
   sent or tried, without sending a new code, and says that code may have expired. A
   reload before the first code went out does send it, as does every fresh attempt,
-  whatever Clerk recorded: only a resumed step keeps Clerk's method. The page shows
-  "Please wait…", never the form, until Clerk loads. The tab remembers the attempt's id and page
+  whatever Clerk recorded: only a resumed step keeps Clerk's method. Until Clerk
+  loads it shows "Please wait…"; the server-rendered form shows until the page
+  hydrates, since only the browser has the mark. The tab remembers the attempt's id and page
   until the step closes (`secondFactorResume.ts`), and resumes only that attempt; coming
   back to that page after a typed URL or a plain link resumes it too.
 - Clerk writes every answer into one sign-in, so the web's sign-in forms count

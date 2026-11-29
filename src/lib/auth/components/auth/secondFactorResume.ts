@@ -37,7 +37,8 @@ export function useRememberSecondFactor(id: string | undefined) {
 
 /**
  * Calls `onResume` once when a reload left the step open; true while waiting
- * for Clerk. It checks before paint, so the form never flashes first.
+ * for Clerk. It checks before the first client paint; a server-rendered page
+ * still shows its form until hydration, since only the browser has the mark.
  */
 export function useResumeSecondFactor(onResume: () => void): boolean {
 	const { signIn } = useSignIn();
