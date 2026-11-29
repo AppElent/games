@@ -1,5 +1,7 @@
+import { codeFieldInvalid } from "@arcadeclub/core/auth-errors";
 import {
 	createSecondFactorFlow,
+	secondFactorCodeSent,
 	secondFactorInput,
 	secondFactorMessage,
 	secondFactorOpen,
@@ -29,18 +31,22 @@ import { type SignInAttempt, useSignInAttempt } from "./useSignInAttempt";
  * code, or a backup code. Every way into a sign-in (password, emailed code,
  * password reset) opens it on the same screen. Each other method the account
  * has is a link; going back drops the attempt, so the next sign-in starts
- * clean. A reload reopens it on the method last sent or tried, without a new code; an
- * attempt another sign-in took over ends it. The rules live in `@arcadeclub/core/second-factor`.
+ * clean. A reload reopens it on the method last sent or tried, without a new
+ * code, and says that code may have expired; an attempt another sign-in took
+ * over ends it. The rules live in `@arcadeclub/core/second-factor`.
  */
 export function SecondFactorStep({
 	onSuccess,
 	onBack,
 	notice = null,
+	resumed = false,
 }: {
 	onSuccess: () => void;
 	onBack: () => void;
 	/** Shown until the first action, such as after a password reset. */
 	notice?: string | null;
+	/** A reload reopened this attempt's step: it keeps the method Clerk recorded. */
+	resumed?: boolean;
 }) {
 	const { signIn } = useSignIn();
 	const { messages, locale } = useI18n();
@@ -50,15 +56,16 @@ export function SecondFactorStep({
 	const begin = useSignInAttempt();
 	const [id] = useState(signIn.id);
 	const attempt = useRef<SignInAttempt | null>(null);
+	/** No other sign-in has taken over the attempt this step opened for. */
+	const isCurrent = () =>
+		live.current.id === id && (attempt.current?.isLatest() ?? true);
 	const [flow] = useState(() =>
 		createSecondFactorFlow(
 			signIn.supportedSecondFactors,
-			signInSecondFactor(
-				() => live.current,
-				() => live.current.id === id && (attempt.current?.isLatest() ?? true),
-			),
+			signInSecondFactor(() => live.current, isCurrent),
 			false,
-			signIn.secondFactorVerification?.strategy,
+			// Only a resumed attempt: a fresh one always gets its first code.
+			resumed ? signIn.secondFactorVerification?.strategy : null,
 		),
 	);
 	useRememberSecondFactor(id);
@@ -68,7 +75,15 @@ export function SecondFactorStep({
 		flow.getState,
 	);
 	const [code, setCode] = useState("");
-	const [opening, setOpening] = useState(notice);
+	const [opening, setOpening] = useState(() => {
+		const opened = flow.getState();
+		const sentBefore =
+			resumed &&
+			opened.strategy !== null &&
+			sendsCode(opened.strategy) &&
+			secondFactorCodeSent(opened);
+		return sentBefore ? copy.resumed : notice;
+	});
 	const fieldRef = useRef<HTMLInputElement>(null);
 	const closedRef = useRef<HTMLDivElement>(null);
 	const promptId = useId();
@@ -102,10 +117,13 @@ export function SecondFactorStep({
 	}
 
 	async function back() {
-		try {
-			await signIn.reset();
-		} catch {
-			// The next sign-in starts a new attempt either way.
+		// Another sign-in's attempt is not this step's to drop.
+		if (isCurrent()) {
+			try {
+				await signIn.reset();
+			} catch {
+				// The next sign-in starts a new attempt either way.
+			}
 		}
 		onBack();
 	}
@@ -114,6 +132,7 @@ export function SecondFactorStep({
 	const message = secondFactorMessage(messages, locale, state);
 	const others = state.ended ? [] : options.filter((o) => o !== option);
 	const showResend = !state.ended && strategy !== null && sendsCode(strategy);
+	const sent = secondFactorCodeSent(state);
 
 	return (
 		<form onSubmit={submit} noValidate className="flex flex-col gap-3">
@@ -126,7 +145,7 @@ export function SecondFactorStep({
 					<h2 className="font-medium">{copy.title}</h2>
 					{open && option ? (
 						<p id={promptId} className="mt-1 text-[var(--auth-muted)]">
-							{secondFactorPrompt(messages, option)}
+							{secondFactorPrompt(messages, option, sent)}
 						</p>
 					) : null}
 				</div>
@@ -152,7 +171,7 @@ export function SecondFactorStep({
 						autoComplete={strategy === "backup_code" ? "off" : "one-time-code"}
 						inputRef={fieldRef}
 						describedBy={message ? `${promptId} ${errorId}` : promptId}
-						invalid={message !== null}
+						invalid={codeFieldInvalid(state.error)}
 						value={code}
 						onChange={(value) => setCode(secondFactorInput(strategy, value))}
 						required
@@ -173,7 +192,7 @@ export function SecondFactorStep({
 					disabled={busy !== null}
 					onClick={() => act(flow.resend())}
 				>
-					{messages.auth.signInCode.resend}
+					{sent ? messages.auth.signInCode.resend : copy.sendCode}
 				</AuthButton>
 			) : null}
 			{others.map((other) => (

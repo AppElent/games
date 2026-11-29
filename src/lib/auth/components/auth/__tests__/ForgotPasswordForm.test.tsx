@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+	cleanup,
+	fireEvent,
+	render,
+	renderHook,
+	screen,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const ok = { error: null };
@@ -26,6 +32,7 @@ vi.mock("@clerk/react", () => ({
 import { type Locale, LocaleProvider } from "#/lib/i18n";
 import { AuthConfigProvider } from "../AuthConfigProvider";
 import { ForgotPasswordForm } from "../ForgotPasswordForm";
+import { useSignInAttempt } from "../useSignInAttempt";
 
 function renderForm(
 	onSuccess = vi.fn(),
@@ -221,6 +228,32 @@ describe("ForgotPasswordForm", () => {
 		);
 		expect(signIn.resetPasswordEmailCode.verifyCode).not.toHaveBeenCalled();
 		expect(screen.getByRole("button", { name: /send code/i })).toBeDefined();
+	});
+
+	it("does nothing with a reset code answered after a newer submit (APP-891)", async () => {
+		signIn.create.mockResolvedValue(ok);
+		signIn.resetPasswordEmailCode.sendCode.mockResolvedValue(ok);
+		let answer: (value: typeof ok) => void = () => {};
+		signIn.resetPasswordEmailCode.verifyCode.mockImplementation(
+			() =>
+				new Promise((resolve) => {
+					answer = resolve;
+				}),
+		);
+		const onSuccess = vi.fn();
+		renderForm(onSuccess);
+		fireEvent.click(screen.getByRole("button", { name: /send code/i }));
+		fireEvent.change(await screen.findByLabelText("Code"), {
+			target: { value: "123456" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Set password" }));
+		renderHook(() => useSignInAttempt()).result.current();
+		answer(ok);
+		await new Promise((resolve) => setTimeout(resolve));
+		expect(signIn.resetPasswordEmailCode.submitPassword).not.toHaveBeenCalled();
+		expect(signIn.finalize).not.toHaveBeenCalled();
+		expect(onSuccess).not.toHaveBeenCalled();
+		expect(screen.queryByRole("alert")).toBeNull();
 	});
 
 	it("sends no reset code once its form closed (APP-833)", async () => {

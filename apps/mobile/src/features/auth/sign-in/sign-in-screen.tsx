@@ -67,7 +67,7 @@ export function SignInScreen() {
 				hint ??
 				codeError ??
 				passwordError ??
-				(password.unsupported ? copy.unsupportedStep : null)
+				(password.unsupported ? t.auth.errors[password.unsupported] : null)
 			}
 			footer={
 				<>

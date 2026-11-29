@@ -123,15 +123,21 @@ describe("the way in", () => {
 		expect(mockRouter.push).not.toHaveBeenCalled();
 	});
 
-	it("says so for a step the app does not offer", async () => {
-		mockSignIn.password.mockImplementation(becomes("needs_new_password"));
-		await renderScreen(<SignInScreen />);
-		await type("sign-in-email", "ann@example.com");
-		await type("sign-in-password", "secret");
-		await press(t.auth.signIn.submit);
-		expect(await screen.findByText(t.auth.signIn.unsupportedStep)).toBeTruthy();
-		expect(mockRouter.push).not.toHaveBeenCalled();
-	});
+	it.each([
+		["needs_new_password", t.auth.errors.needsNewPassword],
+		["needs_protect_check", t.auth.errors.unsupportedStep],
+	])(
+		"says so for a step the app does not offer: %s (APP-891)",
+		async (status, text) => {
+			mockSignIn.password.mockImplementation(becomes(status));
+			await renderScreen(<SignInScreen />);
+			await type("sign-in-email", "ann@example.com");
+			await type("sign-in-password", "secret");
+			await press(t.auth.signIn.submit);
+			expect(await screen.findByText(text)).toBeTruthy();
+			expect(mockRouter.push).not.toHaveBeenCalled();
+		},
+	);
 
 	it("opens after an emailed code", async () => {
 		mockSignIn.emailCode.verifyCode.mockImplementation(
@@ -310,6 +316,21 @@ describe("SecondFactorScreen", () => {
 		await waitFor(() =>
 			expect(screen.getByTestId("second-factor-code").props.value).toBe(""),
 		);
+		expect(mockSignIn.mfa.sendEmailCode).toHaveBeenCalledTimes(2);
+	});
+
+	it("does not claim a code went out when the first send failed (APP-891)", async () => {
+		mockSignIn.mfa.sendEmailCode.mockResolvedValueOnce({
+			error: { errors: [{ code: "network_error" }] },
+		});
+		await openStep([{ strategy: "email_code", safeIdentifier: "a***@b.com" }]);
+		expect(
+			await screen.findByText("We'll email a 6-digit code to a***@b.com."),
+		).toBeTruthy();
+		await press(copy.sendCode);
+		expect(
+			await screen.findByText("We sent a 6-digit code to a***@b.com."),
+		).toBeTruthy();
 		expect(mockSignIn.mfa.sendEmailCode).toHaveBeenCalledTimes(2);
 	});
 

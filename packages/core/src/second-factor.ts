@@ -65,6 +65,8 @@ export type SecondFactorState = {
 	ended: boolean;
 	/** A new code was asked for and is on its way. */
 	resent: boolean;
+	/** Methods a code went out for in this attempt, a resumed one included. */
+	sent: readonly SecondFactorStrategy[];
 };
 
 /** The sign-in has passed its first factor and waits for a second. */
@@ -214,6 +216,7 @@ export function createSecondFactorFlow(
 		error: null,
 		ended,
 		resent: false,
+		sent: resumed ? [resumed.strategy] : [],
 	};
 	const listeners = new Set<() => void>();
 	let started = !!resumed;
@@ -264,6 +267,9 @@ export function createSecondFactorFlow(
 		set({
 			busy: null,
 			locked: state.locked.filter((method) => method !== strategy),
+			sent: state.sent.includes(strategy)
+				? state.sent
+				: [...state.sent, strategy],
 		});
 		return true;
 	}
@@ -351,18 +357,40 @@ export function secondFactorMessage(
 	if (locked.includes(strategy) && !state.error) {
 		return messages.auth.errors.codeAttemptsExceeded;
 	}
+	switch (state.error?.key) {
+		// The sign-in's shared keys name an email; here only a code was typed.
+		case "emailInvalid":
+		case "required":
+			return messages.auth.errors.codeIncorrect;
+		// "Send a new one" is no way out for an app's or a backup code.
+		case "codeExpired":
+			if (!sendsCode(strategy)) return copy.codeExpired;
+	}
 	return authErrorMessage(messages, locale, state.error);
 }
 
-/** What to enter, for the method being asked for. */
+/** A code went out for the method being asked for, or it needs none. */
+export function secondFactorCodeSent(state: SecondFactorState): boolean {
+	const { strategy } = state;
+	return !!strategy && (!sendsCode(strategy) || state.sent.includes(strategy));
+}
+
+/**
+ * What to enter, for the method being asked for. A texted or emailed code
+ * not sent yet, or whose send failed, is announced, not claimed.
+ */
 export function secondFactorPrompt(
 	messages: Pick<Messages, "auth">,
 	option: SecondFactorOption,
+	sent: boolean,
 ): string {
 	const copy = messages.auth.secondFactor;
-	return fmt(copy.prompt[option.strategy], {
-		destination: destination(copy, option),
-	});
+	const { strategy } = option;
+	const text =
+		!sent && (strategy === "phone_code" || strategy === "email_code")
+			? copy.promptUnsent[strategy]
+			: copy.prompt[strategy];
+	return fmt(text, { destination: destination(copy, option) });
 }
 
 /** The label of the action that switches to this method. */

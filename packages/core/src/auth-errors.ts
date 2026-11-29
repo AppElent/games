@@ -219,3 +219,30 @@ export function pickClerkErrorKey(
 ): AuthErrorKey | null {
 	return pickClerkError(errors, returned)?.key ?? null;
 }
+
+/**
+ * A sign-in Clerk left at a status neither app offers. Only
+ * `needs_new_password` has a way out here ("Forgot password?"); any other
+ * status gets no advice it can't follow.
+ */
+export function unsupportedStepKey(
+	status: string | null | undefined,
+): AuthErrorKey {
+	return status === "needs_new_password"
+		? "needsNewPassword"
+		: "unsupportedStep";
+}
+
+/** Failures about the code itself, so its field is marked invalid; not a network or rate limit. */
+const CODE_FIELD_ERRORS: ReadonlySet<AuthErrorKey> = new Set([
+	"codeIncorrect",
+	"codeExpired",
+	"codeAttemptsExceeded",
+	"emailInvalid",
+	"required",
+]);
+
+/** The failure is about what was typed in the code field. */
+export function codeFieldInvalid(error: AuthError | null): boolean {
+	return error !== null && CODE_FIELD_ERRORS.has(error.key);
+}

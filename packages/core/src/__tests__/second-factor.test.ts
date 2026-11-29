@@ -4,6 +4,7 @@ import {
 	createSecondFactorFlow,
 	needsSecondFactor,
 	type SecondFactorResult,
+	secondFactorCodeSent,
 	secondFactorInput,
 	secondFactorMessage,
 	secondFactorOpen,
@@ -67,7 +68,7 @@ describe("second factor helpers", () => {
 
 	it("names where a code went, also without a masked address", () => {
 		expect(
-			secondFactorPrompt(messages.nl, { strategy: "phone_code" }),
+			secondFactorPrompt(messages.nl, { strategy: "phone_code" }, true),
 		).toContain("je telefoon");
 		expect(
 			secondFactorSwitchLabel(messages.en, {
@@ -79,6 +80,53 @@ describe("second factor helpers", () => {
 });
 
 describe("createSecondFactorFlow", () => {
+	it("claims a sent code only once one went out (APP-891)", async () => {
+		const { flow, actions } = setup([EMAIL, BACKUP]);
+		const prompt = () =>
+			secondFactorPrompt(
+				messages.en,
+				flow.getState().options[0],
+				secondFactorCodeSent(flow.getState()),
+			);
+		actions.send.mockResolvedValueOnce(refused("network_error"));
+		flow.start();
+		await vi.waitFor(() => expect(flow.getState().busy).toBeNull());
+		expect(prompt()).toBe("We'll email a 6-digit code to a***@b.com.");
+		expect(await flow.resend()).toBe(true);
+		expect(prompt()).toBe("We sent a 6-digit code to a***@b.com.");
+		expect(await flow.switchTo("backup_code")).toBe(true);
+		expect(secondFactorCodeSent(flow.getState())).toBe(true);
+	});
+
+	it("counts a resumed method's code as sent (APP-891)", () => {
+		const flow = createSecondFactorFlow(
+			[EMAIL],
+			{ send: vi.fn(), verify: vi.fn() },
+			false,
+			"email_code",
+		);
+		expect(secondFactorCodeSent(flow.getState())).toBe(true);
+	});
+
+	it.each([
+		["form_param_format_invalid", "totp", "That code is not right."],
+		["form_param_nil", "backup_code", "That code is not right."],
+		["verification_expired", "totp", "That code has expired. Enter a new one."],
+		[
+			"verification_expired",
+			"email_code",
+			"That code has expired. Send a new one.",
+		],
+	])(
+		"words %s for a %s second step (APP-891)",
+		async (code, strategy, text) => {
+			const factor = [TOTP, BACKUP, EMAIL].find((f) => f.strategy === strategy);
+			const { flow, message } = setup(factor ? [factor] : [], refused(code));
+			await flow.verify(strategy === "backup_code" ? "ab12" : "000000");
+			expect(message()).toBe(text);
+		},
+	);
+
 	it("verifies a trimmed code and stays busy while the screen leaves", async () => {
 		const { flow, actions } = setup([BACKUP]);
 		flow.start();
