@@ -1,9 +1,11 @@
+import { legalPageUrl } from "@arcadeclub/core/legal";
 import { Link } from "@tanstack/react-router";
-import { fmt, useMessages } from "#/lib/i18n";
+import { fmt, useI18n, useMessages } from "#/lib/i18n";
 
 export default function Footer() {
 	const year = new Date().getFullYear();
 	const messages = useMessages();
+	const { locale } = useI18n();
 
 	return (
 		<footer className="mt-16 border-t border-[var(--club-line)] px-4 py-8 text-sm text-[var(--club-muted)]">
@@ -17,13 +19,12 @@ export default function Footer() {
 					>
 						{messages.common.footer.about}
 					</Link>
-					<Link
-						to="/privacy"
+					<a
+						href={legalPageUrl("privacy", locale)}
 						className="whitespace-nowrap text-[var(--club-muted)] no-underline hover:text-[var(--club-text)] hover:underline"
-						activeProps={{ className: "text-[var(--club-text)] underline" }}
 					>
 						{messages.common.footer.privacy}
-					</Link>
+					</a>
 					<span className="m-0">{messages.common.footer.tagline}</span>
 				</div>
 			</div>

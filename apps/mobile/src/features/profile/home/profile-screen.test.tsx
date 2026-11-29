@@ -118,7 +118,7 @@ describe("ProfileScreen privacy policy row", () => {
 		jest.mocked(WebBrowser.openBrowserAsync).mockClear();
 	});
 
-	it("opens the web app's privacy page and says it leaves the app", async () => {
+	it("opens the shared privacy policy on appelent.nl and says it leaves the app", async () => {
 		await renderScreen(<ProfileScreen />);
 		await fireEvent.press(screen.getByText(messages.en.profile.languages.en));
 
@@ -128,7 +128,7 @@ describe("ProfileScreen privacy policy row", () => {
 		);
 		await fireEvent.press(row);
 		expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(
-			"https://arcade.example/privacy",
+			"https://appelent.nl/en/privacy#app-arcade",
 		);
 		expect(screen.queryByText(messages.en.profile.privacyFailed)).toBeNull();
 	});
