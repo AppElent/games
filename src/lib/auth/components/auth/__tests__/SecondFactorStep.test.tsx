@@ -199,6 +199,8 @@ describe("SecondFactorStep", () => {
 		expect(
 			screen.getByRole("button", { name: "Send a new code" }),
 		).toBeDefined();
+		// The first code that arrives is not a new one.
+		expect(screen.queryByText("A new code is on its way.")).toBeNull();
 	});
 
 	it("keeps another sign-in's attempt on the way back (APP-891)", async () => {

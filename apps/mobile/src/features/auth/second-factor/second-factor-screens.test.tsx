@@ -331,6 +331,8 @@ describe("SecondFactorScreen", () => {
 		expect(
 			await screen.findByText("We sent a 6-digit code to a***@b.com."),
 		).toBeTruthy();
+		// The first code that arrives is not a new one.
+		expect(screen.queryByText(t.auth.signInCode.resent)).toBeNull();
 		expect(mockSignIn.mfa.sendEmailCode).toHaveBeenCalledTimes(2);
 	});
 
