@@ -80,7 +80,9 @@ export function PasswordResetScreen({
 		<AuthForm
 			title={copy.title}
 			subtitle={fmt(copy.codeBody, { email: sentTo })}
-			error={error ?? (flow.unsupported ? t.auth.errors.unsupportedStep : null)}
+			error={
+				error ?? (flow.unsupported ? t.auth.errors[flow.unsupported] : null)
+			}
 		>
 			<CodeField {...reset.field("code", codeDigits)} />
 			<EmailField value={sentTo} editable={false} testID="reset-email" />

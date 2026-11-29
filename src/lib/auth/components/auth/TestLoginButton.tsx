@@ -1,3 +1,4 @@
+import { unsupportedStepKey } from "@arcadeclub/core/auth-errors";
 import { needsSecondFactor } from "@arcadeclub/core/second-factor";
 import { useSignIn } from "@clerk/react";
 import { useState } from "react";
@@ -48,7 +49,7 @@ export function TestLoginButton({
 			} else if (needsSecondFactor(signIn.status)) {
 				onSecondFactor();
 			} else {
-				setError(copy.errors.unsupportedStep);
+				setError(copy.errors[unsupportedStepKey(signIn.status)]);
 			}
 		} catch (err) {
 			if (attempt.isLatest()) setError(errorText(err));

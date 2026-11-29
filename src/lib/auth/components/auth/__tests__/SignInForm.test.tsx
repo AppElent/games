@@ -163,7 +163,7 @@ describe("SignInForm", () => {
 		renderForm(vi.fn(), "nl");
 		fireEvent.click(screen.getByRole("button", { name: "Inloggen" }));
 		expect((await screen.findByRole("alert")).textContent).toBe(
-			"Inloggen op dit account vraagt een extra stap die deze pagina nog niet ondersteunt.",
+			'Dit account heeft eerst een nieuw wachtwoord nodig. Stel er een in via "Wachtwoord vergeten?".',
 		);
 		expect(signIn.finalize).not.toHaveBeenCalled();
 	});
@@ -304,10 +304,20 @@ describe("SignInForm", () => {
 		});
 
 		it.each([
-			["form_code_incorrect", "That code is not right."],
-			["verification_expired", "That code has expired. Send a new one."],
-			["too_many_requests", "Too many attempts. Try again in a moment."],
-		])("maps %s on verify", async (code, copy) => {
+			["form_code_incorrect", "That code is not right.", "true"],
+			[
+				"verification_expired",
+				"That code has expired. Send a new one.",
+				"true",
+			],
+			// Not the code's fault, so the field stays valid (APP-891).
+			["too_many_requests", "Too many attempts. Try again in a moment.", null],
+			[
+				"network_error",
+				"Network error. Check your connection and try again.",
+				null,
+			],
+		])("maps %s on verify", async (code, copy, invalid) => {
 			signIn.emailCode.verifyCode.mockResolvedValue(clerkError(code));
 			const onSuccess = vi.fn();
 			renderForm(onSuccess);
@@ -316,7 +326,7 @@ describe("SignInForm", () => {
 			fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
 			const alert = await screen.findByRole("alert");
 			expect(alert.textContent).toBe(copy);
-			expect(field.getAttribute("aria-invalid")).toBe("true");
+			expect(field.getAttribute("aria-invalid")).toBe(invalid);
 			expect(field.getAttribute("aria-describedby")).toContain(alert.id);
 			expect(signIn.finalize).not.toHaveBeenCalled();
 			expect(onSuccess).not.toHaveBeenCalled();
@@ -325,7 +335,8 @@ describe("SignInForm", () => {
 
 		it("stops on a step it does not offer instead of finalizing", async () => {
 			signIn.emailCode.verifyCode.mockImplementation(async () => {
-				signIn.status = "needs_new_password";
+				// Any status but `needs_new_password` gets no reset advice (APP-891).
+				signIn.status = "needs_protect_check";
 				return ok;
 			});
 			const onSuccess = vi.fn();
@@ -504,7 +515,30 @@ describe("SignInForm", () => {
 			expect(
 				await screen.findByText("We sent a 6-digit code to your email."),
 			).toBeDefined();
+			// That code may be old by now (APP-891).
+			expect(screen.getByRole("status").textContent).toBe(
+				"If the code we sent has expired, send a new one.",
+			);
 			expect(signIn.mfa.sendEmailCode).not.toHaveBeenCalled();
+		});
+
+		it("sends the first code of a fresh attempt, whatever Clerk recorded (APP-891)", async () => {
+			signIn.password.mockImplementation(async () => {
+				signIn.id = "sia_1";
+				signIn.status = "needs_second_factor";
+				signIn.supportedSecondFactors = [{ strategy: "email_code" }];
+				signIn.secondFactorVerification.strategy = "email_code";
+				return ok;
+			});
+			signIn.mfa.sendEmailCode.mockResolvedValue(ok);
+			renderForm();
+			fireEvent.click(screen.getByRole("button", { name: /^sign in$/i }));
+			await vi.waitFor(() =>
+				expect(signIn.mfa.sendEmailCode).toHaveBeenCalledTimes(1),
+			);
+			expect(
+				screen.queryByText("If the code we sent has expired, send a new one."),
+			).toBeNull();
 		});
 
 		it("remembers the step while it is open, and forgets it on the way back", async () => {
@@ -624,6 +658,26 @@ describe("SignInForm", () => {
 				}),
 			);
 			expect(signIn.emailCode.sendCode).toHaveBeenCalledTimes(2);
+		});
+
+		it("records no attempt for a resend that failed after a takeover (APP-891)", async () => {
+			signIn.id = "sia_b";
+			renderForm();
+			await openCodeStep();
+			signIn.id = "sia_a";
+			signIn.emailCode.sendCode.mockResolvedValue(clerkError("network_error"));
+			const resend = screen.getByRole("button", { name: "Send a new code" });
+			fireEvent.click(resend);
+			await screen.findByRole("alert");
+			signIn.emailCode.sendCode.mockResolvedValue(ok);
+			fireEvent.click(resend);
+			await vi.waitFor(() =>
+				expect(signIn.emailCode.sendCode).toHaveBeenCalledTimes(3),
+			);
+			// Not `sendCode()` on sia_a, which would mail that attempt's address.
+			expect(signIn.emailCode.sendCode).toHaveBeenLastCalledWith({
+				emailAddress: "a@b.com",
+			});
 		});
 
 		it("ignores an emailed code's answer after a newer submit", async () => {

@@ -6,7 +6,11 @@
  *
  * Failures come back as mapped errors, never Clerk's text.
  */
-import { type AuthError, pickClerkError } from "@arcadeclub/core/auth-errors";
+import {
+	type AuthError,
+	pickClerkError,
+	unsupportedStepKey,
+} from "@arcadeclub/core/auth-errors";
 import { needsSecondFactor } from "@arcadeclub/core/second-factor";
 import { useSignIn } from "@clerk/react";
 import { useRef, useState } from "react";
@@ -19,7 +23,8 @@ type Step = () => Promise<{ error: unknown } | "unsupported">;
 type Busy = "send" | "resend" | "verify" | null;
 /** A code for an attempt that is gone; resending starts a new one. */
 const EXPIRED = { error: { code: "verification_expired" } };
-type Failure = { error: unknown } | "unsupported" | null;
+/** Clerk's refusal, or a step neither app offers, already mapped. */
+type Failure = { error: unknown } | AuthError | null;
 
 export function useEmailCodeSignIn() {
 	const { signIn, errors } = useSignIn();
@@ -31,10 +36,12 @@ export function useEmailCodeSignIn() {
 	const emailed = useRef<string | undefined>(undefined);
 	const isEmailed = () => signIn.id === emailed.current;
 	async function sendTo(email: string) {
+		// A failed send leaves no attempt that a resend could reuse.
+		emailed.current = undefined;
 		const result = await signIn.emailCode.sendCode({
 			emailAddress: email.trim(),
 		});
-		emailed.current = signIn.id;
+		if (!result.error) emailed.current = signIn.id;
 		return result;
 	}
 
@@ -53,7 +60,11 @@ export function useEmailCodeSignIn() {
 				const result = await step();
 				// Answered too late: a newer sign-in has taken over.
 				if (!attempt.isLatest()) return false;
-				if (result === "unsupported" || result.error) {
+				if (result === "unsupported") {
+					setFailure({ key: unsupportedStepKey(signIn.status) });
+					return false;
+				}
+				if (result.error) {
 					setFailure(result);
 					return false;
 				}
@@ -70,12 +81,11 @@ export function useEmailCodeSignIn() {
 	}
 
 	// Read at render time: Clerk refreshes the `errors` signal per call.
-	const error: AuthError | null =
-		failure === "unsupported"
-			? { key: "unsupportedStep" }
-			: failure
-				? pickClerkError(failure === EXPIRED ? null : errors, failure.error)
-				: null;
+	const error: AuthError | null = !failure
+		? null
+		: "key" in failure
+			? failure
+			: pickClerkError(failure === EXPIRED ? null : errors, failure.error);
 
 	return {
 		/** Emails a code to `email`, starting a new attempt. */

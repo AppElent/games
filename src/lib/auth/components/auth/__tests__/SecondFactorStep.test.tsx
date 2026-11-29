@@ -161,11 +161,9 @@ describe("SecondFactorStep", () => {
 		];
 		renderStep();
 		expect(
-			screen.getByText("We sent a 6-digit code to a***@b.com."),
+			await screen.findByText("We sent a 6-digit code to a***@b.com."),
 		).toBeDefined();
-		await vi.waitFor(() =>
-			expect(signIn.mfa.sendEmailCode).toHaveBeenCalledTimes(1),
-		);
+		expect(signIn.mfa.sendEmailCode).toHaveBeenCalledTimes(1);
 		const resend = await screen.findByRole("button", {
 			name: "Send a new code",
 		});
@@ -176,6 +174,41 @@ describe("SecondFactorStep", () => {
 			),
 		);
 		expect(signIn.mfa.sendEmailCode).toHaveBeenCalledTimes(2);
+	});
+
+	it("does not claim a code went out when the first send failed (APP-891)", async () => {
+		signIn.supportedSecondFactors = [
+			{ strategy: "email_code", safeIdentifier: "a***@b.com" },
+		];
+		signIn.mfa.sendEmailCode.mockResolvedValueOnce(refused("network_error"));
+		renderStep();
+		expect((await screen.findByRole("alert")).textContent).toBe(
+			"Network error. Check your connection and try again.",
+		);
+		expect(
+			screen.getByText("We'll email a 6-digit code to a***@b.com."),
+		).toBeDefined();
+		// Not the code's fault, so the field is not marked.
+		expect(screen.getByLabelText("Code").getAttribute("aria-invalid")).toBe(
+			null,
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Send a code" }));
+		expect(
+			await screen.findByText("We sent a 6-digit code to a***@b.com."),
+		).toBeDefined();
+		expect(
+			screen.getByRole("button", { name: "Send a new code" }),
+		).toBeDefined();
+		// The first code that arrives is not a new one.
+		expect(screen.queryByText("A new code is on its way.")).toBeNull();
+	});
+
+	it("keeps another sign-in's attempt on the way back (APP-891)", async () => {
+		const { onBack } = renderStep();
+		signIn.id = "sia_2";
+		fireEvent.click(screen.getByRole("button", { name: "Back to sign in" }));
+		await vi.waitFor(() => expect(onBack).toHaveBeenCalledTimes(1));
+		expect(signIn.reset).not.toHaveBeenCalled();
 	});
 
 	it("says what to do when the account only has a factor we can't handle", () => {

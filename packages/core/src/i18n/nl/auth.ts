@@ -14,8 +14,6 @@ export const auth = {
 		noAccount: "Nieuw hier?",
 		createAccount: "Account aanmaken",
 		devNote: "Testaccount ingevuld (ontwikkelomgeving).",
-		unsupportedStep:
-			'Inloggen vraagt een extra stap die deze app niet ondersteunt. Stel via "Wachtwoord vergeten?" een nieuw wachtwoord in.',
 	},
 	signInCode: {
 		title: "Check je e-mail",
@@ -36,6 +34,13 @@ export const auth = {
 				"We hebben een code van 6 cijfers gestuurd naar {destination}.",
 			backup_code: "Vul een van de back-upcodes in die je hebt bewaard.",
 		},
+		promptUnsent: {
+			phone_code: "We sms'en een code van 6 cijfers naar {destination}.",
+			email_code: "We mailen een code van 6 cijfers naar {destination}.",
+		},
+		sendCode: "Stuur een code",
+		resumed: "Is de code die we stuurden verlopen? Vraag dan een nieuwe aan.",
+		codeExpired: "Die code is verlopen. Vul een nieuwe in.",
 		yourPhone: "je telefoon",
 		yourEmail: "je e-mailadres",
 		backupCode: "Back-upcode",
@@ -111,6 +116,8 @@ export const auth = {
 			"Log voor je veiligheid eerst opnieuw in en probeer het dan nog eens.",
 		unsupportedStep:
 			"Inloggen op dit account vraagt een extra stap die deze pagina nog niet ondersteunt.",
+		needsNewPassword:
+			'Dit account heeft eerst een nieuw wachtwoord nodig. Stel er een in via "Wachtwoord vergeten?".',
 	},
 	lockout: {
 		body: "Dit account is tijdelijk vergrendeld na te veel mislukte pogingen. Probeer het over {duration} opnieuw.",

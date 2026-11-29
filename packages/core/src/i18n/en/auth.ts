@@ -12,8 +12,6 @@ export const auth = {
 		noAccount: "New here?",
 		createAccount: "Create an account",
 		devNote: "Test account prefilled (development instance).",
-		unsupportedStep:
-			'Sign-in needs another step this app doesn\'t support. Try "Forgot password?" to set a new password.',
 	},
 	signInCode: {
 		title: "Check your email",
@@ -32,6 +30,14 @@ export const auth = {
 			email_code: "We sent a 6-digit code to {destination}.",
 			backup_code: "Enter one of the backup codes you saved.",
 		},
+		/** Before a code went out, or when sending it failed. */
+		promptUnsent: {
+			phone_code: "We'll text a 6-digit code to {destination}.",
+			email_code: "We'll email a 6-digit code to {destination}.",
+		},
+		sendCode: "Send a code",
+		resumed: "If the code we sent has expired, send a new one.",
+		codeExpired: "That code has expired. Enter a new one.",
 		yourPhone: "your phone",
 		yourEmail: "your email",
 		backupCode: "Backup code",
@@ -105,6 +111,8 @@ export const auth = {
 		signInAgain: "For your security, sign in again first, then try once more.",
 		unsupportedStep:
 			"Signing in to this account needs another step this page doesn't support yet.",
+		needsNewPassword:
+			'This account needs a new password first. Use "Forgot password?" to set one.',
 	},
 	lockout: {
 		body: "This account is temporarily locked after too many failed attempts. Try again in {duration}.",

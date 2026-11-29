@@ -1,6 +1,6 @@
 import { needsSecondFactor } from "@arcadeclub/core/second-factor";
 import { useAuth, useSignIn } from "@clerk/react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 /**
  * Lets the second step survive a page reload. Clerk keeps the attempt; this
@@ -35,14 +35,18 @@ export function useRememberSecondFactor(id: string | undefined) {
 	}, [id]);
 }
 
-/** Calls `onResume` once when a reload left the step open; true while waiting for Clerk. */
+/**
+ * Calls `onResume` once when a reload left the step open; true while waiting
+ * for Clerk. It checks before the first client paint; a server-rendered page
+ * still shows its form until hydration, since only the browser has the mark.
+ */
 export function useResumeSecondFactor(onResume: () => void): boolean {
 	const { signIn } = useSignIn();
 	const { isLoaded } = useAuth();
 	const [pending, setPending] = useState(false);
 	const checked = useRef(false);
 
-	useEffect(() => {
+	useLayoutEffect(() => {
 		if (checked.current) return;
 		const remembered = read();
 		if (!remembered) {

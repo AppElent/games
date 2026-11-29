@@ -36,7 +36,9 @@ export function SignInCodeScreen({ email }: { email: string }) {
 		<AuthForm
 			title={copy.title}
 			subtitle={fmt(copy.body, { email })}
-			error={error ?? (flow.unsupported ? t.auth.signIn.unsupportedStep : null)}
+			error={
+				error ?? (flow.unsupported ? t.auth.errors[flow.unsupported] : null)
+			}
 			notice={notice}
 			footer={
 				<>

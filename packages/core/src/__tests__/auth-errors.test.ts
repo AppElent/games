@@ -3,9 +3,11 @@ import {
 	authErrorMessage,
 	clerkError,
 	clerkErrorKey,
+	codeFieldInvalid,
 	MAX_LOCKOUT_SECONDS,
 	pickClerkError,
 	pickClerkErrorKey,
+	unsupportedStepKey,
 } from "../auth-errors";
 import { messages } from "../messages";
 
@@ -281,5 +283,23 @@ describe("clerkError and authErrorMessage", () => {
 				messages.nl.auth.errors.accountLocked,
 			);
 		}
+	});
+});
+
+describe("unsupportedStepKey (APP-891)", () => {
+	it("points only a sign-in that wants a new password to the reset", () => {
+		expect(unsupportedStepKey("needs_new_password")).toBe("needsNewPassword");
+		expect(unsupportedStepKey("needs_protect_check")).toBe("unsupportedStep");
+		expect(unsupportedStepKey(null)).toBe("unsupportedStep");
+	});
+});
+
+describe("codeFieldInvalid (APP-891)", () => {
+	it("marks the field for a wrong code, not for a network or rate limit", () => {
+		expect(codeFieldInvalid({ key: "codeIncorrect" })).toBe(true);
+		expect(codeFieldInvalid({ key: "codeExpired" })).toBe(true);
+		expect(codeFieldInvalid({ key: "network" })).toBe(false);
+		expect(codeFieldInvalid({ key: "tooManyRequests" })).toBe(false);
+		expect(codeFieldInvalid(null)).toBe(false);
 	});
 });

@@ -30,18 +30,20 @@ export function SignUpForm({
 	const [error, setError] = useState<string | null>(null);
 	const [loading, setLoading] = useState(false);
 
+	// Signing up supersedes a sign-in still waiting for its answer, and a
+	// sign-in submitted meanwhile supersedes this: its answer then does nothing.
 	async function submitDetails(e: React.FormEvent) {
 		e.preventDefault();
-		// Signing up supersedes a sign-in still waiting for its answer.
-		begin();
+		const attempt = begin();
 		setError(null);
 		setLoading(true);
 		try {
 			await orThrow(signUp.password({ emailAddress: email, password }));
+			if (!attempt.isLatest()) return;
 			await orThrow(signUp.verifications.sendEmailCode());
-			setStep("verify");
+			if (attempt.isLatest()) setStep("verify");
 		} catch (err) {
-			setError(errorText(err));
+			if (attempt.isLatest()) setError(errorText(err));
 		} finally {
 			setLoading(false);
 		}
@@ -49,19 +51,20 @@ export function SignUpForm({
 
 	async function submitCode(e: React.FormEvent) {
 		e.preventDefault();
-		begin();
+		const attempt = begin();
 		setError(null);
 		setLoading(true);
 		try {
 			await orThrow(signUp.verifications.verifyEmailCode({ code }));
+			if (!attempt.isLatest()) return;
 			if (signUp.status === "complete") {
 				await orThrow(signUp.finalize());
-				onSuccess();
+				if (attempt.isShown()) onSuccess();
 			} else {
 				setError(copy.errors.unsupportedStep);
 			}
 		} catch (err) {
-			setError(errorText(err));
+			if (attempt.isLatest()) setError(errorText(err));
 		} finally {
 			setLoading(false);
 		}

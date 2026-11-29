@@ -9,6 +9,7 @@ import {
 	type SecondFactorState,
 	type SecondFactorStrategy,
 	type SecondFactorUse,
+	secondFactorCodeSent,
 	secondFactorInput,
 	secondFactorMessage,
 	secondFactorOpen,
@@ -55,7 +56,9 @@ export function SecondFactorStep({
 	return (
 		<>
 			{open && option ? (
-				<AppText variant="secondary">{secondFactorPrompt(t, option)}</AppText>
+				<AppText variant="secondary">
+					{secondFactorPrompt(t, option, secondFactorCodeSent(state))}
+				</AppText>
 			) : null}
 			{open && strategy ? (
 				<CodeEntry
@@ -81,7 +84,11 @@ export function SecondFactorStep({
 			{!ended && strategy && sendsCode(strategy) ? (
 				<Button
 					variant="plain"
-					label={t.auth.signInCode.resend}
+					label={
+						secondFactorCodeSent(state)
+							? t.auth.signInCode.resend
+							: t.auth.secondFactor.sendCode
+					}
 					busy={busy === "send"}
 					disabled={busy !== null}
 					onPress={async () => {

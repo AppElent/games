@@ -1,3 +1,4 @@
+import { unsupportedStepKey } from "@arcadeclub/core/auth-errors";
 import { needsSecondFactor } from "@arcadeclub/core/second-factor";
 import { useSignIn } from "@clerk/react";
 import { useRef, useState } from "react";
@@ -34,7 +35,11 @@ export function ForgotPasswordForm({
 	const [loading, setLoading] = useState(false);
 	/** The attempt the code was emailed for; an earlier answer can replace it. */
 	const emailed = useRef<string | undefined>(undefined);
-	const resuming = useResumeSecondFactor(() => setStep("secondFactor"));
+	const [resumed, setResumed] = useState(false);
+	const resuming = useResumeSecondFactor(() => {
+		setResumed(true);
+		setStep("secondFactor");
+	});
 
 	async function requestCode(e: React.FormEvent) {
 		e.preventDefault();
@@ -78,7 +83,7 @@ export function ForgotPasswordForm({
 			} else if (needsSecondFactor(signIn.status)) {
 				setStep("secondFactor");
 			} else {
-				setError(copy.errors.unsupportedStep);
+				setError(copy.errors[unsupportedStepKey(signIn.status)]);
 			}
 		} catch (err) {
 			if (attempt.isLatest()) setError(errorText(err));
@@ -99,6 +104,7 @@ export function ForgotPasswordForm({
 		return (
 			<SecondFactorStep
 				notice={copy.secondFactor.passwordChanged}
+				resumed={resumed}
 				onSuccess={onSuccess}
 				onBack={onBackToSignIn}
 			/>

@@ -67,6 +67,32 @@ describe("SignUpForm", () => {
 		expect(attempt.isLatest()).toBe(false);
 	});
 
+	it("does not finish a sign-up answered after a newer sign-in (APP-891)", async () => {
+		signUp.password.mockResolvedValue(ok);
+		signUp.verifications.sendEmailCode.mockResolvedValue(ok);
+		let answer: (value: typeof ok) => void = () => {};
+		signUp.verifications.verifyEmailCode.mockImplementation(
+			() =>
+				new Promise((resolve) => {
+					answer = resolve;
+				}),
+		);
+		const onSuccess = vi.fn();
+		renderForm(onSuccess);
+		submitDetails();
+		fireEvent.change(await screen.findByLabelText("Code"), {
+			target: { value: "424242" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Verify" }));
+		// The player went on to sign in meanwhile.
+		renderHook(() => useSignInAttempt()).result.current();
+		signUp.status = "complete";
+		answer(ok);
+		await new Promise((resolve) => setTimeout(resolve));
+		expect(signUp.finalize).not.toHaveBeenCalled();
+		expect(onSuccess).not.toHaveBeenCalled();
+	});
+
 	it("marks the credential fields for password managers", () => {
 		renderForm();
 		expect(screen.getByLabelText("Email").getAttribute("autocomplete")).toBe(

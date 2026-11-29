@@ -1,4 +1,8 @@
-import { authErrorMessage } from "@arcadeclub/core/auth-errors";
+import {
+	authErrorMessage,
+	codeFieldInvalid,
+	unsupportedStepKey,
+} from "@arcadeclub/core/auth-errors";
 import { needsSecondFactor } from "@arcadeclub/core/second-factor";
 import { useSignIn } from "@clerk/react";
 import { useEffect, useId, useRef, useState } from "react";
@@ -52,7 +56,11 @@ export function SignInForm({
 	const stepShown = useRef(step);
 	const codeBodyId = useId();
 	const codeErrorId = useId();
-	const resuming = useResumeSecondFactor(() => setStep("secondFactor"));
+	const [resumed, setResumed] = useState(false);
+	const resuming = useResumeSecondFactor(() => {
+		setResumed(true);
+		setStep("secondFactor");
+	});
 
 	// Focus follows the step, but not on first render.
 	useEffect(() => {
@@ -80,7 +88,7 @@ export function SignInForm({
 			} else if (needsSecondFactor(signIn.status)) {
 				setStep("secondFactor");
 			} else {
-				setError(copy.errors.unsupportedStep);
+				setError(copy.errors[unsupportedStepKey(signIn.status)]);
 			}
 		} catch (err) {
 			if (attempt.isLatest()) setError(errorText(err));
@@ -145,8 +153,10 @@ export function SignInForm({
 	if (step === "secondFactor") {
 		return (
 			<SecondFactorStep
+				resumed={resumed}
 				onSuccess={onSuccess}
 				onBack={() => {
+					setResumed(false);
 					setPassword("");
 					setCode("");
 					setStep("password");
@@ -178,7 +188,7 @@ export function SignInForm({
 					autoComplete="one-time-code"
 					inputRef={codeRef}
 					describedBy={codeError ? `${codeBodyId} ${codeErrorId}` : codeBodyId}
-					invalid={codeError !== null}
+					invalid={codeFieldInvalid(emailCode.error)}
 					value={code}
 					onChange={(value) =>
 						setCode(value.replace(/\D/g, "").slice(0, EMAIL_CODE_LENGTH))

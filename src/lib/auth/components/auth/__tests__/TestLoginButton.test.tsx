@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const signIn = {
@@ -12,6 +12,7 @@ vi.mock("@clerk/react", () => ({ useSignIn: () => ({ signIn }) }));
 import type { ReactNode } from "react";
 import { LocaleProvider } from "#/lib/i18n";
 import { TestLoginButton } from "../TestLoginButton";
+import { useSignInAttempt } from "../useSignInAttempt";
 
 const wrapper = ({ children }: { children: ReactNode }) => (
 	<LocaleProvider initialLocale="en">{children}</LocaleProvider>
@@ -91,6 +92,31 @@ describe("TestLoginButton", () => {
 		expect(
 			screen.getByRole("button", { name: /test/i }).hasAttribute("disabled"),
 		).toBe(true);
+	});
+
+	it("does not sign in on an answer that came after a newer submit (APP-891)", async () => {
+		showButton();
+		let answer: (value: { error: null }) => void = () => {};
+		signIn.password.mockImplementation(
+			() =>
+				new Promise((resolve) => {
+					answer = resolve;
+				}),
+		);
+		const onSuccess = vi.fn();
+		const onSecondFactor = vi.fn();
+		render(
+			<TestLoginButton onSuccess={onSuccess} onSecondFactor={onSecondFactor} />,
+			{ wrapper },
+		);
+		screen.getByRole("button", { name: /test/i }).click();
+		renderHook(() => useSignInAttempt()).result.current();
+		signIn.status = "complete";
+		answer({ error: null });
+		await new Promise((resolve) => setTimeout(resolve));
+		expect(signIn.finalize).not.toHaveBeenCalled();
+		expect(onSuccess).not.toHaveBeenCalled();
+		expect(onSecondFactor).not.toHaveBeenCalled();
 	});
 
 	it("shows catalog copy, not Clerk's text, when sign-in fails", async () => {

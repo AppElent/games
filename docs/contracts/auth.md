@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing sign-in, sign-up, account, theme sync, or how the Clerk session reaches Convex.
-version: 1.10.0
+version: 1.11.0
 status: current
 ---
 
@@ -28,8 +28,11 @@ every Convex call. The UI in `src/lib/auth` is copied from the shared
   accounts without a password: the code step replaces the password step on the same
   screen, with resend and "Use a different email". Its labels and errors, on both
   paths, come from `messages.auth`, errors through `@arcadeclub/core/auth-errors` (Clerk
-  code to catalog key), never Clerk's text. A step neither app offers (such as
-  `needs_new_password`) says so (`unsupportedStep`) instead of finalizing.
+  code to catalog key), never Clerk's text. A step neither app offers says so instead
+  of finalizing: `needs_new_password` points to "Forgot password?" (`needsNewPassword`),
+  any other status only says the step is unsupported (`unsupportedStep`; both through
+  `unsupportedStepKey`). A code field is marked invalid only for a failure about the
+  code (`codeFieldInvalid`), not for a network error or a rate limit.
 - A password, emailed code or password reset that ends in `needs_second_factor` or
   `needs_client_trust` continues in a second step, on both apps. It depends only on the
   attempt's status, so any later way to sign in reaches it the same way.
@@ -39,20 +42,29 @@ every Convex call. The UI in `src/lib/auth` is copied from the shared
   an authenticator app, texted and emailed codes and backup codes, in that order, and
   switches between those the account has. Too many wrong codes
   lock that method only; an attempt Clerk dropped, or an account with no factor we can
-  handle, shows what to do and "Back to sign in". Once a code is accepted, a retry only
+  handle, shows what to do and "Back to sign in". A texted or emailed code is announced
+  ("We'll email…", "Send a code") until one went out, so a failed first send claims no
+  code; for an authenticator or backup code, an expired code says to enter a new one,
+  and an email-format or missing-field code reads as a wrong code. Once a code is accepted, a retry only
   activates the session, so a one-time backup code is not sent again. The web swaps
   the form in place, so `?redirect=` is kept; the phone opens
   `(auth)/sign-in-second-factor`. "Back to sign in" drops
-  the attempt; closed another way it stays unused, because every first step starts a
+  the attempt, unless another sign-in has taken it over; closed another way it stays unused, because every first step starts a
   new one. A first step answered after its phone screen lost focus opens nothing
   (`useOpenSecondFactor`). Reloading the web page reopens the step on the method last
-  sent or tried, without sending a new code: the tab remembers the attempt's id and page
+  sent or tried, without sending a new code, and says that code may have expired. A
+  reload before the first code went out does send it, as does every fresh attempt,
+  whatever Clerk recorded: only a resumed step keeps Clerk's method. Until Clerk
+  loads it shows "Please wait…"; the server-rendered form shows until the page
+  hydrates, since only the browser has the mark. The tab remembers the attempt's id and page
   until the step closes (`secondFactorResume.ts`), and resumes only that attempt; coming
   back to that page after a typed URL or a plain link resumes it too.
 - Clerk writes every answer into one sign-in, so the web's sign-in forms count
   submits (`useSignInAttempt`). An answer to a superseded one does not
   finalize, navigate or change a form; one whose form was only closed still signs in,
-  without navigating. Signing up supersedes it too. The code and second steps refuse to
+  without navigating. Signing up supersedes it too, and a sign-in submitted during a
+  sign-up supersedes that: its late answer does not finalize. A failed resend of an
+  emailed code records no attempt, so the next resend starts a new one. The code and second steps refuse to
   act on an attempt other than the one they opened for. A superseded sign-in leaves its
   session behind, so a next submit asks for a reload (`alreadySignedIn`), which signs in
   as that earlier account.
