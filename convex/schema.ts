@@ -543,4 +543,11 @@ export default defineSchema({
 		dice: v.array(v.number()),
 		createdAt: v.number(),
 	}).index("by_session", ["sessionId"]),
+
+	// convex/jobFailures.ts (APP-1032): how far `report` has read
+	// `_scheduled_functions`, one row.
+	jobFailureCursor: defineTable({ scannedThrough: v.number() }),
+	// Scheduled jobs that had not succeeded when `report` read them; each stays
+	// until it succeeds or its failure reaches Sentry.
+	jobFailureWatch: defineTable({ jobId: v.id("_scheduled_functions") }),
 });
