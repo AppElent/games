@@ -1,22 +1,34 @@
+import {
+	type ConvexCallFailure,
+	reportConvexCallFailures,
+	withholdConvexCallFailure,
+} from "@arcadeclub/core/convex-failures";
 import * as Sentry from "@sentry/react";
 import type { ConvexReactClient } from "convex/react";
 import { getFunctionName } from "convex/server";
-import { ConvexError } from "convex/values";
 
 const reported = new WeakSet<Error>();
 
 /**
- * Reports a failed write once, tagged with the Convex function. A
- * `ConvexError` is an expected, keyed outcome (`roomNotFound`) the UI shows,
- * not a bug, so it is left out.
+ * Reports a failed Convex call once, as its function name and error class
+ * only (APP-1055): the message can hold argument values and player text. The
+ * SDK marks the error as captured, so an error boundary or the
+ * unhandled-rejection handler does not send it again with its message.
  */
-function reportConvexFailure(error: unknown, operation: string) {
-	if (error instanceof ConvexError) return;
+export function reportConvexCallFailure(
+	error: unknown,
+	failure: ConvexCallFailure,
+) {
 	const value =
 		error instanceof Error ? error : new Error("Non-Error value thrown");
 	if (reported.has(value)) return;
 	reported.add(value);
-	Sentry.captureException(value, { tags: { operation, handled: true } });
+	Sentry.withScope((scope) => {
+		scope.addEventProcessor((event) =>
+			withholdConvexCallFailure(event, failure),
+		);
+		Sentry.captureException(value);
+	});
 }
 
 let hostOnlyReported = false;
@@ -36,25 +48,15 @@ export function reportHostOnlyRejection(operation: string) {
 	});
 }
 
-/** Instruments the shared client, including writes made through useMutation. */
+/**
+ * Instruments the shared client: every query, mutation and action, including
+ * those made through `useMutation` and `useAction` and caught by the UI,
+ * reports an unexpected failure. Keyed `ConvexError`s are left to the UI.
+ */
 export function instrumentConvexClient(client: ConvexReactClient) {
-	const mutation = client.mutation.bind(client);
-	const action = client.action.bind(client);
-	client.mutation = async (reference, ...args) => {
-		try {
-			return await mutation(reference, ...args);
-		} catch (error) {
-			reportConvexFailure(error, getFunctionName(reference));
-			throw error;
-		}
-	};
-	client.action = async (reference, ...args) => {
-		try {
-			return await action(reference, ...args);
-		} catch (error) {
-			reportConvexFailure(error, getFunctionName(reference));
-			throw error;
-		}
-	};
+	reportConvexCallFailures(client, {
+		functionName: getFunctionName,
+		report: reportConvexCallFailure,
+	});
 	return client;
 }
