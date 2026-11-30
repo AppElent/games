@@ -38,7 +38,8 @@ UI catches it and only shows an error state (APP-1055): each app's
 through. The event has the scheduled-job shape: type `ConvexCallFailed`,
 value `<function>: <error class> (message withheld)`, tags `func` and
 `func_type` (`query`, `mutation`, `action`), one Sentry issue per function,
-plus the client-side stack. It is sent under the client's own `app` tag
+plus the client-side stack with the message cut out of it; the phone also
+drops the Convex client's own `[CONVEX …]` console breadcrumbs. It is sent under the client's own `app` tag
 (`arcadeclub-web`, `arcadeclub-mobile`). A keyed `ConvexError` is left out,
 and so is an action the client rejects because its connection dropped. The
 error counts as reported and the SDK marks it captured, so a screen's own
