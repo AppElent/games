@@ -88,8 +88,6 @@ if (
 }
 const repoRoot = join(appRoot, "../..");
 const tag = `ota-${channel}`;
-// Before the release standard the preview tag was mobile-update/preview.
-const legacyTags = channel === "preview" ? ["mobile-update/preview"] : [];
 
 /** What the gate hands the publish step: `{ commit, platforms, root }`. */
 const stateFile = join(
@@ -141,18 +139,15 @@ function isAncestor(older, newer) {
 	return git("merge-base", "--is-ancestor", older, newer).status === 0;
 }
 
-/** The commit the channel's tag (or its legacy name) points at, if any. */
+/** The commit the channel's tag points at, if any. */
 function lastPublished() {
-	for (const name of [tag, ...legacyTags]) {
-		const found = git(
-			"rev-parse",
-			"--verify",
-			"--quiet",
-			`refs/tags/${name}^{commit}`,
-		);
-		if (found.status === 0) return found.stdout.trim();
-	}
-	return null;
+	const found = git(
+		"rev-parse",
+		"--verify",
+		"--quiet",
+		`refs/tags/${tag}^{commit}`,
+	);
+	return found.status === 0 ? found.stdout.trim() : null;
 }
 
 /** Whether a finished build or an earlier update on the channel has `runtime`. */
