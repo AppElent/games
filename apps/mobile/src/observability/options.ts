@@ -115,10 +115,13 @@ export function feedbackLabels(text: Messages["common"]["feedback"]) {
 /**
  * Navigation and network breadcrumbs keep their shape without addresses'
  * query strings; console breadcrumbs keep the message but not its
- * arguments, which can hold player names or room codes.
+ * arguments, which can hold player names or room codes. The Convex client's
+ * own log lines (`[CONVEX M(fn)] …`) are dropped whole: they carry the error
+ * message a Convex call failure report withholds (APP-1055).
  */
 function sanitizeBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb | null {
 	if (breadcrumb.category === "console") {
+		if (breadcrumb.message?.includes("[CONVEX ")) return null;
 		const { data: _data, ...rest } = breadcrumb;
 		return rest;
 	}

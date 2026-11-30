@@ -67,6 +67,13 @@ describe("privacy", () => {
 		).toEqual({ category: "console", message: "m" });
 		expect(
 			beforeBreadcrumb({
+				category: "console",
+				message:
+					'[CONVEX M(sessions:create)] [Request ID: 1] Server Error ArgumentValidationError: Value: "Jane"',
+			}),
+		).toBeNull();
+		expect(
+			beforeBreadcrumb({
 				category: "fetch",
 				data: { url: "https://x.dev/a?code=ABC" },
 			})?.data,

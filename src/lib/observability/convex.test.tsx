@@ -29,7 +29,7 @@ beforeEach(() => {
 });
 
 const SERVER_ERROR =
-	"[CONVEX M(sessions:create)] [Request ID: 1] Server Error\nUncaught TypeError: jane@example.nl";
+	"[CONVEX M(sessions:create)] [Request ID: 1] Server Error\nUncaught TypeError: jane@example.nl\n    at jane (https://jane.invalid/jane.js:1:2)";
 
 /** The real client and hooks, with the wire replaced by `wire`. */
 function client(wire: Record<string, () => unknown>) {

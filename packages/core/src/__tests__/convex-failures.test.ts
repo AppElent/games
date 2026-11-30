@@ -6,6 +6,7 @@ import {
 	reportConvexCallFailures,
 	withholdConvexCallFailure,
 	withholdMessage,
+	withholdStackMessage,
 } from "../convex-failures";
 
 const SERVER = "[CONVEX M(sessions:create)] [Request ID: 7f] Server Error";
@@ -104,6 +105,18 @@ describe("withholdConvexCallFailure", () => {
 	});
 });
 
+describe("withholdStackMessage", () => {
+	it("removes message lines that would parse as frames", () => {
+		const error = new Error(
+			`${SERVER}\nUncaught Error: at jane (https://jane.invalid/jane.js:1:2)`,
+		);
+		withholdStackMessage(error);
+		expect(error.stack).not.toContain("jane");
+		expect(error.stack).toContain("convex-failures.test");
+		expect(error.message).toContain("jane");
+	});
+});
+
 describe("reportConvexCallFailures", () => {
 	function client(outcome: () => Promise<unknown>) {
 		const calls = {
@@ -155,6 +168,20 @@ describe("reportConvexCallFailures", () => {
 		) => Promise<unknown>;
 		await expect(action("hitster:create")).rejects.toBe(refusal);
 		expect(refused.report).not.toHaveBeenCalled();
+	});
+
+	it("reports a call that throws before returning a promise", () => {
+		const error = new Error("cached failure");
+		const { target, report } = client(() => {
+			throw error;
+		});
+		const run = target.query as unknown as (...a: unknown[]) => unknown;
+		expect(() => run("sessions:get", {})).toThrow(error);
+		expect(report).toHaveBeenCalledWith(error, {
+			func: "sessions:get",
+			kind: "query",
+			errorClass: "Error",
+		});
 	});
 
 	it("never lets a throwing reporter reach the caller", async () => {

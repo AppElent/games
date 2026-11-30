@@ -138,10 +138,28 @@ export type ConvexCallClient = {
 const KINDS: readonly ConvexCallKind[] = ["query", "mutation", "action"];
 
 /**
+ * Removes the message from the error's stack text, in place. V8 and Hermes
+ * start `stack` with `Name: message`, and Sentry parses any stack-looking line
+ * in it as a frame, so message text could otherwise survive as frame fields.
+ * The UI keeps `message`; only the stack, which it never shows, changes.
+ */
+export function withholdStackMessage(error: unknown): void {
+	if (!(error instanceof Error) || !error.message) return;
+	if (typeof error.stack !== "string") return;
+	try {
+		error.stack = error.stack.split(error.message).join("");
+	} catch {
+		// A frozen error keeps its stack; the event processor still replaces
+		// the message.
+	}
+}
+
+/**
  * Makes every query, mutation and action the client runs report an unexpected
  * failure, including one the UI catches and only shows (a form's error state).
- * `useMutation` and `useAction` call through these methods. The caller still
- * gets the same rejection; reporting never throws into it.
+ * `useMutation` and `useAction` call through these methods; a one-off `query`
+ * can also throw before it returns a promise (a cached failure). The caller
+ * still gets the same rejection or throw; reporting never throws into it.
  */
 export function reportConvexCallFailures(
 	client: ConvexCallClient,
@@ -152,20 +170,29 @@ export function reportConvexCallFailures(
 ): void {
 	for (const kind of KINDS) {
 		const call = client[kind].bind(client) as Call;
+		const report = (ref: never, error: unknown) => {
+			try {
+				const failure = convexCallFailure(
+					error,
+					options.functionName(ref),
+					kind,
+				);
+				if (!failure) return;
+				withholdStackMessage(error);
+				options.report(error, failure);
+			} catch {
+				// Reporting must never break the call it watches.
+			}
+		};
 		client[kind] = ((ref: never, ...rest: never[]) => {
-			const result = call(ref, ...rest);
-			result.catch((error: unknown) => {
-				try {
-					const failure = convexCallFailure(
-						error,
-						options.functionName(ref),
-						kind,
-					);
-					if (failure) options.report(error, failure);
-				} catch {
-					// Reporting must never break the call it watches.
-				}
-			});
+			let result: Promise<unknown>;
+			try {
+				result = call(ref, ...rest);
+			} catch (error) {
+				report(ref, error);
+				throw error;
+			}
+			result.catch((error: unknown) => report(ref, error));
 			return result;
 		}) as Call;
 	}
