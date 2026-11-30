@@ -324,6 +324,14 @@ export const EXPORT: { [T in TableNames]: ExportTreatment<T> } = {
 			won: isMine(mine, state.winnerParticipantId),
 		}),
 	},
+	jobFailureCursor: {
+		excluded:
+			"Job-failure bookkeeping (convex/jobFailures.ts), no account data.",
+	},
+	jobFailureWatch: {
+		excluded:
+			"Job-failure bookkeeping (convex/jobFailures.ts), no account data.",
+	},
 };
 
 type AnyTreatment = ExportTreatment<TableNames>;

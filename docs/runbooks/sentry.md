@@ -17,7 +17,7 @@ rules; [environment.md](environment.md) covers where the DSN and token come from
 | Mobile | `apps/mobile/src/observability/` | Errors and feedback. See [mobile.md](mobile.md#error-reporting). |
 | Browser | `src/instrument.client.ts`, `src/client.tsx` | React and unexpected Convex write failures, the route template as `screen`, feedback. |
 | Worker | `src/server.ts` | SSR exceptions and 5xx responses. |
-| Convex | `scripts/convex-sentry.mjs` | Failed executions, from `convex logs`. |
+| Convex | `convex/jobFailures.ts`; `scripts/convex-sentry.mjs` for manual runs | Failed crons and scheduled jobs in production (see [Production](#production)); any failed execution, from `convex logs`, in a manual run. |
 
 Errors only: no tracing, replay, profiling or console logs. A keyed `ConvexError`
 (`roomNotFound`) is an expected outcome the UI shows and is not reported. The one
@@ -57,28 +57,38 @@ one reader per deployment, and stop it if you adopt managed reporting.
 
 ### Production
 
-Production failures are forwarded by the shared
-[incident inbox](https://github.com/AppElent/developer-home/blob/main/services/incident-inbox/README.md) in `AppElent/developer-home`, not by this repo's
-script (since 17 Nov 2026). One launchd agent on Eric's always-on Mac,
-`com.appelent.incident-inbox` (run from `~/Developer/.services/developer-home`),
-reads `eric-jansen:games:prod` with the logged-in Convex CLI and sends failed executions to this
-app's Sentry project with the same `app=arcadeclub-convex` tag and
-`environment=production`. Its incident poll then files each new Sentry issue in
-Linear (team `APP`, labels `app:arcade` and Source `convex`). Events are grouped
-by throwing function and message, so one helper failing under several queries
-is one Sentry issue; the `func` tag still names the query.
+Since 30 Nov 2026 the deployment reports its own failed crons and scheduled
+jobs (APP-1032); the incident inbox on Eric's Mac that forwarded production
+failures is off. `convex/jobFailures.ts` runs every cron's target through
+`jobFailures.runCron`, which makes each run a scheduled job. Its hourly
+`report` cron reads the jobs created since its last run from
+`_scheduled_functions` and watches each one that has not succeeded
+(`jobFailureWatch`, cursor in `jobFailureCursor`) until it succeeds or its
+failure reaches this app's Sentry project, so a job scheduled weeks ahead or a
+delivery Sentry refused is still reported. Tag `app=arcadeclub-convex`, `func` = the
+function, `environment=production`, one Sentry issue per failing function. It
+sends the function name and a built-in error class (else `Error`): never the
+message or stack
+(Convex puts argument keys, IDs and values in it) or arguments; the full error
+stays in the Convex dashboard. The
+first run reads every retained job, so jobs queued before the change are
+watched too, but sends no failure older than itself. A failure
+of `runCron` or `report` itself shows only in the Convex dashboard's logs. The
+Maintainer's hourly incident check files new Sentry issues in Linear.
 
-- Log: `~/Library/Logs/incident-inbox.log`. A healthy start logs
-  `convex arcade: reading eric-jansen:games:prod`.
-- Restart: `launchctl kickstart -k "gui/$(id -u)/com.appelent.incident-inbox"`.
-- Deployment, tag and DSN (`SENTRY_DSN_ARCADE`) are set in the inbox's `config.mjs` and
-  its env file; change them there, not here.
+- Variable: `SENTRY_DSN` on `chatty-ram-217` (production; the staging web's own `blessed-blackbird-8` stays without it, so a staging failure is never sent as production), the same public value
+  as `VITE_SENTRY_DSN`. Without it `report` sends nothing. Set it alone with
+  `npx convex env set --prod SENTRY_DSN '<dsn>'`; `env.manifest.ts` routes
+  Infisical `sentry-dsn` there for `pnpm env:apply production --only convex`.
+- A new cron goes through `internal.jobFailures.runCron` with
+  `viaScheduler(target, args)`; `convex/jobFailures.test.ts` fails otherwise.
+- Failures of queries, mutations and actions a client calls reach Sentry
+  only when the client lets the error through to its own reporting.
+  A failure the UI catches and shows (a form's error state) is not reported
+  (APP-1044).
 
-Do not run `pnpm sentry:convex` against production while the inbox runs:
-Sentry would get each failure twice. The old per-app agent
-`com.appelent.convex-sentry.arcade`, its clone `~/Developer/.services/games`
-and the `convex-sentry-run` wrapper are retired
-([APP-98](https://linear.app/appelent/issue/APP-98), [APP-222](https://linear.app/appelent/issue/APP-222)).
+Do not run `pnpm sentry:convex` against production: Sentry would get each
+scheduled failure twice.
 
 ### Manual runs
 
@@ -90,5 +100,5 @@ pnpm env:exec local -- pnpm sentry:convex --deployment zany-parakeet-507
 
 `env:exec local` sets `SENTRY_CONVEX_DSN` (`local-tooling`) to the public project DSN
 (Infisical `sentry-dsn`, the same value as `VITE_SENTRY_DSN`). It needs Convex CLI
-auth. Do not read production by hand: the incident inbox already does, and two
-readers send each failure twice.
+auth. Do not read production by hand: `convex/jobFailures.ts` already reports
+its scheduled failures, which would arrive twice.

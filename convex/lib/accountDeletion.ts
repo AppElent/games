@@ -136,6 +136,14 @@ const DELETION: { [T in TableNames]: Treatment<T> } = {
 				.query("bluffDiceStates")
 				.withIndex("by_session", (q) => q.eq("sessionId", sessionId)),
 	},
+	jobFailureCursor: {
+		excluded:
+			"Job-failure bookkeeping (convex/jobFailures.ts), no account data.",
+	},
+	jobFailureWatch: {
+		excluded:
+			"Job-failure bookkeeping (convex/jobFailures.ts), no account data.",
+	},
 };
 
 const TREATMENTS: Treatment<TableNames>[] = Object.values(DELETION);
