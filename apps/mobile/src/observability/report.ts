@@ -1,3 +1,7 @@
+import {
+	type ConvexCallFailure,
+	withholdConvexCallFailure,
+} from "@arcadeclub/core/convex-failures";
 import * as Sentry from "@sentry/react-native";
 
 const reported = new WeakSet<object>();
@@ -9,12 +13,39 @@ const reported = new WeakSet<object>();
  * otherwise see. Never throws; the caller still renders its own error UI.
  */
 export function reportError(error: unknown) {
+	send(error);
+}
+
+/**
+ * Reports a failed Convex call as its function name and error class only
+ * (APP-1055): the message can hold argument values and player text. The
+ * error counts as reported, and the SDK marks it as captured, so a later
+ * `reportError`, an error boundary or the global handler does not send it
+ * again with its message.
+ */
+export function reportConvexCallFailure(
+	error: unknown,
+	failure: ConvexCallFailure,
+) {
+	send(error, failure);
+}
+
+function send(error: unknown, failure?: ConvexCallFailure) {
 	if (typeof error === "object" && error !== null) {
 		if (reported.has(error)) return;
 		reported.add(error);
 	}
 	try {
-		Sentry.captureException(error);
+		if (!failure) {
+			Sentry.captureException(error);
+			return;
+		}
+		Sentry.withScope((scope) => {
+			scope.addEventProcessor((event) =>
+				withholdConvexCallFailure(event, failure),
+			);
+			Sentry.captureException(error);
+		});
 	} catch {
 		// Reporting must never break the UI path that called it.
 	}

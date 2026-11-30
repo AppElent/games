@@ -1,7 +1,7 @@
 ---
 type: runbook
 description: Read when changing error reporting or investigating an Arcade Club error in Sentry.
-version: 1.4.0
+version: 1.5.0
 ---
 
 # Sentry
@@ -15,7 +15,7 @@ rules; [environment.md](environment.md) covers where the DSN and token come from
 | Surface | Code | What it sends |
 | --- | --- | --- |
 | Mobile | `apps/mobile/src/observability/` | Errors and feedback. See [mobile.md](mobile.md#error-reporting). |
-| Browser | `src/instrument.client.ts`, `src/client.tsx` | React and unexpected Convex write failures, the route template as `screen`, feedback. |
+| Browser | `src/instrument.client.ts`, `src/client.tsx`, `src/lib/observability/convex.ts` | React errors, unexpected Convex call failures (see [Client calls](#client-calls)), the route template as `screen`, feedback. |
 | Worker | `src/server.ts` | SSR exceptions and 5xx responses. |
 | Convex | `convex/jobFailures.ts`; `scripts/convex-sentry.mjs` for manual runs | Failed crons and scheduled jobs in production (see [Production](#production)); any failed execution, from `convex logs`, in a manual run. |
 
@@ -28,6 +28,24 @@ only the opaque Clerk user id; emails, tokens and query strings are filtered.
 
 Local runs never report: the browser and Worker skip localhost, and development
 bundles are off (mobile: unless `EXPO_PUBLIC_SENTRY_DEBUG=1`).
+
+## Client calls
+
+Both clients report a failed Convex query, mutation or action, also when the
+UI catches it and only shows an error state (APP-1055): each app's
+`ConvexReactClient` runs through `reportConvexCallFailures`
+(`@arcadeclub/core/convex-failures`), which `useMutation` and `useAction` call
+through. The event has the scheduled-job shape: type `ConvexCallFailed`,
+value `<function>: <error class> (message withheld)`, tags `func` and
+`func_type` (`query`, `mutation`, `action`), one Sentry issue per function,
+plus the client-side stack with the message cut out of it; the phone also
+drops the Convex client's own `[CONVEX …]` console breadcrumbs. It is sent under the client's own `app` tag
+(`arcadeclub-web`, `arcadeclub-mobile`). A keyed `ConvexError` is left out,
+and so is an action the client rejects because its connection dropped. The
+error counts as reported and the SDK marks it captured, so a screen's own
+`reportError`, an error boundary or the unhandled-rejection handler does not
+send it again with its message. A `useQuery` failure throws into render and is
+reported as any render error is.
 
 ## Feedback
 
@@ -82,10 +100,8 @@ Maintainer's hourly incident check files new Sentry issues in Linear.
   Infisical `sentry-dsn` there for `pnpm env:apply production --only convex`.
 - A new cron goes through `internal.jobFailures.runCron` with
   `viaScheduler(target, args)`; `convex/jobFailures.test.ts` fails otherwise.
-- Failures of queries, mutations and actions a client calls reach Sentry
-  only when the client lets the error through to its own reporting.
-  A failure the UI catches and shows (a form's error state) is not reported
-  (APP-1044).
+- Failures of queries, mutations and actions a client calls are reported by
+  the client; see [Client calls](#client-calls).
 
 Do not run `pnpm sentry:convex` against production: Sentry would get each
 scheduled failure twice.
