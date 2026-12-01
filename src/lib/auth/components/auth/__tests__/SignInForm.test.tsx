@@ -555,12 +555,18 @@ describe("SignInForm", () => {
 			const back = await screen.findByRole("button", {
 				name: "Back to sign in",
 			});
-			expect(sessionStorage.getItem("arcade-second-factor")).toBe(
-				"/sign-in sia_1",
+			// The mark is written and removed in a passive effect, which can land
+			// after the button renders, so wait for it rather than read it once.
+			await vi.waitFor(() =>
+				expect(sessionStorage.getItem("arcade-second-factor")).toBe(
+					"/sign-in sia_1",
+				),
 			);
 			fireEvent.click(back);
 			await screen.findByLabelText("Password");
-			expect(sessionStorage.getItem("arcade-second-factor")).toBeNull();
+			await vi.waitFor(() =>
+				expect(sessionStorage.getItem("arcade-second-factor")).toBeNull(),
+			);
 		});
 
 		it.each([
