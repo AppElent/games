@@ -4,7 +4,9 @@
 version: 2
 updates:
   - package-ecosystem: npm # pnpm workspace
-    directories: ["/", "/apps/mobile", "/packages/core", "/packages/chess"]
+    # The root job reads pnpm-workspace.yaml and updates every member package.
+    # Member directories fail with misconfigured_tooling (dependency-updates).
+    directory: "/"
     schedule: { interval: weekly, day: monday }
     # Must stay >= minimumReleaseAge in pnpm-workspace.yaml (3 days), or the
     # proposed lockfile fails `pnpm install --frozen-lockfile`.
@@ -14,10 +16,14 @@ updates:
     commit-message: { prefix: "chore(deps)" }
     labels: [dependencies]
     groups:
-      # Each update joins the first group it matches, so packages linked by a peer
-      # dependency share a group listed before the dependency-type groups; split
-      # across dev and prod, each PR fails CI. Ignore entries still apply inside a
-      # group.
+      # Packages linked by a peer dependency share a group listed before the
+      # dependency-type groups; split across groups, each PR fails CI. Ignore
+      # entries still apply inside a group.
+      # The dependency-type groups also exclude the peer packages: order alone is
+      # not enough. A run that refreshes one group adds every update that group
+      # matches (wrangler and convex-test joined dev-minor-patch in PR 221), and
+      # Dependabot ranks a dependency-type group above a wildcard pattern
+      # (@cloudflare/vite-plugin went to prod-minor-patch). APP-1075.
       cloudflare:
         patterns: ["wrangler", "@cloudflare/*"]
         update-types: [minor, patch]
@@ -27,9 +33,11 @@ updates:
       dev-minor-patch:
         dependency-type: development
         update-types: [minor, patch]
+        exclude-patterns: ["wrangler", "@cloudflare/*", "convex", "convex-test", "convex-helpers"]
       prod-minor-patch:
         dependency-type: production
         update-types: [minor, patch]
+        exclude-patterns: ["wrangler", "@cloudflare/*", "convex", "convex-test", "convex-helpers"]
     # Every ignore names update-types: a bare dependency-name ignore would also
     # block security updates.
     ignore:
