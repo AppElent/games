@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 // Guards the npm entry of .github/dependabot.yml (APP-1075). The repo has no
-// YAML parser, so this reads the block-style keys the file uses.
+// YAML parser, so this reads the block-style keys the file uses, with
+// `patterns` and `exclude-patterns` as one-line flow lists (`["a", "b"]`).
 const config = readFileSync(
 	new URL("../.github/dependabot.yml", import.meta.url),
 	"utf8",
@@ -47,7 +48,13 @@ describe("dependabot npm entry", () => {
 		const all = groups();
 		const peers = all.filter((g) => !g.byType).flatMap((g) => g.patterns);
 		expect(peers).toEqual(
-			expect.arrayContaining(["wrangler", "@cloudflare/*", "convex-test"]),
+			expect.arrayContaining([
+				"wrangler",
+				"@cloudflare/*",
+				"convex",
+				"convex-test",
+				"convex-helpers",
+			]),
 		);
 		for (const group of all.filter((g) => g.byType)) {
 			expect(group.exclude, group.name).toEqual(expect.arrayContaining(peers));
