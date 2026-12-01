@@ -32,6 +32,11 @@ verifyDepsBeforeRun: install
 minimumReleaseAge: 4320 # 3 days — blocks the worm/account-takeover window
 minimumReleaseAgeExclude:
   - "@appelent/*" # our own registry, always trusted
+  # 2026-12-01 (APP-1079): cross-spawn 7.1.2 carries critical alert 198's fix plus
+  # 7.1.1's follow-up fix (GHSA-w3gc-668g-rf8f) and 7.1.2's regression fix; it was
+  # published 2026-11-29 03:57 UTC. Only this version is exempt; remove the entry
+  # after 2026-12-02 03:57 UTC.
+  - cross-spawn@7.1.2
 
 overrides:
   # GHSA-96hv-2xvq-fx4p — ws memory exhaustion DoS below 8.21.0, pulled in
@@ -91,6 +96,13 @@ overrides:
   # diff GHSA-73rr-hh4g-fpgx (6.x to < 8.0.3): eas-cli pins 7.0.0 and calls
   # only diffLines, the same in 8.
   "diff@>=6 <8.0.3": "^8.0.3"
+  # APP-1079 (2026-12-01): security floor for Dependabot alert 198 (critical,
+  # GHSA-ghv9-86vm-4v8m). @expo/spawn-async, @react-native/debugger-shell,
+  # execa 5 and foreground-child ask for cross-spawn ^7.0.x. 7.1.0 fixes alert
+  # 198; 7.1.1 fixes the follow-up GHSA-w3gc-668g-rf8f and 7.1.2 the batch-file
+  # %~dp0 regression 7.1.0 introduced, so the floor is 7.1.2. All Windows-only.
+  # Build/dev tooling only; remove once no parent resolves below it.
+  "cross-spawn@>=7 <7.1.2": "^7.1.2"
 
 patchedDependencies:
   expo-symbols@58.0.4: patches/expo-symbols@58.0.4.patch
