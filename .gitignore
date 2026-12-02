@@ -36,3 +36,6 @@ review-notes/
 
 # Scratch page of apps/mobile/scripts/scan-bench/web-bench.mjs
 .scan-bench-web-*/
+
+# Agent screenshots; pnpm worktrees moves them to ~/Developer/.screenshots
+.screenshots/
