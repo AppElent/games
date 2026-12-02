@@ -99,7 +99,7 @@ Local deploys and over-the-air publishes take their values from Infisical throug
 `env:exec`, which writes nothing:
 
 ```sh
-pnpm deploy:dev          # push Convex to the shared dev deployment (zany-parakeet-507), build games-dev (CLOUDFLARE_ENV=dev), wrangler deploy
+pnpm deploy:dev          # fallback (CI keeps dev Convex on main): push Convex to zany-parakeet-507, build games-dev (CLOUDFLARE_ENV=dev), wrangler deploy
 pnpm deploy:staging      # same as a merge: staging Convex + build (CLOUDFLARE_ENV=staging), wrangler deploy
 pnpm deploy:production   # same as a production run: convex deploy + build, wrangler deploy
 pnpm mobile:update:preview

@@ -20,7 +20,8 @@ const pathsFilter = () =>
 			.matchAll(/^ {6}- "([^"]+)"$/gm),
 	].map((match) => match[1]);
 
-// Every workspace package the Convex functions import, by its folder.
+// Every workspace package the Convex functions import, directly or through
+// another workspace package, by its folder.
 function importedPackages() {
 	const folders = new Set();
 	const walk = (dir) => {
@@ -38,6 +39,20 @@ function importedPackages() {
 		}
 	};
 	walk("convex");
+	// The packages those packages depend on reach the bundle too.
+	const pending = [...folders];
+	while (pending.length > 0) {
+		const folder = pending.pop().replace("/**", "");
+		const { dependencies = {} } = JSON.parse(read(`${folder}/package.json`));
+		for (const name of Object.keys(dependencies)) {
+			const match = name.match(/^@arcadeclub\/([\w-]+)$/);
+			const dependency = match && `packages/${match[1]}/**`;
+			if (dependency && !folders.has(dependency)) {
+				folders.add(dependency);
+				pending.push(dependency);
+			}
+		}
+	}
 	return folders;
 }
 
@@ -67,7 +82,7 @@ describe("Convex dev workflow", () => {
 		expect(deploy).not.toMatch(/convex-dev|push-dev/);
 	});
 
-	it("pushes from the dev Environment with a dev: key, checked before anything installs", () => {
+	it("pushes from the dev Environment with a dev: key, checked before anything installs, never from a stale re-run", () => {
 		expect(workflow).toMatch(/\n {4}environment: dev\n/);
 		expect(workflow).toMatch(
 			/CONVEX_DEPLOY_KEY: \$\{\{ secrets\.CONVEX_DEPLOY_KEY \}\}/,
@@ -78,6 +93,11 @@ describe("Convex dev workflow", () => {
 		expect(guard).toBeGreaterThan(0);
 		expect(keyCheck).toBeGreaterThan(guard);
 		expect(checkout).toBeGreaterThan(keyCheck);
+		const staleGuard = workflow.indexOf("github.run_attempt != '1'");
+		expect(staleGuard).toBeGreaterThan(checkout);
+		expect(workflow.indexOf("pnpm exec convex deploy")).toBeGreaterThan(
+			staleGuard,
+		);
 		expect(workflow).toContain("run: pnpm exec convex deploy\n");
 		expect(workflow).not.toMatch(/convex deploy --cmd|wrangler/);
 	});

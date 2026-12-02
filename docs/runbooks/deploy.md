@@ -37,14 +37,15 @@ Project facts for the [deployments](../standards/deployments.md),
   that is already shipping.
 - `convex-dev.yml`: CI keeps the shared dev deployment (`zany-parakeet-507`) on
   `main`. Every push to `main` that changes `convex/`, `packages/core`,
-  `packages/chess` or the lockfile runs `convex deploy` with the `dev:` deploy key
-  from the `dev` GitHub Environment (only `main` may deploy to it), then lists the
-  functions now on dev in the run summary. It is its own workflow (concurrency
+  `packages/chess`, the lockfile or the shared setup action runs `convex deploy`
+  with the `dev:` deploy key from the `dev` GitHub Environment (only `main` may
+  deploy to it), then lists the functions now on dev in the run summary. It is its own workflow (concurrency
   group `deploy-dev`), so it never blocks, delays or cancels `deploy.yml`, and a
   failed dev push leaves staging and production untouched. A dispatch from another
   ref fails at the ref guard; without a `dev:` key it fails at the key check. The
-  manual push is only the fallback for a failed run: rerun the workflow on `main`
-  ("Run workflow"), or run `pnpm deploy:dev` locally.
+  manual push is only the fallback for a failed run: start a new run on `main`
+  ("Run workflow"), or run `pnpm deploy:dev` locally. Don't re-run an older run:
+  its stale re-run guard fails it, because it would put older functions on dev.
 - `mobile-update-production.yml`: once a day (05:30 UTC) publishes the production
   app's OTA update; see [mobile](mobile.md#over-the-air-updates).
 - `preview.yml`: per-PR Convex and Worker preview, opt-in with the `preview:web`

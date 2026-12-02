@@ -1,8 +1,9 @@
 # From developer-home docs/standards/deployments/templates/convex-dev.yml
-# (deployments 1.5.0). Adapted: the backend paths are convex/ and the two
-# workspace packages its functions import (@arcadeclub/core, @arcadeclub/chess;
-# both are source exports, so no build step runs before `convex deploy`), and
-# the shared .github/actions/setup replaces the template's pnpm and Node steps.
+# (deployments 1.5.0). Adapted: the paths add the second workspace package the
+# functions import (@arcadeclub/chess; both packages are source exports, so no
+# build step runs before `convex deploy`) and the shared setup action, which
+# replaces the template's pnpm and Node steps; a stale re-run guard (as in
+# deploy-target.yml) keeps a re-run of an older run from rolling dev back.
 # The `dev` GitHub Environment holds a Convex dev deploy key as
 # CONVEX_DEPLOY_KEY, written by `pnpm env:apply dev --only github`.
 #
@@ -17,9 +18,11 @@ on:
     branches: [main]
     paths:
       - "convex/**"
+      - "convex.json"
       - "packages/core/**"
       - "packages/chess/**"
       - "pnpm-lock.yaml"
+      - ".github/actions/setup/**"
       - ".github/workflows/convex-dev.yml"
   # Manual rerun of main, for a missed or failed push.
   workflow_dispatch:
@@ -56,6 +59,18 @@ jobs:
 
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: ./.github/actions/setup
+
+      # "Re-run jobs" on an older run keeps its older commit, which would put
+      # older functions back on dev. Dispatch a new run on main instead.
+      - name: Guard stale re-run
+        if: github.run_attempt != '1'
+        run: |
+          git fetch -q origin main
+          head=$(git rev-parse FETCH_HEAD)
+          if [ "$head" != "$GITHUB_SHA" ]; then
+            echo "::error::This run pushes $GITHUB_SHA but main is at $head. Re-running it would roll dev back; run Convex dev on main instead."
+            exit 1
+          fi
 
       # With a dev: key, `convex deploy` pushes to that dev deployment, never
       # production. No --cmd: nothing builds or ships besides the functions.
