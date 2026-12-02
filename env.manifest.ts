@@ -85,12 +85,14 @@ export const ENTRIES = [
 		key: "convexDeployKey",
 		infisicalKey: "convex-deploy-key",
 		description:
-			"CI deploy key: preview kind in Infisical staging, `prod:` in prod.",
+			"CI deploy key: `dev:` in Infisical dev (convex-dev.yml), preview kind in staging, `prod:` in prod.",
 		secret: true,
 		lands: {
+			// Never `local`: a deploy key in .env.local makes the local Convex
+			// guard deny every Convex command.
 			workflow: {
 				name: "CONVEX_DEPLOY_KEY",
-				environments: ["preview", "production"],
+				environments: ["dev", "preview", "production"],
 			},
 		},
 	},
