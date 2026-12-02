@@ -69,8 +69,8 @@ describe("Convex dev workflow", () => {
 
 	it("pushes from the dev Environment with a dev: key, checked before anything installs", () => {
 		expect(workflow).toMatch(/\n {4}environment: dev\n/);
-		expect(workflow).toContain(
-			"CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}",
+		expect(workflow).toMatch(
+			/CONVEX_DEPLOY_KEY: \$\{\{ secrets\.CONVEX_DEPLOY_KEY \}\}/,
 		);
 		const guard = workflow.indexOf("github.ref != 'refs/heads/main'");
 		const keyCheck = workflow.indexOf("dev:*) ;;");
