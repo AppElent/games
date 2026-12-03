@@ -12,7 +12,7 @@ overrides:
   '@expo/eas-json>joi': ^17.13.9
   eas-cli>minimatch: ^5.1.9
   '@tailwindcss/typography>postcss-selector-parser': ^6.1.5
-  tar@<7.5.21: ^7.5.21
+  tar@<7.5.24: ^7.5.24
   nanoid@<3.3.18: ^3.3.18
   js-yaml@>=4 <4.3.2: ^4.3.2
   browserslist@<4.28.7: ^4.28.7
@@ -8861,8 +8861,8 @@ packages:
   tar-stream@3.1.7:
     resolution: {integrity: sha512-qJj60CXt7IU1Ffyc3NJMjh6EkuCFej46zUqJ4J7pqYlThyd9bO0XBTmcOIhSzZJVWfsLks0+nle/j538YAW9RQ==}
 
-  tar@7.5.23:
-    resolution: {integrity: sha512-lkukzdoGngZHJZXxW4S/E4Fp9ghTDlyZXrQGRNoJ/LXvDKcXUTq2sg5yQe74po7Voea6n/IN09+wE/QvJMiifA==}
+  tar@7.5.24:
+    resolution: {integrity: sha512-to/OxuCk5DeVONcjjODT7aeoRq5NIPPlfPc0tNML+wLlnf6u5BcJz97Uukv3pT3jzorkFhUevylkAiBr+ZmV2w==}
     engines: {node: '>=18'}
 
   temp-dir@2.0.0:
@@ -15870,7 +15870,7 @@ snapshots:
       semver: 7.5.4
       set-interval-async: 3.0.3
       slash: 3.0.0
-      tar: 7.5.23
+      tar: 7.5.24
       tar-stream: 3.1.7
       terminal-link: 2.1.1
       ts-deepmerge: 6.2.0
@@ -19906,7 +19906,7 @@ snapshots:
       - bare-abort-controller
       - react-native-b4a
 
-  tar@7.5.23:
+  tar@7.5.24:
     dependencies:
       '@isaacs/fs-minipass': 4.0.1
       chownr: 3.0.0
