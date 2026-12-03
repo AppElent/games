@@ -236,6 +236,114 @@ describe("accountPortal", () => {
 		}
 	});
 
+	describe("deleteAppData", () => {
+		/** Every call the portal makes until `done`, and how many it took. */
+		async function deleteAll(t: T, subject: string) {
+			const user = t.withIdentity({ subject });
+			let calls = 0;
+			let done = false;
+			while (!done) {
+				({ done } = await user.mutation(api.accountPortal.deleteAppData, {
+					expectedSubject: subject,
+				}));
+				calls += 1;
+				expect(calls).toBeLessThan(20);
+			}
+			return calls;
+		}
+
+		it("is done at once for a never-used caller and writes nothing", async () => {
+			const t = setup();
+
+			expect(await deleteAll(t, HOST_USER)).toBe(1);
+			expect(await rowCount(t)).toBe(0);
+		});
+
+		it("drains a populated caller in batches, then the caller starts empty and others keep theirs", async () => {
+			const t = setup();
+			const solo = await hostSession(t, "live-quiz", "solo");
+			const shared = await hostSession(t, "live-quiz", "room");
+			await t
+				.withIdentity({ subject: OTHER_USER })
+				.mutation(api.sessions.joinByCode, {
+					joinCode: shared.joinCode as string,
+					displayName: "Other",
+				});
+			await createQuizSet(t, HOST_USER);
+			await t.run(async (ctx) => {
+				for (let index = 0; index < 600; index += 1) {
+					await ctx.db.insert("contentDrafts", {
+						ownerUserId: HOST_USER,
+						gameType: "live-quiz",
+						kind: "quiz-set",
+						title: `Draft ${index}`,
+						payload: "{}",
+						status: "draft",
+						validationErrors: [],
+					});
+				}
+			});
+			await createDraft(t, OTHER_USER, "Other draft");
+			const other = t.withIdentity({ subject: OTHER_USER });
+			const otherSummary = await other.query(api.accountPortal.summary, {});
+			const otherExport = (await drain(t, OTHER_USER)).tables;
+			advance(31 * 60_000);
+
+			expect(await deleteAll(t, HOST_USER)).toBeGreaterThan(1);
+
+			const host = t.withIdentity({ subject: HOST_USER });
+			expect(await host.query(api.accountPortal.summary, {})).toBeNull();
+			expect(await drain(t, HOST_USER)).toEqual({ tables: {}, pages: 1 });
+			expect(await other.query(api.accountPortal.summary, {})).toEqual(
+				otherSummary,
+			);
+			expect((await drain(t, OTHER_USER)).tables).toEqual(otherExport);
+			await t.run(async (ctx) => {
+				expect(await ctx.db.get(solo.sessionId)).toBeNull();
+				// Another player's session stays, without the host's account.
+				const kept = await ctx.db.get(shared.sessionId);
+				expect(kept).not.toBeNull();
+				expect(kept?.hostUserId).toBeUndefined();
+			});
+			// Repeating after done stays done and changes nothing.
+			const after = await rowCount(t);
+			expect(await deleteAll(t, HOST_USER)).toBe(1);
+			expect(await rowCount(t)).toBe(after);
+		});
+
+		it("refuses another account, a signed-out caller and an active game, deleting nothing", async () => {
+			const t = setup();
+			const room = await hostSession(t, "live-quiz", "room");
+			await joinWithCode(t, room.joinCode as string, guestIdOf("a"));
+			await createDraft(t, HOST_USER);
+			const before = await rowCount(t);
+
+			await expectCode(
+				room.host.mutation(api.accountPortal.deleteAppData, {
+					expectedSubject: OTHER_USER,
+				}),
+				"accountChanged",
+			);
+			await expectCode(
+				t.mutation(api.accountPortal.deleteAppData, {
+					expectedSubject: HOST_USER,
+				}),
+				"signInRequired",
+			);
+			await expectCode(
+				room.host.mutation(api.accountPortal.deleteAppData, {
+					expectedSubject: HOST_USER,
+				}),
+				"accountInActiveGame",
+				{ minutes: 30 },
+			);
+			expect(await rowCount(t)).toBe(before);
+			expect(
+				await room.host.query(api.accountPortal.summary, {}),
+			).not.toBeNull();
+		});
+	});
+
 	it("has a portal key for every table the export reads by owner", async () => {
 		const tables = await setup().run(async (ctx) =>
 			ownerRows(ctx.db, HOST_USER).map(([table]) => table),

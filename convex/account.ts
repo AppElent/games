@@ -2,13 +2,12 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation, mutation, query } from "./_generated/server";
 import {
-	ACTIVE_GAME_WINDOW_MINUTES,
+	DELETION_BATCH,
 	deleteAccountData,
-	inActiveGame,
+	deleteOwnDataBatch,
 } from "./lib/accountDeletion";
 import { exportPage } from "./lib/accountExport";
 import { requireUserId } from "./lib/auth";
-import { gameError } from "./lib/errors";
 
 const exportCursor = v.object({
 	source: v.number(),
@@ -32,32 +31,19 @@ export const exportMyData = query({
 	},
 });
 
-/** Rows deleted or anonymised per call, well inside a mutation's limits. */
-const DELETION_BATCH = 500;
-
 /**
- * Deletes one batch of the signed-in account's data (see
- * `lib/accountDeletion.ts`). Clients repeat it until `done`, then, when the
- * person deletes the whole AppElent account, the Clerk user; deleting only
- * Arcade Club's data keeps the login. An interrupted run resumes.
- * `expectedSubject` is the account the client means to delete, so an account
- * switch mid-run deletes nothing.
+ * Deletes one batch of the signed-in account's data (`deleteOwnDataBatch`).
+ * Clients repeat it until `done`, then, when the person deletes the whole
+ * AppElent account, the Clerk user; deleting only Arcade Club's data keeps
+ * the login. An interrupted run resumes. `expectedSubject` is the account
+ * the client means to delete, so an account switch mid-run deletes nothing.
  */
 export const deleteMyData = mutation({
 	args: { expectedSubject: v.string() },
 	returns: v.object({ done: v.boolean() }),
-	handler: async (ctx, { expectedSubject }) => {
-		const userId = await requireUserId(ctx);
-		if (userId !== expectedSubject) {
-			throw gameError("accountChanged");
-		}
-		if (await inActiveGame(ctx, userId, Date.now())) {
-			throw gameError("accountInActiveGame", {
-				minutes: ACTIVE_GAME_WINDOW_MINUTES,
-			});
-		}
-		return { done: await deleteAccountData(ctx, userId, DELETION_BATCH) };
-	},
+	handler: async (ctx, { expectedSubject }) => ({
+		done: await deleteOwnDataBatch(ctx, expectedSubject),
+	}),
 });
 
 /**

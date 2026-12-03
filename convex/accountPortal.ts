@@ -1,17 +1,18 @@
 /**
  * The AppElent account portal contract (`standards/account-portal.md`,
- * contract 1): what account.appelent.nl reads to show, export and, later,
- * delete one person's Arcade Club data. Each function resolves the caller
- * from the Clerk token and wraps the in-app export (`lib/accountExport.ts`)
- * and deletion blocker (`lib/accountDeletion.ts`); none takes a user id or
- * writes anything. `deleteAppData` follows with APP-392.
+ * contract 1): what account.appelent.nl calls to show, export and delete one
+ * person's Arcade Club data. Each function resolves the caller from the Clerk
+ * token and wraps the in-app export (`lib/accountExport.ts`) and deletion
+ * (`lib/accountDeletion.ts`); none takes a user id. Only `deleteAppData`
+ * writes, and only the caller's own data.
  */
 import type { AccountExportCursor } from "@arcadeclub/core/account-export";
 import { v } from "convex/values";
 import type { TableNames } from "./_generated/dataModel";
-import { query } from "./_generated/server";
+import { mutation, query } from "./_generated/server";
 import {
 	ACTIVE_GAME_WINDOW_MINUTES,
+	deleteOwnDataBatch,
 	inActiveGame,
 } from "./lib/accountDeletion";
 import {
@@ -128,6 +129,22 @@ export const exportPage = query({
 			next: page.next === null ? null : JSON.stringify(page.next),
 		};
 	},
+});
+
+/**
+ * Deletes one batch of the caller's Arcade Club data and keeps the AppElent
+ * login, exactly as the in-app "Delete Arcade Club data" (`deleteMyData`).
+ * The portal repeats it until `done`. Refuses another signed-in account than
+ * `expectedSubject` (`accountChanged`) and, like `deletionBlocker`, a seat in
+ * an active game (`accountInActiveGame`). A caller without data is done at
+ * once and nothing is written.
+ */
+export const deleteAppData = mutation({
+	args: { expectedSubject: v.string() },
+	returns: v.object({ done: v.boolean() }),
+	handler: async (ctx, { expectedSubject }) => ({
+		done: await deleteOwnDataBatch(ctx, expectedSubject),
+	}),
 });
 
 async function hasOwnerRows(
