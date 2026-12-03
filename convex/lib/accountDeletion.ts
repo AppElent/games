@@ -12,6 +12,8 @@ import {
 import type { NamedTableInfo, Query } from "convex/server";
 import type { DataModel, Doc, Id, TableNames } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { requireUserId } from "./auth";
+import { gameError } from "./errors";
 import { findGameState, listParticipants } from "./gameSession";
 
 export type Db = QueryCtx["db"];
@@ -205,6 +207,31 @@ export async function inActiveGame(
 		if (now - lastActivity < ACTIVE_GAME_WINDOW_MS) return true;
 	}
 	return false;
+}
+
+/** Rows deleted or anonymised per call, well inside a mutation's limits. */
+export const DELETION_BATCH = 500;
+
+/**
+ * One checked batch of the signed-in account's own deletion, shared by the
+ * in-app `account.deleteMyData` and the portal's `accountPortal.deleteAppData`:
+ * refuses another account than `expectedSubject` (`accountChanged`) and a
+ * seat in a game others are playing (`accountInActiveGame`), then deletes
+ * one `DELETION_BATCH`. Returns whether nothing is left. Writes nothing for
+ * an account without data, and never touches the Clerk login.
+ */
+export async function deleteOwnDataBatch(
+	ctx: MutationCtx,
+	expectedSubject: string,
+) {
+	const userId = await requireUserId(ctx);
+	if (userId !== expectedSubject) throw gameError("accountChanged");
+	if (await inActiveGame(ctx, userId, Date.now())) {
+		throw gameError("accountInActiveGame", {
+			minutes: ACTIVE_GAME_WINDOW_MINUTES,
+		});
+	}
+	return await deleteAccountData(ctx, userId, DELETION_BATCH);
 }
 
 /**
