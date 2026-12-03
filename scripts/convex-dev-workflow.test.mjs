@@ -1,0 +1,104 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+
+// Guards .github/workflows/convex-dev.yml (APP-1128, deployments 1.5.0): main's
+// backend reaches the shared dev deployment without touching the staging or
+// production deploy. The repo has no YAML parser, so this reads the
+// block-style keys the file uses.
+const root = fileURLToPath(new URL("..", import.meta.url));
+const read = (path) => readFileSync(join(root, path), "utf8");
+const workflow = read(".github/workflows/convex-dev.yml");
+const deploy = read(".github/workflows/deploy.yml");
+
+const pathsFilter = () =>
+	[
+		...workflow
+			.split("\n    paths:\n")[1]
+			.split("\n  workflow_dispatch:")[0]
+			.matchAll(/^ {6}- "([^"]+)"$/gm),
+	].map((match) => match[1]);
+
+// Every workspace package the Convex functions import, directly or through
+// another workspace package, by its folder.
+function importedPackages() {
+	const folders = new Set();
+	const walk = (dir) => {
+		for (const entry of readdirSync(join(root, dir), { withFileTypes: true })) {
+			const path = join(dir, entry.name);
+			if (entry.isDirectory()) {
+				if (entry.name !== "_generated") walk(path);
+			} else if (entry.name.endsWith(".ts")) {
+				for (const match of read(path).matchAll(
+					/from "@arcadeclub\/([\w-]+)/g,
+				)) {
+					folders.add(`packages/${match[1]}/**`);
+				}
+			}
+		}
+	};
+	walk("convex");
+	// The packages those packages depend on reach the bundle too.
+	const pending = [...folders];
+	while (pending.length > 0) {
+		const folder = pending.pop().replace("/**", "");
+		const { dependencies = {} } = JSON.parse(read(`${folder}/package.json`));
+		for (const name of Object.keys(dependencies)) {
+			const match = name.match(/^@arcadeclub\/([\w-]+)$/);
+			const dependency = match && `packages/${match[1]}/**`;
+			if (dependency && !folders.has(dependency)) {
+				folders.add(dependency);
+				pending.push(dependency);
+			}
+		}
+	}
+	return folders;
+}
+
+describe("Convex dev workflow", () => {
+	it("runs on main pushes that change the backend, and by hand", () => {
+		expect(workflow).toMatch(/\n {2}push:\n {4}branches: \[main\]\n/);
+		expect(workflow).toMatch(/\n {2}workflow_dispatch:\n/);
+		const paths = pathsFilter();
+		expect(paths).toEqual(
+			expect.arrayContaining([
+				"convex/**",
+				"pnpm-lock.yaml",
+				".github/workflows/convex-dev.yml",
+			]),
+		);
+		const packages = importedPackages();
+		expect(packages.size).toBeGreaterThan(0);
+		for (const folder of packages) expect(paths).toContain(folder);
+	});
+
+	it("never blocks, delays or cancels the staging or production deploy", () => {
+		expect(workflow).toMatch(
+			/\nconcurrency:\n {2}group: deploy-dev\n {2}cancel-in-progress: false\n/,
+		);
+		expect(deploy).toMatch(/\nconcurrency:\n {2}group: deploy\n/);
+		expect(workflow).not.toMatch(/^\s+needs:/m);
+		expect(deploy).not.toMatch(/convex-dev|push-dev/);
+	});
+
+	it("pushes from the dev Environment with a dev: key, checked before anything installs, never from a stale re-run", () => {
+		expect(workflow).toMatch(/\n {4}environment: dev\n/);
+		expect(workflow).toMatch(
+			/CONVEX_DEPLOY_KEY: \$\{\{ secrets\.CONVEX_DEPLOY_KEY \}\}/,
+		);
+		const guard = workflow.indexOf("github.ref != 'refs/heads/main'");
+		const keyCheck = workflow.indexOf("dev:*) ;;");
+		const checkout = workflow.indexOf("actions/checkout@");
+		expect(guard).toBeGreaterThan(0);
+		expect(keyCheck).toBeGreaterThan(guard);
+		expect(checkout).toBeGreaterThan(keyCheck);
+		const staleGuard = workflow.indexOf("github.run_attempt != '1'");
+		expect(staleGuard).toBeGreaterThan(checkout);
+		expect(workflow.indexOf("pnpm exec convex deploy")).toBeGreaterThan(
+			staleGuard,
+		);
+		expect(workflow).toContain("run: pnpm exec convex deploy\n");
+		expect(workflow).not.toMatch(/convex deploy --cmd|wrangler/);
+	});
+});

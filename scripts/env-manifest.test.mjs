@@ -96,4 +96,21 @@ describe("Arcade Club environment manifest", () => {
 		expect(deployKey("staging")).toBe("convex-staging-deploy-key");
 		expect(deployKey("production")).toBe("convex-deploy-key");
 	});
+
+	it("gives convex-dev.yml the dev key in the dev GitHub Environment, never in local", () => {
+		expect(
+			placements("dev").filter(({ name }) => name === "CONVEX_DEPLOY_KEY"),
+		).toEqual([
+			expect.objectContaining({
+				entry: expect.objectContaining({ infisicalKey: "convex-deploy-key" }),
+				destination: expect.objectContaining({
+					kind: "github",
+					scope: "dev",
+				}),
+			}),
+		]);
+		expect(
+			placements("local").filter(({ name }) => name === "CONVEX_DEPLOY_KEY"),
+		).toEqual([]);
+	});
 });

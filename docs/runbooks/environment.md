@@ -1,7 +1,7 @@
 ---
 type: runbook
 description: Read when adding, changing or debugging an environment variable, or deploying to an Arcade Club environment.
-version: 4.2.0
+version: 4.3.0
 ---
 
 # Environment contract
@@ -88,14 +88,18 @@ Deployed environments read values from their destination, never from a
   `PREVIEW_<name>`, so a missing Environment value never falls back to a preview one.
   `preview.yml` maps them back (`CONVEX_DEPLOY_KEY: ${{ secrets.PREVIEW_CONVEX_DEPLOY_KEY }}`);
   `deploy.yml`'s mobile update and `eas-local-build.yml` read `PREVIEW_EXPO_TOKEN`.
-- `dev`: the build values land in the `dev` GitHub Environment; no workflow deploys
-  dev.
+- `dev`: the build values and the `dev:` Convex deploy key (`convex-deploy-key` in
+  Infisical `dev`) land in the `dev` GitHub Environment, whose only deployment branch
+  is `main`. `convex-dev.yml` reads the key to push `main`'s functions to
+  `zany-parakeet-507` ([deploy](deploy.md#workflows)); no workflow deploys the
+  `games-dev` Worker. The key never lands in `local`: a deploy key in `.env.local`
+  makes the local Convex guard deny every Convex command.
 
 Local deploys and over-the-air publishes take their values from Infisical through
 `env:exec`, which writes nothing:
 
 ```sh
-pnpm deploy:dev          # push Convex to the shared dev deployment (zany-parakeet-507), build games-dev (CLOUDFLARE_ENV=dev), wrangler deploy
+pnpm deploy:dev          # fallback (CI keeps dev Convex on main): push Convex to zany-parakeet-507, build games-dev (CLOUDFLARE_ENV=dev), wrangler deploy
 pnpm deploy:staging      # same as a merge: staging Convex + build (CLOUDFLARE_ENV=staging), wrangler deploy
 pnpm deploy:production   # same as a production run: convex deploy + build, wrangler deploy
 pnpm mobile:update:preview
