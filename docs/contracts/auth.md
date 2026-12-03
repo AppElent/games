@@ -216,8 +216,10 @@ every Convex call. The UI in `src/lib/auth` is copied from the shared
   (contract 1): `summary` (counts of seats, drafts and quiz sets, capped at 1,000;
   `lastActiveAt` null; null for a never-used caller), `deletionBlocker`
   (`accountInActiveGame` from `inActiveGame`) and `exportPage`, the in-app export's
-  pages with its cursor as an opaque JSON string. None takes a user id or writes.
-  `deleteAppData` follows APP-392.
+  pages with its cursor as an opaque JSON string. None takes a user id.
+  `deleteAppData` is the only one that writes: one `DELETION_BATCH` per call through
+  `deleteOwnDataBatch`, shared with the in-app `deleteMyData`, refusing
+  `accountChanged` and `accountInActiveGame`, and keeping the login.
 - Theme (light, dark, auto) is driven by `#/lib/auth`'s
   `getInitialMode`/`applyThemeMode`/`setThemeMode`, `ThemeSync` (reconciles with Clerk
   `unsafeMetadata` on sign-in) and the `THEME_INIT_SCRIPT` inline pre-paint script in
