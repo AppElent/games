@@ -1,66 +1,147 @@
 import {
 	type BackgammonMovePlan,
+	type BackgammonStep,
 	canEndBackgammonTurn,
 	getBackgammonWinner,
 	rollBackgammonDice,
 } from "@arcadeclub/core/backgammon";
 import {
+	type BackgammonComputer,
+	COMPUTER_COLOR,
+	computerAction,
+	isComputerTurn,
 	LOCAL_OPTION_KEYS,
 	type LocalMatch,
 	type LocalMatchAction,
 	newLocalMatch,
 	reduceLocalMatch,
 } from "@arcadeclub/core/backgammon-local";
-import { useEffect, useState } from "react";
+import { backgammonSituations } from "@arcadeclub/core/coach";
+import { useEffect, useRef, useState } from "react";
 import {
 	BackgammonBoard,
 	type BackgammonOptionKey,
 } from "#/components/backgammon/BackgammonBoard";
+import { BackgammonRulesSheet } from "#/components/backgammon/BackgammonRulesSheet";
 import { BackgammonStage } from "#/components/backgammon/BackgammonStage";
 import { colorLabel } from "#/components/backgammon/color-label";
+import { CoachTip } from "#/components/games/CoachTip";
 import { FullscreenGameShell } from "#/components/games/FullscreenGameShell";
 import { MatchStatus } from "#/components/games/match/MatchStage";
 import {
+	type LocalBackgammonMode,
 	loadLocalBackgammonGame,
 	saveLocalBackgammonGame,
 } from "#/lib/games/backgammon-local";
+import { useCoach } from "#/lib/games/coach";
 import { fmt, useMessages } from "#/lib/i18n";
 
+/** A match against the computer opened without one set up plays at Normal. */
+const FALLBACK_COMPUTER: BackgammonComputer = {
+	color: COMPUTER_COLOR,
+	strength: "normal",
+};
+
+/** How long the computer waits before each roll or checker, so it can be followed. */
+const COMPUTER_PACE_MS = 650;
+
 /**
- * Hotseat match on one device. State lives in localStorage only — no Convex
- * session, no server traffic.
+ * A match on one device: two players taking turns (`local`), or the player
+ * against the computer (`computer`). State lives in localStorage only — no
+ * Convex session, no server traffic.
  */
-export function BackgammonLocalMatch() {
+export function BackgammonLocalMatch({
+	mode = "local",
+}: {
+	mode?: LocalBackgammonMode;
+}) {
 	const messages = useMessages();
 	const backgammon = messages.games.backgammon;
 	const [match, setMatch] = useState<LocalMatch | null>(null);
+	const [rulesOpen, setRulesOpen] = useState(false);
+	const queue = useRef<BackgammonStep[]>([]);
 
 	useEffect(() => {
-		setMatch(loadLocalBackgammonGame() ?? newLocalMatch(Date.now()));
-	}, []);
+		setMatch(
+			loadLocalBackgammonGame(mode) ??
+				newLocalMatch(
+					Date.now(),
+					undefined,
+					mode === "computer" ? FALLBACK_COMPUTER : undefined,
+				),
+		);
+	}, [mode]);
 
 	useEffect(() => {
 		if (match) {
-			saveLocalBackgammonGame(match);
+			saveLocalBackgammonGame(match, mode);
 		}
+	}, [match, mode]);
+
+	// The computer plays one action at a time, each a moment after the last.
+	useEffect(() => {
+		if (!match || !isComputerTurn(match)) return;
+		const timer = window.setTimeout(() => {
+			const next = computerAction(match, queue.current, Math.random);
+			if (!next) return;
+			queue.current = next.queue;
+			setMatch((current) =>
+				current === match
+					? reduceLocalMatch(current, next.action, Date.now())
+					: current,
+			);
+		}, COMPUTER_PACE_MS);
+		return () => window.clearTimeout(timer);
 	}, [match]);
+
+	const player = match?.computer
+		? match.computer.color === "white"
+			? "black"
+			: "white"
+		: null;
+	const coach = useCoach(
+		"backgammon",
+		match && player ? `backgammon:${match.startedAt ?? 0}` : null,
+		match && player ? backgammonSituations(match.state, player) : [],
+	);
 
 	if (!match) {
 		return (
 			<MatchStatus
-				title={backgammon.localPlay.title}
+				title={
+					mode === "computer"
+						? backgammon.computer.title
+						: backgammon.localPlay.title
+				}
 				text={backgammon.localPlay.settingUp}
 			/>
 		);
 	}
 
-	const { state, history, future, options } = match;
+	const { state, history, future, options, computer } = match;
 	const winner = getBackgammonWinner(state.off);
+	const computerToMove = isComputerTurn(match);
 
 	function dispatch(action: LocalMatchAction) {
 		setMatch(
 			(current) => current && reduceLocalMatch(current, action, Date.now()),
 		);
+	}
+
+	function status() {
+		if (computer) {
+			if (winner) {
+				return winner === computer.color
+					? backgammon.computer.computerWon
+					: backgammon.computer.youWon;
+			}
+			return computerToMove ? backgammon.computer.thinking : undefined;
+		}
+		return winner
+			? fmt(backgammon.localPlay.bornOffAll, {
+					color: colorLabel(backgammon.localPlay, winner),
+				})
+			: undefined;
 	}
 
 	function handlePlan(plan: BackgammonMovePlan) {
@@ -84,8 +165,10 @@ export function BackgammonLocalMatch() {
 	}
 
 	function handleReset() {
+		queue.current = [];
 		setMatch(
-			(current) => current && newLocalMatch(Date.now(), current.options),
+			(current) =>
+				current && newLocalMatch(Date.now(), current.options, current.computer),
 		);
 	}
 
@@ -100,17 +183,35 @@ export function BackgammonLocalMatch() {
 
 	return (
 		<FullscreenGameShell
-			title={backgammon.localPlay.title}
+			title={computer ? backgammon.computer.title : backgammon.localPlay.title}
 			onRestart={handleReset}
+			hud={
+				<div className="flex justify-end">
+					<button
+						type="button"
+						onClick={() => setRulesOpen(true)}
+						className="flex h-11 items-center rounded-xl club-btn-outline bg-slate-900/70 px-4 text-sm font-bold text-white backdrop-blur"
+					>
+						{backgammon.rules.button}
+					</button>
+				</div>
+			}
 		>
 			<BackgammonStage
 				align="top"
 				board={
 					<BackgammonBoard
 						state={state}
-						interactive={!winner}
-						canRoll={!winner && state.dice.length === 0 && !options.autoRoll}
-						canEndTurn={!winner && canEndBackgammonTurn(state)}
+						interactive={!winner && !computerToMove}
+						canRoll={
+							!winner &&
+							!computerToMove &&
+							state.dice.length === 0 &&
+							!options.autoRoll
+						}
+						canEndTurn={
+							!winner && !computerToMove && canEndBackgammonTurn(state)
+						}
 						options={options}
 						optionKeys={LOCAL_OPTION_KEYS}
 						onToggleOption={handleToggleOption}
@@ -120,17 +221,30 @@ export function BackgammonLocalMatch() {
 						onUndo={handleUndo}
 						onRedo={handleRedo}
 						onReset={handleReset}
-						canUndo={history.length > 0}
-						canRedo={future.length > 0}
-						statusOverride={
-							winner
-								? fmt(backgammon.localPlay.bornOffAll, {
-										color: colorLabel(backgammon.localPlay, winner),
-									})
-								: undefined
-						}
+						canUndo={!computerToMove && history.length > 0}
+						canRedo={!computerToMove && future.length > 0}
+						statusOverride={status()}
 					/>
 				}
+			>
+				{computer ? (
+					<div className="px-3 pb-2">
+						<p className="mb-1 text-center text-xs text-slate-400">
+							{fmt(backgammon.computer.youPlay, {
+								strength: messages.common.botStrength[computer.strength],
+							})}
+						</p>
+						<CoachTip
+							text={coach.tip ? backgammon.coach[coach.tip] : null}
+							onDismiss={coach.dismiss}
+							onSkip={coach.skip}
+						/>
+					</div>
+				) : null}
+			</BackgammonStage>
+			<BackgammonRulesSheet
+				open={rulesOpen}
+				onClose={() => setRulesOpen(false)}
 			/>
 		</FullscreenGameShell>
 	);

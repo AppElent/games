@@ -73,6 +73,8 @@ export type LocalMatch = {
 	future: BackgammonTurnState[];
 	options: BackgammonOptions;
 	updatedAt: number;
+	/** When this match began; tells one game from the next (saves from before it have none). */
+	startedAt?: number;
 	/** Set when the computer plays one side. */
 	computer?: BackgammonComputer;
 };
@@ -101,6 +103,7 @@ export function newLocalMatch(
 		future: [],
 		options,
 		updatedAt: now,
+		startedAt: now,
 		...(computer ? { computer } : {}),
 	};
 }
@@ -235,6 +238,7 @@ function isLocalMatch(value: unknown): value is LocalMatch {
 		Array.isArray(match.history) &&
 		Array.isArray(match.future) &&
 		typeof match.updatedAt === "number" &&
+		(match.startedAt === undefined || typeof match.startedAt === "number") &&
 		(match.computer === undefined || isComputer(match.computer))
 	);
 }

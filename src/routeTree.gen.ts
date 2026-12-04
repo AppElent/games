@@ -18,6 +18,7 @@ import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SignUpRouteImport } from './routes/sign-up'
 import { Route as BackgammonIndexRouteImport } from './routes/backgammon/index'
 import { Route as BackgammonSessionIdRouteImport } from './routes/backgammon/$sessionId'
+import { Route as BackgammonComputerRouteImport } from './routes/backgammon/computer'
 import { Route as BackgammonLocalRouteImport } from './routes/backgammon/local'
 import { Route as BackgammonNewRouteImport } from './routes/backgammon/new'
 import { Route as BeatTheClockIndexRouteImport } from './routes/beat-the-clock/index'
@@ -107,6 +108,11 @@ const BackgammonIndexRoute = BackgammonIndexRouteImport.update({
 const BackgammonSessionIdRoute = BackgammonSessionIdRouteImport.update({
   id: '/backgammon/$sessionId',
   path: '/backgammon/$sessionId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BackgammonComputerRoute = BackgammonComputerRouteImport.update({
+  id: '/backgammon/computer',
+  path: '/backgammon/computer',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BackgammonLocalRoute = BackgammonLocalRouteImport.update({
@@ -345,6 +351,7 @@ export interface FileRoutesByFullPath {
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/backgammon/$sessionId': typeof BackgammonSessionIdRoute
+  '/backgammon/computer': typeof BackgammonComputerRoute
   '/backgammon/local': typeof BackgammonLocalRoute
   '/backgammon/new': typeof BackgammonNewRoute
   '/beat-the-clock/$sessionId': typeof BeatTheClockSessionIdRoute
@@ -401,6 +408,7 @@ export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/backgammon/$sessionId': typeof BackgammonSessionIdRoute
+  '/backgammon/computer': typeof BackgammonComputerRoute
   '/backgammon/local': typeof BackgammonLocalRoute
   '/backgammon/new': typeof BackgammonNewRoute
   '/beat-the-clock/$sessionId': typeof BeatTheClockSessionIdRoute
@@ -458,6 +466,7 @@ export interface FileRoutesById {
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/backgammon/$sessionId': typeof BackgammonSessionIdRoute
+  '/backgammon/computer': typeof BackgammonComputerRoute
   '/backgammon/local': typeof BackgammonLocalRoute
   '/backgammon/new': typeof BackgammonNewRoute
   '/beat-the-clock/$sessionId': typeof BeatTheClockSessionIdRoute
@@ -516,6 +525,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/sign-up'
     | '/backgammon/$sessionId'
+    | '/backgammon/computer'
     | '/backgammon/local'
     | '/backgammon/new'
     | '/beat-the-clock/$sessionId'
@@ -572,6 +582,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/sign-up'
     | '/backgammon/$sessionId'
+    | '/backgammon/computer'
     | '/backgammon/local'
     | '/backgammon/new'
     | '/beat-the-clock/$sessionId'
@@ -628,6 +639,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/sign-up'
     | '/backgammon/$sessionId'
+    | '/backgammon/computer'
     | '/backgammon/local'
     | '/backgammon/new'
     | '/beat-the-clock/$sessionId'
@@ -685,6 +697,7 @@ export interface RootRouteChildren {
   SignInRoute: typeof SignInRoute
   SignUpRoute: typeof SignUpRoute
   BackgammonSessionIdRoute: typeof BackgammonSessionIdRoute
+  BackgammonComputerRoute: typeof BackgammonComputerRoute
   BackgammonLocalRoute: typeof BackgammonLocalRoute
   BackgammonNewRoute: typeof BackgammonNewRoute
   BeatTheClockSessionIdRoute: typeof BeatTheClockSessionIdRoute
@@ -796,6 +809,13 @@ declare module '@tanstack/react-router' {
       path: '/backgammon/$sessionId'
       fullPath: '/backgammon/$sessionId'
       preLoaderRoute: typeof BackgammonSessionIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/backgammon/computer': {
+      id: '/backgammon/computer'
+      path: '/backgammon/computer'
+      fullPath: '/backgammon/computer'
+      preLoaderRoute: typeof BackgammonComputerRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/backgammon/local': {
@@ -1125,6 +1145,7 @@ const rootRouteChildren: RootRouteChildren = {
   SignInRoute: SignInRoute,
   SignUpRoute: SignUpRoute,
   BackgammonSessionIdRoute: BackgammonSessionIdRoute,
+  BackgammonComputerRoute: BackgammonComputerRoute,
   BackgammonLocalRoute: BackgammonLocalRoute,
   BackgammonNewRoute: BackgammonNewRoute,
   BeatTheClockSessionIdRoute: BeatTheClockSessionIdRoute,
