@@ -1,4 +1,5 @@
-/** The controls every table game's setup shares: sections, opponents, house rules. */
+/** The controls every table game's setup shares: sections, opponents, strength, house rules. */
+import { BOT_STRENGTHS, type BotStrength } from "@arcadeclub/core/bot-strength";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Switch, View } from "react-native";
 import { haptics } from "../../feedback/haptics";
@@ -12,6 +13,7 @@ import {
 } from "../../theme";
 import { Card } from "../../ui/card";
 import { Icon } from "../../ui/icon";
+import { Segmented } from "../../ui/segmented";
 import { AppText } from "../../ui/text";
 
 export function SetupSection({
@@ -29,6 +31,34 @@ export function SetupSection({
 			</AppText>
 			{children}
 		</View>
+	);
+}
+
+/** How well the computer players play: Easy, Normal or Hard. */
+export function StrengthField({
+	value,
+	onChange,
+	words,
+	testPrefix,
+}: {
+	value: BotStrength;
+	onChange: (value: BotStrength) => void;
+	words: { label: string } & Record<BotStrength, string>;
+	testPrefix: string;
+}) {
+	return (
+		<SetupSection label={words.label}>
+			<Segmented
+				options={BOT_STRENGTHS.map((level) => ({
+					value: level,
+					label: words[level],
+				}))}
+				value={value}
+				onChange={onChange}
+				accessibilityLabel={words.label}
+				testID={`${testPrefix}-strength`}
+			/>
+		</SetupSection>
 	);
 }
 

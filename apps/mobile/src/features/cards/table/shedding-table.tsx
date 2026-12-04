@@ -10,6 +10,7 @@ import {
 	sheddingHint,
 	sortCards,
 } from "@arcadeclub/core/cards/table-view";
+import { pestenSituations } from "@arcadeclub/core/coach";
 import { useEffect, useState } from "react";
 import {
 	type HostInstance,
@@ -20,9 +21,18 @@ import {
 } from "react-native";
 import { haptics } from "../../../feedback/haptics";
 import { fmt, plural, useI18n } from "../../../i18n";
-import { cardColors, metrics, opacity, radius, spacing } from "../../../theme";
+import {
+	cardColors,
+	metrics,
+	opacity,
+	radius,
+	spacing,
+	useTokens,
+} from "../../../theme";
 import { Icon } from "../../../ui/icon";
 import { AppText } from "../../../ui/text";
+import { CoachTip } from "../../coach/coach-tip";
+import { useCoach } from "../../coach/use-coach";
 import { SuitIcon } from "../deck/playing-card";
 import { useCardWords } from "../deck/use-card-words";
 import { FeltText, Pill, PillRow, TableButton } from "./felt-ui";
@@ -38,11 +48,13 @@ import { useFreshCards } from "./use-fresh-cards";
 const NO_MELD = () => null;
 
 export function SheddingTable({
+	sessionId,
 	game,
 	table,
 	view,
 	controls,
 }: {
+	sessionId: string;
 	game: CardGame;
 	table: CardTableBundle;
 	view: SheddingView;
@@ -112,6 +124,26 @@ export function SheddingTable({
 	}
 
 	const hint = sheddingHint(view, mine, words);
+
+	// First-game tips: Pesten against the computer only.
+	const tokens = useTokens();
+	const lastCardPenalty = rules?.lastCardPenalty ?? null;
+	const coached =
+		game.id === "pesten" &&
+		you !== null &&
+		table.seats.some((seat) => seat.botIndex !== null);
+	const coach = useCoach(
+		"pesten",
+		coached ? sessionId : null,
+		coached && mine ? pestenSituations(view, you, lastCardPenalty) : [],
+		view.phase === "finished",
+	);
+	const tipText =
+		coach.tip === "lastCard"
+			? fmt(cards.coach.lastCard, { count: lastCardPenalty ?? 0 })
+			: coach.tip
+				? cards.coach[coach.tip]
+				: null;
 	const fresh = useFreshCards(view.hand, mine, view.events);
 	const debtor = view.lastCardDebtor;
 	const catchable =
@@ -138,6 +170,16 @@ export function SheddingTable({
 			zones={flights.zones}
 			error={controls.error}
 			flightLayer={flights.layer}
+			tip={
+				coached ? (
+					<CoachTip
+						text={tipText}
+						onDismiss={coach.dismiss}
+						onSkip={coach.skip}
+						style={[styles.tip, { backgroundColor: tokens.surface }]}
+					/>
+				) : null
+			}
 			seats={
 				<SeatRow
 					table={table}
@@ -417,6 +459,7 @@ export function SheddingTable({
 }
 
 const styles = StyleSheet.create({
+	tip: { marginHorizontal: metrics.screenGutter, marginTop: spacing.xs },
 	center: { alignItems: "center", gap: spacing.md },
 	// As tall as the suit picker, so the table doesn't jump when it opens.
 	status: {

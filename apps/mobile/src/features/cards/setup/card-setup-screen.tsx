@@ -3,6 +3,12 @@
  * Playing the computer needs no account; hosting friends does.
  */
 import {
+	type BotStrength,
+	DEFAULT_BOT_STRENGTH,
+	withBotStrength,
+} from "@arcadeclub/core/bot-strength";
+import {
+	CARD_BOT_STRENGTH_GAMES,
 	type CardGameDefinition,
 	type CardGameId,
 	getCardGame,
@@ -34,6 +40,7 @@ import {
 	OpponentStepper,
 	RuleSwitch,
 	SetupSection,
+	StrengthField,
 } from "../../table/setup-fields";
 import { PlayingCard } from "../deck/playing-card";
 import { RulesSheet } from "../deck/rules-sheet";
@@ -75,6 +82,7 @@ function Setup({
 	const [opponents, setOpponents] = useState(Math.min(game.players.max - 1, 3));
 	const [options, setOptions] = useState(() => initialHouseRules(game.options));
 	const [rulesOpen, setRulesOpen] = useState(false);
+	const [strength, setStrength] = useState<BotStrength>(DEFAULT_BOT_STRENGTH);
 	const words = useCardWords();
 	const solo = mode === "computer";
 	// Against the computer the table size is known; friends are still to come.
@@ -85,12 +93,16 @@ function Setup({
 		setOptions((current) => setHouseRule(game.options, current, id, on));
 	const headerOptions = useMemo(() => ({ title: text.name }), [text.name]);
 
+	// Only a game whose levels play apart offers the choice.
+	const picksStrength =
+		solo && opponents > 0 && CARD_BOT_STRENGTH_GAMES.includes(gameId);
+
 	const create = async () => {
 		const session = await hosting.host({
 			joinMode: solo ? "solo" : "room",
 			title: text.name,
 			gameId,
-			options,
+			options: picksStrength ? withBotStrength(options, strength) : options,
 			bots: solo ? opponents : 0,
 			start: solo,
 		});
@@ -137,6 +149,14 @@ function Setup({
 							testPrefix="cards"
 						/>
 					</SetupSection>
+				) : null}
+				{picksStrength ? (
+					<StrengthField
+						value={strength}
+						onChange={setStrength}
+						words={t.common.botStrength}
+						testPrefix="cards"
+					/>
 				) : null}
 				{special.length > 0 ? (
 					<SetupSection label={cards.setup.specialCards}>

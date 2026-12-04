@@ -1,5 +1,8 @@
 /** The shared table: felt, header, opponents, and the family's middle and hand. */
-import type { CardGameDefinition } from "@arcadeclub/core/cards/engine";
+import {
+	CARD_BOT_STRENGTH_GAMES,
+	type CardGameDefinition,
+} from "@arcadeclub/core/cards/engine";
 import type { CardEvent } from "@arcadeclub/core/cards/events";
 import { latestEventText } from "@arcadeclub/core/cards/table-view";
 import { useAuth } from "@clerk/expo";
@@ -13,6 +16,7 @@ import { haptics } from "../../../feedback/haptics";
 import { useI18n } from "../../../i18n";
 import { cardColors, metrics, radius, spacing } from "../../../theme";
 import { Icon } from "../../../ui/icon";
+import { useBotStrengthLabel } from "../../table/bot-strength-label";
 import { Felt } from "../deck/felt";
 import { RulesSheet } from "../deck/rules-sheet";
 import { useCardWords } from "../deck/use-card-words";
@@ -97,6 +101,7 @@ export function TableFrame({
 	flightLayer,
 	headerActions,
 	overlays,
+	tip,
 	error,
 }: {
 	game: CardGameDefinition;
@@ -111,6 +116,8 @@ export function TableFrame({
 	flightLayer: ReactNode;
 	headerActions?: readonly HeaderAction[];
 	overlays?: ReactNode;
+	/** A first-game tip, between the table and the hand so it never covers either. */
+	tip?: ReactNode;
 	error: string;
 }) {
 	const router = useRouter();
@@ -120,6 +127,10 @@ export function TableFrame({
 	const insets = useSafeAreaInsets();
 	const [rulesOpen, setRulesOpen] = useState(false);
 	const wasMine = useRef(mine);
+	const strength = useBotStrengthLabel(
+		(CARD_BOT_STRENGTH_GAMES as readonly string[]).includes(game.id),
+		table,
+	);
 
 	// A nudge in the hand when it comes back round to you.
 	useEffect(() => {
@@ -169,7 +180,15 @@ export function TableFrame({
 			>
 				{seats}
 				<View style={styles.center}>{center}</View>
-				<View style={styles.status}>{status}</View>
+				<View style={styles.status}>
+					{status}
+					{strength ? (
+						<FeltText variant="caption" muted testID="cards-strength">
+							{strength}
+						</FeltText>
+					) : null}
+				</View>
+				{tip}
 				{table.you === null ? (
 					<View style={styles.spectator}>
 						<FeltText variant="secondary">{cards.table.spectating}</FeltText>

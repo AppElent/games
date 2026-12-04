@@ -6,7 +6,13 @@
  */
 import type { CoachGame } from "@arcadeclub/core/coach";
 import { useEffect, useState } from "react";
-import { AccessibilityInfo, StyleSheet, View } from "react-native";
+import {
+	AccessibilityInfo,
+	type StyleProp,
+	StyleSheet,
+	View,
+	type ViewStyle,
+} from "react-native";
 import { useI18n } from "../../i18n";
 import { radius, spacing, type Tokens, useThemedStyles } from "../../theme";
 import { Button } from "../../ui/button";
@@ -17,10 +23,13 @@ export function CoachTip({
 	text,
 	onDismiss,
 	onSkip,
+	style,
 }: {
 	text: string | null;
 	onDismiss: () => void;
 	onSkip: () => void;
+	/** Laid over the tip itself, such as a solid fill on a card table's felt. */
+	style?: StyleProp<ViewStyle>;
 }) {
 	const { t } = useI18n();
 	const coach = t.common.coach;
@@ -34,7 +43,7 @@ export function CoachTip({
 	return (
 		<View accessibilityLiveRegion="polite" testID="coach-tip-region">
 			{text ? (
-				<View style={styles.root} testID="coach-tip">
+				<View style={[styles.root, style]} testID="coach-tip">
 					<AppText variant="secondary" tone="default" accessibilityRole="text">
 						{`${coach.label}: ${text}`}
 					</AppText>

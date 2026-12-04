@@ -3,6 +3,12 @@
  * rules. Playing the computer needs no account; hosting friends does.
  */
 import {
+	type BotStrength,
+	DEFAULT_BOT_STRENGTH,
+	withBotStrength,
+} from "@arcadeclub/core/bot-strength";
+import {
+	DICE_BOT_STRENGTH_GAMES,
 	type DiceGameId,
 	getDiceGame,
 	isDiceGameId,
@@ -26,6 +32,7 @@ import {
 	HouseRuleSwitches,
 	OpponentStepper,
 	SetupSection,
+	StrengthField,
 } from "../../table/setup-fields";
 import { DiceRulesSheet } from "../rules/dice-rules-sheet";
 
@@ -66,15 +73,20 @@ function Setup({ gameId }: { gameId: DiceGameId }) {
 		initialHouseRules(game.options),
 	);
 	const [rulesOpen, setRulesOpen] = useState(false);
+	const [strength, setStrength] = useState<BotStrength>(DEFAULT_BOT_STRENGTH);
 	const solo = mode === "computer";
 	const headerOptions = useMemo(() => ({ title: text.name }), [text.name]);
+
+	// Only a game whose levels play apart offers the choice.
+	const picksStrength =
+		solo && opponents > 0 && DICE_BOT_STRENGTH_GAMES.includes(gameId);
 
 	const create = async () => {
 		const session = await hosting.host({
 			joinMode: solo ? "solo" : "room",
 			title: text.name,
 			gameId,
-			options,
+			options: picksStrength ? withBotStrength(options, strength) : options,
 			bots: solo ? opponents : 0,
 			start: solo,
 		});
@@ -125,6 +137,14 @@ function Setup({ gameId }: { gameId: DiceGameId }) {
 							testPrefix="dice"
 						/>
 					</SetupSection>
+				) : null}
+				{picksStrength ? (
+					<StrengthField
+						value={strength}
+						onChange={setStrength}
+						words={t.common.botStrength}
+						testPrefix="dice"
+					/>
 				) : null}
 				<HouseRuleSwitches
 					heading={dice.setup.houseRules}

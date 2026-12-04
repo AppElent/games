@@ -47,6 +47,7 @@ export function LocalGameScreen({ mode = "local" }: { mode?: LocalMatchMode }) {
 		"backgammon",
 		computer ? `backgammon:${match.startedAt ?? 0}` : null,
 		computer ? backgammonSituations(state, PLAYER) : [],
+		winner !== null,
 	);
 
 	const onPlan = (plan: BackgammonMovePlan) => {
