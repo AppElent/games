@@ -1,27 +1,43 @@
+import { DICE_BOT_STRENGTH_GAMES } from "@arcadeclub/core/dice/engine";
 import { diceSeatName } from "@arcadeclub/core/dice/table-view";
 import { buildInviteUrl } from "@arcadeclub/core/sessions";
 import { seatIsSilent } from "@arcadeclub/core/table-engine";
 import { ScrollText } from "lucide-react";
 import { Sheet } from "#/components/table/Chrome";
+import { useBotStrengthLabel } from "#/lib/games/bot-strength-label";
 import { fmt, useMessages } from "#/lib/i18n";
 import type { DiceTableBundle, DiceTableControls } from "./useDiceTable";
 
-/** What every dice table shows above its play area: where it is, the game, and the rules. */
+/**
+ * What every dice table shows above its play area: where it is, the game, how
+ * well its computer players play, and the rules.
+ */
 export function DiceTableTop({
 	kicker,
 	name,
+	gameId,
+	table,
 	onRules,
 }: {
 	kicker: string;
 	name: string;
+	gameId: string;
+	table: DiceTableBundle;
 	onRules: () => void;
 }) {
 	const dice = useMessages().games.dice;
+	const strength = useBotStrengthLabel(
+		(DICE_BOT_STRENGTH_GAMES as readonly string[]).includes(gameId),
+		table,
+	);
 	return (
 		<div className="dice-top">
 			<div className="min-w-0">
 				<p className="cards-kicker">{kicker}</p>
 				<h1 className="cards-title text-3xl">{name}</h1>
+				{strength ? (
+					<p className="text-xs text-[var(--ivory-muted)]">{strength}</p>
+				) : null}
 			</div>
 			<button
 				type="button"

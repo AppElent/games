@@ -1,4 +1,13 @@
-import { type DiceGameId, getDiceGame } from "@arcadeclub/core/dice/engine";
+import {
+	type BotStrength,
+	DEFAULT_BOT_STRENGTH,
+	withBotStrength,
+} from "@arcadeclub/core/bot-strength";
+import {
+	DICE_BOT_STRENGTH_GAMES,
+	type DiceGameId,
+	getDiceGame,
+} from "@arcadeclub/core/dice/engine";
 import {
 	initialHouseRules,
 	toggleHouseRule,
@@ -10,6 +19,7 @@ import {
 	HouseRuleSwitches,
 	ModePicker,
 	OpponentStepper,
+	StrengthPicker,
 } from "#/components/table/Setup";
 import { type TableMode, useCreateTable } from "#/lib/games/use-create-table";
 import { plural, useI18n, useMessages } from "#/lib/i18n";
@@ -20,8 +30,11 @@ import { DiceRulesSheet } from "./RulesSheet";
 /** Picking how to play a dice game, then opening its table. */
 export function DiceSetup({ gameId }: { gameId: DiceGameId }) {
 	const { locale } = useI18n();
-	const dice = useMessages().games.dice;
+	const messages = useMessages();
+	const dice = messages.games.dice;
 	const game = getDiceGame(gameId);
+	const offersStrength = DICE_BOT_STRENGTH_GAMES.includes(gameId);
+	const [strength, setStrength] = useState<BotStrength>(DEFAULT_BOT_STRENGTH);
 	const text = dice.games[gameId];
 	const optionText = text.options as Record<
 		string,
@@ -37,9 +50,16 @@ export function DiceSetup({ gameId }: { gameId: DiceGameId }) {
 	const table = useCreateTable("dice-games", api.diceGames.createTable, (id) =>
 		navigate({ to: "/dice/table/$sessionId", params: { sessionId: id } }),
 	);
+	const playsComputer = mode === "computer" && opponents > 0 && offersStrength;
 	const create = () =>
 		table.create(
-			{ gameId, title: text.name, mode, opponents, options },
+			{
+				gameId,
+				title: text.name,
+				mode,
+				opponents,
+				options: playsComputer ? withBotStrength(options, strength) : options,
+			},
 			dice.setup.couldNotCreate,
 		);
 
@@ -82,6 +102,13 @@ export function DiceSetup({ gameId }: { gameId: DiceGameId }) {
 							}
 							onChange={setOpponents}
 							words={dice.setup}
+						/>
+					) : null}
+					{playsComputer ? (
+						<StrengthPicker
+							strength={strength}
+							onChange={setStrength}
+							words={messages.common.botStrength}
 						/>
 					) : null}
 					<HouseRuleSwitches

@@ -6,6 +6,8 @@
  *
  * Gin plays the ace low only: A-2-3 is a run, Q-K-A is not.
  */
+
+import { randomOf } from "../bot-strength";
 import { GameRuleError } from "../errors";
 import { type Rng, shuffle } from "../random";
 import type { BotMove } from "../table-engine";
@@ -759,4 +761,23 @@ export function botGinMove(
 				: { type: "discard", card: choice.card },
 		pace: "followUp",
 	};
+}
+
+/**
+ * A weaker bot's move in place of `move`: a random card to discard, never the
+ * one just taken. A knock stays a knock: a random discard could not go out.
+ */
+export function wildGinMove(
+	_rules: GinRules,
+	state: GinState,
+	move: BotMove<GinAction>,
+	random: Rng,
+): GinAction | null {
+	if (move.action.type !== "discard") return null;
+	const allowed = state.hands[move.seat].filter(
+		(card) => card !== state.takenDiscard,
+	);
+	return allowed.length > 1
+		? { type: "discard", card: randomOf(allowed, random) }
+		: null;
 }

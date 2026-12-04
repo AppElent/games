@@ -4,6 +4,7 @@
  * module plays through (`convex/lib/tableGames.ts`). Nothing here names a
  * family or a game.
  */
+import { splitStrengthOption } from "./bot-strength";
 import { GameRuleError } from "./errors";
 import type { Rng } from "./random";
 
@@ -70,6 +71,24 @@ export function normalizeHouseRules(
 		throw new GameRuleError("cardsOptionsClash");
 	}
 	return picked.map((option) => option.id);
+}
+
+/**
+ * A table's options: its house rules, validated as above, then its bots'
+ * strength (`strength:<level>`, at most one) for a game that offers one.
+ */
+export function normalizeTableOptions(
+	options: ReadonlyArray<HouseRuleId>,
+	chosen: readonly string[],
+	offersStrength: boolean,
+) {
+	const split = offersStrength
+		? splitStrengthOption(chosen)
+		: { rules: [...chosen], strength: [] };
+	if (!split) {
+		throw new GameRuleError("cardsUnknownOption");
+	}
+	return [...normalizeHouseRules(options, split.rules), ...split.strength];
 }
 
 /** The house rules a setup screen starts with: those marked `on`, in the game's order. */

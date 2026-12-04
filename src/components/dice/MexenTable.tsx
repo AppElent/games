@@ -13,6 +13,7 @@ import { seatIsSilent } from "@arcadeclub/core/table-engine";
 import { Bot, Heart, MoreHorizontal, ScrollText } from "lucide-react";
 import { useState } from "react";
 import { Sheet } from "#/components/table/Chrome";
+import { useBotStrengthLabel } from "#/lib/games/bot-strength-label";
 import { fmt, plural, useI18n, useMessages } from "#/lib/i18n";
 import { useNow } from "#/lib/use-now";
 import { DicePage } from "./Chrome";
@@ -34,6 +35,7 @@ export function MexenTable({ game, table, view, controls }: Props) {
 	const dice = useMessages().games.dice;
 	const text = dice.games[game.id];
 	const [rulesOpen, setRulesOpen] = useState(false);
+	const strength = useBotStrengthLabel(true, table);
 	const news = latestNews({ dice, fmt }, table, view.events);
 	const you = table.you;
 	const standingValue = (seat: number) =>
@@ -58,6 +60,9 @@ export function MexenTable({ game, table, view, controls }: Props) {
 						{view.throwOff ? ` · ${dice.mexen.throwOff}` : null}
 					</p>
 					<h1 className="cards-title text-3xl">{text.name}</h1>
+					{strength ? (
+						<p className="text-xs text-[var(--ivory-muted)]">{strength}</p>
+					) : null}
 				</div>
 				<button
 					type="button"

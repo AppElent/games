@@ -6,6 +6,8 @@
  * reach the target ends the game, after everyone else has had one last turn.
  * Nothing is hidden: the view shows every score and the dice on the table.
  */
+
+import { randomOf } from "../bot-strength";
 import { GameRuleError } from "../errors";
 import type { Rng } from "../random";
 import type { BotMove } from "../table-engine";
@@ -532,4 +534,28 @@ export function botPushluckMove(
 		return null;
 	}
 	return { seat, action: best.action, pace: "followUp" };
+}
+
+/**
+ * A weaker bot's move in place of `move`: a random set of scoring dice to set
+ * aside, banking only when the bot meant to bank and still may.
+ */
+export function wildPushluckMove(
+	rules: PushluckRules,
+	state: PushluckState,
+	move: BotMove<PushluckAction>,
+	random: Rng,
+): PushluckAction | null {
+	if (state.dice.length === 0) return null;
+	const choices = setAsideChoices(rules, state.dice);
+	if (choices.length < 2) return null;
+	const choice = randomOf(choices, random);
+	const banks =
+		move.action.type === "bank" &&
+		canBankTurn(
+			rules,
+			state.scores[move.seat],
+			state.turnTotal + choice.points,
+		);
+	return { type: banks ? "bank" : "roll", keep: choice.keep };
 }

@@ -53,6 +53,8 @@ export function ScoresheetTable({ game, table, view, controls }: Props) {
 					rounds: view.rounds,
 				})}
 				name={text.name}
+				gameId={game.id}
+				table={table}
 				onRules={() => setRulesOpen(true)}
 			/>
 			<SpectatorNote table={table} />

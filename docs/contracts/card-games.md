@@ -41,6 +41,8 @@ seat claims, read [the decision](../adr/0001-card-games-use-rule-families-and-co
   `group` exclude each other, such as match lengths or Boerenbridge's only up and
   only down;
   `toggleHouseRule` keeps the setup screens to one, and the server refuses two.
+- A table's bot strength is stored among its options as `strength:<level>`; see
+  [Dice games](dice-games.md), which owns the table machinery both share.
 - In the `bank` family every seat plays its own hand against a computer bank that is
   part of the game state, not a seat. Players pick a stake from a fixed set of points
   each round, and the bank's face-down card stays hidden until the bank plays. Text

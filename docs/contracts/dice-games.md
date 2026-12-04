@@ -23,6 +23,14 @@ engine, its rolls or stored state, read [the decision](../adr/0003-dice-games-sh
   15-box sheet for the 13-box Yahtzee sheet with bonus Yahtzees. 10.000's switches set
   an opening score (350 or 500), fixed points for four to six alike, drop three pairs
   or the straight, and drop the final round.
+- Bot strength, shared by card and dice tables (`packages/core/src/bot-strength.ts`):
+  a table stores at most one `strength:easy|normal|hard` among its options, next to
+  its house rules; a table without one plays at Hard, exactly as before. Below Hard a
+  bot now and then (Easy half its moves, Normal one in five) swaps its pick for a
+  random legal move of the same kind (the family's `wild` move). Only the games in
+  `CARD_BOT_STRENGTH_GAMES` and `DICE_BOT_STRENGTH_GAMES` accept the option: each
+  one's Hard bot beats its Easy bot over 500 seeded games at p < 0.05
+  (`table-strength.test.ts`). Mau-Mau is left out: its levels play alike.
 - The server rolls every die from fresh randomness on each move and stores no seed;
   the client sends only the indices it keeps, and a roll must reroll at least one die. A score-sheet turn is up to
   `rollsPerTurn` rolls, then one open box; a full sheet ends the game.

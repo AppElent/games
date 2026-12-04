@@ -62,6 +62,8 @@ export function BiddingTable({ game, table, view, controls }: Props) {
 			<DiceTableTop
 				kicker={fmt(dice.bidding.round, { round: view.round })}
 				name={text.name}
+				gameId={game.id}
+				table={table}
 				onRules={() => setRulesOpen(true)}
 			/>
 			<SpectatorNote table={table} />

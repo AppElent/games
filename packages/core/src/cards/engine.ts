@@ -5,12 +5,13 @@
  * `games.cards.games` in both locales. A game that fits no family needs a new
  * family module and a table component, not a new backend.
  */
+import { moveAtStrength, tableBotStrength } from "../bot-strength";
 import { GameRuleError } from "../errors";
 import type { Rng } from "../random";
 import {
 	type HouseRule as BaseHouseRule,
 	type BotMove,
-	normalizeHouseRules,
+	normalizeTableOptions,
 	type TableEngine,
 } from "../table-engine";
 import {
@@ -24,6 +25,7 @@ import {
 	createBank,
 	nextBankStarter,
 	viewBank,
+	wildBankMove,
 } from "./bank";
 import { boerenbridge } from "./games/boerenbridge";
 import { eenentwintigen } from "./games/eenentwintigen";
@@ -45,6 +47,7 @@ import {
 	nextGinStarter,
 	startGin,
 	viewGin,
+	wildGinMove,
 } from "./gin";
 import {
 	applyRummy,
@@ -57,6 +60,7 @@ import {
 	type RummyView,
 	startRummy,
 	viewRummy,
+	wildRummyMove,
 } from "./rummy";
 import {
 	applyShedding,
@@ -69,6 +73,7 @@ import {
 	type SheddingState,
 	type SheddingView,
 	viewShedding,
+	wildSheddingMove,
 } from "./shedding";
 import {
 	applyTricks,
@@ -81,6 +86,7 @@ import {
 	type TricksState,
 	type TricksView,
 	viewTricks,
+	wildTricksMove,
 } from "./tricks";
 
 export type FeltColor = "oxblood" | "bottle" | "midnight";
@@ -173,12 +179,34 @@ export function getCardGame(id: string): CardGame {
 	return CARD_GAMES[id];
 }
 
-/** Validates house-rule ids; unknown ones are a client error. */
+/**
+ * The games whose tables let the host pick how well the bots play. Each one's
+ * Hard bot beats its Easy bot in the simulation in `table-strength.test.ts`;
+ * a game where it does not gets no control. Mau Mau has none: with so few
+ * special cards, which card a bot plays barely changes who wins (Hard won
+ * 261 of 500 games against Easy, p = 0.17).
+ */
+export const CARD_BOT_STRENGTH_GAMES: readonly CardGameId[] = [
+	"pesten",
+	"jokeren",
+	"eenentwintigen",
+	"hartenjagen",
+	"toepen",
+	"klaverjassen",
+	"boerenbridge",
+	"gin-rummy",
+];
+
+/** Validates house-rule ids and a strength; unknown ones are a client error. */
 export function normalizeOptions(
 	game: CardGameDefinition,
 	options: readonly string[],
 ) {
-	return normalizeHouseRules(game.options, options);
+	return normalizeTableOptions(
+		game.options,
+		options,
+		(CARD_BOT_STRENGTH_GAMES as readonly string[]).includes(game.id),
+	);
 }
 
 /**
@@ -352,6 +380,13 @@ type FamilyModule<F extends Family> = {
 		bots: readonly number[],
 		random: Rng,
 	) => BotMove<FamilyTypes[F]["action"]> | null;
+	/** A random legal move of the same kind as the bot's, for a weaker bot. */
+	wild: (
+		rules: FamilyTypes[F]["rules"],
+		state: FamilyTypes[F]["state"],
+		move: BotMove<FamilyTypes[F]["action"]>,
+		random: Rng,
+	) => FamilyTypes[F]["action"] | null;
 };
 
 const FAMILIES: { [F in Family]: FamilyModule<F> } = {
@@ -362,6 +397,7 @@ const FAMILIES: { [F in Family]: FamilyModule<F> } = {
 		apply: applyShedding,
 		view: viewShedding,
 		bot: botSheddingMove,
+		wild: wildSheddingMove,
 	},
 	rummy: {
 		actions: RUMMY_ACTIONS,
@@ -370,6 +406,7 @@ const FAMILIES: { [F in Family]: FamilyModule<F> } = {
 		apply: applyRummy,
 		view: viewRummy,
 		bot: botRummyMove,
+		wild: wildRummyMove,
 	},
 	bank: {
 		actions: BANK_ACTIONS,
@@ -378,6 +415,7 @@ const FAMILIES: { [F in Family]: FamilyModule<F> } = {
 		apply: applyBank,
 		view: viewBank,
 		bot: botBankMove,
+		wild: wildBankMove,
 	},
 	tricks: {
 		actions: TRICKS_ACTIONS,
@@ -386,6 +424,7 @@ const FAMILIES: { [F in Family]: FamilyModule<F> } = {
 		apply: applyTricks,
 		view: viewTricks,
 		bot: botTricksMove,
+		wild: wildTricksMove,
 	},
 	gin: {
 		actions: GIN_ACTIONS,
@@ -394,6 +433,7 @@ const FAMILIES: { [F in Family]: FamilyModule<F> } = {
 		apply: applyGin,
 		view: viewGin,
 		bot: botGinMove,
+		wild: wildGinMove,
 	},
 };
 
@@ -467,11 +507,16 @@ export function botMove(
 	bots: readonly number[],
 	random: Rng = Math.random,
 ): BotMove<CardAction> | null {
-	return familyOf(game.family).bot(
-		rulesFor(game, options, seatsOf(state)),
-		state,
-		bots,
+	const family = familyOf(game.family);
+	const rules = rulesFor(game, options, seatsOf(state));
+	return moveAtStrength(
+		family.bot(rules, state, bots, random),
+		tableBotStrength(options),
 		random,
+		(move) => {
+			const action = family.wild(rules, state, move, random);
+			return action ? { ...move, action } : null;
+		},
 	);
 }
 

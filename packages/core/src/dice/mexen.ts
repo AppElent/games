@@ -502,3 +502,16 @@ export function botMexenMove(
 		pace: "followUp",
 	};
 }
+
+/** A weaker bot's move in place of `move`: it stands where it would throw, and the other way round. */
+export function wildMexenMove(
+	rules: MexenRules,
+	state: MexenState,
+	move: BotMove<MexenAction>,
+): MexenAction | null {
+	if (state.rollsUsed === 0) return null;
+	if (move.action.type === "roll") return { type: "stand" };
+	return state.rollsUsed < throwCap(rules, state)
+		? { type: "roll", keep: [] }
+		: null;
+}

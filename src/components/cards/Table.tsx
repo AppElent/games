@@ -1,5 +1,8 @@
 import type { CardId } from "@arcadeclub/core/cards/deck";
-import type { CardGame } from "@arcadeclub/core/cards/engine";
+import {
+	CARD_BOT_STRENGTH_GAMES,
+	type CardGame,
+} from "@arcadeclub/core/cards/engine";
 import type { CardEvent } from "@arcadeclub/core/cards/events";
 import {
 	cardTilt,
@@ -23,6 +26,7 @@ import {
 	useState,
 } from "react";
 import { FullscreenGameShell } from "#/components/games/FullscreenGameShell";
+import { useBotStrengthLabel } from "#/lib/games/bot-strength-label";
 import { fmt, plural, useI18n, useMessages } from "#/lib/i18n";
 import { useNow } from "#/lib/use-now";
 import { CardCrumbs, Sheet } from "./Chrome";
@@ -566,6 +570,10 @@ export function TableFrame({
 }) {
 	const cards = useMessages().games.cards;
 	const [rulesOpen, setRulesOpen] = useState(false);
+	const strength = useBotStrengthLabel(
+		(CARD_BOT_STRENGTH_GAMES as readonly string[]).includes(game.id),
+		table,
+	);
 	return (
 		<FullscreenGameShell title={name}>
 			<div ref={rootRef} className="cards-felt" data-felt={game.felt}>
@@ -584,6 +592,11 @@ export function TableFrame({
 							]}
 						/>
 						<div className="table-top-actions">
+							{strength ? (
+								<span className="text-xs text-[var(--ivory-muted)]">
+									{strength}
+								</span>
+							) : null}
 							{topExtra}
 							<button
 								type="button"

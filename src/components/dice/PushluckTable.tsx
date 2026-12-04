@@ -62,6 +62,8 @@ export function PushluckTable({
 					{ target: num(view.rules.target) },
 				)}`}
 				name={text.name}
+				gameId={game.id}
+				table={table}
 				onRules={() => setRulesOpen(true)}
 			/>
 			<SpectatorNote table={table} />

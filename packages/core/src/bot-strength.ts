@@ -49,3 +49,74 @@ export function pickAtStrength<T>(
 	}
 	return legal[Math.floor(random() * legal.length)];
 }
+
+/**
+ * A table stores its bots' strength among its options, as `strength:<level>`
+ * next to the house rules. A table without one plays at Hard, as before.
+ */
+const STRENGTH_PREFIX = "strength:";
+
+export function strengthOption(strength: BotStrength) {
+	return `${STRENGTH_PREFIX}${strength}`;
+}
+
+export function isStrengthOption(id: string) {
+	return id.startsWith(STRENGTH_PREFIX);
+}
+
+/** The strength a table's options name, or Hard when they name none. */
+export function tableBotStrength(options: readonly string[]): BotStrength {
+	for (const id of options) {
+		const level = id.slice(STRENGTH_PREFIX.length);
+		if (isStrengthOption(id) && isBotStrength(level)) return level;
+	}
+	return DEFAULT_BOT_STRENGTH;
+}
+
+/** The options with `strength` in place of any strength they named. */
+export function withBotStrength(
+	options: readonly string[],
+	strength: BotStrength,
+): string[] {
+	return [
+		...options.filter((id) => !isStrengthOption(id)),
+		strengthOption(strength),
+	];
+}
+
+/**
+ * Splits a table's options into house rules and its strength; more than one
+ * strength, or one that is not a level, is a client error (`null`).
+ */
+export function splitStrengthOption(
+	options: readonly string[],
+): { rules: string[]; strength: string[] } | null {
+	const strength = options.filter(isStrengthOption);
+	if (
+		strength.length > 1 ||
+		(strength.length === 1 &&
+			!isBotStrength(strength[0].slice(STRENGTH_PREFIX.length)))
+	) {
+		return null;
+	}
+	return { rules: options.filter((id) => !isStrengthOption(id)), strength };
+}
+
+/**
+ * The bot's chosen move at `strength`: below Hard it now and then becomes
+ * `wild(move)`, a random legal move of the same kind, when the family has one.
+ */
+export function moveAtStrength<Move>(
+	move: Move | null,
+	strength: BotStrength,
+	random: Rng,
+	wild: (move: Move) => Move | null,
+): Move | null {
+	if (!move || !playsRandomMove(strength, random)) return move;
+	return wild(move) ?? move;
+}
+
+/** A random element of a non-empty list. */
+export function randomOf<T>(items: readonly T[], random: Rng): T {
+	return items[Math.floor(random() * items.length)];
+}
