@@ -79,11 +79,11 @@ function BackgammonNewPage() {
 						<legend className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-300">
 							{messages.common.botStrength.label}
 						</legend>
-						<div className="grid grid-cols-3 gap-2">
+						<div className="grid grid-cols-3 gap-2 md:grid-cols-1">
 							{BOT_STRENGTHS.map((level) => (
 								<label
 									key={level}
-									className={`flex min-h-11 cursor-pointer items-center justify-center rounded-md border px-2 text-sm font-bold has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-white ${
+									className={`flex min-h-11 cursor-pointer items-center justify-center whitespace-nowrap rounded-md border px-2 text-sm font-bold has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-white ${
 										strength === level
 											? "border-white bg-white text-slate-950"
 											: "border-white/30 bg-white/5 text-white"

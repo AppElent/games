@@ -186,17 +186,6 @@ export function BackgammonLocalMatch({
 		<FullscreenGameShell
 			title={computer ? backgammon.computer.title : backgammon.localPlay.title}
 			onRestart={handleReset}
-			hud={
-				<div className="flex justify-end">
-					<button
-						type="button"
-						onClick={() => setRulesOpen(true)}
-						className="flex h-11 items-center rounded-xl club-btn-outline bg-slate-900/70 px-4 text-sm font-bold text-white backdrop-blur"
-					>
-						{backgammon.rules.button}
-					</button>
-				</div>
-			}
 		>
 			<BackgammonStage
 				align="top"
@@ -228,20 +217,31 @@ export function BackgammonLocalMatch({
 					/>
 				}
 			>
-				{computer ? (
-					<div className="px-3 pb-2">
-						<p className="mb-1 text-center text-xs text-slate-400">
-							{fmt(backgammon.computer.youPlay, {
-								strength: messages.common.botStrength[computer.strength],
-							})}
-						</p>
+				<div className="px-3 pb-2">
+					<div className="mb-1 flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+						{computer ? (
+							<p className="text-xs text-slate-400">
+								{fmt(backgammon.computer.youPlay, {
+									strength: messages.common.botStrength[computer.strength],
+								})}
+							</p>
+						) : null}
+						<button
+							type="button"
+							onClick={() => setRulesOpen(true)}
+							className="min-h-11 rounded-xl club-btn-outline bg-slate-900/70 px-4 text-sm font-bold text-white"
+						>
+							{backgammon.rules.button}
+						</button>
+					</div>
+					{computer ? (
 						<CoachTip
 							text={coach.tip ? backgammon.coach[coach.tip] : null}
 							onDismiss={coach.dismiss}
 							onSkip={coach.skip}
 						/>
-					</div>
-				) : null}
+					) : null}
+				</div>
 			</BackgammonStage>
 			<BackgammonRulesSheet
 				open={rulesOpen}
