@@ -21,6 +21,7 @@ import { fmt, useI18n } from "../../../i18n";
 import { spacing } from "../../../theme";
 import { Sheet } from "../../../ui/sheet";
 import { AppText } from "../../../ui/text";
+import { ShowTipsAgain } from "../../coach/coach-tip";
 import { PlayingCard } from "./playing-card";
 import { useCardWords } from "./use-card-words";
 
@@ -291,6 +292,8 @@ export function RulesSheet({
 					/>
 				</Section>
 			) : null}
+			{/* The first-game coach covers Pesten only. */}
+			{game.id === "pesten" ? <ShowTipsAgain game="pesten" /> : null}
 		</Sheet>
 	);
 }

@@ -15,7 +15,7 @@ the [mobile runbook](../runbooks/mobile.md).
 
 ## Behavior
 
-- The app offers Sudoku (solo, saved to the account when signed in), Backgammon (local pass-and-play and online
+- The app offers Sudoku (solo, saved to the account when signed in), Backgammon (local pass-and-play, against the computer at Easy, Normal or Hard, and online
   challenge), Music Timeline (id `hitster`, online room) and card games (Pesten, Mau-Mau,
   Jokeren, Eenentwintigen, Hartenjagen, Klaverjassen and Gin Rummy, against bots or in an online room). The other games are web-only for now
   (`pending-port`, [ADR 0002](../adr/0002-ship-every-game-on-web-and-mobile.md)) and

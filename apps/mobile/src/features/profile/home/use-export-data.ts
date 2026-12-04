@@ -2,9 +2,9 @@
  * "Download my data" on Profile; the steps live in
  * `@arcadeclub/core/account-export`, shared with the web Account page. The
  * file also holds what this phone keeps only locally (`localOnly`, see
- * `local-only-export.ts`): the name typed here, the pass-and-play backgammon
- * match, the online seats, and the sudoku saves that have no account session
- * yet. Synced puzzles are in the account export itself. It is written to the
+ * `local-only-export.ts`): the name typed here, the backgammon matches
+ * (pass-and-play and against the computer), the online seats, and the
+ * sudoku saves that have no account session yet. Synced puzzles are in the account export itself. It is written to the
  * cache directory and handed to the share sheet, so the player saves it to
  * Files or sends it on.
  */

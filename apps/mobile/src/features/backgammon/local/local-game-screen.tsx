@@ -1,15 +1,25 @@
 /**
- * Two players, one phone. The board is drawn from White's side; the turn
- * panel says whose turn it is.
+ * A match on one phone: two players taking turns (`local`), or the player
+ * with White against the computer (`computer`). The board is drawn from
+ * White's side; the turn panel says whose turn it is.
  */
 import {
+	type BackgammonColor,
 	type BackgammonMovePlan,
 	getBackgammonWinner,
 	rollBackgammonDice,
 } from "@arcadeclub/core/backgammon";
-import { LOCAL_OPTION_KEYS } from "@arcadeclub/core/backgammon-local";
-import { useI18n } from "../../../i18n";
+import {
+	isComputerTurn,
+	LOCAL_OPTION_KEYS,
+} from "@arcadeclub/core/backgammon-local";
+import { backgammonSituations } from "@arcadeclub/core/coach";
+import { useState } from "react";
+import { fmt, useI18n } from "../../../i18n";
 import { Button } from "../../../ui/button";
+import { AppText } from "../../../ui/text";
+import { CoachTip } from "../../coach/coach-tip";
+import { useCoach } from "../../coach/use-coach";
 import { BackgammonBoard } from "../board/backgammon-board";
 import { useBoardSelection } from "../board/use-board-selection";
 import { BoardScreen } from "../components/board-screen";
@@ -18,30 +28,53 @@ import { confirmNewMatch } from "../components/confirm-new-match";
 import { MatchPanel } from "../components/match-panel";
 import { OptionsPanel } from "../components/options-panel";
 import { TURN_HINT_MESSAGE, turnHint } from "../components/turn-hint";
+import { BackgammonRulesSheet } from "../rules/backgammon-rules-sheet";
+import type { LocalMatchMode } from "./local-match-store";
 import { useLocalMatch } from "./use-local-match";
 
-export function LocalGameScreen() {
+/** Against the computer the player always has White. */
+const PLAYER: BackgammonColor = "white";
+
+export function LocalGameScreen({ mode = "local" }: { mode?: LocalMatchMode }) {
 	const { t } = useI18n();
 	const copy = t.games.backgammon;
-	const { match, dispatch, restartKeepingOptions } = useLocalMatch();
-	const { state, options } = match;
+	const { match, dispatch, restartKeepingOptions } = useLocalMatch(mode);
+	const [rulesOpen, setRulesOpen] = useState(false);
+	const { state, options, computer } = match;
 	const winner = getBackgammonWinner(state.off);
+	const computerToMove = isComputerTurn(match);
+	const coach = useCoach(
+		"backgammon",
+		computer ? `backgammon:${match.startedAt ?? 0}` : null,
+		computer ? backgammonSituations(state, PLAYER) : [],
+	);
 
 	const onPlan = (plan: BackgammonMovePlan) => {
 		dispatch({ type: "move", plan, dice: rollBackgammonDice() });
 	};
 	const selection = useBoardSelection({
 		state,
-		interactive: !winner,
+		interactive: !winner && !computerToMove,
 		autoCombine: options.autoCombine,
 		onPlan,
 	});
 
 	const hint = turnHint(state, selection.selected);
+	const playMessage =
+		selection.notice ?? (hint ? copy.board[TURN_HINT_MESSAGE[hint]] : null);
+	const message = !computer
+		? playMessage
+		: winner
+			? winner === PLAYER
+				? copy.computer.youWon
+				: copy.computer.computerWon
+			: computerToMove
+				? copy.computer.thinking
+				: playMessage;
 
 	return (
 		<BoardScreen
-			title={t.catalog.backgammon.title}
+			title={computer ? copy.computer.title : t.catalog.backgammon.title}
 			action={{
 				label: t.common.endScreen.newGame,
 				onPress: () => confirmNewMatch(t, restartKeepingOptions),
@@ -58,19 +91,29 @@ export function LocalGameScreen() {
 				/>
 			)}
 		>
+			{computer ? (
+				<AppText variant="secondary" testID="bg-computer-strength">
+					{fmt(copy.computer.youPlay, {
+						strength: t.common.botStrength[computer.strength],
+					})}
+				</AppText>
+			) : null}
 			<MatchPanel
 				turn={state}
-				winner={winner && { color: winner, name: colorLabel(copy, winner) }}
+				winner={
+					winner && {
+						color: winner,
+						name: colorLabel(copy, winner),
+						isYou: computer ? winner === PLAYER : undefined,
+					}
+				}
 				heading={
 					state.activeColor === "white"
 						? copy.board.whiteToMove
 						: copy.board.blackToMove
 				}
-				message={
-					selection.notice ??
-					(hint ? copy.board[TURN_HINT_MESSAGE[hint]] : null)
-				}
-				canAct
+				message={message}
+				canAct={!computerToMove}
 				onRoll={() => dispatch({ type: "roll", dice: rollBackgammonDice() })}
 				onEndTurn={() =>
 					dispatch({ type: "endTurn", dice: rollBackgammonDice() })
@@ -86,7 +129,7 @@ export function LocalGameScreen() {
 					variant="secondary"
 					compact
 					label={t.common.actions.undo}
-					disabled={match.history.length === 0}
+					disabled={computerToMove || match.history.length === 0}
 					onPress={() => dispatch({ type: "undo" })}
 					testID="bg-undo"
 				/>
@@ -94,11 +137,16 @@ export function LocalGameScreen() {
 					variant="secondary"
 					compact
 					label={t.common.actions.redo}
-					disabled={match.future.length === 0}
+					disabled={computerToMove || match.future.length === 0}
 					onPress={() => dispatch({ type: "redo" })}
 					testID="bg-redo"
 				/>
 			</MatchPanel>
+			<CoachTip
+				text={coach.tip ? copy.coach[coach.tip] : null}
+				onDismiss={coach.dismiss}
+				onSkip={coach.skip}
+			/>
 			<OptionsPanel
 				options={options}
 				keys={LOCAL_OPTION_KEYS}
@@ -110,6 +158,16 @@ export function LocalGameScreen() {
 						dice: rollBackgammonDice(),
 					})
 				}
+			/>
+			<Button
+				variant="plain"
+				label={copy.rules.button}
+				onPress={() => setRulesOpen(true)}
+				testID="bg-rules"
+			/>
+			<BackgammonRulesSheet
+				open={rulesOpen}
+				onClose={() => setRulesOpen(false)}
 			/>
 		</BoardScreen>
 	);
