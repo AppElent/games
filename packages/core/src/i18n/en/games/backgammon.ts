@@ -106,6 +106,54 @@ export const backgammon = {
 		creatingChallenge: "Creating challenge...",
 		createChallengeLink: "Create challenge link",
 	},
+	computer: {
+		heading: "Against the computer",
+		description:
+			"You play White against the computer on this device. Pick how well it plays.",
+		play: "Play the computer",
+		title: "Backgammon vs computer",
+		youPlay: "You play White against the computer ({strength}).",
+		thinking: "The computer is playing…",
+		youWon: "You bore off all 15 checkers. You win!",
+		computerWon: "The computer bore off all 15 checkers.",
+	},
+	rules: {
+		button: "How to play",
+		heading: "Backgammon rules",
+		goalHeading: "Goal",
+		goal: "Bring all 15 of your checkers into your home board and bear them off. Whoever bears off all 15 first wins.",
+		boardHeading: "The board",
+		board: [
+			"The board has 24 points. White moves from point 24 down to point 1, with its home board on points 1 to 6.",
+			"Black moves the other way, from point 1 up to point 24, with its home board on points 19 to 24.",
+		],
+		turnHeading: "Your turn",
+		turn: [
+			"Roll both dice. Each die moves one checker that many points; one checker may use both dice.",
+			"A double is played four times.",
+			"You may land on an empty point, on your own checkers, or on a single opposing checker. Two or more opposing checkers block a point.",
+			"Play a die whenever you can. The turn ends when none of your remaining dice can be played.",
+		],
+		hittingHeading: "Hitting and the bar",
+		hitting: [
+			"A single checker on a point is a blot. Landing on an opposing blot hits it: it goes to the bar.",
+			"A checker on the bar must enter in the opponent's home board before any of your other checkers move.",
+		],
+		bearingOffHeading: "Bearing off",
+		bearingOff: [
+			"Once all your checkers are in your home board, you can bear them off.",
+			"A die bears off a checker from the point with that number of pips to go, and a higher die bears off from a lower point.",
+		],
+		notHere: "This game plays without the doubling cube.",
+	},
+	coach: {
+		firstRoll:
+			"Move your white checkers towards your home board, points 1 to 6. Each die moves one checker.",
+		onBar:
+			"Your checker was hit. Enter it from the bar first: it comes in on the computer's home board.",
+		bearOff:
+			"All your checkers are home: now bear them off, one checker for each die.",
+	},
 	localPlay: {
 		title: "Local Backgammon",
 		settingUp: "Setting up board...",

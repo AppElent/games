@@ -1,0 +1,161 @@
+/**
+ * The first-game coach: up to three tips in a player's first game of Pesten,
+ * Yatzy or Backgammon against the computer, each shown when its situation
+ * first comes up. A tip shows once; "Skip tips" turns off the rest and "Show
+ * tips again" (in the rules sheet) brings them all back for the next game.
+ *
+ * What the coach remembers is per device (`CoachMemory`); each app stores it
+ * in its local store. A game is told apart by a key the screen gives it (a
+ * table id and its game number, a local match's start), so the coach knows
+ * when the first game is over: the tips stay with the first game they showed in.
+ */
+import { type BackgammonTurnState, canBearOff } from "./backgammon";
+import type { SheddingView } from "./cards/shedding";
+import type { ScoresheetView } from "./dice/scoresheet";
+
+export const COACH_TIPS = {
+	pesten: ["drawCard", "lastCard", "playCard"],
+	yatzy: ["scoreBox", "upperBonus", "keepDice"],
+	backgammon: ["onBar", "bearOff", "firstRoll"],
+} as const;
+
+export type CoachGame = keyof typeof COACH_TIPS;
+export type CoachTip<G extends CoachGame = CoachGame> =
+	(typeof COACH_TIPS)[G][number];
+
+export type CoachProgress = {
+	/** The game the tips belong to: the first one a tip showed in. */
+	game: string | null;
+	seen: string[];
+	skipped: boolean;
+};
+
+export type CoachMemory = Partial<Record<CoachGame, CoachProgress>>;
+
+const FRESH: CoachProgress = { game: null, seen: [], skipped: false };
+
+export function coachProgress(memory: CoachMemory, game: CoachGame) {
+	return memory[game] ?? FRESH;
+}
+
+/**
+ * The tip on show after this render: the one already showing while its
+ * situation lasts, else the first unseen tip whose situation holds, as long
+ * as this is the first game and tips are not skipped. `progress` records a
+ * newly shown tip as seen, so it never shows again.
+ */
+export function coachStep<T extends string>(
+	progress: CoachProgress,
+	gameKey: string,
+	situations: readonly T[],
+	showing: T | null,
+): { showing: T | null; progress: CoachProgress } {
+	if (
+		progress.skipped ||
+		(progress.game !== null && progress.game !== gameKey)
+	) {
+		return { showing: null, progress };
+	}
+	if (showing !== null && situations.includes(showing)) {
+		return { showing, progress };
+	}
+	const next = situations.find((tip) => !progress.seen.includes(tip)) ?? null;
+	if (next === null) return { showing: null, progress };
+	return {
+		showing: next,
+		progress: { game: gameKey, seen: [...progress.seen, next], skipped: false },
+	};
+}
+
+/** "Skip tips": no tip shows again until "Show tips again". */
+export function skipCoach(progress: CoachProgress): CoachProgress {
+	return { ...progress, skipped: true };
+}
+
+/** "Show tips again": every tip, from the game being played on. */
+export function resetCoach(memory: CoachMemory, game: CoachGame): CoachMemory {
+	return { ...memory, [game]: FRESH };
+}
+
+/** Reads stored memory; anything unreadable is a device that has seen no tips. */
+export function parseCoachMemory(value: unknown): CoachMemory {
+	if (typeof value !== "object" || value === null) return {};
+	const memory: CoachMemory = {};
+	for (const game of Object.keys(COACH_TIPS) as CoachGame[]) {
+		const progress = (value as Record<string, unknown>)[game] as
+			| CoachProgress
+			| undefined;
+		if (
+			progress &&
+			(progress.game === null || typeof progress.game === "string") &&
+			Array.isArray(progress.seen) &&
+			progress.seen.every((tip) => typeof tip === "string") &&
+			typeof progress.skipped === "boolean"
+		) {
+			memory[game] = {
+				game: progress.game,
+				seen: progress.seen,
+				skipped: progress.skipped,
+			};
+		}
+	}
+	return memory;
+}
+
+/** Pesten tips whose situation holds for the seat viewing, in the order they count. */
+export function pestenSituations(
+	view: SheddingView,
+	seat: number,
+	lastCardPenalty: number | null,
+): Array<CoachTip<"pesten">> {
+	if (view.phase !== "playing" || view.turn !== seat) return [];
+	const tips: Array<CoachTip<"pesten">> = [];
+	if (view.legal.length === 0 && view.canDraw) tips.push("drawCard");
+	if (
+		lastCardPenalty !== null &&
+		view.hand.length === 2 &&
+		view.legal.length > 0
+	) {
+		tips.push("lastCard");
+	}
+	if (view.legal.length > 0) tips.push("playCard");
+	return tips;
+}
+
+/** Yatzy tips whose situation holds for the seat viewing. */
+export function yatzySituations(
+	view: ScoresheetView,
+	seat: number,
+): Array<CoachTip<"yatzy">> {
+	if (view.phase !== "playing" || view.turn !== seat || view.rollsUsed === 0) {
+		return [];
+	}
+	const tips: Array<CoachTip<"yatzy">> = [];
+	if (view.rollsUsed >= view.rollsPerTurn) tips.push("scoreBox");
+	const scores = view.sheets[seat]?.scores ?? {};
+	if (
+		view.sheet.some(
+			(entry) => entry.section === "upper" && scores[entry.id] !== undefined,
+		)
+	) {
+		tips.push("upperBonus");
+	}
+	if (view.rollsUsed < view.rollsPerTurn) tips.push("keepDice");
+	return tips;
+}
+
+/** Backgammon tips whose situation holds for the player's colour. */
+export function backgammonSituations(
+	state: BackgammonTurnState,
+	player: BackgammonTurnState["activeColor"],
+): Array<CoachTip<"backgammon">> {
+	const unused = state.used.some((used) => !used);
+	if (state.activeColor !== player || state.dice.length === 0 || !unused) {
+		return [];
+	}
+	const tips: Array<CoachTip<"backgammon">> = [];
+	if (state.bar[player] > 0) tips.push("onBar");
+	if (canBearOff(state.points, state.bar, player)) tips.push("bearOff");
+	tips.push("firstRoll");
+	return tips;
+}

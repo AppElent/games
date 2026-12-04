@@ -107,6 +107,20 @@ export const common = {
 		returnToGames: "Terug naar spellen",
 		rotateHint: "Draai je telefoon voor een groter bord",
 	},
+	botStrength: {
+		label: "Sterkte computer",
+		easy: "Makkelijk",
+		normal: "Normaal",
+		hard: "Moeilijk",
+		onTable: "Computer: {strength}",
+	},
+	coach: {
+		label: "Tip",
+		dismiss: "Begrepen",
+		skip: "Tips overslaan",
+		showAgain: "Tips weer tonen",
+		shownAgain: "Tips staan weer aan.",
+	},
 	endScreen: {
 		newGame: "Nieuw spel",
 		shareResult: "Deel resultaat",

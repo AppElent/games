@@ -543,6 +543,13 @@ export const cards = {
 		},
 		settleYouEven: "Round over: you're level with the bank.",
 	},
+	coach: {
+		playCard:
+			"Tap a card with the same suit or rank as the top card to play it.",
+		drawCard: "No card fits on the top card. Take one from the stock.",
+		lastCard:
+			'Down to two cards? Tap "Last card!" before you play, or you draw {count} cards when someone catches you.',
+	},
 	rules: {
 		heading: "How to play {game}",
 		goalHeading: "Goal",
