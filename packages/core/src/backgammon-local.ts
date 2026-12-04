@@ -1,23 +1,32 @@
 /**
- * Pass-and-play backgammon on one device, as pure transitions, plus the saved
- * form of a match. Each app only adds where the save is stored.
+ * Backgammon on one device, as pure transitions, plus the saved form of a
+ * match: pass-and-play, or against the computer (`computer` set). Each app
+ * only adds where the save is stored.
  *
  * Dice are rolled by the caller and handed in with the actions that may need
  * them, so a transition is deterministic (React may run an updater twice). Only
- * moves enter the undo history; rolling and ending a turn do not.
+ * moves enter the undo history; rolling and ending a turn do not. Against the
+ * computer, only the player's own moves in the current turn can be undone.
  */
 import {
 	applyBackgammonPlan,
 	BACKGAMMON_COLORS,
+	type BackgammonColor,
 	type BackgammonMovePlan,
+	type BackgammonStep,
 	type BackgammonTurnState,
 	canEndBackgammonTurn,
 	createInitialBackgammonState,
 	getBackgammonWinner,
 	isTurnSpent,
+	planBackgammonMove,
+	rollBackgammonDice,
 	withBackgammonDice,
 } from "./backgammon";
+import { chooseBackgammonTurn } from "./backgammon-bot";
+import { type BotStrength, isBotStrength } from "./bot-strength";
 import { opponent } from "./duel";
+import type { Rng } from "./random";
 
 export type BackgammonOptions = {
 	showNumbers: boolean;
@@ -49,12 +58,23 @@ export const ONLINE_OPTION_KEYS = Object.keys(
 
 const HISTORY_LIMIT = 60;
 
+/** The side the computer plays and how well; the player has the other side. */
+export type BackgammonComputer = {
+	color: BackgammonColor;
+	strength: BotStrength;
+};
+
+/** The player takes White, which opens and sits at the bottom of the board. */
+export const COMPUTER_COLOR: BackgammonColor = "black";
+
 export type LocalMatch = {
 	state: BackgammonTurnState;
 	history: BackgammonTurnState[];
 	future: BackgammonTurnState[];
 	options: BackgammonOptions;
 	updatedAt: number;
+	/** Set when the computer plays one side. */
+	computer?: BackgammonComputer;
 };
 
 export type LocalMatchAction =
@@ -73,6 +93,7 @@ export type LocalMatchAction =
 export function newLocalMatch(
 	now: number,
 	options: BackgammonOptions = DEFAULT_BACKGAMMON_OPTIONS,
+	computer?: BackgammonComputer,
 ): LocalMatch {
 	return {
 		state: createInitialBackgammonState(),
@@ -80,7 +101,17 @@ export function newLocalMatch(
 		future: [],
 		options,
 		updatedAt: now,
+		...(computer ? { computer } : {}),
 	};
+}
+
+/** Whether the computer is to move: its turn in a match not yet won. */
+export function isComputerTurn(match: LocalMatch) {
+	return (
+		match.computer !== undefined &&
+		match.state.activeColor === match.computer.color &&
+		getBackgammonWinner(match.state.off) === null
+	);
 }
 
 /** Hands the turn over, rolling for the next player when asked to. */
@@ -100,35 +131,47 @@ export function reduceLocalMatch(
 	action: LocalMatchAction,
 	now: number,
 ): LocalMatch {
-	const { state, options } = match;
+	const { state, options, computer } = match;
 	const finished = getBackgammonWinner(state.off) !== null;
 	const touch = (next: Partial<LocalMatch>): LocalMatch => ({
 		...match,
 		...next,
 		updatedAt: now,
 	});
+	// Against the computer a new turn starts a new undo history.
+	const turnPassed = computer ? { history: [], future: [] } : {};
 	switch (action.type) {
 		case "roll":
 			if (finished || state.dice.length > 0) return match;
 			return touch({ state: withBackgammonDice(state, action.dice) });
 		case "endTurn":
 			if (finished || !canEndBackgammonTurn(state)) return match;
-			return touch({ state: passTurn(state, options, action.dice) });
+			return touch({
+				state: passTurn(state, options, action.dice),
+				...turnPassed,
+			});
 		case "move": {
 			if (finished) return match;
 			const moved = applyBackgammonPlan(state, action.plan);
+			if (options.autoSwitchTurn && isTurnSpent(moved)) {
+				return touch({
+					state: passTurn(moved, options, action.dice),
+					history: [...match.history, state].slice(-HISTORY_LIMIT),
+					future: [],
+					...turnPassed,
+				});
+			}
 			return touch({
-				state:
-					options.autoSwitchTurn && isTurnSpent(moved)
-						? passTurn(moved, options, action.dice)
-						: moved,
-				history: [...match.history, state].slice(-HISTORY_LIMIT),
+				state: moved,
+				history: isComputerTurn(match)
+					? match.history
+					: [...match.history, state].slice(-HISTORY_LIMIT),
 				future: [],
 			});
 		}
 		case "undo": {
 			const previous = match.history.at(-1);
-			if (!previous) return match;
+			if (!previous || isComputerTurn(match)) return match;
 			return touch({
 				state: previous,
 				history: match.history.slice(0, -1),
@@ -137,7 +180,7 @@ export function reduceLocalMatch(
 		}
 		case "redo": {
 			const next = match.future.at(-1);
-			if (!next) return match;
+			if (!next || isComputerTurn(match)) return match;
 			return touch({
 				state: next,
 				history: [...match.history, state],
@@ -166,6 +209,16 @@ function isCounters(value: unknown) {
 	);
 }
 
+function isComputer(value: unknown): value is BackgammonComputer {
+	const computer = value as BackgammonComputer | null;
+	return (
+		typeof computer === "object" &&
+		computer !== null &&
+		(BACKGAMMON_COLORS as readonly string[]).includes(computer.color) &&
+		isBotStrength(computer.strength)
+	);
+}
+
 /** A save the screens can read before any move: the whole turn, not just the board. */
 function isLocalMatch(value: unknown): value is LocalMatch {
 	const match = value as LocalMatch | null;
@@ -181,7 +234,8 @@ function isLocalMatch(value: unknown): value is LocalMatch {
 		Array.isArray(state.used) &&
 		Array.isArray(match.history) &&
 		Array.isArray(match.future) &&
-		typeof match.updatedAt === "number"
+		typeof match.updatedAt === "number" &&
+		(match.computer === undefined || isComputer(match.computer))
 	);
 }
 
@@ -197,4 +251,46 @@ export function parseLocalMatch(raw: string): LocalMatch | null {
 	} catch {
 		return null;
 	}
+}
+
+function stillPlayable(state: BackgammonTurnState, step: BackgammonStep) {
+	return (
+		!state.used[step.dieIndex] &&
+		state.dice[step.dieIndex] === step.die &&
+		planBackgammonMove(state, step.from, step.to, false) !== null
+	);
+}
+
+/**
+ * The computer's next action, one at a time so each checker can be seen to
+ * move: roll, the next step of its chosen turn, or end the turn. `queue` is
+ * the rest of the turn it chose last time; it is kept while its next step is
+ * still the one to play. Returns null when the computer is not to move.
+ */
+export function computerAction(
+	match: LocalMatch,
+	queue: readonly BackgammonStep[],
+	random: Rng,
+): { action: LocalMatchAction; queue: BackgammonStep[] } | null {
+	if (!match.computer || !isComputerTurn(match)) return null;
+	const { state } = match;
+	const dice = rollBackgammonDice(random);
+	if (state.dice.length === 0) {
+		return { action: { type: "roll", dice }, queue: [] };
+	}
+	if (canEndBackgammonTurn(state)) {
+		return { action: { type: "endTurn", dice }, queue: [] };
+	}
+	const [queued, ...rest] = queue;
+	const steps =
+		queued && stillPlayable(state, queued)
+			? [queued, ...rest]
+			: (chooseBackgammonTurn(state, match.computer.strength, random)?.steps ??
+				[]);
+	const [step, ...later] = steps;
+	if (!step) return { action: { type: "endTurn", dice }, queue: [] };
+	return {
+		action: { type: "move", plan: { steps: [step] }, dice },
+		queue: later,
+	};
 }

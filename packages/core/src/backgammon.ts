@@ -39,7 +39,7 @@ export type BackgammonTurnState = {
 	used: boolean[];
 };
 
-type BackgammonStep = {
+export type BackgammonStep = {
 	from: BackgammonMoveSource;
 	to: BackgammonMoveDestination;
 	die: number;
