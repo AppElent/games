@@ -6,8 +6,9 @@
  *
  * What the coach remembers is per device (`CoachMemory`); each app stores it
  * in its local store. A game is told apart by a key the screen gives it (a
- * table id and its game number, a local match's start), so the coach knows
- * when the first game is over: the tips stay with the first game they showed in.
+ * table id, a local match's start), and a screen says when that game ends
+ * (`endCoachGame`), so a rematch at the same table is a second game: the tips
+ * stay with the first game they showed in.
  */
 import { type BackgammonTurnState, canBearOff } from "./backgammon";
 import type { SheddingView } from "./cards/shedding";
@@ -28,11 +29,18 @@ export type CoachProgress = {
 	game: string | null;
 	seen: string[];
 	skipped: boolean;
+	/** The first game has ended: no more tips. */
+	over: boolean;
 };
 
 export type CoachMemory = Partial<Record<CoachGame, CoachProgress>>;
 
-const FRESH: CoachProgress = { game: null, seen: [], skipped: false };
+const FRESH: CoachProgress = {
+	game: null,
+	seen: [],
+	skipped: false,
+	over: false,
+};
 
 export function coachProgress(memory: CoachMemory, game: CoachGame) {
 	return memory[game] ?? FRESH;
@@ -52,6 +60,7 @@ export function coachStep<T extends string>(
 ): { showing: T | null; progress: CoachProgress } {
 	if (
 		progress.skipped ||
+		progress.over ||
 		(progress.game !== null && progress.game !== gameKey)
 	) {
 		return { showing: null, progress };
@@ -63,8 +72,18 @@ export function coachStep<T extends string>(
 	if (next === null) return { showing: null, progress };
 	return {
 		showing: next,
-		progress: { game: gameKey, seen: [...progress.seen, next], skipped: false },
+		progress: { ...progress, game: gameKey, seen: [...progress.seen, next] },
 	};
+}
+
+/** The game `gameKey` has ended; if the tips showed in it, the coach is done. */
+export function endCoachGame(
+	progress: CoachProgress,
+	gameKey: string,
+): CoachProgress {
+	return progress.game === gameKey && !progress.over
+		? { ...progress, over: true }
+		: progress;
 }
 
 /** "Skip tips": no tip shows again until "Show tips again". */
@@ -96,6 +115,7 @@ export function parseCoachMemory(value: unknown): CoachMemory {
 				game: progress.game,
 				seen: progress.seen,
 				skipped: progress.skipped,
+				over: progress.over === true,
 			};
 		}
 	}

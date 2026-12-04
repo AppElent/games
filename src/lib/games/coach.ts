@@ -3,6 +3,7 @@ import {
 	type CoachMemory,
 	coachProgress,
 	coachStep,
+	endCoachGame,
 	parseCoachMemory,
 	resetCoach,
 	skipCoach,
@@ -32,12 +33,14 @@ export function resetCoachTips(game: CoachGame) {
 /**
  * The first-game tip to show for `game`, given the tips whose situation holds
  * now (`situations`, most important first). `gameKey` tells one game from the
- * next; null shows nothing, for a game the coach does not cover.
+ * next; null shows nothing, for a game the coach does not cover. `over` is
+ * true once that game has ended, so a rematch counts as a second game.
  */
 export function useCoach<T extends string>(
 	game: CoachGame,
 	gameKey: string | null,
 	situations: readonly T[],
+	over = false,
 ) {
 	const [showing, setShowing] = useState<T | null>(null);
 	const showingRef = useRef<T | null>(null);
@@ -64,12 +67,18 @@ export function useCoach<T extends string>(
 		}
 		const memory = readMemory();
 		const progress = coachProgress(memory, game);
+		if (over) {
+			const ended = endCoachGame(progress, gameKey);
+			if (ended !== progress) writeMemory({ ...memory, [game]: ended });
+			show(null);
+			return;
+		}
 		const step = coachStep(progress, gameKey, situations, showingRef.current);
 		if (step.progress !== progress) {
 			writeMemory({ ...memory, [game]: step.progress });
 		}
 		show(step.showing);
-	}, [game, gameKey, holding, version]);
+	}, [game, gameKey, holding, over, version]);
 
 	const dismiss = useCallback(() => {
 		showingRef.current = null;

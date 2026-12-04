@@ -1,3 +1,4 @@
+import { yatzySituations } from "@arcadeclub/core/coach";
 import { diceRules, type ScoresheetGame } from "@arcadeclub/core/dice/engine";
 import type { ScoresheetView } from "@arcadeclub/core/dice/scoresheet";
 import {
@@ -8,6 +9,8 @@ import {
 } from "@arcadeclub/core/dice/table-view";
 import { Bot, MoreHorizontal } from "lucide-react";
 import { useState } from "react";
+import { CoachTip } from "#/components/games/CoachTip";
+import { useCoach } from "#/lib/games/coach";
 import { fmt, plural, useI18n, useMessages } from "#/lib/i18n";
 import { useNow } from "#/lib/use-now";
 import { DicePage } from "./Chrome";
@@ -31,11 +34,38 @@ type Props = {
 };
 
 /** A score-sheet game in play: the dice, the sheet, and the end of the game. */
-export function ScoresheetTable({ game, table, view, controls }: Props) {
+export function ScoresheetTable({
+	sessionId,
+	game,
+	table,
+	view,
+	controls,
+}: Props & { sessionId: string }) {
 	const dice = useMessages().games.dice;
 	const text = dice.games[game.id];
 	const [rulesOpen, setRulesOpen] = useState(false);
 	const news = latestNews({ dice, fmt }, table, view.events);
+
+	// First-game tips: Yatzy against the computer only.
+	const you = table.you;
+	const coached =
+		game.id === "yatzy" &&
+		you !== null &&
+		table.seats.some((seat) => seat.botIndex !== null);
+	const coach = useCoach(
+		"yatzy",
+		coached ? sessionId : null,
+		coached ? yatzySituations(view, you) : [],
+		view.phase === "finished",
+	);
+	const tipText =
+		coach.tip === "keepDice"
+			? fmt(dice.coach.keepDice, { rolls: view.rollsPerTurn })
+			: coach.tip === "upperBonus"
+				? fmt(dice.coach.upperBonus, view.upperBonus)
+				: coach.tip
+					? dice.coach[coach.tip]
+					: null;
 
 	return (
 		<DicePage
@@ -58,6 +88,14 @@ export function ScoresheetTable({ game, table, view, controls }: Props) {
 				onRules={() => setRulesOpen(true)}
 			/>
 			<SpectatorNote table={table} />
+			{coached ? (
+				<CoachTip
+					text={tipText}
+					onDismiss={coach.dismiss}
+					onSkip={coach.skip}
+					className="mb-3"
+				/>
+			) : null}
 			<div className="dice-layout">
 				<DiceTray table={table} view={view} controls={controls} />
 				<ScoreSheet game={game} table={table} view={view} controls={controls} />

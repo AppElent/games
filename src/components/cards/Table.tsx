@@ -553,6 +553,7 @@ export function TableFrame({
 	flightLayer,
 	topExtra,
 	overlays,
+	tip,
 	error,
 }: {
 	game: CardGame;
@@ -566,6 +567,8 @@ export function TableFrame({
 	flightLayer: ReactNode;
 	topExtra?: ReactNode;
 	overlays?: ReactNode;
+	/** A first-game tip, between the table and the hand so it never covers either. */
+	tip?: ReactNode;
 	error: string;
 }) {
 	const cards = useMessages().games.cards;
@@ -616,7 +619,10 @@ export function TableFrame({
 						</span>
 						{center}
 					</main>
-					<div className="table-status">{status}</div>
+					<div className="table-status">
+						{status}
+						{tip}
+					</div>
 					{table.you === null ? <div className="h-4" /> : hand}
 				</div>
 				{table.you === null ? (

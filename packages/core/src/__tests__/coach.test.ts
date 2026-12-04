@@ -10,6 +10,7 @@ import {
 	backgammonSituations,
 	type CoachProgress,
 	coachStep,
+	endCoachGame,
 	parseCoachMemory,
 	pestenSituations,
 	resetCoach,
@@ -20,13 +21,23 @@ import { DICE_ENGINE, type DiceGameState } from "../dice/engine";
 import type { ScoresheetView } from "../dice/scoresheet";
 import { mulberry32 } from "../random";
 
-const fresh: CoachProgress = { game: null, seen: [], skipped: false };
+const fresh: CoachProgress = {
+	game: null,
+	seen: [],
+	skipped: false,
+	over: false,
+};
 
 describe("coach steps", () => {
 	it("shows the first unseen tip whose situation holds and records it", () => {
 		const step = coachStep(fresh, "g1", ["b", "a"], null);
 		expect(step.showing).toBe("b");
-		expect(step.progress).toEqual({ game: "g1", seen: ["b"], skipped: false });
+		expect(step.progress).toEqual({
+			game: "g1",
+			seen: ["b"],
+			skipped: false,
+			over: false,
+		});
 	});
 
 	it("keeps a tip on show while its situation lasts, then hides it for good", () => {
@@ -51,6 +62,14 @@ describe("coach steps", () => {
 		expect(coachStep(first.progress, "g2", ["b"], null).showing).toBeNull();
 	});
 
+	it("shows nothing once the first game ends, even a rematch at the same table", () => {
+		const first = coachStep(fresh, "t1", ["a"], null);
+		const ended = endCoachGame(first.progress, "t1");
+		expect(coachStep(ended, "t1", ["b"], null).showing).toBeNull();
+		// A game no tip showed in leaves the coach waiting.
+		expect(endCoachGame(fresh, "t1")).toBe(fresh);
+	});
+
 	it("shows nothing after Skip tips, until Show tips again", () => {
 		const first = coachStep(fresh, "g1", ["a"], null);
 		const skipped = skipCoach(first.progress);
@@ -68,7 +87,9 @@ describe("coach steps", () => {
 				yatzy: { game: 3, seen: [], skipped: false },
 				other: { game: null, seen: [], skipped: true },
 			}),
-		).toEqual({ pesten: { game: "t:1", seen: ["playCard"], skipped: false } });
+		).toEqual({
+			pesten: { game: "t:1", seen: ["playCard"], skipped: false, over: false },
+		});
 		expect(parseCoachMemory("nope")).toEqual({});
 	});
 });

@@ -103,6 +103,7 @@ export function BackgammonLocalMatch({
 		"backgammon",
 		match && player ? `backgammon:${match.startedAt ?? 0}` : null,
 		match && player ? backgammonSituations(match.state, player) : [],
+		match ? getBackgammonWinner(match.state.off) !== null : false,
 	);
 
 	if (!match) {
