@@ -130,10 +130,10 @@ export const backgammon = {
 		],
 		turnHeading: "Jouw beurt",
 		turn: [
-			"Gooi beide dobbelstenen. Elke steen verplaatst één schijf zoveel punten; één schijf mag beide stenen gebruiken.",
+			"Gooi beide dobbelstenen. Elke dobbelsteen verplaatst één schijf zoveel punten; één schijf mag beide dobbelstenen gebruiken.",
 			"Een dubbel gooi speel je vier keer.",
 			"Je mag landen op een leeg punt, op je eigen schijven of op één schijf van de tegenstander. Twee of meer schijven van de tegenstander blokkeren een punt.",
-			"Speel een steen zodra het kan. De beurt eindigt als geen van je overgebleven stenen nog te spelen is.",
+			"Speel een dobbelsteen zodra het kan. De beurt eindigt als geen van je overgebleven dobbelstenen nog te spelen is.",
 		],
 		hittingHeading: "Slaan en de bar",
 		hitting: [
@@ -143,17 +143,17 @@ export const backgammon = {
 		bearingOffHeading: "Uitspelen",
 		bearingOff: [
 			"Staan al je schijven in je thuisbord, dan mag je ze uitspelen.",
-			"Een steen speelt een schijf uit vanaf het punt met precies zoveel ogen te gaan, en een hogere steen speelt uit vanaf een lager punt.",
+			"Een dobbelsteen speelt een schijf uit vanaf het punt met precies zoveel ogen te gaan, en een hogere dobbelsteen speelt uit vanaf een lager punt.",
 		],
 		notHere: "Dit spel wordt gespeeld zonder verdubbelingskubus.",
 	},
 	coach: {
 		firstRoll:
-			"Speel je witte schijven naar je thuisbord, de punten 1 tot en met 6. Elke steen verplaatst één schijf.",
+			"Speel je witte schijven naar je thuisbord, de punten 1 tot en met 6. Elke dobbelsteen verplaatst één schijf.",
 		onBar:
 			"Je schijf is geslagen. Breng hem eerst vanaf de bar binnen: hij komt in op het thuisbord van de computer.",
 		bearOff:
-			"Al je schijven zijn thuis: speel ze nu uit, één schijf per steen.",
+			"Al je schijven zijn thuis: speel ze nu uit, één schijf per dobbelsteen.",
 	},
 	localPlay: {
 		title: "Lokaal backgammon",
