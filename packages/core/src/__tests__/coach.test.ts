@@ -79,6 +79,17 @@ describe("coach steps", () => {
 		expect(coachStep(first.progress, "g2", ["b"], null).showing).toBeNull();
 	});
 
+	it("counts a game restarted before any tip as the first game", () => {
+		// The first game is on screen, but nothing has been rolled yet.
+		const seen = coachStep(fresh, "g1", [], null);
+		expect(seen).toEqual({
+			showing: null,
+			progress: { ...fresh, game: "g1" },
+		});
+		// Restarted: the second game rolls, and still shows no tip.
+		expect(coachStep(seen.progress, "g2", ["a"], null).showing).toBeNull();
+	});
+
 	it("shows nothing once the first game ends, even a rematch at the same table", () => {
 		const first = coachStep(fresh, "t1", ["a"], null);
 		const ended = endCoachGame(first.progress, "t1");

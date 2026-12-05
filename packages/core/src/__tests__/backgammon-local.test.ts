@@ -8,10 +8,12 @@ import {
 	computerAction,
 	DEFAULT_BACKGAMMON_OPTIONS,
 	isComputerTurn,
+	isLocalMatchInProgress,
 	type LocalMatch,
 	newLocalMatch,
 	parseLocalMatch,
 	reduceLocalMatch,
+	restartLocalMatch,
 } from "../backgammon-local";
 import { mulberry32 } from "../random";
 
@@ -275,5 +277,44 @@ describe("match against the computer", () => {
 				JSON.stringify({ ...match, computer: { color: "red", strength: "x" } }),
 			),
 		).toBeNull();
+	});
+});
+
+describe("restarting a match", () => {
+	const computer = { color: "black" as const, strength: "hard" as const };
+
+	it("rolls White's opening roll at once when auto-roll is on", () => {
+		const played = rolled(
+			newLocalMatch(
+				0,
+				{ ...DEFAULT_BACKGAMMON_OPTIONS, autoRoll: true },
+				computer,
+			),
+			[3, 1],
+		);
+		const restarted = restartLocalMatch(played, 5, [6, 2]);
+		expect(restarted.state.activeColor).toBe("white");
+		expect(restarted.state.dice).toEqual([6, 2]);
+		expect(restarted.startedAt).toBe(5);
+		expect(restarted.computer).toEqual(computer);
+		expect(isComputerTurn(restarted)).toBe(false);
+	});
+
+	it("leaves the roll to the player when auto-roll is off", () => {
+		const restarted = restartLocalMatch(newLocalMatch(0), 5, [6, 2]);
+		expect(restarted.state.dice).toEqual([]);
+	});
+});
+
+describe("a match in progress", () => {
+	it("is one that has been rolled or moved and not won", () => {
+		const fresh = newLocalMatch(0);
+		expect(isLocalMatchInProgress(fresh)).toBe(false);
+		expect(isLocalMatchInProgress(rolled(fresh, [3, 1]))).toBe(true);
+		const won = {
+			...fresh,
+			state: { ...fresh.state, off: { white: 15, black: 0 } },
+		};
+		expect(isLocalMatchInProgress(rolled(won, [3, 1]))).toBe(false);
 	});
 });

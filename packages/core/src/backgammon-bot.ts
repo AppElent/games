@@ -6,7 +6,9 @@
  * - Normal plays the turn the heuristic scores best: pips, blots, made points.
  * - Hard looks one roll ahead: for its best candidates it averages, over the
  *   21 distinct opponent rolls, the position after the opponent's best reply
- *   (by the same heuristic), and plays the candidate that does best.
+ *   (by the same heuristic), and plays the candidate that does best. It stops
+ *   at a time budget, so a slow phone gets a slightly weaker move, never a
+ *   slow one.
  *
  * A turn uses as many dice as the position allows, and the higher die when
  * only one can be played. Every step is one the engine accepts
@@ -296,12 +298,26 @@ const ROLLS: ReadonlyArray<{ dice: number[]; weight: number }> = (() => {
 /** How many of Normal's best turns Hard looks a roll ahead from. */
 const HARD_CANDIDATES = 4;
 
-/** The average heuristic for `side` after each opponent roll and its best reply. */
-function lookAhead(board: Board, side: Side) {
+/**
+ * What Hard may spend on a move's look-ahead, by the device's own clock. The
+ * device budget is 300 ms a move; the rest covers ranking the turns and the
+ * one opponent reply already under way when time runs out.
+ */
+export const HARD_LOOKAHEAD_BUDGET_MS = 250;
+
+/** Milliseconds from any fixed start: the device's clock, or a test's. */
+export type BotClock = () => number;
+
+/**
+ * The average heuristic for `side` after each opponent roll and its best
+ * reply, or null when `outOfTime` says to stop before the next roll.
+ */
+function lookAhead(board: Board, side: Side, outOfTime: () => boolean) {
 	if (board[offOf(side)] >= 15) return 10_000;
 	const other = -side as Side;
 	let total = 0;
 	for (const roll of ROLLS) {
+		if (outOfTime()) return null;
 		const reply = bestTurnValue(board, other, roll.dice);
 		// No reply at all leaves the board as it is, with this side to roll.
 		const value = reply === null ? evaluate(board, side) : -reply;
@@ -353,12 +369,16 @@ export function legalBackgammonTurns(
 
 /**
  * The turn the computer plays at `strength`, as steps in order, or null when
- * no die can be played. `random` only matters at Easy.
+ * no die can be played. `random` only matters at Easy. Hard stops looking
+ * ahead once `clock` has run `HARD_LOOKAHEAD_BUDGET_MS` past its start and
+ * plays the best turn it has scored, Normal's when it scored none, so a move
+ * stays within budget however slow the device.
  */
 export function chooseBackgammonTurn(
 	state: BackgammonTurnState,
 	strength: BotStrength,
 	random: Rng,
+	clock: BotClock = Date.now,
 ): BackgammonMovePlan | null {
 	const side = sideOf(state.activeColor);
 	const unused = state.dice.flatMap((_die, i) => (state.used[i] ? [] : [i]));
@@ -377,9 +397,12 @@ export function chooseBackgammonTurn(
 			.sort((a, b) => b.score - a.score);
 		chosen = ranked[0].turn;
 		if (strength === "hard" && ranked.length > 1) {
+			const deadline = clock() + HARD_LOOKAHEAD_BUDGET_MS;
+			const outOfTime = () => clock() >= deadline;
 			let best = Number.NEGATIVE_INFINITY;
 			for (const { turn } of ranked.slice(0, HARD_CANDIDATES)) {
-				const value = lookAhead(turn.board, side);
+				const value = lookAhead(turn.board, side, outOfTime);
+				if (value === null) break;
 				if (value > best) {
 					best = value;
 					chosen = turn;

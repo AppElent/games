@@ -10,6 +10,7 @@ import {
 import { Bot, MoreHorizontal } from "lucide-react";
 import { useState } from "react";
 import { CoachTip } from "#/components/games/CoachTip";
+import { Toast } from "#/components/games/Toast";
 import { useCoach } from "#/lib/games/coach";
 import { fmt, plural, useI18n, useMessages } from "#/lib/i18n";
 import { useNow } from "#/lib/use-now";
@@ -104,9 +105,7 @@ export function ScoresheetTable({
 				{news ? <span key={news.seq}>{news.text}</span> : null}
 			</p>
 			{controls.error ? (
-				<p className="dice-error" role="alert">
-					{controls.error}
-				</p>
+				<Toast className="dice-error">{controls.error}</Toast>
 			) : null}
 			{view.phase === "finished" ? (
 				<DiceEnd

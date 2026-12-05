@@ -4,12 +4,10 @@
  * survives a restart and works offline.
  */
 
-import {
-	createInitialBackgammonState,
-	getBackgammonWinner,
-} from "@arcadeclub/core/backgammon";
+import { getBackgammonWinner } from "@arcadeclub/core/backgammon";
 import {
 	COMPUTER_COLOR,
+	hasLocalMatchMoved,
 	type LocalMatch,
 	newLocalMatch,
 	parseLocalMatch,
@@ -69,29 +67,11 @@ export function startComputerMatch(strength: BotStrength) {
 	);
 }
 
-const START = JSON.stringify(createInitialBackgammonState().points);
-
-/**
- * Whether a checker has moved. Against the computer each turn starts a new
- * undo history, so an empty history does not mean an untouched board.
- */
-function hasMoved(match: LocalMatch) {
-	return (
-		match.history.length > 0 || JSON.stringify(match.state.points) !== START
-	);
-}
-
-/** The backgammon hub offers Continue once anyone has rolled or moved. */
-export function hubOffersContinue(match: LocalMatch) {
-	return (
-		getBackgammonWinner(match.state.off) === null &&
-		(hasMoved(match) || match.state.dice.length > 0)
-	);
-}
-
 /** The Play tab lists the match only once someone has moved, not just rolled. */
 export function playHomeListsMatch(match: LocalMatch) {
-	return getBackgammonWinner(match.state.off) === null && hasMoved(match);
+	return (
+		getBackgammonWinner(match.state.off) === null && hasLocalMatchMoved(match)
+	);
 }
 
 /** The matches the Play tab lists. Removing one deletes it. */

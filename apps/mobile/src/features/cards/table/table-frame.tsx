@@ -14,13 +14,14 @@ import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { haptics } from "../../../feedback/haptics";
 import { useI18n } from "../../../i18n";
-import { cardColors, metrics, radius, spacing } from "../../../theme";
+import { cardColors, metrics, spacing } from "../../../theme";
 import { Icon } from "../../../ui/icon";
+import { Toast } from "../../../ui/toast";
 import { useBotStrengthLabel } from "../../table/bot-strength-label";
 import { Felt } from "../deck/felt";
 import { RulesSheet } from "../deck/rules-sheet";
 import { useCardWords } from "../deck/use-card-words";
-import { FeltText } from "./felt-ui";
+import { FeltText, TABLE_TEXT_SCALE } from "./felt-ui";
 import type { CardZones } from "./flights";
 import type { CardTableBundle } from "./use-card-table";
 
@@ -221,10 +222,8 @@ export function TableFrame({
 						styles.toast,
 						{ top: insets.top + NAV_BAR_HEIGHT + spacing.sm },
 					]}
-					accessibilityRole="alert"
-					accessibilityLiveRegion="assertive"
 				>
-					<FeltText variant="secondary">{error}</FeltText>
+					<Toast message={error} maxFontSizeMultiplier={TABLE_TEXT_SCALE} />
 				</Animated.View>
 			) : null}
 			<RulesSheet
@@ -267,15 +266,5 @@ const styles = StyleSheet.create({
 		paddingVertical: spacing.xl,
 	},
 	rejoin: { color: cardColors.gold, fontWeight: "700" },
-	toast: {
-		position: "absolute",
-		alignSelf: "center",
-		maxWidth: "88%",
-		paddingHorizontal: spacing.lg,
-		paddingVertical: spacing.sm,
-		borderRadius: radius.md,
-		backgroundColor: cardColors.panel,
-		borderWidth: 1,
-		borderColor: cardColors.alert,
-	},
+	toast: { position: "absolute", alignSelf: "center", maxWidth: "88%" },
 });

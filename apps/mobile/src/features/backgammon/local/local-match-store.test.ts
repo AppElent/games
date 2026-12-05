@@ -5,6 +5,7 @@ import {
 import {
 	COMPUTER_COLOR,
 	DEFAULT_BACKGAMMON_OPTIONS,
+	isLocalMatchInProgress,
 	type LocalMatch,
 	newLocalMatch,
 } from "@arcadeclub/core/backgammon-local";
@@ -15,7 +16,6 @@ import {
 } from "../../../storage/local-store";
 import {
 	clearLocalMatch,
-	hubOffersContinue,
 	playHomeListsMatch,
 	readLocalMatch,
 	resumableItems,
@@ -94,20 +94,20 @@ describe("local match store", () => {
 
 	describe("what counts as worth continuing", () => {
 		it("differs between the hub and the Play tab after a roll with no move", () => {
-			expect(hubOffersContinue(rolled)).toBe(true);
+			expect(isLocalMatchInProgress(rolled)).toBe(true);
 			expect(playHomeListsMatch(rolled)).toBe(false);
 		});
 
 		it("agrees on a fresh, a played and a won match", () => {
-			expect([hubOffersContinue(fresh), playHomeListsMatch(fresh)]).toEqual([
-				false,
-				false,
-			]);
-			expect([hubOffersContinue(moved), playHomeListsMatch(moved)]).toEqual([
-				true,
-				true,
-			]);
-			expect([hubOffersContinue(won), playHomeListsMatch(won)]).toEqual([
+			expect([
+				isLocalMatchInProgress(fresh),
+				playHomeListsMatch(fresh),
+			]).toEqual([false, false]);
+			expect([
+				isLocalMatchInProgress(moved),
+				playHomeListsMatch(moved),
+			]).toEqual([true, true]);
+			expect([isLocalMatchInProgress(won), playHomeListsMatch(won)]).toEqual([
 				false,
 				false,
 			]);
@@ -165,7 +165,7 @@ describe("local match store", () => {
 			});
 			expect(playHomeListsMatch(againstComputer(fresh))).toBe(false);
 			expect(playHomeListsMatch(played)).toBe(true);
-			expect(hubOffersContinue(played)).toBe(true);
+			expect(isLocalMatchInProgress(played)).toBe(true);
 		});
 
 		it("is offered to resume next to pass-and-play, and removes only itself", () => {

@@ -21,14 +21,7 @@ import {
 } from "react-native";
 import { haptics } from "../../../feedback/haptics";
 import { fmt, plural, useI18n } from "../../../i18n";
-import {
-	cardColors,
-	metrics,
-	opacity,
-	radius,
-	spacing,
-	useTokens,
-} from "../../../theme";
+import { cardColors, metrics, opacity, radius, spacing } from "../../../theme";
 import { Icon } from "../../../ui/icon";
 import { AppText } from "../../../ui/text";
 import { CoachTip } from "../../coach/coach-tip";
@@ -126,7 +119,6 @@ export function SheddingTable({
 	const hint = sheddingHint(view, mine, words);
 
 	// First-game tips: Pesten against the computer only.
-	const tokens = useTokens();
 	const lastCardPenalty = rules?.lastCardPenalty ?? null;
 	const coached =
 		game.id === "pesten" &&
@@ -176,7 +168,7 @@ export function SheddingTable({
 						text={tipText}
 						onDismiss={coach.dismiss}
 						onSkip={coach.skip}
-						style={[styles.tip, { backgroundColor: tokens.surface }]}
+						style={styles.tip}
 					/>
 				) : null
 			}

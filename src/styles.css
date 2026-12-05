@@ -348,3 +348,24 @@ code {
   .club-card-heading { flex-direction: column; gap: 16px; }
   .club-game-icon { width: 48px; height: 48px; }
 }
+
+/* The game tables' toast (`Toast`): errors in red, tips in deep blue. */
+@layer components {
+  .game-toast {
+    width: max-content;
+    max-width: calc(100% - 2rem);
+    padding: 0.5rem 0.9rem;
+    border-radius: 0.65rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #fff;
+    background: #8f1f1f;
+    box-shadow: 0 8px 20px -8px #000;
+  }
+
+  .game-toast[data-tone="info"] {
+    font-weight: 500;
+    background: #082f49;
+    border: 1px solid rgb(125 211 252 / 0.4);
+  }
+}

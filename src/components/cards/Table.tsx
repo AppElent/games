@@ -26,6 +26,7 @@ import {
 	useState,
 } from "react";
 import { FullscreenGameShell } from "#/components/games/FullscreenGameShell";
+import { Toast } from "#/components/games/Toast";
 import { useBotStrengthLabel } from "#/lib/games/bot-strength-label";
 import { fmt, plural, useI18n, useMessages } from "#/lib/i18n";
 import { useNow } from "#/lib/use-now";
@@ -635,11 +636,7 @@ export function TableFrame({
 						) : null}
 					</p>
 				) : null}
-				{error ? (
-					<p className="error-toast" role="alert">
-						{error}
-					</p>
-				) : null}
+				{error ? <Toast className="error-toast">{error}</Toast> : null}
 				{flightLayer}
 				{overlays}
 				<RulesSheet

@@ -13,7 +13,11 @@ import {
 	rollBackgammonDice,
 	withBackgammonDice,
 } from "../backgammon";
-import { chooseBackgammonTurn, legalBackgammonTurns } from "../backgammon-bot";
+import {
+	chooseBackgammonTurn,
+	HARD_LOOKAHEAD_BUDGET_MS,
+	legalBackgammonTurns,
+} from "../backgammon-bot";
 import { BOT_STRENGTHS, type BotStrength } from "../bot-strength";
 import { mulberry32, type Rng } from "../random";
 
@@ -27,7 +31,9 @@ function playTurn(
 	random: Rng,
 ): BackgammonTurnState {
 	const rolled = withBackgammonDice(state, rollBackgammonDice(random));
-	const plan = chooseBackgammonTurn(rolled, strength, random);
+	// A clock that never moves: Hard always finishes its look-ahead, so a
+	// seeded game plays the same however busy the machine is.
+	const plan = chooseBackgammonTurn(rolled, strength, random, () => 0);
 	const moved = plan ? applyBackgammonPlan(rolled, plan) : rolled;
 	return {
 		...moved,
@@ -295,10 +301,17 @@ describe("backgammon computer", () => {
 
 	/**
 	 * The device budget is 300 ms a Hard move on an iPhone 12-class phone.
-	 * Hermes interprets bytecode without a JIT and runs this kind of tight
-	 * array code about 10x slower than Node's V8 on a CI machine, so the test
-	 * holds a move to 300 / 10 = 30 ms here. It times the slowest moves:
-	 * doubles in the middle game, where both sides have the most turns.
+	 * The bound itself is kept on the device: Hard stops looking ahead at
+	 * `HARD_LOOKAHEAD_BUDGET_MS` by the phone's own clock (tested below), so
+	 * no speed ratio between machines is needed for it to hold.
+	 *
+	 * This benchmark checks that Hard normally finishes its full look-ahead
+	 * well inside that bound, rather than being cut short. Hermes interprets
+	 * bytecode without a JIT and runs this kind of tight array code about 10x
+	 * slower than Node's V8 on a CI machine, so the test holds a move to
+	 * 300 / 10 = 30 ms here. That 10x is an estimate, not a measurement on a
+	 * phone. It times the slowest moves: doubles in the middle game, where
+	 * both sides have the most turns.
 	 */
 	it("decides a Hard move within the scaled 300 ms budget", () => {
 		const DEVICE_BUDGET_MS = 300;
@@ -320,5 +333,35 @@ describe("backgammon computer", () => {
 		times.sort((a, b) => a - b);
 		const p90 = times[Math.floor(times.length * 0.9)];
 		expect(p90).toBeLessThan(budget);
+	});
+
+	it("stops looking ahead at its time budget and plays Normal's turn when it has scored none", () => {
+		const doubles = seededPositions(400)
+			.slice(20)
+			.filter((state) => state.dice.length === 4)
+			.slice(0, 10);
+		for (const state of doubles) {
+			// A phone so slow the budget is spent before the first opponent roll.
+			let reads = 0;
+			const slowClock = () => (reads++ === 0 ? 0 : HARD_LOOKAHEAD_BUDGET_MS);
+			const plan = chooseBackgammonTurn(state, "hard", Math.random, slowClock);
+			// One read sets the deadline and one finds it passed: no roll is searched.
+			expect(reads).toBe(2);
+			expect(plan).toEqual(chooseBackgammonTurn(state, "normal", Math.random));
+		}
+	});
+
+	it("checks its clock before every opponent roll it searches", () => {
+		const [state] = seededPositions(400)
+			.slice(20)
+			.filter((position) => position.dice.length === 4);
+		let reads = 0;
+		chooseBackgammonTurn(state, "hard", Math.random, () => {
+			reads++;
+			return 0;
+		});
+		// The deadline, then one check per roll for each of up to 4 candidates.
+		expect(reads).toBeGreaterThan(21);
+		expect(reads).toBeLessThanOrEqual(1 + 4 * 21);
 	});
 });

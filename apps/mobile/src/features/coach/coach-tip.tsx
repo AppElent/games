@@ -1,8 +1,8 @@
 /**
- * A first-game tip, styled as an info notice. It sits in the screen's flow,
- * under the board and dice, so it never covers them. Android reads it through
- * the live region; iOS has no live regions, so the tip is announced as it
- * appears.
+ * A first-game tip, shown as the tables' info toast. It sits in the screen's
+ * flow, under the board and dice, so it never covers them. Android reads it
+ * through the live region; iOS has no live regions, so the tip is announced
+ * as it appears.
  */
 import type { CoachGame } from "@arcadeclub/core/coach";
 import { useEffect, useState } from "react";
@@ -14,9 +14,10 @@ import {
 	type ViewStyle,
 } from "react-native";
 import { useI18n } from "../../i18n";
-import { radius, spacing, type Tokens, useThemedStyles } from "../../theme";
+import { spacing } from "../../theme";
 import { Button } from "../../ui/button";
 import { AppText } from "../../ui/text";
+import { Toast } from "../../ui/toast";
 import { resetCoachTips } from "./use-coach";
 
 export function CoachTip({
@@ -28,12 +29,11 @@ export function CoachTip({
 	text: string | null;
 	onDismiss: () => void;
 	onSkip: () => void;
-	/** Laid over the tip itself, such as a solid fill on a card table's felt. */
+	/** Where the tip sits, such as margins on a card table's felt. */
 	style?: StyleProp<ViewStyle>;
 }) {
 	const { t } = useI18n();
 	const coach = t.common.coach;
-	const styles = useThemedStyles(createStyles);
 
 	useEffect(() => {
 		if (text)
@@ -43,27 +43,21 @@ export function CoachTip({
 	return (
 		<View accessibilityLiveRegion="polite" testID="coach-tip-region">
 			{text ? (
-				<View style={[styles.root, style]} testID="coach-tip">
-					<AppText variant="secondary" tone="default" accessibilityRole="text">
-						{`${coach.label}: ${text}`}
-					</AppText>
-					<View style={styles.actions}>
-						<Button
-							variant="plain"
-							compact
-							label={coach.skip}
-							onPress={onSkip}
-							testID="coach-skip"
-						/>
-						<Button
-							variant="secondary"
-							compact
-							label={coach.dismiss}
-							onPress={onDismiss}
-							testID="coach-dismiss"
-						/>
-					</View>
-				</View>
+				<Toast
+					tone="info"
+					style={style}
+					testID="coach-tip"
+					message={`${coach.label}: ${text}`}
+					actions={[
+						{ label: coach.skip, onPress: onSkip, testID: "coach-skip" },
+						{
+							label: coach.dismiss,
+							onPress: onDismiss,
+							primary: true,
+							testID: "coach-dismiss",
+						},
+					]}
+				/>
 			) : null}
 		</View>
 	);
@@ -93,22 +87,6 @@ export function ShowTipsAgain({ game }: { game: CoachGame }) {
 		</View>
 	);
 }
-
-const createStyles = (colors: Tokens) =>
-	StyleSheet.create({
-		root: {
-			gap: spacing.sm,
-			borderRadius: radius.md,
-			paddingHorizontal: spacing.lg,
-			paddingVertical: spacing.md,
-			backgroundColor: colors.accentDim,
-		},
-		actions: {
-			flexDirection: "row",
-			justifyContent: "flex-end",
-			gap: spacing.sm,
-		},
-	});
 
 const sheetStyles = StyleSheet.create({
 	again: { gap: spacing.sm },

@@ -15,6 +15,7 @@ import {
 	type LocalMatchAction,
 	newLocalMatch,
 	reduceLocalMatch,
+	restartLocalMatch,
 } from "@arcadeclub/core/backgammon-local";
 import { backgammonSituations } from "@arcadeclub/core/coach";
 import { useEffect, useRef, useState } from "react";
@@ -167,10 +168,9 @@ export function BackgammonLocalMatch({
 
 	function handleReset() {
 		queue.current = [];
-		setMatch(
-			(current) =>
-				current && newLocalMatch(Date.now(), current.options, current.computer),
-		);
+		const now = Date.now();
+		const dice = rollBackgammonDice();
+		setMatch((current) => current && restartLocalMatch(current, now, dice));
 	}
 
 	function handleToggleOption(key: BackgammonOptionKey) {

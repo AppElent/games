@@ -3,7 +3,10 @@
  * the computer it also plays the computer's side, one roll or checker at a
  * time so the player can follow it.
  */
-import type { BackgammonStep } from "@arcadeclub/core/backgammon";
+import {
+	type BackgammonStep,
+	rollBackgammonDice,
+} from "@arcadeclub/core/backgammon";
 import {
 	type BackgammonComputer,
 	COMPUTER_COLOR,
@@ -13,6 +16,7 @@ import {
 	type LocalMatchAction,
 	newLocalMatch,
 	reduceLocalMatch,
+	restartLocalMatch,
 } from "@arcadeclub/core/backgammon-local";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -69,9 +73,9 @@ export function useLocalMatch(mode: LocalMatchMode = "local") {
 	/** A restart from the board keeps the options and the computer; `startNewLocalMatch` does not. */
 	const restartKeepingOptions = useCallback(() => {
 		queue.current = [];
-		setMatch((current) =>
-			newLocalMatch(Date.now(), current.options, current.computer),
-		);
+		const now = Date.now();
+		const dice = rollBackgammonDice();
+		setMatch((current) => restartLocalMatch(current, now, dice));
 	}, []);
 
 	return { match, dispatch, restartKeepingOptions };

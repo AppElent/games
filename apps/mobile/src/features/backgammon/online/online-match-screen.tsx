@@ -36,6 +36,7 @@ import { colorLabel } from "../components/color-label";
 import { MatchPanel } from "../components/match-panel";
 import { OptionsPanel } from "../components/options-panel";
 import { TURN_HINT_MESSAGE, turnHint } from "../components/turn-hint";
+import { BackgammonRulesSheet } from "../rules/backgammon-rules-sheet";
 import {
 	type LiveMatch,
 	type OnlineMatch,
@@ -67,6 +68,7 @@ function OnlineMatchLoaded({
 	const { t } = useI18n();
 	const copy = t.games.backgammon;
 	const [options, setOptions] = useState<OnlineOptions>(DEFAULT_ONLINE_OPTIONS);
+	const [rulesOpen, setRulesOpen] = useState(false);
 	const { turn, state } = live;
 	const { session } = live.bundle;
 	const winner = getBackgammonWinner(turn.off);
@@ -204,6 +206,16 @@ function OnlineMatchLoaded({
 				onChange={(key, value) =>
 					setOptions((current) => ({ ...current, [key]: value }))
 				}
+			/>
+			<Button
+				variant="plain"
+				label={copy.rules.button}
+				onPress={() => setRulesOpen(true)}
+				testID="bg-rules"
+			/>
+			<BackgammonRulesSheet
+				open={rulesOpen}
+				onClose={() => setRulesOpen(false)}
 			/>
 		</BoardScreen>
 	);

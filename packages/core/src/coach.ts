@@ -8,7 +8,7 @@
  * in its local store. A game is told apart by a key the screen gives it (a
  * table id, a local match's start), and a screen says when that game ends
  * (`endCoachGame`), so a rematch at the same table is a second game: the tips
- * stay with the first game they showed in.
+ * stay with the first game the coach saw, even one restarted before any tip.
  */
 import { type BackgammonTurnState, canBearOff } from "./backgammon";
 import type { SheddingView } from "./cards/shedding";
@@ -25,7 +25,7 @@ export type CoachTip<G extends CoachGame = CoachGame> =
 	(typeof COACH_TIPS)[G][number];
 
 export type CoachProgress = {
-	/** The game the tips belong to: the first one a tip showed in. */
+	/** The game the tips belong to: the first one the coach saw. */
 	game: string | null;
 	seen: string[];
 	skipped: boolean;
@@ -49,8 +49,10 @@ export function coachProgress(memory: CoachMemory, game: CoachGame) {
 /**
  * The tip on show after this render: the one already showing while its
  * situation lasts, else the first unseen tip whose situation holds, as long
- * as this is the first game and tips are not skipped. `progress` records a
- * newly shown tip as seen, so it never shows again.
+ * as this is the first game and tips are not skipped. The first game the
+ * coach sees is the first game, whether or not a tip has shown in it yet: a
+ * game left or restarted before its first tip still uses it up. `progress`
+ * records that game and each newly shown tip, so a tip never shows again.
  */
 export function coachStep<T extends string>(
 	progress: CoachProgress,
@@ -65,14 +67,16 @@ export function coachStep<T extends string>(
 	) {
 		return { showing: null, progress };
 	}
+	const claimed =
+		progress.game === null ? { ...progress, game: gameKey } : progress;
 	if (showing !== null && situations.includes(showing)) {
-		return { showing, progress };
+		return { showing, progress: claimed };
 	}
-	const next = situations.find((tip) => !progress.seen.includes(tip)) ?? null;
-	if (next === null) return { showing: null, progress };
+	const next = situations.find((tip) => !claimed.seen.includes(tip)) ?? null;
+	if (next === null) return { showing: null, progress: claimed };
 	return {
 		showing: next,
-		progress: { ...progress, game: gameKey, seen: [...progress.seen, next] },
+		progress: { ...claimed, seen: [...claimed.seen, next] },
 	};
 }
 

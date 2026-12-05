@@ -108,6 +108,46 @@ export function newLocalMatch(
 	};
 }
 
+/**
+ * A new match in place of `match`, keeping its options and computer. With
+ * auto-roll on, White's opening roll is made at once: nobody else would roll
+ * it, since the board hides the Roll button while auto-roll is on.
+ */
+export function restartLocalMatch(
+	match: LocalMatch,
+	now: number,
+	dice: number[],
+): LocalMatch {
+	const next = newLocalMatch(now, match.options, match.computer);
+	return match.options.autoRoll
+		? { ...next, state: withBackgammonDice(next.state, dice) }
+		: next;
+}
+
+const START_POINTS = JSON.stringify(createInitialBackgammonState().points);
+
+/**
+ * Whether a checker has moved. Against the computer each turn starts a new
+ * undo history, so an empty history does not mean an untouched board.
+ */
+export function hasLocalMatchMoved(match: LocalMatch) {
+	return (
+		match.history.length > 0 ||
+		JSON.stringify(match.state.points) !== START_POINTS
+	);
+}
+
+/**
+ * Whether the saved match is worth continuing: not won, and someone has
+ * rolled or moved. Starting another match over it asks first.
+ */
+export function isLocalMatchInProgress(match: LocalMatch) {
+	return (
+		getBackgammonWinner(match.state.off) === null &&
+		(hasLocalMatchMoved(match) || match.state.dice.length > 0)
+	);
+}
+
 /** Whether the computer is to move: its turn in a match not yet won. */
 export function isComputerTurn(match: LocalMatch) {
 	return (

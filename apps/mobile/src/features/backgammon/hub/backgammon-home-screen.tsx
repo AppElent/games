@@ -4,6 +4,7 @@
  * send to a friend.
  */
 
+import { isLocalMatchInProgress } from "@arcadeclub/core/backgammon-local";
 import { BOT_STRENGTHS, type BotStrength } from "@arcadeclub/core/bot-strength";
 import { gameErrorMessage } from "@arcadeclub/core/errors";
 import { Stack, useFocusEffect, useRouter } from "expo-router";
@@ -22,7 +23,6 @@ import { HostGate } from "../../sessions/host/host-gate";
 import { useHostSession } from "../../sessions/host/use-host-session";
 import { confirmNewMatch } from "../components/confirm-new-match";
 import {
-	hubOffersContinue,
 	type LocalMatchMode,
 	MATCH_HREF,
 	readLocalMatch,
@@ -34,7 +34,7 @@ import { BackgammonRulesSheet } from "../rules/backgammon-rules-sheet";
 /** Whether a match of this kind is under way and worth continuing. */
 function hasMatchInProgress(mode: LocalMatchMode) {
 	const match = readLocalMatch(mode);
-	return Boolean(match && hubOffersContinue(match));
+	return Boolean(match && isLocalMatchInProgress(match));
 }
 
 export function BackgammonHomeScreen() {

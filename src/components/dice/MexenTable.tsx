@@ -12,6 +12,7 @@ import { buildInviteUrl } from "@arcadeclub/core/sessions";
 import { seatIsSilent } from "@arcadeclub/core/table-engine";
 import { Bot, Heart, MoreHorizontal, ScrollText } from "lucide-react";
 import { useState } from "react";
+import { Toast } from "#/components/games/Toast";
 import { Sheet } from "#/components/table/Chrome";
 import { useBotStrengthLabel } from "#/lib/games/bot-strength-label";
 import { fmt, plural, useI18n, useMessages } from "#/lib/i18n";
@@ -100,9 +101,7 @@ export function MexenTable({ game, table, view, controls }: Props) {
 				{news ? <span key={news.seq}>{news.text}</span> : null}
 			</p>
 			{controls.error ? (
-				<p className="dice-error" role="alert">
-					{controls.error}
-				</p>
+				<Toast className="dice-error">{controls.error}</Toast>
 			) : null}
 			{view.phase === "finished" ? (
 				<DiceEnd
