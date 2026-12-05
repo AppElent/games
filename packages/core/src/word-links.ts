@@ -1,3 +1,5 @@
+import { mulberry32, type Rng, seedFromString, shuffle } from "./random";
+
 export type WordLinkDifficulty = "easy" | "medium" | "hard" | "tricky";
 
 type WordLinkGroup = {
@@ -24,6 +26,13 @@ export type WordLinkAttempt = {
 	status: "playing" | "won" | "lost";
 	startedAt: number;
 	finishedAt?: number;
+	/** The board's term order; the Shuffle button changes it. */
+	order: string[];
+};
+
+/** An attempt as saved before the board order was stored. */
+export type StoredWordLinkAttempt = Omit<WordLinkAttempt, "order"> & {
+	order?: string[];
 };
 
 type WordLinkGuessResult =
@@ -120,9 +129,59 @@ export function validateWordLinkPuzzle(
 	return errors;
 }
 
+/**
+ * A shuffled starting order in which no row of 4 holds a whole group, so the
+ * board is never solved on sight. A row that does is broken up by swapping
+ * its last term with the first term of the next row; that swap cannot make
+ * the next row a whole group, because the group's other 3 terms stay behind.
+ */
+export function getWordLinkStartOrder(
+	puzzle: WordLinkPuzzle,
+	rng: Rng = Math.random,
+): string[] {
+	const order = shuffle(puzzle.terms, rng);
+	const rowCount = Math.floor(order.length / WORD_LINK_GROUP_SIZE);
+	for (let row = 0; row < rowCount; row += 1) {
+		const start = row * WORD_LINK_GROUP_SIZE;
+		if (
+			isWholeGroup(puzzle, order.slice(start, start + WORD_LINK_GROUP_SIZE))
+		) {
+			const last = start + WORD_LINK_GROUP_SIZE - 1;
+			const next = ((row + 1) % rowCount) * WORD_LINK_GROUP_SIZE;
+			[order[last], order[next]] = [order[next], order[last]];
+		}
+	}
+	return order;
+}
+
+/** True when the terms are exactly one group's 4 terms. */
+function isWholeGroup(puzzle: WordLinkPuzzle, terms: string[]) {
+	const upper = new Set(terms.map((term) => term.toUpperCase()));
+	return puzzle.groups.some(
+		(group) =>
+			group.terms.length === upper.size &&
+			group.terms.every((term) => upper.has(term.toUpperCase())),
+	);
+}
+
+/** The UTC calendar date the daily puzzle and its order follow. */
+function utcDateKey(date: Date) {
+	return date.toISOString().slice(0, 10);
+}
+
+/**
+ * The daily's order source: the puzzle id plus the UTC date, so every player
+ * sees the same board on the same day and a new one the next time it comes
+ * round.
+ */
+export function getWordLinkDailyRng(puzzleId: string, date: Date): Rng {
+	return mulberry32(seedFromString(`${puzzleId}:${utcDateKey(date)}`));
+}
+
 export function createWordLinkAttempt(
 	puzzle: WordLinkPuzzle,
 	now = Date.now(),
+	rng: Rng = Math.random,
 ): WordLinkAttempt {
 	return {
 		puzzleId: puzzle.id,
@@ -132,7 +191,49 @@ export function createWordLinkAttempt(
 		mistakeLimit: WORD_LINK_MISTAKE_LIMIT,
 		status: "playing",
 		startedAt: now,
+		order: getWordLinkStartOrder(puzzle, rng),
 	};
+}
+
+function isOrderOf(puzzle: WordLinkPuzzle, order: readonly string[]) {
+	if (order.length !== puzzle.terms.length) {
+		return false;
+	}
+	const sorted = (terms: readonly string[]) =>
+		terms
+			.map((term) => term.toUpperCase())
+			.sort()
+			.join("|");
+	return sorted(order) === sorted(puzzle.terms);
+}
+
+/**
+ * The saved attempt for this puzzle, or a new one. A saved attempt keeps its
+ * order; one saved without an order, or with an order that no longer matches
+ * the puzzle's terms, keeps its progress and gets a fresh starting order.
+ */
+export function resumeWordLinkAttempt(
+	puzzle: WordLinkPuzzle,
+	saved: StoredWordLinkAttempt | undefined,
+	rng: Rng = Math.random,
+	now = Date.now(),
+): WordLinkAttempt {
+	if (!saved || saved.puzzleId !== puzzle.id) {
+		return createWordLinkAttempt(puzzle, now, rng);
+	}
+	const order =
+		saved.order && isOrderOf(puzzle, saved.order)
+			? saved.order
+			: getWordLinkStartOrder(puzzle, rng);
+	return { ...saved, order };
+}
+
+/** The attempt with its board order shuffled again. */
+export function shuffleWordLinkOrder(
+	attempt: WordLinkAttempt,
+	rng: Rng = Math.random,
+): WordLinkAttempt {
+	return { ...attempt, order: shuffle(attempt.order, rng) };
 }
 
 function normalizeGuess(terms: string[]) {
