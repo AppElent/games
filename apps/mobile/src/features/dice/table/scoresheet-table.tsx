@@ -84,12 +84,9 @@ export function ScoresheetTable({
 	const news = latestNews({ dice, fmt }, table, view.events);
 	useAnnounce(news);
 
-	// First-game tips: Yatzy against the computer only.
+	// First-game tips: the player's first Yatzy game, with or without the computer.
 	const you = table.you;
-	const coached =
-		game.id === "yatzy" &&
-		you !== null &&
-		table.seats.some((seat) => seat.botIndex !== null);
+	const coached = game.id === "yatzy" && you !== null;
 	const coach = useCoach(
 		"yatzy",
 		coached ? sessionId : null,

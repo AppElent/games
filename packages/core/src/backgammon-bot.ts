@@ -109,27 +109,33 @@ type RelStep = { from: number; to: number; dieIndex: number };
  * Calls `leaf` for every position the side can stop at with `dice`: where no
  * die is left or none plays. With doubles the checkers move furthest first,
  * which reaches every position while skipping most orders of the same moves.
- * `steps` is reused: copy it to keep it.
+ * `steps` is reused: copy it to keep it. A leaf that returns true ends the
+ * walk there.
  */
 function walkTurns(
 	board: Board,
 	side: Side,
 	dice: readonly number[],
-	leaf: (board: Board, steps: readonly RelStep[]) => void,
+	leaf: (board: Board, steps: readonly RelStep[]) => boolean | undefined,
 ) {
 	const isDouble = dice.length === 4;
 	const used = dice.map(() => false);
 	const steps: RelStep[] = [];
+	let stopped = false;
 	const visit = (current: Board, ceiling: number) => {
 		let moved = false;
 		const tried: number[] = [];
-		for (let i = 0; i < dice.length; i++) {
+		for (let i = 0; i < dice.length && !stopped; i++) {
 			const die = dice[i];
 			if (used[i] || tried.includes(die)) continue;
 			tried.push(die);
 			// Checkers on the bar enter before any other moves.
 			const onBar = current[barOf(side)] > 0;
-			for (let from = onBar ? BAR : 24; from >= (onBar ? BAR : 1); from--) {
+			for (
+				let from = onBar ? BAR : 24;
+				from >= (onBar ? BAR : 1) && !stopped;
+				from--
+			) {
 				if (isDouble && from > ceiling) continue;
 				if (from !== BAR && own(current, side, from) === 0) continue;
 				const to = landing(current, side, from, die);
@@ -142,7 +148,7 @@ function walkTurns(
 				used[i] = false;
 			}
 		}
-		if (!moved) leaf(current, steps);
+		if (!moved && leaf(current, steps)) stopped = true;
 	};
 	visit(board, BAR);
 }
@@ -185,21 +191,40 @@ function turns(board: Board, side: Side, dice: readonly number[]) {
 		if (verdict === "reset") found.clear();
 		const key = current.join();
 		if (!found.has(key)) found.set(key, { board: current, steps: [...steps] });
+		return false;
 	});
 	return [...found.values()];
 }
 
-/** The side's best heuristic over its legal turns with `dice`, or null when it cannot move. */
-function bestTurnValue(board: Board, side: Side, dice: readonly number[]) {
+/** How many positions the reply search scores between looks at the clock. */
+const LEAVES_PER_CLOCK_CHECK = 16;
+
+/**
+ * The side's best heuristic over its legal turns with `dice`, null when it
+ * cannot move, or "stopped" when `outOfTime` said to stop partway.
+ */
+function bestTurnValue(
+	board: Board,
+	side: Side,
+	dice: readonly number[],
+	outOfTime: () => boolean,
+): number | null | "stopped" {
 	const filter = turnFilter(dice);
 	let best: number | null = null;
+	let leaves = 0;
+	let stopped = false;
 	walkTurns(board, side, dice, (current, steps) => {
+		if (++leaves % LEAVES_PER_CLOCK_CHECK === 0 && outOfTime()) {
+			stopped = true;
+			return true;
+		}
 		const verdict = filter.accept(steps);
-		if (verdict === "skip" || steps.length === 0) return;
+		if (verdict === "skip" || steps.length === 0) return false;
 		const value = evaluate(current, side);
 		best = verdict === "reset" || best === null ? value : Math.max(best, value);
+		return false;
 	});
-	return best;
+	return stopped ? "stopped" : best;
 }
 
 /** Chance (out of 36) that a checker this many pips away hits a blot. */
@@ -299,9 +324,12 @@ const ROLLS: ReadonlyArray<{ dice: number[]; weight: number }> = (() => {
 const HARD_CANDIDATES = 4;
 
 /**
- * What Hard may spend on a move's look-ahead, by the device's own clock. The
- * device budget is 300 ms a move; the rest covers ranking the turns and the
- * one opponent reply already under way when time runs out.
+ * When Hard stops looking ahead, in ms from the start of its move by the
+ * device's own clock. The device budget is 300 ms a move, listing and ranking
+ * the turns included. The look-ahead checks the clock before each opponent
+ * roll and every few positions inside a reply, so it stops within a fraction
+ * of a millisecond of this; the rest of the 300 ms covers that and turning
+ * the chosen turn into steps.
  */
 export const HARD_LOOKAHEAD_BUDGET_MS = 250;
 
@@ -310,7 +338,7 @@ export type BotClock = () => number;
 
 /**
  * The average heuristic for `side` after each opponent roll and its best
- * reply, or null when `outOfTime` says to stop before the next roll.
+ * reply, or null when `outOfTime` says to stop before all 21 rolls are in.
  */
 function lookAhead(board: Board, side: Side, outOfTime: () => boolean) {
 	if (board[offOf(side)] >= 15) return 10_000;
@@ -318,7 +346,8 @@ function lookAhead(board: Board, side: Side, outOfTime: () => boolean) {
 	let total = 0;
 	for (const roll of ROLLS) {
 		if (outOfTime()) return null;
-		const reply = bestTurnValue(board, other, roll.dice);
+		const reply = bestTurnValue(board, other, roll.dice, outOfTime);
+		if (reply === "stopped") return null;
 		// No reply at all leaves the board as it is, with this side to roll.
 		const value = reply === null ? evaluate(board, side) : -reply;
 		total += value * roll.weight;
@@ -370,9 +399,9 @@ export function legalBackgammonTurns(
 /**
  * The turn the computer plays at `strength`, as steps in order, or null when
  * no die can be played. `random` only matters at Easy. Hard stops looking
- * ahead once `clock` has run `HARD_LOOKAHEAD_BUDGET_MS` past its start and
- * plays the best turn it has scored, Normal's when it scored none, so a move
- * stays within budget however slow the device.
+ * ahead once `clock` has run `HARD_LOOKAHEAD_BUDGET_MS` past the start of the
+ * move and plays the best turn it has scored, Normal's when it scored none,
+ * so a move stays within budget however slow the device.
  */
 export function chooseBackgammonTurn(
 	state: BackgammonTurnState,
@@ -380,6 +409,7 @@ export function chooseBackgammonTurn(
 	random: Rng,
 	clock: BotClock = Date.now,
 ): BackgammonMovePlan | null {
+	const deadline = strength === "hard" ? clock() + HARD_LOOKAHEAD_BUDGET_MS : 0;
 	const side = sideOf(state.activeColor);
 	const unused = state.dice.flatMap((_die, i) => (state.used[i] ? [] : [i]));
 	const options = turns(
@@ -397,7 +427,6 @@ export function chooseBackgammonTurn(
 			.sort((a, b) => b.score - a.score);
 		chosen = ranked[0].turn;
 		if (strength === "hard" && ranked.length > 1) {
-			const deadline = clock() + HARD_LOOKAHEAD_BUDGET_MS;
 			const outOfTime = () => clock() >= deadline;
 			let best = Number.NEGATIVE_INFINITY;
 			for (const { turn } of ranked.slice(0, HARD_CANDIDATES)) {

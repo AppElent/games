@@ -24,16 +24,35 @@ import { mulberry32, type Rng } from "../random";
 const other = (color: BackgammonColor): BackgammonColor =>
 	color === "white" ? "black" : "white";
 
-/** Plays one turn: roll, the strength's turn, hand over. */
+/**
+ * The clock of a phone so slow that Hard often runs out of time: each look at
+ * it finds `SLOW_PHONE_MS_PER_CHECK` more ms gone, so Hard stops after 250
+ * looks. A Hard move looks about 160 times at the median and over 250 times
+ * on roughly one move in five. Counting looks rather than reading a real
+ * clock keeps a seeded game the same however busy the machine is.
+ */
+const SLOW_PHONE_MS_PER_CHECK = 1;
+
+/** Hard's moves in the games played so far, and how many ran out of time. */
+const hardMoves = { played: 0, outOfTime: 0 };
+
+/** Plays one turn on the slow phone: roll, the strength's turn, hand over. */
 function playTurn(
 	state: BackgammonTurnState,
 	strength: BotStrength,
 	random: Rng,
 ): BackgammonTurnState {
 	const rolled = withBackgammonDice(state, rollBackgammonDice(random));
-	// A clock that never moves: Hard always finishes its look-ahead, so a
-	// seeded game plays the same however busy the machine is.
-	const plan = chooseBackgammonTurn(rolled, strength, random, () => 0);
+	let now = -SLOW_PHONE_MS_PER_CHECK;
+	const slowPhone = () => {
+		now += SLOW_PHONE_MS_PER_CHECK;
+		return now;
+	};
+	const plan = chooseBackgammonTurn(rolled, strength, random, slowPhone);
+	if (strength === "hard" && plan) {
+		hardMoves.played++;
+		if (now >= HARD_LOOKAHEAD_BUDGET_MS) hardMoves.outOfTime++;
+	}
 	const moved = plan ? applyBackgammonPlan(rolled, plan) : rolled;
 	return {
 		...moved,
@@ -281,8 +300,10 @@ describe("backgammon computer", () => {
 		});
 	}, 120_000);
 
-	it("wins at Hard at least 75% and at Normal at least 60% of 500 seeded games against Easy", () => {
+	it("wins at Hard at least 75% and at Normal at least 60% of 500 seeded games against Easy, on a phone too slow for Hard to always finish", () => {
 		const games = 500;
+		hardMoves.played = 0;
+		hardMoves.outOfTime = 0;
 		const winsAgainstEasy = (strength: BotStrength) => {
 			let wins = 0;
 			for (let game = 0; game < games; game++) {
@@ -296,27 +317,32 @@ describe("backgammon computer", () => {
 			return wins / games;
 		};
 		expect(winsAgainstEasy("hard")).toBeGreaterThanOrEqual(0.75);
+		// Hard won while its time budget cut a real share of its moves short.
+		expect(hardMoves.outOfTime / hardMoves.played).toBeGreaterThanOrEqual(0.1);
 		expect(winsAgainstEasy("normal")).toBeGreaterThanOrEqual(0.6);
 	}, 180_000);
 
 	/**
-	 * The device budget is 300 ms a Hard move on an iPhone 12-class phone.
-	 * The bound itself is kept on the device: Hard stops looking ahead at
-	 * `HARD_LOOKAHEAD_BUDGET_MS` by the phone's own clock (tested below), so
-	 * no speed ratio between machines is needed for it to hold.
+	 * The device budget is 300 ms a Hard move on an iPhone 12-class phone,
+	 * from the call to the turn it returns. Hard counts its time from the
+	 * start of the move by the phone's own clock, and stops within one look
+	 * at that clock of `HARD_LOOKAHEAD_BUDGET_MS` (tested below), so the bound
+	 * holds on any phone where listing and ranking the turns plus one stretch
+	 * between looks fits in the 50 ms left.
 	 *
-	 * This benchmark checks that Hard normally finishes its full look-ahead
-	 * well inside that bound, rather than being cut short. Hermes interprets
-	 * bytecode without a JIT and runs this kind of tight array code about 10x
-	 * slower than Node's V8 on a CI machine, so the test holds a move to
-	 * 300 / 10 = 30 ms here. That 10x is an estimate, not a measurement on a
-	 * phone. It times the slowest moves: doubles in the middle game, where
-	 * both sides have the most turns.
+	 * This runs each move against a clock that counts real time
+	 * `SLOWDOWN` times over: a phone that slow, by its own clock. On a fast
+	 * laptop in Node the slowest of these moves takes about 3 ms, listing and
+	 * ranking about 0.3 ms and the longest stretch between looks about 0.1 ms.
+	 * Hermes runs without a JIT and an iPhone 12's core is slower than a
+	 * laptop's, so `SLOWDOWN` is set well above the 10x to 30x that is
+	 * expected; it is an estimate, not a measurement on a phone. It times the
+	 * slowest moves: doubles in the middle game, where both sides have the
+	 * most turns.
 	 */
-	it("decides a Hard move within the scaled 300 ms budget", () => {
+	it("decides every Hard move within 300 ms by the clock of a phone 30x slower", () => {
 		const DEVICE_BUDGET_MS = 300;
-		const HERMES_SLOWDOWN = 10;
-		const budget = DEVICE_BUDGET_MS / HERMES_SLOWDOWN;
+		const SLOWDOWN = 30;
 		const doubles = seededPositions(400)
 			.slice(20)
 			.filter((state) => state.dice.length === 4)
@@ -325,14 +351,16 @@ describe("backgammon computer", () => {
 		for (const state of doubles.slice(0, 5)) {
 			chooseBackgammonTurn(state, "hard", Math.random);
 		}
+		const { performance } = globalThis as unknown as {
+			performance: { now(): number };
+		};
+		const phoneClock = () => performance.now() * SLOWDOWN;
 		const times = doubles.map((state) => {
-			const start = Date.now();
-			chooseBackgammonTurn(state, "hard", Math.random);
-			return Date.now() - start;
+			const start = phoneClock();
+			chooseBackgammonTurn(state, "hard", Math.random, phoneClock);
+			return phoneClock() - start;
 		});
-		times.sort((a, b) => a - b);
-		const p90 = times[Math.floor(times.length * 0.9)];
-		expect(p90).toBeLessThan(budget);
+		expect(Math.max(...times)).toBeLessThan(DEVICE_BUDGET_MS);
 	});
 
 	it("stops looking ahead at its time budget and plays Normal's turn when it has scored none", () => {
@@ -351,17 +379,24 @@ describe("backgammon computer", () => {
 		}
 	});
 
-	it("checks its clock before every opponent roll it searches", () => {
+	it("stops at the first look at its clock past the deadline, between opponent rolls or inside one", () => {
 		const [state] = seededPositions(400)
 			.slice(20)
 			.filter((position) => position.dice.length === 4);
-		let reads = 0;
+		let all = 0;
 		chooseBackgammonTurn(state, "hard", Math.random, () => {
-			reads++;
+			all++;
 			return 0;
 		});
-		// The deadline, then one check per roll for each of up to 4 candidates.
-		expect(reads).toBeGreaterThan(21);
-		expect(reads).toBeLessThanOrEqual(1 + 4 * 21);
+		// The deadline, one look before each opponent roll, and more inside them.
+		expect(all).toBeGreaterThan(1 + 4 * 21);
+		for (let last = 2; last <= all; last += 7) {
+			let reads = 0;
+			chooseBackgammonTurn(state, "hard", Math.random, () => {
+				reads++;
+				return reads < last ? 0 : HARD_LOOKAHEAD_BUDGET_MS;
+			});
+			expect(reads).toBe(last);
+		}
 	});
 });

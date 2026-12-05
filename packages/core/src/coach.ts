@@ -1,8 +1,9 @@
 /**
- * The first-game coach: up to three tips in a player's first game of Pesten,
- * Yatzy or Backgammon against the computer, each shown when its situation
- * first comes up. A tip shows once; "Skip tips" turns off the rest and "Show
- * tips again" (in the rules sheet) brings them all back for the next game.
+ * The first-game coach: up to three tips in a player's first game of Pesten
+ * or Yatzy (with friends or the computer) or of Backgammon against the
+ * computer, each shown when its situation first comes up. A tip shows once;
+ * "Skip tips" turns off the rest and "Show tips again" (in the rules sheet)
+ * brings them all back for the next game.
  *
  * What the coach remembers is per device (`CoachMemory`); each app stores it
  * in its local store. A game is told apart by a key the screen gives it (a
@@ -47,11 +48,14 @@ export function coachProgress(memory: CoachMemory, game: CoachGame) {
 }
 
 /**
- * The tip on show after this render: the one already showing while its
- * situation lasts, else the first unseen tip whose situation holds, as long
- * as this is the first game and tips are not skipped. The first game the
- * coach sees is the first game, whether or not a tip has shown in it yet: a
- * game left or restarted before its first tip still uses it up. `progress`
+ * The tip on show after this render, as long as this is the first game and
+ * tips are not skipped: the first unseen tip whose situation holds when it
+ * comes before the one already showing in `situations` (which lists them in
+ * the order they count), else the one showing while its situation lasts,
+ * else that first unseen tip. So a tip that matters more takes over at once,
+ * rather than its moment passing behind one already on show. The first game
+ * the coach sees is the first game, whether or not a tip has shown in it
+ * yet: a game left or restarted before its first tip still uses it up. `progress`
  * records that game and each newly shown tip, so a tip never shows again.
  */
 export function coachStep<T extends string>(
@@ -69,10 +73,11 @@ export function coachStep<T extends string>(
 	}
 	const claimed =
 		progress.game === null ? { ...progress, game: gameKey } : progress;
-	if (showing !== null && situations.includes(showing)) {
+	const next = situations.find((tip) => !claimed.seen.includes(tip)) ?? null;
+	const held = showing === null ? -1 : situations.indexOf(showing);
+	if (held >= 0 && (next === null || held < situations.indexOf(next))) {
 		return { showing, progress: claimed };
 	}
-	const next = situations.find((tip) => !claimed.seen.includes(tip)) ?? null;
 	if (next === null) return { showing: null, progress: claimed };
 	return {
 		showing: next,

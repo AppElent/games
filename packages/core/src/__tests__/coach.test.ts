@@ -67,6 +67,19 @@ describe("coach steps", () => {
 		}
 	});
 
+	it("lets a tip that matters more take over from the one on show", () => {
+		let step = coachStep<string>(fresh, "g1", ["b"], null);
+		// "a" now holds too and counts first: it shows at once.
+		step = coachStep(step.progress, "g1", ["a", "b"], step.showing);
+		expect(step.showing).toBe("a");
+		expect(step.progress.seen).toEqual(["b", "a"]);
+		// A tip that counts less waits until the one on show is gone.
+		step = coachStep(step.progress, "g1", ["a", "c"], step.showing);
+		expect(step.showing).toBe("a");
+		step = coachStep(step.progress, "g1", ["c"], step.showing);
+		expect(step.showing).toBe("c");
+	});
+
 	it("moves on to the next tip once a dismissed one is seen", () => {
 		const first = coachStep(fresh, "g1", ["a", "b"], null);
 		// Dismissing drops what is showing; the tip is already recorded as seen.
@@ -211,6 +224,28 @@ describe("Yatzy tips", () => {
 			),
 		};
 		expect(yatzySituations(filled, 0)).toEqual(["upperBonus", "keepDice"]);
+	});
+
+	it("show the score box hint on the last roll even while the top bonus tip is up", () => {
+		const second = {
+			...view(created),
+			rollsUsed: 2,
+			sheets: view(created).sheets.map((sheet, seat) =>
+				seat === 0 ? { ...sheet, scores: { ones: 3 } } : sheet,
+			),
+		};
+		// Holding dice was explained on an earlier turn.
+		const earlier = { ...fresh, game: "g1", seen: ["keepDice"] };
+		let step = coachStep(earlier, "g1", yatzySituations(second, 0), null);
+		expect(step.showing).toBe("upperBonus");
+		const last = { ...second, rollsUsed: second.rollsPerTurn };
+		step = coachStep(
+			step.progress,
+			"g1",
+			yatzySituations(last, 0),
+			step.showing,
+		);
+		expect(step.showing).toBe("scoreBox");
 	});
 });
 

@@ -118,12 +118,9 @@ export function SheddingTable({
 
 	const hint = sheddingHint(view, mine, words);
 
-	// First-game tips: Pesten against the computer only.
+	// First-game tips: the player's first Pesten game, with or without the computer.
 	const lastCardPenalty = rules?.lastCardPenalty ?? null;
-	const coached =
-		game.id === "pesten" &&
-		you !== null &&
-		table.seats.some((seat) => seat.botIndex !== null);
+	const coached = game.id === "pesten" && you !== null;
 	const coach = useCoach(
 		"pesten",
 		coached ? sessionId : null,

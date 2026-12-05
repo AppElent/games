@@ -187,16 +187,22 @@ describe("first-game coach at the card and dice tables", () => {
 		);
 	});
 
-	it("shows no tip at a table of friends", async () => {
-		const table = yatzyTable();
-		jest.mocked(useQuery).mockReturnValue({
-			...table,
-			seats: [SEATS[0], { ...SEATS[0], participantId: "p2", name: "Kim" }],
-		});
-		await renderOnSe(<DiceTableScreen sessionId="session-1" />);
-		await act(async () => {});
+	it("shows tips in a first game at a table of friends too", async () => {
+		const friends = [
+			SEATS[0],
+			{ ...SEATS[0], participantId: "p2", name: "Kim" },
+		];
+		jest.mocked(useQuery).mockReturnValue({ ...yatzyTable(), seats: friends });
+		const yatzy = await renderOnSe(<DiceTableScreen sessionId="session-1" />);
 
-		expect(screen.queryByTestId("coach-tip")).toBeNull();
+		expect(await screen.findByTestId("coach-tip")).toBeTruthy();
 		expect(screen.queryByTestId("dice-strength")).toBeNull();
+		yatzy.unmount();
+
+		jest.mocked(useQuery).mockReturnValue({ ...pestenTable(), seats: friends });
+		await renderOnSe(<CardTableScreen sessionId="session-1" />);
+
+		expect(await screen.findByTestId("coach-tip")).toBeTruthy();
+		expect(screen.queryByTestId("cards-strength")).toBeNull();
 	});
 });
