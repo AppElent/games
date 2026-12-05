@@ -8,6 +8,7 @@ import { CARD_ENGINE, type CardGameState } from "../cards/engine";
 import type { SheddingView } from "../cards/shedding";
 import {
 	backgammonSituations,
+	COACH_TIPS,
 	type CoachProgress,
 	coachStep,
 	endCoachGame,
@@ -48,6 +49,22 @@ describe("coach steps", () => {
 		expect(step.showing).toBeNull();
 		step = coachStep(step.progress, "g1", ["a"], step.showing);
 		expect(step.showing).toBeNull();
+	});
+
+	it("shows at most three tips in a first game, each once", () => {
+		for (const tips of Object.values(COACH_TIPS)) {
+			expect(new Set(tips).size).toBe(tips.length);
+			expect(tips.length).toBeLessThanOrEqual(3);
+			let progress = fresh;
+			const shown: string[] = [];
+			// Every situation holds on every turn; each tip is dismissed at once.
+			for (let turn = 0; turn < 20; turn++) {
+				const step = coachStep(progress, "g1", tips, null);
+				if (step.showing) shown.push(step.showing);
+				progress = step.progress;
+			}
+			expect(shown).toEqual([...tips]);
+		}
 	});
 
 	it("moves on to the next tip once a dismissed one is seen", () => {
