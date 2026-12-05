@@ -1,8 +1,9 @@
-import { shuffle } from "@arcadeclub/core/random";
+import type { Rng } from "@arcadeclub/core/random";
 import {
 	buildWordLinkShareText,
-	createWordLinkAttempt,
 	getSolvedTerms,
+	resumeWordLinkAttempt,
+	shuffleWordLinkOrder,
 	sortGroupsByDifficulty,
 	submitWordLinkGuess,
 	type WordLinkAttempt,
@@ -48,22 +49,22 @@ function GroupBlock({
 type Props = {
 	puzzle: WordLinkPuzzle;
 	mode: "daily" | "practice";
+	/** Draws the starting order of a new attempt; the daily passes a seeded one. */
+	startRng?: Rng;
 };
 
-export function WordLinksGame({ puzzle, mode }: Props) {
+export function WordLinksGame({ puzzle, mode, startRng }: Props) {
 	const messages = useMessages();
 	const wordLinks = messages.games.wordLinks;
-	const [attempt, setAttempt] = useState<WordLinkAttempt>(() => {
-		const saved = loadWordLinkAttempt(puzzle.id);
-		return saved ?? createWordLinkAttempt(puzzle);
-	});
+	const [attempt, setAttempt] = useState<WordLinkAttempt>(() =>
+		resumeWordLinkAttempt(puzzle, loadWordLinkAttempt(puzzle.id), startRng),
+	);
 	const [selected, setSelected] = useState<string[]>([]);
 	const [message, setMessage] = useState("");
 	const { copied, copy } = useCopyFeedback();
-	const [order, setOrder] = useState<string[]>(() => [...puzzle.terms]);
 
 	const solvedTerms = getSolvedTerms(puzzle, attempt);
-	const remaining = order.filter(
+	const remaining = attempt.order.filter(
 		(term) => !solvedTerms.has(term.toUpperCase()),
 	);
 
@@ -206,7 +207,9 @@ export function WordLinksGame({ puzzle, mode }: Props) {
 						</button>
 						<button
 							type="button"
-							onClick={() => setOrder((current) => shuffle(current))}
+							onClick={() =>
+								setAttempt((current) => shuffleWordLinkOrder(current))
+							}
 							className="min-h-11 rounded-md club-btn-outline bg-white/10 px-5 py-2 font-bold text-white"
 						>
 							{wordLinks.game.shuffle}

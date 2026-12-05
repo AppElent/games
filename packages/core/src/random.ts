@@ -25,3 +25,13 @@ export function shuffle<T>(items: readonly T[], rng: Rng = Math.random): T[] {
 	}
 	return result;
 }
+
+/** A 32-bit seed from a string (FNV-1a), for `mulberry32`. */
+export function seedFromString(text: string): number {
+	let hash = 0x811c9dc5;
+	for (let i = 0; i < text.length; i += 1) {
+		hash ^= text.charCodeAt(i);
+		hash = Math.imul(hash, 0x01000193);
+	}
+	return hash >>> 0;
+}

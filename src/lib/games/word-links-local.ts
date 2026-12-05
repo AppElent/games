@@ -1,10 +1,14 @@
-import type { WordLinkAttempt } from "@arcadeclub/core/word-links";
+import type {
+	StoredWordLinkAttempt,
+	WordLinkAttempt,
+} from "@arcadeclub/core/word-links";
 import { readJson, writeJson } from "#/lib/games/local-store";
 
 const ATTEMPTS_KEY = "arcade-club.word-links.attempts";
 const STREAK_KEY = "arcade-club.word-links.streak";
 
-type AttemptStore = Record<string, WordLinkAttempt>;
+/** Attempts saved before the board order was stored have no `order`. */
+type AttemptStore = Record<string, StoredWordLinkAttempt>;
 
 type WordLinkStreak = {
 	current: number;
@@ -12,7 +16,9 @@ type WordLinkStreak = {
 	lastWonDay?: number;
 };
 
-export function loadWordLinkAttempt(puzzleId: string) {
+export function loadWordLinkAttempt(
+	puzzleId: string,
+): StoredWordLinkAttempt | undefined {
 	return readJson<AttemptStore>(ATTEMPTS_KEY, {})[puzzleId];
 }
 

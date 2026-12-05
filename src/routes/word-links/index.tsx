@@ -1,10 +1,13 @@
-import { getDailyPuzzleId } from "@arcadeclub/core/word-links";
+import {
+	getDailyPuzzleId,
+	getWordLinkDailyRng,
+} from "@arcadeclub/core/word-links";
 import {
 	getWordLinkPuzzleById,
 	WORD_LINK_PUZZLES,
 } from "@arcadeclub/core/word-links-puzzles";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { FullscreenGamePage } from "#/components/games/FullscreenGamePage";
 import { WordLinksGame } from "#/components/word-links/WordLinksGame";
 import { loadWordLinkStreak } from "#/lib/games/word-links-local";
@@ -19,7 +22,9 @@ export const Route = createFileRoute("/word-links/")({
 function WordLinksDailyPage() {
 	const messages = useMessages();
 	const wordLinks = messages.games.wordLinks;
-	const dailyId = getDailyPuzzleId(WORD_LINK_PUZZLES);
+	// One clock read: the daily puzzle and its starting order follow the same date.
+	const [today] = useState(() => new Date());
+	const dailyId = getDailyPuzzleId(WORD_LINK_PUZZLES, today);
 	const puzzle = getWordLinkPuzzleById(dailyId);
 	const streak = useMemo(() => loadWordLinkStreak(), []);
 	const practiceId = useMemo(() => {
@@ -64,7 +69,12 @@ function WordLinksDailyPage() {
 					) : null}
 				</div>
 			</div>
-			<WordLinksGame key={puzzle.id} puzzle={puzzle} mode="daily" />
+			<WordLinksGame
+				key={puzzle.id}
+				puzzle={puzzle}
+				mode="daily"
+				startRng={getWordLinkDailyRng(puzzle.id, today)}
+			/>
 		</FullscreenGamePage>
 	);
 }
