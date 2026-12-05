@@ -4,6 +4,8 @@
  * `CategoryRule`), so Yatzy, Yahtzee and their cousins differ only in config.
  * Nothing is hidden: the view shows every sheet and the dice on the table.
  */
+
+import { randomOf } from "../bot-strength";
 import { GameRuleError } from "../errors";
 import type { Rng } from "../random";
 import type { BotMove } from "../table-engine";
@@ -630,4 +632,28 @@ export function botScoresheetMove(
 		action: { type: "score", category: option.category },
 		pace: "followUp",
 	};
+}
+
+/**
+ * A weaker bot's move in place of `move`: dice held at random, or a random
+ * open box once it scores.
+ */
+export function wildScoresheetMove(
+	rules: ScoresheetRules,
+	state: ScoresheetState,
+	move: BotMove<ScoresheetAction>,
+	random: Rng,
+): ScoresheetAction | null {
+	if (move.action.type === "score") {
+		const open = scoreOptions(rules, state.sheets[move.seat], state.dice);
+		return open.length > 1
+			? { type: "score", category: randomOf(open, random).category }
+			: null;
+	}
+	if (state.rollsUsed === 0) return null;
+	const keep = state.dice.flatMap((_, index) =>
+		random() < 0.5 ? [index] : [],
+	);
+	// Holding every die would spend a roll on nothing.
+	return { type: "roll", keep: keep.length < state.dice.length ? keep : [] };
 }

@@ -19,6 +19,8 @@ export const STORAGE_KEYS = {
 	displayName: "arcade:display-name",
 	seats: "arcade:seats",
 	backgammonLocal: "arcade:backgammon:local",
+	backgammonComputer: "arcade:backgammon:computer",
+	coach: "arcade:coach",
 	sudokuIndex: "arcade:sudoku:index",
 	sudokuSave: (id: string) => `arcade:sudoku:save:${id}`,
 	sudokuInputSettings: "arcade:sudoku:input-settings",

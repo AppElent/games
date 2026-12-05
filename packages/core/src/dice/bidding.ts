@@ -9,6 +9,8 @@
  * The cups are the only secret at the table: the view gives a seat its own
  * cup and every cup only after a call, as `reveal`.
  */
+
+import { randomOf } from "../bot-strength";
 import { GameRuleError } from "../errors";
 import type { Rng } from "../random";
 import type { BotMove } from "../table-engine";
@@ -473,4 +475,27 @@ export function botBiddingMove(
 	const good = raises.filter((raise) => raise.holds >= bestHolds - RAISE_SLACK);
 	const pick = good[Math.floor(random() * good.length)] ?? good[0];
 	return { seat, action: { type: "bid", ...pick.bid }, pace };
+}
+
+/**
+ * A weaker bot's move in place of `move`: any raise it may make, or calling
+ * the last bid a lie, at random; an opening bid of one die of a random face.
+ */
+export function wildBiddingMove(
+	rules: BiddingRules,
+	state: BiddingState,
+	_move: BotMove<BiddingAction>,
+	random: Rng,
+): BiddingAction | null {
+	const last = state.bids.at(-1) ?? null;
+	if (!last) {
+		return { type: "bid", quantity: 1, face: randomOf(DIE_FACES, random) };
+	}
+	const choices: BiddingAction[] = [
+		{ type: "liar" },
+		...lowestBids(last, diceLeft(state), rules).map(
+			(bid): BiddingAction => ({ type: "bid", ...bid }),
+		),
+	];
+	return randomOf(choices, random);
 }

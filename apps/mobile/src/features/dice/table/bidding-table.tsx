@@ -45,6 +45,7 @@ import {
 	DiceTableHeader,
 	SeatMenu,
 	SpectatorNote,
+	StrengthNote,
 	seatManagement,
 	useAnnounce,
 } from "./table-parts";
@@ -95,6 +96,7 @@ export function BiddingTable({ game, table, view, controls }: Props) {
 				) : null}
 				<YourCup table={table} view={view} controls={controls} />
 				<SpectatorNote table={table} />
+				<StrengthNote table={table} />
 				<Notice message={controls.error} />
 				{news ? (
 					<AppText variant="caption" testID="dice-last-score">

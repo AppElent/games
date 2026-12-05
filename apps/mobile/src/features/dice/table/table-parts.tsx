@@ -1,8 +1,9 @@
 /**
  * What every dice table shows whatever its family: the header, the
- * spectator's way back in, news read out to screen readers, the seat menu,
- * and the autopilot note. The end of the game is `DiceEndPanel`.
+ * spectator's way back in, how well the computer plays, news read out to
+ * screen readers, the seat menu, and the autopilot note. The end of the game is `DiceEndPanel`.
  */
+import { DICE_BOT_STRENGTH_GAMES } from "@arcadeclub/core/dice/engine";
 import { diceSeatName } from "@arcadeclub/core/dice/table-view";
 import { seatIsSilent } from "@arcadeclub/core/table-engine";
 import { Stack, useRouter } from "expo-router";
@@ -13,6 +14,7 @@ import { spacing } from "../../../theme";
 import { Button, HeaderButton } from "../../../ui/button";
 import { Sheet } from "../../../ui/sheet";
 import { AppText } from "../../../ui/text";
+import { useBotStrengthLabel } from "../../table/bot-strength-label";
 import type { DiceTableBundle, DiceTableControls } from "./use-dice-table";
 
 /** Reads the latest news out once; keyed on `seq` too, so a second identical roll is still read. */
@@ -75,6 +77,19 @@ export function SpectatorNote({ table }: { table: DiceTableBundle }) {
 			) : null}
 		</View>
 	);
+}
+
+/** "Computer: Easy" at a table with computer players, for a game that offers a strength. */
+export function StrengthNote({ table }: { table: DiceTableBundle }) {
+	const strength = useBotStrengthLabel(
+		(DICE_BOT_STRENGTH_GAMES as readonly string[]).includes(table.gameId),
+		table,
+	);
+	return strength ? (
+		<AppText variant="caption" testID="dice-strength">
+			{strength}
+		</AppText>
+	) : null;
 }
 
 /** Who may hand a seat to the computer: the host, or anyone once it goes quiet. */

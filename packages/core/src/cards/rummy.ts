@@ -3,6 +3,8 @@
  * points for what stays in a hand decide a match over several rounds. What
  * differs between games in the family (Jokeren, Rummy 500) is `RummyRules` data.
  */
+
+import { randomOf } from "../bot-strength";
 import { GameRuleError } from "../errors";
 import { type Rng, shuffle } from "../random";
 import type { BotMove } from "../table-engine";
@@ -609,11 +611,17 @@ function botLayDown(
 	return { melds: newMelds, additions, swaps };
 }
 
-function botDiscard(rules: RummyRules, state: RummyState, seat: number) {
+/** The cards `seat` may discard: not the one just taken, unless it is the last. */
+function discardable(state: RummyState, seat: number) {
 	const hand = state.hands[seat];
-	const allowed = hand.filter(
+	return hand.filter(
 		(card) => card !== state.takenDiscard || hand.length === 1,
 	);
+}
+
+function botDiscard(rules: RummyRules, state: RummyState, seat: number) {
+	const hand = state.hands[seat];
+	const allowed = discardable(state, seat);
 	const naturals = allowed.filter((card) => !isJoker(card));
 	const pool = naturals.length > 0 ? naturals : allowed;
 	const neighbours = (card: CardId) => {
@@ -693,4 +701,18 @@ export function botRummyMove(
 		action: { type: "discard", card: botDiscard(rules, state, seat) },
 		pace: "followUp",
 	};
+}
+
+/** A weaker bot's move in place of `move`: a random card to discard. */
+export function wildRummyMove(
+	_rules: RummyRules,
+	state: RummyState,
+	move: BotMove<RummyAction>,
+	random: Rng,
+): RummyAction | null {
+	if (move.action.type !== "discard") return null;
+	const allowed = discardable(state, move.seat);
+	return allowed.length > 1
+		? { type: "discard", card: randomOf(allowed, random) }
+		: null;
 }

@@ -1,15 +1,21 @@
 import { describe, expect, it } from "vitest";
 import {
+	type BackgammonStep,
 	createInitialBackgammonState,
 	planBackgammonMove,
 } from "../backgammon";
 import {
+	computerAction,
 	DEFAULT_BACKGAMMON_OPTIONS,
+	isComputerTurn,
+	isLocalMatchInProgress,
 	type LocalMatch,
 	newLocalMatch,
 	parseLocalMatch,
 	reduceLocalMatch,
+	restartLocalMatch,
 } from "../backgammon-local";
+import { mulberry32 } from "../random";
 
 function rolled(match: LocalMatch, dice: number[]) {
 	return reduceLocalMatch(match, { type: "roll", dice }, 1);
@@ -194,5 +200,121 @@ describe("parseLocalMatch", () => {
 		for (const save of broken) {
 			expect(parseLocalMatch(JSON.stringify(save))).toBeNull();
 		}
+	});
+});
+
+describe("match against the computer", () => {
+	const computer = { color: "black", strength: "normal" } as const;
+
+	/** Lets the computer act until it is the player's turn again. */
+	function computerPlays(match: LocalMatch) {
+		const random = mulberry32(3);
+		let queue: BackgammonStep[] = [];
+		let current = match;
+		for (let i = 0; i < 20; i++) {
+			const next = computerAction(current, queue, random);
+			if (!next) return current;
+			queue = next.queue;
+			current = reduceLocalMatch(current, next.action, 5);
+		}
+		throw new Error("the computer did not finish its turn");
+	}
+
+	it("does nothing on the player's turn", () => {
+		const match = newLocalMatch(0, DEFAULT_BACKGAMMON_OPTIONS, computer);
+		expect(isComputerTurn(match)).toBe(false);
+		expect(computerAction(match, [], mulberry32(1))).toBeNull();
+	});
+
+	it("rolls, moves checker by checker and hands the turn back", () => {
+		let match = newLocalMatch(0, DEFAULT_BACKGAMMON_OPTIONS, computer);
+		match = rolled(match, [3, 1]);
+		match = move(match, 8, 5);
+		match = move(match, 6, 5);
+		expect(isComputerTurn(match)).toBe(true);
+		const first = computerAction(match, [], mulberry32(1));
+		expect(first?.action.type).toBe("roll");
+		const before = match.state.points;
+		match = computerPlays(match);
+		expect(match.state.activeColor).toBe("white");
+		expect(match.state.dice).toEqual([]);
+		expect(match.state.points).not.toEqual(before);
+	});
+
+	it("ends its turn itself when auto-switch is off", () => {
+		let match = newLocalMatch(
+			0,
+			{ ...DEFAULT_BACKGAMMON_OPTIONS, autoSwitchTurn: false },
+			computer,
+		);
+		match = rolled(match, [3, 1]);
+		match = move(match, 8, 5);
+		match = move(match, 6, 5);
+		match = reduceLocalMatch(match, { type: "endTurn", dice: [] }, 3);
+		match = computerPlays(match);
+		expect(match.state.activeColor).toBe("white");
+	});
+
+	it("keeps undo to the player's own moves in this turn", () => {
+		let match = newLocalMatch(0, DEFAULT_BACKGAMMON_OPTIONS, computer);
+		match = rolled(match, [3, 1]);
+		match = move(match, 8, 5);
+		expect(match.history).toHaveLength(1);
+		match = move(match, 6, 5);
+		// The turn passed to the computer: nothing of it can be undone.
+		expect(match.history).toEqual([]);
+		const thinking = reduceLocalMatch(match, { type: "undo" }, 4);
+		expect(thinking).toBe(match);
+		match = computerPlays(match);
+		expect(match.history).toEqual([]);
+	});
+
+	it("saves and reads the computer side", () => {
+		const match = newLocalMatch(0, DEFAULT_BACKGAMMON_OPTIONS, computer);
+		expect(parseLocalMatch(JSON.stringify(match))?.computer).toEqual(computer);
+		expect(
+			parseLocalMatch(
+				JSON.stringify({ ...match, computer: { color: "red", strength: "x" } }),
+			),
+		).toBeNull();
+	});
+});
+
+describe("restarting a match", () => {
+	const computer = { color: "black" as const, strength: "hard" as const };
+
+	it("rolls White's opening roll at once when auto-roll is on", () => {
+		const played = rolled(
+			newLocalMatch(
+				0,
+				{ ...DEFAULT_BACKGAMMON_OPTIONS, autoRoll: true },
+				computer,
+			),
+			[3, 1],
+		);
+		const restarted = restartLocalMatch(played, 5, [6, 2]);
+		expect(restarted.state.activeColor).toBe("white");
+		expect(restarted.state.dice).toEqual([6, 2]);
+		expect(restarted.startedAt).toBe(5);
+		expect(restarted.computer).toEqual(computer);
+		expect(isComputerTurn(restarted)).toBe(false);
+	});
+
+	it("leaves the roll to the player when auto-roll is off", () => {
+		const restarted = restartLocalMatch(newLocalMatch(0), 5, [6, 2]);
+		expect(restarted.state.dice).toEqual([]);
+	});
+});
+
+describe("a match in progress", () => {
+	it("is one that has been rolled or moved and not won", () => {
+		const fresh = newLocalMatch(0);
+		expect(isLocalMatchInProgress(fresh)).toBe(false);
+		expect(isLocalMatchInProgress(rolled(fresh, [3, 1]))).toBe(true);
+		const won = {
+			...fresh,
+			state: { ...fresh.state, off: { white: 15, black: 0 } },
+		};
+		expect(isLocalMatchInProgress(rolled(won, [3, 1]))).toBe(false);
 	});
 });

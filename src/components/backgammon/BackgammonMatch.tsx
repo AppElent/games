@@ -18,6 +18,7 @@ import {
 	type BackgammonBoardOptions,
 	type BackgammonOptionKey,
 } from "#/components/backgammon/BackgammonBoard";
+import { BackgammonRulesSheet } from "#/components/backgammon/BackgammonRulesSheet";
 import { BackgammonStage } from "#/components/backgammon/BackgammonStage";
 import { FullscreenGameShell } from "#/components/games/FullscreenGameShell";
 import { GameEndScreen } from "#/components/games/GameEndScreen";
@@ -68,6 +69,7 @@ export function BackgammonMatch({
 		run,
 	} = useDuel(bundle, BACKGAMMON_COLORS);
 	const [showInfo, setShowInfo] = useState(false);
+	const [rulesOpen, setRulesOpen] = useState(false);
 	const [options, setOptions] = useState<BackgammonBoardOptions>(
 		DEFAULT_ONLINE_OPTIONS,
 	);
@@ -194,6 +196,20 @@ export function BackgammonMatch({
 						}
 					/>
 				}
+			>
+				<div className="flex justify-center px-3 pb-2">
+					<button
+						type="button"
+						onClick={() => setRulesOpen(true)}
+						className="min-h-11 rounded-xl club-btn-outline bg-slate-900/70 px-4 text-sm font-bold text-white"
+					>
+						{backgammon.rules.button}
+					</button>
+				</div>
+			</BackgammonStage>
+			<BackgammonRulesSheet
+				open={rulesOpen}
+				onClose={() => setRulesOpen(false)}
 			/>
 			{finished && !showInfo ? (
 				<MatchOverlay>

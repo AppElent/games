@@ -100,6 +100,20 @@ export const common = {
 		returnToGames: "Return to Games",
 		rotateHint: "Rotate your phone for a bigger board",
 	},
+	botStrength: {
+		label: "Computer strength",
+		easy: "Easy",
+		normal: "Normal",
+		hard: "Hard",
+		onTable: "Computer: {strength}",
+	},
+	coach: {
+		label: "Tip",
+		dismiss: "Got it",
+		skip: "Skip tips",
+		showAgain: "Show tips again",
+		shownAgain: "Tips are on again.",
+	},
 	endScreen: {
 		newGame: "New game",
 		shareResult: "Share result",

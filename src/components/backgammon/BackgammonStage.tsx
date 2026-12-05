@@ -3,13 +3,18 @@ import { BACKGAMMON_DESIGN_WIDTH } from "#/components/backgammon/BackgammonBoard
 import { RotateHint } from "#/components/games/FitScale";
 import { MatchStage } from "#/components/games/match/MatchStage";
 
-/** The backgammon board scaled to fit, clear of the menu button in landscape. */
+/**
+ * The backgammon board scaled to fit, clear of the menu button in landscape.
+ * `children` sit under the board, never over it.
+ */
 export function BackgammonStage({
 	board,
 	align,
+	children,
 }: {
 	board: ReactNode;
 	align?: "center" | "top";
+	children?: ReactNode;
 }) {
 	return (
 		<MatchStage
@@ -19,6 +24,7 @@ export function BackgammonStage({
 			board={board}
 		>
 			<RotateHint />
+			{children}
 		</MatchStage>
 	);
 }

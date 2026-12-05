@@ -5,15 +5,30 @@ import {
 import { readStored, writeJson } from "#/lib/games/local-store";
 
 /**
- * Local (same device) backgammon matches live entirely in localStorage:
- * no Convex session is created and no reads/writes are spent on them.
+ * Backgammon on this device lives entirely in localStorage: no Convex
+ * session is created and no reads/writes are spent on it. Pass-and-play and
+ * the match against the computer each keep one save.
  */
-const KEY = "arcade-club.backgammon.local";
+export type LocalBackgammonMode = "local" | "computer";
 
-export function loadLocalBackgammonGame(): LocalMatch | null {
-	return readStored(KEY, parseLocalMatch, null);
+const KEYS: Record<LocalBackgammonMode, string> = {
+	local: "arcade-club.backgammon.local",
+	computer: "arcade-club.backgammon.computer",
+};
+
+export function loadLocalBackgammonGame(
+	mode: LocalBackgammonMode = "local",
+): LocalMatch | null {
+	const match = readStored(KEYS[mode], parseLocalMatch, null);
+	// Each save holds only its own kind of match.
+	return match && Boolean(match.computer) === (mode === "computer")
+		? match
+		: null;
 }
 
-export function saveLocalBackgammonGame(game: LocalMatch) {
-	writeJson(KEY, game);
+export function saveLocalBackgammonGame(
+	game: LocalMatch,
+	mode: LocalBackgammonMode = "local",
+) {
+	writeJson(KEYS[mode], game);
 }

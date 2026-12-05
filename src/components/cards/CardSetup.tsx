@@ -1,4 +1,13 @@
-import { type CardGameId, getCardGame } from "@arcadeclub/core/cards/engine";
+import {
+	type BotStrength,
+	DEFAULT_BOT_STRENGTH,
+	withBotStrength,
+} from "@arcadeclub/core/bot-strength";
+import {
+	CARD_BOT_STRENGTH_GAMES,
+	type CardGameId,
+	getCardGame,
+} from "@arcadeclub/core/cards/engine";
 import {
 	houseRuleSwitches,
 	specialCardSwitch,
@@ -15,6 +24,7 @@ import {
 	HouseRuleSwitches,
 	ModePicker,
 	OpponentStepper,
+	StrengthPicker,
 } from "#/components/table/Setup";
 import { type TableMode, useCreateTable } from "#/lib/games/use-create-table";
 import { plural, useI18n, useMessages } from "#/lib/i18n";
@@ -27,8 +37,10 @@ import { useCardWords } from "./useCardWords";
 /** Picking how to play a card game, then opening its table. */
 export function CardSetup({ gameId }: { gameId: CardGameId }) {
 	const { locale } = useI18n();
-	const cards = useMessages().games.cards;
+	const messages = useMessages();
+	const cards = messages.games.cards;
 	const game = getCardGame(gameId);
+	const [strength, setStrength] = useState<BotStrength>(DEFAULT_BOT_STRENGTH);
 	const text = cards.games[gameId];
 	const [mode, setMode] = useState<TableMode>("computer");
 	const [opponents, setOpponents] = useState(Math.min(game.players.max - 1, 3));
@@ -46,9 +58,19 @@ export function CardSetup({ gameId }: { gameId: CardGameId }) {
 		navigate({ to: "/cards/table/$sessionId", params: { sessionId: id } }),
 	);
 	const { busy, error } = table;
+	const playsComputer =
+		mode === "computer" &&
+		opponents > 0 &&
+		CARD_BOT_STRENGTH_GAMES.includes(gameId);
 	const create = () =>
 		table.create(
-			{ gameId, title: text.name, mode, opponents, options },
+			{
+				gameId,
+				title: text.name,
+				mode,
+				opponents,
+				options: playsComputer ? withBotStrength(options, strength) : options,
+			},
 			cards.setup.couldNotCreate,
 		);
 
@@ -87,6 +109,13 @@ export function CardSetup({ gameId }: { gameId: CardGameId }) {
 							label={plural(locale, opponents, cards.setup.opponents)}
 							onChange={setOpponents}
 							words={cards.setup}
+						/>
+					) : null}
+					{playsComputer ? (
+						<StrengthPicker
+							strength={strength}
+							onChange={setStrength}
+							words={messages.common.botStrength}
 						/>
 					) : null}
 					{special.length > 0 ? (

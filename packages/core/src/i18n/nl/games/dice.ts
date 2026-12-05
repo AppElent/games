@@ -167,6 +167,14 @@ export const dice = {
 		lastStanding: "Als laatste stenen over",
 		outIn: "Uit in ronde {round}",
 	},
+	coach: {
+		keepDice:
+			"Tik de stenen die je wilt houden en gooi de rest opnieuw. Je hebt {rolls} worpen per beurt.",
+		scoreBox:
+			"Geen worpen meer: kies een vak op het scoreblad. Past er niets, zet dan een 0 in een vak dat je kunt missen.",
+		upperBonus:
+			"Haal {threshold} of meer in de bovenste vakken (enen tot zessen) voor een bonus van {points}.",
+	},
 	rules: {
 		heading: "Zo speel je {game}",
 		goalHeading: "Doel",

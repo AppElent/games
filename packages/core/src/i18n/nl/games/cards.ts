@@ -544,6 +544,13 @@ export const cards = {
 		},
 		settleYouEven: "Ronde voorbij: je staat gelijk met de bank.",
 	},
+	coach: {
+		playCard:
+			"Tik een kaart met dezelfde kleur of waarde als de bovenste kaart om hem op te leggen.",
+		drawCard: "Geen kaart past op de bovenste kaart. Pak er een van de stapel.",
+		lastCard:
+			'Nog twee kaarten? Tik op "Laatste kaart!" voordat je speelt, anders pak je {count} kaarten als iemand je betrapt.',
+	},
 	rules: {
 		heading: "Zo speel je {game}",
 		goalHeading: "Doel",

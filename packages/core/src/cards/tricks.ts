@@ -5,6 +5,8 @@
  * plus a scorer named by `rules.scoring`; see the card games contract for how
  * Boerenbridge, Toepen and Klaverjassen are meant to fit.
  */
+
+import { randomOf } from "../bot-strength";
 import { GameRuleError } from "../errors";
 import { type Rng, shuffle } from "../random";
 import type { BotMove } from "../table-engine";
@@ -2094,4 +2096,26 @@ export function botTricksMove(
 		},
 		pace: opening ? "reaction" : "turn",
 	};
+}
+
+/** A weaker bot's move in place of `move`: a random card or bid it may make. */
+export function wildTricksMove(
+	rules: TricksRules,
+	state: TricksState,
+	move: BotMove<TricksAction>,
+	random: Rng,
+): TricksAction | null {
+	if (move.action.type === "play") {
+		const legal = legalTricksCards(rules, state, move.seat);
+		return legal.length > 1
+			? { type: "play", card: randomOf(legal, random) }
+			: null;
+	}
+	if (move.action.type === "bid") {
+		const legal = legalBids(rules, state, move.seat);
+		return legal.length > 1
+			? { type: "bid", count: randomOf(legal, random) }
+			: null;
+	}
+	return null;
 }

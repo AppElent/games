@@ -58,6 +58,7 @@ export function CardTableScreen({ sessionId }: { sessionId: string }) {
 		case "shedding":
 			return (
 				<SheddingTable
+					sessionId={sessionId}
 					game={game}
 					table={table}
 					view={table.view}

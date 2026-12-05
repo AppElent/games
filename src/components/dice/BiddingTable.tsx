@@ -17,6 +17,7 @@ import {
 } from "@arcadeclub/core/dice/table-view";
 import { Bot, Minus, MoreHorizontal, Plus } from "lucide-react";
 import { useState } from "react";
+import { Toast } from "#/components/games/Toast";
 import { fmt, plural, useI18n, useMessages } from "#/lib/i18n";
 import { useNow } from "#/lib/use-now";
 import { DicePage } from "./Chrome";
@@ -62,6 +63,8 @@ export function BiddingTable({ game, table, view, controls }: Props) {
 			<DiceTableTop
 				kicker={fmt(dice.bidding.round, { round: view.round })}
 				name={text.name}
+				gameId={game.id}
+				table={table}
 				onRules={() => setRulesOpen(true)}
 			/>
 			<SpectatorNote table={table} />
@@ -73,9 +76,7 @@ export function BiddingTable({ game, table, view, controls }: Props) {
 				{news ? <span key={news.seq}>{news.text}</span> : null}
 			</p>
 			{controls.error ? (
-				<p className="dice-error" role="alert">
-					{controls.error}
-				</p>
+				<Toast className="dice-error">{controls.error}</Toast>
 			) : null}
 			{view.phase === "finished" ? (
 				<DiceEnd

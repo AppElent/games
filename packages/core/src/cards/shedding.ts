@@ -3,6 +3,8 @@
  * hand first. Everything that differs between games in this family (Pesten,
  * Mau-Mau, Crazy Eights) is `SheddingRules` data.
  */
+
+import { randomOf } from "../bot-strength";
 import { GameRuleError } from "../errors";
 import { type Rng, shuffle } from "../random";
 import type { BotMove } from "../table-engine";
@@ -573,5 +575,29 @@ export function botSheddingMove(
 			callLast: random() > 1 / 6,
 		},
 		pace: "turn",
+	};
+}
+
+/**
+ * A weaker bot's move in place of `move`: a random card that may be played.
+ * Only a play is swapped; drawing, passing and calling stay as they were.
+ */
+export function wildSheddingMove(
+	rules: SheddingRules,
+	state: SheddingState,
+	move: BotMove<SheddingAction>,
+	random: Rng,
+): SheddingAction | null {
+	if (move.action.type !== "play") return null;
+	const legal = legalCards(rules, state, move.seat);
+	if (legal.length < 2) return null;
+	const card = randomOf(legal, random);
+	return {
+		type: "play",
+		card,
+		...(powerOf(rules, card)?.kind === "chooseSuit"
+			? { suit: chooseSuitFor(state.hands[move.seat], card) }
+			: {}),
+		callLast: move.action.callLast,
 	};
 }
