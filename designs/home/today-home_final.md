@@ -41,6 +41,7 @@ The home enters with the platform push; cards don't animate in. Reduce Motion: p
 
 ## Open questions for the build
 
+- APP-1232's text asks for a New here? card with three ticking steps and a "Join with a code" action per Party night card; the approved design draws three starting games and no per-card join. Follow the design, or confirm with Eric before building the steps ([approval](../app-1230_approval.md#changes-to-the-design-brief)).
 - Where "See all" lands on the web (a full Continue list page or My games).
 - Whether Word Links counts as a Today item on the phone once it ships there.
 

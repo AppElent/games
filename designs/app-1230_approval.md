@@ -37,6 +37,7 @@ Build from the companion; open the `_final.html` (both themes are drawn side by 
 
 - Point 1 above changes the web hue of Backgammon (pink to orange), Card Club (pink to green) and Dice Club (amber to orange); the brief said "keep today's mapping", and the phone mapping wins for the six phone games.
 - The party room study (2026-11-13) gains the four additions in point 4.
+- The Today home differs from [APP-1232](https://linear.app/appelent/issue/APP-1232)'s text in two places: **New here?** offers three starting games (Music Timeline, Daily Sudoku, Backgammon) instead of the three ticking steps (set your name, play today's Sudoku, got a code? Join), and Party night cards carry no per-card "Join with a code" (joining stays in the Join tab and the web join panel). The drawn design is what Eric approved; the R1 build follows it, or raises the steps with Eric before building if they are still wanted.
 - No other change: the `--tv-*` ramp (room code 120/800, display 72/800, title 48/800, body 32/600, caption 24/600; nothing under 24px, edge padding at least 64px), cards (radius 18, 1px line, no shadow or blur), Dim fills without gradients, illustration style and motion timings stand as briefed.
 
 ## Design QA rule for every build PR (R1, R3, R4, R10)
