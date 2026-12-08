@@ -1,0 +1,109 @@
+<!--OUT designs/party-night/landing_round1.html-->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Party landing pages</title>
+<!--KIT-->
+<style>
+.hero { display: grid; grid-template-columns: 1fr 360px; gap: 56px; align-items: center; padding: 24px 0 8px; }
+.hero h1 { font-family: "Space Grotesk", sans-serif; font-size: 64px; line-height: 1; margin: 10px 0 14px; letter-spacing: -.03em; }
+.lead { font-size: 20px; line-height: 1.45; color: var(--muted); margin: 0 0 24px; max-width: 560px; }
+.steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.step { display: flex; flex-direction: column; gap: 10px; }
+.step .n { width: 36px; height: 36px; border-radius: 50%; background: var(--hd); color: var(--h); font: 800 17px/36px "Space Grotesk"; text-align: center; }
+.step h3 { margin: 0; font-family: "Space Grotesk", sans-serif; font-size: 20px; }
+.step p { margin: 0; color: var(--muted); line-height: 1.45; }
+.tvband { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: center; }
+.minitv { aspect-ratio: 16/9; border-radius: 16px; background: #080a12; border: 6px solid #1e2436; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 8px; color: #f8fafc; }
+.facts { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+</style>
+</head>
+<body>
+<main class="study">
+<header>
+  <div class="crumbs">APP-1230 · Party night · Round 1 · builds in APP-1234 (R4)</div>
+  <h1>Landing pages: Music Timeline and Beat the Clock</h1>
+  <p>A public page per party game that someone opens from a shared link or a search: what the game is, how a night works, how to put it on a TV, and one button to host. These pages follow the app theme (they are not game screens, so they are not pinned dark).</p>
+</header>
+<div class="row">
+<template data-pair="<b>Music Timeline</b> · 1280, signed out" data-kind="web">
+  <div class="web h-pink">
+    <div class="siteh"><span class="brand">Arcade Club</span><span class="nav"><span>Play</span><span>About</span></span><span class="pill"><i data-i="tv" data-s="18"></i>TV</span><span class="pill">Sign in</span></div>
+    <div class="wwrap" style="gap:56px">
+      <div class="hero">
+        <div>
+          <span class="kicker" style="font-size:13px">Party game</span>
+          <h1>Music Timeline</h1>
+          <p class="lead">Hear a song, guess the year, and slot it into your timeline. The first to ten cards in the right order wins the night.</p>
+          <div class="facts"><span class="chip">2–10 players</span><span class="chip">20–40 min</span><span class="chip">Free, no download</span></div>
+          <div class="rowx" style="margin-top:20px;gap:12px"><button class="btn">Host a room</button><button class="btn2">Join with a code</button></div>
+        </div>
+        <i data-art="hitster" data-tile="360" data-r="32"></i>
+      </div>
+      <div class="stack" style="gap:18px"><h2 class="title" style="margin:0;font-size:28px">How a game goes</h2>
+        <div class="steps">
+          <div class="card step"><span class="n">1</span><h3>Open a room</h3><p>The host picks a mode and a music pack, then shares the code. Music plays from the host's phone or the TV.</p></div>
+          <div class="card step"><span class="n">2</span><h3>Everyone joins</h3><p>Players scan the code or type it on their own phone. Guests don't need an account.</p></div>
+          <div class="card step"><span class="n">3</span><h3>Place and reveal</h3><p>On your turn, place the song between the cards you already have. The year flips over and the room reacts.</p></div>
+        </div>
+      </div>
+      <div class="card tvband" style="padding:28px">
+        <div class="minitv"><span style="font:800 13px/1 Manrope;letter-spacing:.12em;color:#f472b6">MUSIC TIMELINE</span><span style="font:800 44px/1 'Space Grotesk';letter-spacing:8px">K7Q 4MR</span><span style="font:600 13px/1 Manrope;color:#aab6cc">Scan or type the code to join</span></div>
+        <div class="stack" style="gap:10px"><span class="kicker" style="--h:var(--accent)">Better on a big screen</span><h2 class="title" style="margin:0;font-size:28px">Put the room on your TV</h2><p class="lead" style="margin:0;font-size:17px">On a TV, laptop or tablet, open arcade-club.appelent.nl/tv and type the room code. The timeline, the scores and everyone's reactions show there.</p><button class="quiet" style="margin-left:-4px">How TV mode works</button></div>
+      </div>
+      <div class="rowx" style="justify-content:space-between;border-top:1px solid var(--line);padding-top:24px"><span class="sec">Also in the Arcade Club app for iPhone and Android.</span><span class="rowx" style="gap:8px"><span class="chip">App Store</span><span class="chip">Google Play</span></span></div>
+    </div>
+  </div>
+</template>
+<template data-pair="<b>Music Timeline</b> · 390" data-kind="web390">
+  <div class="web w390 h-pink">
+    <div class="siteh" style="padding:0 16px"><span class="brand" style="font-size:18px">Arcade Club</span><span class="nav"></span><span class="pill" style="height:40px">Sign in</span></div>
+    <div style="padding:20px 16px 32px;display:flex;flex-direction:column;gap:20px">
+      <i data-art="hitster" data-tile="358" data-r="28"></i>
+      <div><span class="kicker">Party game</span><h1 class="title" style="font-size:40px;margin:6px 0 10px;line-height:1">Music Timeline</h1><p class="lead" style="font-size:17px;margin:0">Hear a song, guess the year, and slot it into your timeline. The first to ten cards in the right order wins the night.</p></div>
+      <div class="facts"><span class="chip">2–10 players</span><span class="chip">20–40 min</span><span class="chip">Free</span></div>
+      <button class="btn block">Host a room</button><button class="btn2 block">Join with a code</button>
+      <div class="card step"><span class="n">1</span><h3 class="title" style="margin:0">Open a room</h3><p class="sec" style="margin:0">The host picks a mode and a music pack, then shares the code.</p></div>
+    </div>
+  </div>
+</template>
+</div>
+<div class="row">
+<template data-pair="<b>Beat the Clock</b> · 1280, signed in (Host a room goes straight to room settings)" data-kind="web">
+  <div class="web h-amber">
+    <div class="siteh"><span class="brand">Arcade Club</span><span class="nav"><span>Play</span><span>My games</span><span>About</span></span><span class="pill"><i data-i="tv" data-s="18"></i>TV</span><i data-av="fox" data-h="pink" data-s="40"></i></div>
+    <div class="wwrap" style="gap:56px">
+      <div class="hero">
+        <div>
+          <span class="kicker" style="font-size:13px">Team party game</span>
+          <h1>Beat the Clock</h1>
+          <p class="lead">One player describes five words, the team shouts guesses, and the other team keeps them honest. Thirty seconds. Go.</p>
+          <div class="facts"><span class="chip">4–16 players, 2–4 teams</span><span class="chip">30–45 min</span><span class="chip">Dutch and English words</span></div>
+          <div class="rowx" style="margin-top:20px;gap:12px"><button class="btn">Host a room</button><button class="btn2">Join with a code</button></div>
+        </div>
+        <i data-art="beat-the-clock" data-tile="360" data-r="32"></i>
+      </div>
+      <div class="stack" style="gap:18px"><h2 class="title" style="margin:0;font-size:28px">How a game goes</h2>
+        <div class="steps">
+          <div class="card step"><span class="n">1</span><h3>Pick teams</h3><p>Everyone joins on their phone and picks a team. The host can shuffle.</p></div>
+          <div class="card step"><span class="n">2</span><h3>Describe five words</h3><p>Only the describer sees the words. Don't say the word, don't spell it, don't point.</p></div>
+          <div class="card step"><span class="n">3</span><h3>The others referee</h3><p>The other team sees each tick and can flag a word that broke the rules.</p></div>
+        </div>
+      </div>
+      <div class="card tvband" style="padding:28px">
+        <div class="minitv"><span style="font:800 13px/1 Manrope;letter-spacing:.12em;color:#fbbf24">BEAT THE CLOCK</span><span style="font:800 56px/1 'Space Grotesk'">0:17</span><span style="font:600 13px/1 Manrope;color:#aab6cc">Sam is describing for the Rockets</span></div>
+        <div class="stack" style="gap:10px"><span class="kicker" style="--h:var(--accent)">Better on a big screen</span><h2 class="title" style="margin:0;font-size:28px">Everyone sees the clock</h2><p class="lead" style="margin:0;font-size:17px">The TV shows the timer, the score and how many words are guessed. Never the words themselves.</p></div>
+      </div>
+    </div>
+  </div>
+</template>
+</div>
+<div class="notes"><h3>Notes</h3><ul>
+  <li>Route suggestion: <code>/music-timeline</code> and <code>/beat-the-clock</code> (the game's own <code>/beat-the-clock/new</code> stays the settings page). Host a room opens the settings page; signed out it goes through today's <code>HostGate</code>.</li>
+  <li>Hero art: the illustration at 360px on its Dim tile, the only place it shows that large on the web.</li>
+  <li>Never use the name "30 Seconds" in copy, as the party study rules.</li></ul></div>
+</main>
+</body>
+</html>

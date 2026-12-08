@@ -1,0 +1,137 @@
+<!--OUT designs/home/game-entry_round1.html-->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game entry headers</title>
+<!--KIT-->
+<style>
+.opt { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; }
+.opt.on { background: var(--accent-dim); }
+.radio { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line-strong); flex-shrink: 0; }
+.opt.on .radio { border: 7px solid var(--accent); }
+</style>
+</head>
+<body>
+<main class="study">
+<header>
+  <div class="crumbs">APP-1230 · Game entry · Round 1 · builds in APP-1232 (R1)</div>
+  <h1>Hue header on game entry and setup</h1>
+  <p>Every phone game's entry and setup screen opens with the game's hue header: its Dim fill edge to edge, the illustration at 88px, a kicker in the hue, the game title and its tagline. The content below the header is today's screen, unchanged. On scroll the header slides away and the standard navigation bar shows the title with the 28px art tile.</p>
+</header>
+<div class="row">
+<template data-pair="<b>Sudoku</b> · entry, the header over today's Start a puzzle" data-kind="phone">
+  <div class="board h-cyan">
+    <div class="hueband" style="padding-top:0"><i data-sb></i>
+      <div class="top"><button class="iconbtn" aria-label="Back"><i data-i="back"></i></button><button class="iconbtn" aria-label="How to play"><i data-i="info"></i></button></div>
+      <div class="id"><i data-art="sudoku" data-s="88"></i><div class="stack"><span class="kicker">Solo puzzle</span><span class="display">Sudoku</span><span class="sec" style="color:var(--text);opacity:.8">Classic, Killer and Binary</span></div></div>
+    </div>
+    <div class="scroll" style="padding-top:20px;gap:14px">
+      <span class="heading">Start a puzzle</span>
+      <div class="seg"><span class="on">Classic</span><span>Killer</span><span>Binary</span></div>
+      <div class="card" style="padding:4px">
+        <div class="opt"><span class="radio"></span><div class="grow"><div class="body" style="font-weight:700">Easy</div><div class="cap" style="font-size:14px">Plenty of clues, gentle start</div></div></div>
+        <div class="opt on"><span class="radio"></span><div class="grow"><div class="body" style="font-weight:700">Medium</div><div class="cap" style="font-size:14px">Singles and simple pairs</div></div></div>
+        <div class="opt"><span class="radio"></span><div class="grow"><div class="body" style="font-weight:700">Hard</div><div class="cap" style="font-size:14px">Pointing pairs and reductions</div></div></div>
+      </div>
+      <button class="btn block">Start puzzle</button>
+      <button class="quiet" style="align-self:center">Scan a paper puzzle instead</button>
+    </div>
+    <i data-home></i>
+  </div>
+</template>
+<template data-pair="<b>Sudoku, scrolled</b> · the header has slid away; the nav bar carries the 28px tile" data-kind="phone">
+  <div class="board h-cyan">
+    <i data-sb></i>
+    <div class="navbar" style="border-bottom:1px solid var(--line);padding-bottom:10px"><button class="iconbtn plain" aria-label="Back"><i data-i="back"></i></button><span class="navt" style="display:flex;justify-content:center;align-items:center;gap:8px"><i data-art="sudoku" data-tile="28" data-r="7"></i>Sudoku</span><button class="iconbtn plain" aria-label="How to play"><i data-i="info"></i></button></div>
+    <div class="scroll" style="padding-top:16px;gap:14px">
+      <button class="btn block">Start puzzle</button>
+      <span class="heading">Your puzzles</span>
+      <i data-card="sudoku" data-title="Hard · 14:02" data-sub="Saved game · yesterday" data-chips="62% done"></i>
+      <i data-card="sudoku" data-title="Killer · Medium" data-sub="Saved game · Sunday" data-chips="31% done"></i>
+      <i data-card="sudoku" data-title="Daily · 7 December" data-sub="Solved in 9:48" data-chips="*Solved"></i>
+    </div>
+    <i data-home></i>
+  </div>
+</template>
+<template data-pair="<b>Music Timeline</b> · setup: the header over today's mode list" data-kind="phone">
+  <div class="board h-pink">
+    <div class="hueband" style="padding-top:0"><i data-sb></i>
+      <div class="top"><button class="iconbtn" aria-label="Back"><i data-i="back"></i></button><button class="iconbtn" aria-label="How to play"><i data-i="info"></i></button></div>
+      <div class="id"><i data-art="hitster" data-s="88"></i><div class="stack"><span class="kicker">Party · 2–10 players</span><span class="display" style="font-size:30px">Music Timeline</span><span class="sec" style="color:var(--text);opacity:.8">Guess the year, build the timeline</span></div></div>
+    </div>
+    <div class="scroll" style="padding-top:20px;gap:14px">
+      <span class="heading">Game mode</span>
+      <div class="card" style="padding:4px">
+        <div class="opt on"><span class="radio"></span><div class="grow"><div class="body" style="font-weight:700">Instant Party</div><div class="cap" style="font-size:14px">Place the song in the right spot. First to the target wins.</div></div></div>
+        <div class="opt"><span class="radio"></span><div class="grow"><div class="body" style="font-weight:700">Original</div><div class="cap" style="font-size:14px">Earn tokens by naming the song.</div></div></div>
+        <div class="opt"><span class="radio"></span><div class="grow"><div class="body" style="font-weight:700">Cooperative</div><div class="cap" style="font-size:14px">One shared timeline for the whole room.</div></div></div>
+      </div>
+      <button class="btn block">Host room</button>
+      <button class="quiet" style="align-self:center">Have a code? Join a room</button>
+    </div>
+    <i data-home></i>
+  </div>
+</template>
+<template data-pair="<b>Beat the Clock</b> · room settings from the approved party study, now under the header" data-kind="phone">
+  <div class="board h-amber">
+    <div class="hueband" style="padding-top:0"><i data-sb></i>
+      <div class="top"><button class="iconbtn" aria-label="Back"><i data-i="back"></i></button><button class="iconbtn" aria-label="How to play"><i data-i="info"></i></button></div>
+      <div class="id"><i data-art="beat-the-clock" data-s="88"></i><div class="stack"><span class="kicker">Teams · 4–16 players</span><span class="display" style="font-size:30px">Beat the Clock</span><span class="sec" style="color:var(--text);opacity:.8">Describe five words before time runs out</span></div></div>
+    </div>
+    <div class="scroll" style="padding-top:20px;gap:12px">
+      <span class="heading">Word pack</span>
+      <div class="card" style="padding:4px">
+        <div class="opt on"><span class="radio"></span><div class="grow body" style="font-weight:700">Everyday</div><span class="cap">400 cards</span></div>
+        <div class="opt"><span class="radio"></span><div class="grow body" style="font-weight:700">Movies and TV</div><span class="cap">250 cards</span></div>
+      </div>
+      <span class="label">Time per turn</span>
+      <div class="seg"><span class="on">30 s</span><span>45 s</span><span>60 s</span></div>
+      <span class="label">Teams</span>
+      <div class="seg"><span class="on">2</span><span>3</span><span>4</span></div>
+      <button class="btn block" style="margin-top:6px">Host room</button>
+    </div>
+    <i data-home></i>
+  </div>
+</template>
+<template data-pair="<b>Backgammon</b> · entry" data-kind="phone">
+  <div class="board h-orange">
+    <div class="hueband" style="padding-top:0"><i data-sb></i>
+      <div class="top"><button class="iconbtn" aria-label="Back"><i data-i="back"></i></button><button class="iconbtn" aria-label="How to play"><i data-i="info"></i></button></div>
+      <div class="id"><i data-art="backgammon" data-s="88"></i><div class="stack"><span class="kicker">Duel · 1–2 players</span><span class="display">Backgammon</span><span class="sec" style="color:var(--text);opacity:.8">The computer, a friend, or online</span></div></div>
+    </div>
+    <div class="scroll" style="padding-top:20px;gap:12px">
+      <div class="card rowx"><span class="icn h-orange" style="width:44px;height:44px"><i data-i="phone" data-s="22"></i></span><div class="grow"><div class="heading">Against the computer</div><div class="cap" style="font-size:14px">Works offline</div></div><i data-i="chev" data-s="16"></i></div>
+      <div class="card rowx"><span class="icn h-orange" style="width:44px;height:44px"><i data-i="users" data-s="22"></i></span><div class="grow"><div class="heading">Pass and play</div><div class="cap" style="font-size:14px">Two players on this phone</div></div><i data-i="chev" data-s="16"></i></div>
+      <div class="card rowx"><span class="icn h-orange" style="width:44px;height:44px"><i data-i="globe" data-s="22"></i></span><div class="grow"><div class="heading">Play online</div><div class="cap" style="font-size:14px">Invite a friend with a code</div></div><i data-i="chev" data-s="16"></i></div>
+    </div>
+    <i data-home></i>
+  </div>
+</template>
+<template data-pair="<b>Card Club</b> · hub: the header carries the existing felt art; the felt tiles below are unchanged" data-kind="phone">
+  <div class="board h-green">
+    <div class="hueband" style="padding-top:0"><i data-sb></i>
+      <div class="top"><button class="iconbtn" aria-label="Back"><i data-i="back"></i></button><button class="iconbtn" aria-label="Join with a code"><i data-i="qr"></i></button></div>
+      <div class="id"><i data-art="card-games" data-tile="88" data-r="20"></i><div class="stack"><span class="kicker">At the table · 2–6</span><span class="display">Card Club</span><span class="sec" style="color:var(--text);opacity:.8">Pesten, Klaverjassen, Hearts and more</span></div></div>
+    </div>
+    <div class="scroll" style="padding-top:20px;gap:12px">
+      <div style="height:132px;border-radius:18px;background:radial-gradient(circle at 50% 40%,#7f2230,#551421 60%,#260810);color:#f8f2e2;padding:16px;display:flex;flex-direction:column;gap:4px"><span style="font-size:13px;font-weight:700;letter-spacing:.6px;color:#e6c06a">SHED YOUR HAND</span><span class="ttl">Pesten</span><span style="font-size:14px;opacity:.8">2–6 players</span></div>
+      <div style="height:132px;border-radius:18px;background:radial-gradient(circle at 50% 40%,#1e7053,#0f4c38 60%,#05221a);color:#f8f2e2;padding:16px;display:flex;flex-direction:column;gap:4px"><span style="font-size:13px;font-weight:700;letter-spacing:.6px;color:#e6c06a">TRICKS AND TRUMPS</span><span class="ttl">Klaverjassen</span><span style="font-size:14px;opacity:.8">4 players</span></div>
+    </div>
+    <i data-home></i>
+  </div>
+</template>
+</div>
+<div class="notes">
+  <h3>Rules for the header</h3>
+  <ul>
+    <li>The band runs under the status bar; back and How to play are 44px round buttons with a <code>borderStrong</code> edge on <code>surface</code>. Kicker 12/800 in the hue token (passes 4.5:1 on its Dim fill in both themes). Title uses the phone's <code>display</code> style; titles longer than one line drop to 30px, never truncate.</li>
+    <li>Scroll: the band scrolls with the content; once it has gone, the nav bar shows the title and the 28px tile with a hairline. With Reduce Motion the swap is a 150 ms cross-fade.</li>
+    <li>Largest text: the art drops above the title and shrinks to 64px; title and tagline wrap.</li>
+    <li>Game screens themselves (boards, rooms) don't get the band: only entry and setup.</li>
+  </ul>
+</div>
+</main>
+</body>
+</html>

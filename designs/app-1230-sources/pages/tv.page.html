@@ -1,0 +1,206 @@
+<!--OUT designs/party-night/tv_round1.html-->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TV screen</title>
+<!--KIT-->
+<style>
+.slot { width: 132px; height: 168px; border-radius: 24px; border: 3px solid var(--line-strong); background: var(--surface); display: flex; align-items: center; justify-content: center; font: var(--tv-code); }
+.slot.cur { border-color: var(--accent); box-shadow: 0 0 0 6px var(--accent-dim); }
+.slot.err { border-color: var(--danger); }
+.qr { width: 260px; height: 260px; border-radius: 24px; background: #f8fafc; padding: 22px; display: grid; grid-template-columns: repeat(9, 1fr); gap: 6px; }
+.qr span { border-radius: 3px; }
+.ycard { width: 200px; height: 250px; border-radius: 24px; background: var(--surface); border: 2px solid var(--line); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; flex-shrink: 0; }
+.ycard b { font: 800 56px/1 "Space Grotesk"; font-variant-numeric: tabular-nums; }
+.gap { width: 120px; height: 250px; border-radius: 24px; border: 4px dashed var(--h); background: var(--hd); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.eq { display: flex; gap: 10px; align-items: flex-end; height: 96px; }
+.eq span { width: 18px; border-radius: 9px; background: var(--h); }
+.sb-row { display: flex; align-items: center; gap: 18px; padding: 14px 0; }
+.sb-row + .sb-row { border-top: 2px solid var(--line); }
+.floaty { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.floaty .e { font-size: 72px; line-height: 1; }
+.floaty .n { font: var(--tv-caption); font-weight: 800; padding: 4px 16px; border-radius: 999px; background: var(--surface); border: 2px solid var(--line); }
+</style>
+</head>
+<body>
+<main class="study">
+<header>
+  <div class="crumbs">APP-1230 · Party night · Round 1 · builds in APP-1234 (R4)</div>
+  <h1>TV: code entry, lobby and play</h1>
+  <p><code>/tv</code> on any TV browser, laptop or tablet shows a room on the big screen. It never needs an account and never shows anything private (Beat the Clock's words, Music Timeline's song before the reveal). Drawn at 1920 × 1080 with the <code>--tv-*</code> ramp (Room code 120/800, Display 72/800, Title 48/800, Body 32/600, Caption 24/600), 64px+ edges, nothing under 24px.</p>
+  <nav class="toc"><a href="#entry">Code entry</a><a href="#lobby">Lobby</a><a href="#mt">Music Timeline</a><a href="#btc">Beat the Clock</a><a href="#edge">Connection and end</a></nav>
+</header>
+
+<h2 class="group" id="entry">/tv code entry</h2>
+<p class="group-note">Typed with a keyboard or a TV remote (arrow keys plus OK on an on-screen keypad is not drawn: TV browsers bring their own keyboard). The code checks itself once six characters are in.</p>
+<div class="row">
+<template data-pair="<b>Typing</b> · four of six characters" data-kind="tv">
+  <div class="tv">
+    <div class="tvh"><span class="t48 title">Arcade Club</span><span class="cap24">TV screen</span></div>
+    <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:36px">
+      <span class="d72 title" style="text-align:center">Show a room on this screen</span>
+      <span class="b32 muted">Type the room code from the host's phone.</span>
+      <div style="display:flex;gap:20px;align-items:center"><span class="slot">K</span><span class="slot">7</span><span class="slot">Q</span><span style="width:24px"></span><span class="slot">4</span><span class="slot cur"><span style="width:6px;height:96px;background:var(--accent);border-radius:3px"></span></span><span class="slot"></span></div>
+      <span class="cap24">No room yet? Host one in the Arcade Club app or at arcade-club.appelent.nl</span>
+    </div>
+  </div>
+</template>
+<template data-pair="<b>Wrong code</b> · the slots keep the code so one character can be fixed" data-kind="tv">
+  <div class="tv">
+    <div class="tvh"><span class="t48 title">Arcade Club</span><span class="cap24">TV screen</span></div>
+    <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:36px">
+      <span class="d72 title" style="text-align:center">Show a room on this screen</span>
+      <div style="display:flex;gap:20px;align-items:center"><span class="slot err">K</span><span class="slot err">7</span><span class="slot err">Q</span><span style="width:24px"></span><span class="slot err">4</span><span class="slot err">M</span><span class="slot err cur">X</span></div>
+      <div class="notice b32" role="alert" style="padding:22px 28px;border-radius:24px;font:var(--tv-body);align-items:center"><i data-i="alert" data-s="36"></i><span>No room with code K7Q 4MX. Check the code on the host's phone.</span></div>
+    </div>
+  </div>
+</template>
+<template data-pair="<b>Connecting</b> · after the sixth character" data-kind="tv">
+  <div class="tv">
+    <div class="tvh"><span class="t48 title">Arcade Club</span><span class="cap24">TV screen</span></div>
+    <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:36px">
+      <span class="d72 title">Show a room on this screen</span>
+      <div style="display:flex;gap:20px;align-items:center;opacity:.6"><span class="slot">K</span><span class="slot">7</span><span class="slot">Q</span><span style="width:24px"></span><span class="slot">4</span><span class="slot">M</span><span class="slot">R</span></div>
+      <span class="b32 rowx" style="gap:16px" role="status"><span class="spinner" style="width:32px;height:32px;border-width:5px;color:var(--accent)"></span>Opening room K7Q 4MR…</span>
+    </div>
+  </div>
+</template>
+</div>
+
+<h2 class="group" id="lobby">TV lobby</h2>
+<div class="row">
+<template data-pair="<b>Music Timeline lobby</b> · code, QR and everyone who joined, with their avatar and hue" data-kind="tv">
+  <div class="tv h-pink">
+    <div class="tvh"><span class="rowx" style="gap:20px"><i data-art="hitster" data-tile="88"></i><span class="stack" style="gap:6px"><span class="kicker" style="font-size:24px">Music Timeline</span><span class="t48 title">Instant Party · first to 10 cards</span></span></span><span class="cap24">Host: Sam</span></div>
+    <div style="flex:1;display:grid;grid-template-columns:700px 1fr;gap:72px;align-items:center">
+      <div class="tvcard" style="display:flex;flex-direction:column;gap:24px;align-items:flex-start">
+        <span class="b32 muted">Join on your phone</span>
+        <span class="c120">K7Q 4MR</span>
+        <div class="rowx" style="gap:28px"><div class="qr" id="qr"></div><span class="cap24" style="max-width:300px">Scan, or open the Join tab in the app and type the code.</span></div>
+      </div>
+      <div class="stack" style="gap:28px">
+        <span class="t48 title">6 players</span>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:28px 24px">
+          <div class="rowx" style="gap:18px"><i data-av="headphones" data-h="amber" data-s="88" data-ring></i><span class="b32">Sam</span></div>
+          <div class="rowx" style="gap:18px"><i data-av="bear" data-h="cyan" data-s="88"></i><span class="b32">Noor</span></div>
+          <div class="rowx" style="gap:18px"><i data-av="robot" data-h="green" data-s="88"></i><span class="b32">Daan</span></div>
+          <div class="rowx" style="gap:18px"><i data-av="owl" data-h="violet" data-s="88"></i><span class="b32">Mila</span></div>
+          <div class="rowx" style="gap:18px"><i data-av="fox" data-h="pink" data-s="88"></i><span class="b32">Eric</span></div>
+          <div class="rowx" style="gap:18px"><i data-av="initial" data-name="Jesse" data-s="88"></i><span class="b32">Jesse</span></div>
+        </div>
+        <span class="b32 muted rowx" style="gap:14px;margin-top:12px"><i data-i="clock" data-s="34"></i>Waiting for Sam to start the game</span>
+      </div>
+    </div>
+  </div>
+</template>
+</div>
+
+<h2 class="group" id="mt">Music Timeline in play</h2>
+<div class="row">
+<template data-pair="<b>Turn</b> · the song plays, Noor places it; the TV mirrors where Noor is pointing" data-kind="tv">
+  <div class="tv h-pink">
+    <div class="tvh"><span class="stack" style="gap:6px"><span class="kicker" style="font-size:24px">Music Timeline · round 7</span><span class="rowx" style="gap:18px"><i data-av="bear" data-h="cyan" data-s="72" data-ring></i><span class="d72 title">Noor's turn</span></span></span>
+      <div class="tvcard rowx" style="gap:28px;padding:24px 32px"><div class="eq"><span style="height:60%"></span><span style="height:100%"></span><span style="height:40%"></span><span style="height:80%"></span><span style="height:55%"></span></div><span class="stack" style="gap:4px"><span class="b32">Mystery song</span><span class="cap24">Playing on Sam's phone</span></span></div></div>
+    <div style="flex:1;display:grid;grid-template-columns:1fr 440px;gap:56px;align-items:center">
+      <div class="stack" style="gap:24px"><span class="b32 muted">Noor's timeline · 6 of 10 cards</span>
+        <div class="rowx" style="gap:16px"><div class="ycard"><b>1971</b><span class="cap24">Imagine</span></div><div class="ycard"><b>1984</b><span class="cap24">Jump</span></div><div class="gap"><i data-i="plus" data-s="56" data-w="3"></i></div><div class="ycard"><b>1999</b><span class="cap24">Scar Tissue</span></div><div class="ycard"><b>2012</b><span class="cap24">Somebody…</span></div></div>
+        <span class="b32 rowx" style="gap:14px"><span class="spinner" style="width:28px;height:28px;border-width:4px;color:var(--h)"></span>Noor is choosing…</span>
+      </div>
+      <div class="tvcard" style="padding:24px 32px"><span class="cap24">First to 10 cards</span>
+        <div class="sb-row"><i data-av="bear" data-h="cyan" data-s="56"></i><span class="b32 grow">Noor</span><span class="t48 num">6</span></div>
+        <div class="sb-row"><i data-av="fox" data-h="pink" data-s="56"></i><span class="b32 grow">Eric</span><span class="t48 num">6</span></div>
+        <div class="sb-row"><i data-av="robot" data-h="green" data-s="56"></i><span class="b32 grow">Daan</span><span class="t48 num">5</span></div>
+        <div class="sb-row"><i data-av="owl" data-h="violet" data-s="56"></i><span class="b32 grow">Mila</span><span class="t48 num">3</span></div>
+      </div>
+    </div>
+    <div class="floaty" style="right:560px;bottom:120px"><span class="e">🔥</span><span class="n">Daan</span></div>
+    <div class="floaty" style="right:720px;bottom:240px;opacity:.7"><span class="e">😮</span><span class="n">Mila</span></div>
+  </div>
+</template>
+<template data-pair="<b>Reveal</b> · the card flips (400 ms spring, 8% overshoot); right answers are said in words, not only colour" data-kind="tv">
+  <div class="tv h-pink">
+    <div class="tvh"><span class="stack" style="gap:6px"><span class="kicker" style="font-size:24px">Music Timeline · round 7</span><span class="rowx" style="gap:18px"><i data-av="bear" data-h="cyan" data-s="72" data-ring></i><span class="d72 title">Noor got it!</span></span></span><span class="tvchip" style="--h:var(--green);--hd:var(--green-dim)"><i data-i="check" data-s="30" data-w="3"></i>Right spot · +1 card</span></div>
+    <div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:40px">
+      <div class="rowx" style="gap:16px;justify-content:center"><div class="ycard"><b>1971</b><span class="cap24">Imagine</span></div><div class="ycard"><b>1984</b><span class="cap24">Jump</span></div>
+        <div class="ycard" style="width:300px;height:340px;background:var(--h);color:var(--bg);border:0;transform:scale(1.04)"><b style="font-size:96px">1987</b><span style="font:var(--tv-body);text-align:center;padding:0 18px">Never Let Me Down Again</span><span style="font:var(--tv-caption)">Depeche Mode</span></div>
+        <div class="ycard"><b>1999</b><span class="cap24">Scar Tissue</span></div><div class="ycard"><b>2012</b><span class="cap24">Somebody…</span></div></div>
+      <span class="b32 muted" style="text-align:center">Noor has 7 of 10 cards. Next: Eric.</span>
+    </div>
+    <div class="floaty" style="left:220px;bottom:140px"><span class="e">👏</span><span class="n">Eric</span></div>
+    <div class="floaty" style="left:380px;bottom:260px"><span class="e">🎉</span><span class="n">Sam</span></div>
+    <div class="floaty" style="right:260px;bottom:160px"><span class="e">😂</span><span class="n">Daan</span></div>
+  </div>
+</template>
+</div>
+
+<h2 class="group" id="btc">Beat the Clock in play</h2>
+<div class="row">
+<template data-pair="<b>Describing</b> · timer, team, describer and how many words are guessed; never the words" data-kind="tv">
+  <div class="tv h-amber">
+    <div class="tvh"><span class="stack" style="gap:6px"><span class="kicker" style="font-size:24px">Beat the Clock · turn 7 · first to 30</span><span class="rowx" style="gap:18px"><i data-av="headphones" data-h="amber" data-s="72" data-ring></i><span class="d72 title">Sam describes for the Rockets</span></span></span></div>
+    <div style="flex:1;display:grid;grid-template-columns:1fr 520px;gap:64px;align-items:center">
+      <div style="display:flex;align-items:center;gap:72px">
+        <div style="position:relative;width:400px;height:400px" role="timer" aria-live="off"><svg width="400" height="400" viewBox="0 0 400 400"><circle cx="200" cy="200" r="180" fill="none" stroke="var(--line)" stroke-width="24"/><circle cx="200" cy="200" r="180" fill="none" stroke="var(--h)" stroke-width="24" stroke-linecap="round" stroke-dasharray="1131" stroke-dashoffset="490" transform="rotate(-90 200 200)"/></svg><span class="c120" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;letter-spacing:0;font-size:160px">17</span></div>
+        <div class="stack" style="gap:24px"><span class="t48 title">3 of 5 guessed</span><div class="rowx" style="gap:18px"><span style="width:56px;height:56px;border-radius:50%;background:var(--h)"></span><span style="width:56px;height:56px;border-radius:50%;background:var(--h)"></span><span style="width:56px;height:56px;border-radius:50%;background:var(--h)"></span><span style="width:56px;height:56px;border-radius:50%;border:5px solid var(--line-strong)"></span><span style="width:56px;height:56px;border-radius:50%;border:5px solid var(--line-strong)"></span></div><span class="b32 muted">Meteors are refereeing</span></div>
+      </div>
+      <div class="tvcard"><span class="cap24">Score</span>
+        <div class="sb-row"><span class="tvchip">Rockets</span><span class="grow"></span><span class="d72 title num">24</span></div>
+        <div class="sb-row"><span class="tvchip" style="--h:var(--cyan);--hd:var(--cyan-dim)">Meteors</span><span class="grow"></span><span class="d72 title num">21</span></div>
+      </div>
+    </div>
+  </div>
+</template>
+<template data-pair="<b>Last seconds</b> · the ring and number turn danger with the words &quot;Last seconds&quot;" data-kind="tv">
+  <div class="tv h-amber">
+    <div class="tvh"><span class="stack" style="gap:6px"><span class="kicker" style="font-size:24px">Beat the Clock · turn 7 · first to 30</span><span class="rowx" style="gap:18px"><i data-av="headphones" data-h="amber" data-s="72" data-ring></i><span class="d72 title">Sam describes for the Rockets</span></span></span><span class="tvchip" style="--h:var(--danger);--hd:var(--danger-dim)">Last seconds</span></div>
+    <div style="flex:1;display:grid;grid-template-columns:1fr 520px;gap:64px;align-items:center">
+      <div style="display:flex;align-items:center;gap:72px">
+        <div style="position:relative;width:400px;height:400px"><svg width="400" height="400" viewBox="0 0 400 400"><circle cx="200" cy="200" r="180" fill="none" stroke="var(--line)" stroke-width="24"/><circle cx="200" cy="200" r="180" fill="none" stroke="var(--danger)" stroke-width="24" stroke-linecap="round" stroke-dasharray="1131" stroke-dashoffset="1018" transform="rotate(-90 200 200)"/></svg><span class="c120" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;letter-spacing:0;font-size:160px;color:var(--danger)">3</span></div>
+        <div class="stack" style="gap:24px"><span class="t48 title">4 of 5 guessed</span><span class="b32 muted">Meteors are refereeing</span></div>
+      </div>
+      <div class="tvcard"><span class="cap24">Score</span>
+        <div class="sb-row"><span class="tvchip">Rockets</span><span class="grow"></span><span class="d72 title num">24</span></div>
+        <div class="sb-row"><span class="tvchip" style="--h:var(--cyan);--hd:var(--cyan-dim)">Meteors</span><span class="grow"></span><span class="d72 title num">21</span></div>
+      </div>
+    </div>
+  </div>
+</template>
+</div>
+
+<h2 class="group" id="edge">Connection and end</h2>
+<div class="row">
+<template data-pair="<b>Reconnecting</b> · the last picture stays; a strip says the phones keep playing" data-kind="tv">
+  <div class="tv h-pink">
+    <div class="strip" role="status" style="font:var(--tv-body);padding:20px 28px;border-radius:24px;margin-bottom:32px"><span class="spinner" style="width:30px;height:30px;border-width:4px"></span>Reconnecting to room K7Q 4MR… The game keeps going on everyone's phone.</div>
+    <div style="flex:1;display:flex;align-items:center;justify-content:center;opacity:.45"><div class="rowx" style="gap:16px"><div class="ycard"><b>1971</b></div><div class="ycard"><b>1984</b></div><div class="ycard"><b>1999</b></div><div class="ycard"><b>2012</b></div></div></div>
+  </div>
+</template>
+<template data-pair="<b>Game over on the TV</b> · the shared results layout at TV size; play again is on the host's phone" data-kind="tv">
+  <div class="tv h-pink">
+    <div class="tvh"><span class="kicker" style="font-size:24px">Music Timeline · game over</span><span class="cap24">K7Q 4MR</span></div>
+    <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:40px">
+      <i data-av="fox" data-h="pink" data-s="200" data-ring></i>
+      <span class="d72 title">Eric wins with 10 cards</span>
+      <div class="rowx" style="gap:48px"><span class="rowx b32" style="gap:14px"><span class="t48">2</span><i data-av="bear" data-h="cyan" data-s="56"></i>Noor · 8</span><span class="rowx b32" style="gap:14px"><span class="t48">3</span><i data-av="robot" data-h="green" data-s="56"></i>Daan · 7</span><span class="rowx b32" style="gap:14px"><span class="t48">4</span><i data-av="owl" data-h="violet" data-s="56"></i>Mila · 5</span></div>
+      <span class="b32 muted">Waiting for Sam to start a new game</span>
+    </div>
+  </div>
+</template>
+</div>
+<div class="notes"><h3>TV rules</h3><ul>
+  <li>The TV is a read-only viewer: it joins as a "screen", not a player, never counts for the ready rule, and holds no seat. Several TVs can show one room. Closing the tab changes nothing in the game.</li>
+  <li>Theme follows the TV browser; most TVs report dark. Both are drawn.</li>
+  <li>Reactions float up from the bottom over 1.2 s and fade; at most 6 on screen at once. With reduced motion they appear in place and fade (150 ms).</li>
+  <li>The room code on the TV uses <code>formatJoinCode</code> (<code>ABC 123</code>), as the phones do.</li></ul></div>
+</main>
+<script>
+window.addEventListener("load", () => {
+  const cells = Array.from({ length: 81 }, (_, i) => ((i * 7 + (i >> 2) * 3) % 5 < 2 ? "#0f172a" : "transparent"));
+  document.querySelectorAll(".inner #qr").forEach((el) => { el.innerHTML = cells.map((c) => `<span style="background:${c}"></span>`).join(""); });
+  AC.size();
+});
+</script>
+</body>
+</html>

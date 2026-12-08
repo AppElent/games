@@ -1,0 +1,234 @@
+<!--OUT designs/profile/profile_round1.html-->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Profile and My games</title>
+<!--KIT-->
+<style>
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+.stat b { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.4px; }
+.stat span { font-size: 13px; color: var(--muted); font-weight: 600; }
+.rg { display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
+.setrow { display: flex; align-items: center; gap: 12px; padding: 13px 16px; font-size: 16px; font-weight: 500; }
+.setrow .ico { color: var(--muted); }
+.swatch { width: 44px; height: 44px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: #0f172a; background: var(--ha); }
+.swatch.on { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--text); }
+.avpick { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; justify-items: center; }
+.avpick .av.sel { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--text); }
+</style>
+</head>
+<body>
+<main class="study">
+<header>
+  <div class="crumbs">APP-1230 · Profile · Round 1 · builds in APP-1233 (R3)</div>
+  <h1>Profile and My games</h1>
+  <p>The phone's Profile tab and the web's "My games" page: the avatar and player hue, four stats, recent games (each opens its results screen), and friends. Today's account rows (account, appearance, language, download my data, sign out, delete account) stay, below the new sections.</p>
+  <nav class="toc"><a href="#phone">Phone</a><a href="#picker">Avatar picker</a><a href="#pstates">States</a><a href="#web">Web My games</a></nav>
+</header>
+
+<h2 class="group" id="phone">Phone · Profile tab</h2>
+<div class="row">
+<template data-pair="<b>Signed in</b> · full scroll" data-kind="phone">
+  <div class="board tall">
+    <i data-sb></i>
+    <div class="navbar"><span class="lt">Profile</span></div>
+    <div class="scroll" style="gap:18px">
+      <div class="card h-pink" style="display:flex;align-items:center;gap:16px">
+        <span style="position:relative"><i data-av="fox" data-h="pink" data-s="76"></i><span style="position:absolute;right:-4px;bottom:-4px;width:30px;height:30px;border-radius:50%;background:var(--surface2);border:1px solid var(--line-strong);display:flex;align-items:center;justify-content:center"><i data-i="edit" data-s="15"></i></span></span>
+        <div class="grow stack"><span class="ttl">Eric</span><span class="sec">Playing since March 2026</span><span style="margin-top:6px"><span class="chip hue">Pink · Fox</span></span></div>
+      </div>
+      <div class="grid g2" style="gap:10px">
+        <div class="stat"><b>128</b><span>Games played</span></div>
+        <div class="stat"><b>47</b><span>Wins</span></div>
+        <div class="stat"><b class="rowx" style="gap:6px">12<span style="color:var(--amber);display:inline-flex"><i data-i="flame" data-s="20"></i></span></b><span>Best daily streak</span></div>
+        <div class="stat"><b class="rowx" style="gap:8px;font-size:18px"><i data-art="hitster" data-tile="26" data-r="7"></i>Music Timeline</b><span>Played most</span></div>
+      </div>
+      <div class="sec-h"><span class="label">Recent games</span><span class="more">See all</span></div>
+      <div class="card flush">
+        <div class="rg"><i data-art="hitster" data-tile="40" data-r="10"></i><div class="grow"><div class="body" style="font-weight:700">Music Timeline</div><div class="cap" style="font-size:13px">With Noor, Daan and 3 more · Yesterday</div></div><span class="chip hue h-pink">1st of 6</span></div><div class="sep"></div>
+        <div class="rg"><i data-art="sudoku" data-tile="40" data-r="10"></i><div class="grow"><div class="body" style="font-weight:700">Daily Sudoku</div><div class="cap" style="font-size:13px">Medium · Yesterday</div></div><span class="chip">Solved 9:48</span></div><div class="sep"></div>
+        <div class="rg"><i data-art="card-games" data-tile="40" data-r="10"></i><div class="grow"><div class="body" style="font-weight:700">Klaverjassen</div><div class="cap" style="font-size:13px">With Mila, Jesse, Sam · Sunday</div></div><span class="chip">2nd of 4</span></div><div class="sep"></div>
+        <div class="rg"><i data-art="backgammon" data-tile="40" data-r="10"></i><div class="grow"><div class="body" style="font-weight:700">Backgammon</div><div class="cap" style="font-size:13px">Against Daan · Saturday</div></div><span class="chip">Lost</span></div>
+      </div>
+      <div class="sec-h"><span class="label">Friends · 6</span><span class="more">Add friend</span></div>
+      <div class="card flush">
+        <div class="rg"><i data-av="owl" data-h="violet" data-s="40"></i><div class="grow"><div class="body" style="font-weight:700">Mila</div><div class="cap" style="font-size:13px">Wants to be friends</div></div><button class="tonal" style="min-height:40px">Accept</button><button class="iconbtn plain" aria-label="Decline Mila"><i data-i="x" data-s="18"></i></button></div><div class="sep"></div>
+        <div class="rg"><i data-av="bear" data-h="cyan" data-s="40"></i><div class="grow"><div class="body" style="font-weight:700">Noor</div><div class="cap" style="font-size:13px">Playing Beat the Clock</div></div><button class="tonal" style="min-height:40px">Join</button></div><div class="sep"></div>
+        <div class="rg"><i data-av="robot" data-h="green" data-s="40"></i><div class="grow"><div class="body" style="font-weight:700">Daan</div><div class="cap" style="font-size:13px">Your turn in Backgammon</div></div><i data-i="chev" data-s="16"></i></div><div class="sep"></div>
+        <div class="rg"><span class="avstack"><i data-av="cat" data-h="amber" data-s="28"></i><i data-av="rocket" data-h="orange" data-s="28"></i><i data-av="ghost" data-h="cyan" data-s="28"></i></span><div class="grow body">Jesse, Sam and Lotte</div><i data-i="chev" data-s="16"></i></div>
+      </div>
+      <div class="sec-h"><span class="label">Account</span></div>
+      <div class="card flush">
+        <div class="setrow"><span class="ico"><i data-i="person"></i></span><span class="grow">Account</span><span class="faint">Signed in</span></div><div class="sep"></div>
+        <div class="setrow"><span class="ico"><i data-i="moon"></i></span><span class="grow">Appearance</span><span class="faint">System</span></div><div class="sep"></div>
+        <div class="setrow"><span class="ico"><i data-i="globe"></i></span><span class="grow">Language</span><span class="faint">Nederlands</span></div><div class="sep"></div>
+        <div class="setrow"><span class="ico"><i data-i="download"></i></span><span class="grow">Download my data</span></div><div class="sep"></div>
+        <div class="setrow" style="color:var(--danger)"><span><i data-i="out"></i></span><span class="grow">Sign out</span></div>
+      </div>
+    </div>
+    <div class="fold"></div>
+    <i data-tabs="profile"></i>
+  </div>
+</template>
+</div>
+
+<h2 class="group" id="picker">Avatar picker</h2>
+<p class="group-note">A large sheet from the avatar (or "Pink · Fox"). The colour row sets the player hue, which also colours the player's name chip and ring in every room. Picking only previews; Save writes both. A guest can pick too: it is kept on this phone and moves to the account on sign-in.</p>
+<div class="row">
+<template data-pair="<b>Picker</b> · colour, then avatar; Save stays disabled until something changed" data-kind="phone">
+  <div class="board">
+    <i data-sb></i>
+    <div class="scrim"></div>
+    <div class="sheet" style="top:62px">
+      <div class="grab"></div>
+      <div class="rowx"><button class="quiet">Cancel</button><span class="grow" style="text-align:center;font-weight:700;font-size:17px">Your avatar</span><button class="quiet" style="font-weight:800">Save</button></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:6px"><i data-av="owl" data-h="amber" data-s="96"></i><span class="heading">Eric</span></div>
+      <span class="label">Colour</span>
+      <div style="display:flex;justify-content:space-between">
+        <span class="swatch h-cyan" aria-label="Cyan"></span><span class="swatch h-green" aria-label="Green"></span><span class="swatch h-pink" aria-label="Pink"></span><span class="swatch h-orange" aria-label="Orange"></span><span class="swatch h-amber on" aria-label="Amber, selected"><i data-i="check" data-s="20" data-w="3"></i></span><span class="swatch h-violet" aria-label="Violet"></span>
+      </div>
+      <span class="label">Avatar</span>
+      <div class="avpick" id="pick"></div>
+    </div>
+  </div>
+</template>
+<template data-pair="<b>Saving and error</b> · Save shows progress in place; a failure keeps the sheet open" data-kind="phone">
+  <div class="board">
+    <i data-sb></i>
+    <div class="scrim"></div>
+    <div class="sheet" style="top:62px">
+      <div class="grab"></div>
+      <div class="rowx"><button class="quiet">Cancel</button><span class="grow" style="text-align:center;font-weight:700;font-size:17px">Your avatar</span><button class="quiet" style="opacity:.45"><span class="spinner" style="width:14px;height:14px"></span>Saving…</button></div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:6px"><i data-av="owl" data-h="amber" data-s="96"></i><span class="heading">Eric</span></div>
+      <div class="notice" role="alert"><i data-i="alert" data-s="18"></i><span>Couldn't save your avatar. Check your connection and try again.</span></div>
+      <span class="label">Colour</span>
+      <div style="display:flex;justify-content:space-between">
+        <span class="swatch h-cyan"></span><span class="swatch h-green"></span><span class="swatch h-pink"></span><span class="swatch h-orange"></span><span class="swatch h-amber on"><i data-i="check" data-s="20" data-w="3"></i></span><span class="swatch h-violet"></span>
+      </div>
+    </div>
+  </div>
+</template>
+</div>
+
+<h2 class="group" id="pstates">Phone states</h2>
+<div class="row">
+<template data-pair="<b>Guest</b> · not signed in: name and avatar work; stats, history and friends need an account" data-kind="phone">
+  <div class="board">
+    <i data-sb></i>
+    <div class="navbar"><span class="lt">Profile</span></div>
+    <div class="scroll" style="gap:18px">
+      <div class="card" style="display:flex;align-items:center;gap:16px"><span class="av h-cyan" style="width:76px;height:76px;color:#0f172a;font-weight:800;font-size:32px">N</span><div class="grow stack"><span class="ttl">Noor</span><span class="sec">Guest on this phone</span><button class="quiet" style="margin-left:-4px">Choose an avatar</button></div></div>
+      <div class="card" style="display:flex;flex-direction:column;gap:12px;align-items:flex-start">
+        <span class="icn h-cyan" style="width:44px;height:44px"><i data-i="trophy" data-s="22"></i></span>
+        <span class="heading">Keep your wins and streaks</span>
+        <span class="sec">Sign in to see your stats, recent games and friends on every device.</span>
+        <button class="btn block">Sign in</button><button class="btn2 block">Create account</button>
+      </div>
+    </div>
+    <i data-tabs="profile"></i>
+  </div>
+</template>
+<template data-pair="<b>New account</b> · empty stats, no games yet, no friends" data-kind="phone">
+  <div class="board">
+    <i data-sb></i>
+    <div class="navbar"><span class="lt">Profile</span></div>
+    <div class="scroll" style="gap:18px">
+      <div class="card" style="display:flex;align-items:center;gap:16px"><span class="av h-violet" style="width:76px;height:76px;color:#0f172a;font-weight:800;font-size:32px">S</span><div class="grow stack"><span class="ttl">Sam</span><span class="sec">Playing since today</span><button class="quiet" style="margin-left:-4px">Choose an avatar</button></div></div>
+      <div class="inset" style="display:flex;gap:12px;align-items:center"><i data-i="sparkle" data-s="22"></i><span class="sec" style="color:var(--text)">Finish a game and your stats start here.</span></div>
+      <div class="sec-h"><span class="label">Friends</span></div>
+      <div class="card" style="display:flex;flex-direction:column;gap:10px;align-items:center;text-align:center;padding:22px">
+        <span style="color:var(--muted)"><i data-i="useradd" data-s="36" data-w="1.7"></i></span>
+        <span class="heading">Play with friends faster</span>
+        <span class="sec">Friends see when you're in a room and can join in one tap.</span>
+        <button class="tonal"><i data-i="share" data-s="17"></i>Share my friend link</button>
+      </div>
+    </div>
+    <i data-tabs="profile"></i>
+  </div>
+</template>
+<template data-pair="<b>Add friend</b> · sheet: share a link, show a code, or enter theirs" data-kind="phone">
+  <div class="board">
+    <i data-sb></i>
+    <div class="scrim"></div>
+    <div class="sheet">
+      <div class="grab"></div>
+      <div class="rowx"><span class="grow heading">Add a friend</span><button class="iconbtn plain" aria-label="Close"><i data-i="x"></i></button></div>
+      <div class="inset" style="display:flex;align-items:center;justify-content:space-between"><div class="stack"><span class="cap">Your friend code</span><span style="font:800 28px/1.1 -apple-system,system-ui;letter-spacing:5px" class="num">ERIC 42</span></div><button class="tonal"><i data-i="share" data-s="17"></i>Share</button></div>
+      <span class="label">Their code</span>
+      <div style="height:56px;border-radius:12px;border:1px solid var(--line-strong);background:var(--surface2);display:flex;align-items:center;padding:0 14px;font:800 22px/1 -apple-system,system-ui;letter-spacing:4px">MILA 7<span style="width:2px;height:26px;background:var(--accent);margin-left:2px"></span></div>
+      <button class="btn block">Send request</button>
+      <button class="quiet" style="align-self:center"><i data-i="qr" data-s="18"></i>Scan their code</button>
+    </div>
+  </div>
+</template>
+<template data-pair="<b>Loading and offline</b> · cached profile shows; friends' live status waits" data-kind="phone">
+  <div class="board">
+    <i data-sb></i>
+    <div class="navbar"><span class="lt">Profile</span></div>
+    <div class="scroll" style="gap:18px">
+      <div class="strip" role="status"><i data-i="wifioff" data-s="18"></i><span>Offline. Showing what this phone remembers.</span></div>
+      <div class="card" style="display:flex;align-items:center;gap:16px"><i data-av="fox" data-h="pink" data-s="76"></i><div class="grow stack"><span class="ttl">Eric</span><span class="sec">Playing since March 2026</span></div></div>
+      <div class="grid g2" style="gap:10px">
+        <div class="stat"><b>128</b><span>Games played</span></div><div class="stat"><b>47</b><span>Wins</span></div>
+      </div>
+      <div class="sec-h"><span class="label">Friends · 6</span></div>
+      <div class="card flush">
+        <div class="rg"><span class="skel" style="width:40px;height:40px;border-radius:50%"></span><div class="grow stack" style="gap:6px"><span class="skel" style="width:40%;height:14px"></span><span class="skel" style="width:60%;height:11px"></span></div></div><div class="sep"></div>
+        <div class="rg"><span class="skel" style="width:40px;height:40px;border-radius:50%"></span><div class="grow stack" style="gap:6px"><span class="skel" style="width:35%;height:14px"></span><span class="skel" style="width:55%;height:11px"></span></div></div>
+      </div>
+    </div>
+    <i data-tabs="profile"></i>
+  </div>
+</template>
+</div>
+
+<h2 class="group" id="web">Web · My games (1280)</h2>
+<div class="row">
+<template data-pair="<b>My games</b> · signed in, 1280 wide; the account settings keep their own page" data-kind="web">
+  <div class="web">
+    <div class="siteh"><span class="brand">Arcade Club</span><span class="nav"><span>Play</span><span class="on">My games</span><span>About</span></span><span class="pill"><i data-i="tv" data-s="18"></i>TV</span><i data-av="fox" data-h="pink" data-s="40"></i></div>
+    <div class="wwrap" style="display:grid;grid-template-columns:340px 1fr;gap:28px;align-items:start">
+      <div class="stack" style="gap:16px">
+        <div class="card" style="display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:24px"><i data-av="fox" data-h="pink" data-s="104"></i><h1 class="title" style="margin:6px 0 0;font-size:30px">Eric</h1><span class="sec">Playing since March 2026</span><button class="btn2" style="margin-top:8px">Change avatar</button></div>
+        <div class="grid g2" style="gap:10px"><div class="stat"><b>128</b><span>Games played</span></div><div class="stat"><b>47</b><span>Wins</span></div><div class="stat"><b>12</b><span>Best daily streak</span></div><div class="stat"><b style="font-size:16px">Music Timeline</b><span>Played most</span></div></div>
+        <div class="card flush">
+          <div class="rowx" style="padding:14px 16px"><span class="grow heading">Friends · 6</span><button class="tonal" style="min-height:36px"><i data-i="useradd" data-s="16"></i>Add</button></div><div class="sep"></div>
+          <div class="rg"><i data-av="owl" data-h="violet" data-s="36"></i><div class="grow"><div class="body" style="font-weight:700">Mila</div><div class="cap">Wants to be friends</div></div><button class="tonal" style="min-height:36px">Accept</button></div><div class="sep"></div>
+          <div class="rg"><i data-av="bear" data-h="cyan" data-s="36"></i><div class="grow"><div class="body" style="font-weight:700">Noor</div><div class="cap">Playing Beat the Clock</div></div><button class="tonal" style="min-height:36px">Join</button></div><div class="sep"></div>
+          <div class="rg"><i data-av="robot" data-h="green" data-s="36"></i><div class="grow"><div class="body" style="font-weight:700">Daan</div><div class="cap">Online</div></div></div>
+        </div>
+      </div>
+      <div class="stack" style="gap:16px">
+        <div class="rowx"><h2 class="title grow" style="margin:0;font-size:24px">Recent games</h2><div class="seg" style="width:340px"><span class="on">All</span><span>Party</span><span>Table</span><span>Solo</span></div></div>
+        <div class="card flush">
+          <div class="rg" style="padding:14px 18px"><i data-art="hitster" data-tile="44" data-r="11"></i><div class="grow"><div class="body" style="font-weight:700">Music Timeline</div><div class="cap">With Noor, Daan, Mila, Jesse and Sam</div></div><span class="cap" style="width:110px">Yesterday</span><span class="chip hue h-pink">1st of 6</span><i data-i="chev" data-s="16"></i></div><div class="sep"></div>
+          <div class="rg" style="padding:14px 18px"><i data-art="sudoku" data-tile="44" data-r="11"></i><div class="grow"><div class="body" style="font-weight:700">Daily Sudoku</div><div class="cap">Medium · no hints</div></div><span class="cap" style="width:110px">Yesterday</span><span class="chip">Solved 9:48</span><i data-i="chev" data-s="16"></i></div><div class="sep"></div>
+          <div class="rg" style="padding:14px 18px"><span class="icn h-green" style="width:44px;height:44px"><i data-i="hash" data-s="20"></i></span><div class="grow"><div class="body" style="font-weight:700">Word Links</div><div class="cap">Daily puzzle</div></div><span class="cap" style="width:110px">Monday</span><span class="chip">3 tries</span><i data-i="chev" data-s="16"></i></div><div class="sep"></div>
+          <div class="rg" style="padding:14px 18px"><i data-art="card-games" data-tile="44" data-r="11"></i><div class="grow"><div class="body" style="font-weight:700">Klaverjassen</div><div class="cap">With Mila, Jesse and Sam</div></div><span class="cap" style="width:110px">Sunday</span><span class="chip">2nd of 4</span><i data-i="chev" data-s="16"></i></div><div class="sep"></div>
+          <div class="rg" style="padding:14px 18px"><i data-art="backgammon" data-tile="44" data-r="11"></i><div class="grow"><div class="body" style="font-weight:700">Backgammon</div><div class="cap">Against Daan</div></div><span class="cap" style="width:110px">Saturday</span><span class="chip">Lost</span><i data-i="chev" data-s="16"></i></div><div class="sep"></div>
+          <div class="rg" style="padding:14px 18px"><i data-art="beat-the-clock" data-tile="44" data-r="11"></i><div class="grow"><div class="body" style="font-weight:700">Beat the Clock</div><div class="cap">Rockets with Noor and Lotte</div></div><span class="cap" style="width:110px">5 December</span><span class="chip hue h-amber">Won 31–24</span><i data-i="chev" data-s="16"></i></div>
+        </div>
+        <button class="quiet" style="align-self:center">Load more</button>
+      </div>
+    </div>
+  </div>
+</template>
+</div>
+<div class="notes">
+  <h3>Data this needs (for APP-1233's data model, not this issue)</h3>
+  <ul><li>Per player: avatar motif and hue; per finished session: game, players, placement or score, date; friend links with a pending state; a friend code. "Playing …" and "Your turn" come from live session participation, as Continue does today.</li>
+  <li>Stats: games played and wins count finished multiplayer and solo games; best daily streak comes from the daily puzzle (APP-1231).</li></ul>
+</div>
+</main>
+<script>
+window.addEventListener("load", () => {
+  document.querySelectorAll(".inner #pick").forEach((el) => {
+    el.innerHTML = AC.AV_NAMES.map((n) => AC.avatar(n, 46, "amber", n === "owl" ? "sel" : "")).join("");
+  });
+  AC.size();
+});
+</script>
+</body>
+</html>
