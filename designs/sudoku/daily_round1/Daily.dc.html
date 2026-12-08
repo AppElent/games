@@ -1,0 +1,555 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Daily Sudoku</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&amp;family=Space+Grotesk:wght@600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="{{rootStyle}}">
+
+  <sc-if value="{{isPhone}}" hint-placeholder-val="{{ true }}">
+    <div style="height: 52px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 8px; border-bottom: 1px solid {{c.border}}; background: {{c.bg}};">
+      <button type="button" onClick="{{goBack}}" style="min-width: 88px; height: 44px; display: flex; align-items: center; gap: 2px; background: none; border: 0; padding: 0 8px; color: {{c.accent}}; font: inherit; font-size: 17px; cursor: pointer;">
+        <svg width="12" height="20" viewBox="0 0 12 20" fill="none" aria-hidden="true"><path d="M10 2 2 10l8 8" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>{{navBack}}</span>
+      </button>
+      <span style="font-size: 17px; font-weight: 600;">{{navTitle}}</span>
+      <span style="min-width: 88px;"></span>
+    </div>
+  </sc-if>
+
+  <div style="flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center; padding: 16px 20px 24px;">
+    <div style="width: 350px; display: flex; flex-direction: column; gap: 16px;">
+
+      <sc-if value="{{isWeb}}" hint-placeholder-val="{{ false }}">
+        <div style="display: flex; flex-direction: column; gap: 4px;">
+          <button type="button" onClick="{{goBack}}" style="align-self: flex-start; min-height: 32px; background: none; border: 0; padding: 0; font: inherit; font-size: 14px; font-weight: 600; color: #67e8f9; cursor: pointer;">{{webCrumb}}</button>
+          <h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 28px; font-weight: 700; color: #f8fafc;">{{webTitle}}</h1>
+          <sc-if value="{{isHome}}" hint-placeholder-val="{{ true }}">
+            <p style="margin: 0; font-size: 15px; line-height: 1.45; color: #cbd5e1;">{{s.webIntro}}</p>
+          </sc-if>
+        </div>
+      </sc-if>
+
+      <!-- ============ HOME: daily card on the Sudoku screen ============ -->
+      <sc-if value="{{isHome}}" hint-placeholder-val="{{ true }}">
+        <div style="display: flex; flex-direction: column; gap: 16px;">
+
+          <sc-if value="{{showMerged}}" hint-placeholder-val="{{ false }}">
+            <div role="status" aria-live="polite" style="{{noticeStyle}}">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true" style="flex: none; margin-top: 2px; color: {{c.accent}};"><path d="M20 6 9 17l-5-5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px;">
+                <span style="font-size: 15px; font-weight: 700;">{{s.mergedTitle}}</span>
+                <span style="font-size: 14px; line-height: 1.4;">{{s.mergedBody}}</span>
+              </div>
+              <button type="button" onClick="{{hideMerged}}" style="flex: none; align-self: center; min-width: 44px; min-height: 44px; margin: -8px -8px -8px 0; padding: 0 10px; background: none; border: 0; font: inherit; font-size: 15px; font-weight: 700; color: {{c.accent}}; cursor: pointer;">{{s.ok}}</button>
+            </div>
+          </sc-if>
+
+          <section aria-labelledby="daily-h" style="{{cardStyle}}">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+              <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.06em; color: {{c.textMuted}};">{{s.dailyLabel}}</span>
+              <button type="button" onClick="{{openArchive}}" style="min-height: 44px; margin: -12px -8px -12px 0; padding: 0 8px; display: flex; align-items: center; gap: 4px; background: none; border: 0; font: inherit; font-size: 15px; font-weight: 600; color: {{c.accent}}; cursor: pointer;">
+                {{s.archiveLink}}
+                <svg width="8" height="14" viewBox="0 0 8 14" fill="none" aria-hidden="true"><path d="m1.5 1.5 5 5.5-5 5.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+            </div>
+            <h2 id="daily-h" style="margin: 0; font-size: 22px; font-weight: 700;">{{todayTitle}}</h2>
+
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span style="{{streakChipStyle}}">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3c.5 3.5 4.5 5.2 4.5 10a4.5 4.5 0 0 1-9 0c0-2 1-3.4 2-4.3.2 1.6 1 2.6 2 2.8C11 9 11 6 12 3Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+                {{homeStreakLabel}}
+              </span>
+              <span style="font-size: 14px; color: {{c.textMuted}};">{{homeBestLabel}}</span>
+            </div>
+
+            <ul aria-label="{{s.last7}}" style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px;">
+              <sc-for list="{{homeStrip}}" as="d" hint-placeholder-count="7">
+                <li aria-label="{{d.aria}}" style="display: flex; flex-direction: column; align-items: center; gap: 4px;">
+                  <span style="{{d.style}}">
+                    <sc-if value="{{d.check}}" hint-placeholder-val="{{ false }}">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 6 9 17l-5-5" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </sc-if>
+                    <sc-if value="{{d.num}}" hint-placeholder-val="{{ true }}">{{d.day}}</sc-if>
+                  </span>
+                  <span style="font-size: 12px; font-weight: {{d.labelWeight}}; color: {{d.labelColor}};">{{d.letter}}</span>
+                </li>
+              </sc-for>
+            </ul>
+
+            <p style="margin: 0; font-size: 15px; line-height: 1.4; color: {{c.textMuted}};">{{homeLine}}</p>
+
+            <button type="button" onClick="{{homeAction}}" style="{{primaryStyle}}">{{homeCta}}</button>
+          </section>
+
+          <div style="display: flex; flex-direction: column; gap: 12px;">
+            <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.06em; color: {{c.textMuted}};">{{s.gameType}}</span>
+            <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; padding: 3px; border-radius: 10px; background: {{c.surface2}};">
+              <sc-for list="{{variants}}" as="v" hint-placeholder-count="3">
+                <button type="button" style="{{v.style}}">{{v.label}}</button>
+              </sc-for>
+            </div>
+            <div style="{{diffCardStyle}}">
+              <div style="display: flex; flex-direction: column; gap: 2px;">
+                <span style="font-size: 18px; font-weight: 700;">{{s.easy}}</span>
+                <span style="font-size: 14px; color: {{c.textMuted}};">{{s.easyBlurb}}</span>
+              </div>
+              <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" style="color: {{c.accent}};"><path d="M7 4v16l13-8Z" fill="currentColor"/></svg>
+            </div>
+          </div>
+        </div>
+      </sc-if>
+
+      <!-- ============ DONE: completion ============ -->
+      <sc-if value="{{isDone}}" hint-placeholder-val="{{ false }}">
+        <div style="display: flex; flex-direction: column; gap: 16px;">
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <span style="width: 48px; height: 48px; flex: none; border-radius: 14px; display: flex; align-items: center; justify-content: center; background: {{c.greenDim}}; color: {{c.green}};">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 6 9 17l-5-5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </span>
+            <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0;">
+              <h2 style="margin: 0; font-size: 24px; font-weight: 700;">{{s.doneTitle}}</h2>
+              <span style="font-size: 15px; color: {{c.textMuted}};">{{doneSub}}</span>
+            </div>
+          </div>
+
+          <dl style="margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;">
+            <sc-for list="{{stats}}" as="st" hint-placeholder-count="3">
+              <div style="{{statStyle}}">
+                <dt style="font-size: 13px; color: {{c.textMuted}};">{{st.label}}</dt>
+                <dd style="margin: 0; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums;">{{st.value}}</dd>
+              </div>
+            </sc-for>
+          </dl>
+
+          <sc-if value="{{doneCounts}}" hint-placeholder-val="{{ true }}">
+            <section aria-label="{{s.streakAria}}" style="{{cardStyle}}">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                <span style="display: flex; align-items: center; gap: 8px; font-size: 20px; font-weight: 700; color: {{c.orange}};">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3c.5 3.5 4.5 5.2 4.5 10a4.5 4.5 0 0 1-9 0c0-2 1-3.4 2-4.3.2 1.6 1 2.6 2 2.8C11 9 11 6 12 3Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+                  {{doneStreakLabel}}
+                </span>
+                <sc-if value="{{newBest}}" hint-placeholder-val="{{ false }}">
+                  <span style="padding: 2px 10px; border-radius: 999px; border: 1px solid {{c.orange}}; font-size: 13px; font-weight: 700; color: {{c.orange}};">{{s.newBest}}</span>
+                </sc-if>
+                <sc-if value="{{showBest}}" hint-placeholder-val="{{ true }}">
+                  <span style="font-size: 14px; color: {{c.textMuted}};">{{doneBestLabel}}</span>
+                </sc-if>
+              </div>
+              <ul aria-label="{{s.last7}}" style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px;">
+                <sc-for list="{{doneStrip}}" as="d" hint-placeholder-count="7">
+                  <li aria-label="{{d.aria}}" style="display: flex; flex-direction: column; align-items: center; gap: 4px;">
+                    <span style="{{d.style}}">
+                      <sc-if value="{{d.check}}" hint-placeholder-val="{{ false }}">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 6 9 17l-5-5" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                      </sc-if>
+                      <sc-if value="{{d.num}}" hint-placeholder-val="{{ true }}">{{d.day}}</sc-if>
+                    </span>
+                    <span style="font-size: 12px; font-weight: {{d.labelWeight}}; color: {{d.labelColor}};">{{d.letter}}</span>
+                  </li>
+                </sc-for>
+              </ul>
+            </section>
+          </sc-if>
+
+          <sc-if value="{{doneArchive}}" hint-placeholder-val="{{ false }}">
+            <div style="{{cardStyle}}">
+              <span style="display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 700;">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true" style="color: {{c.textMuted}};"><path d="M12 3c.5 3.5 4.5 5.2 4.5 10a4.5 4.5 0 0 1-9 0c0-2 1-3.4 2-4.3.2 1.6 1 2.6 2 2.8C11 9 11 6 12 3Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+                {{archiveStreakLine}}
+              </span>
+              <span style="font-size: 14px; line-height: 1.4; color: {{c.textMuted}};">{{s.archiveNoCount}}</span>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{doneGuest}}" hint-placeholder-val="{{ false }}">
+            <div style="{{noticeStyle}}">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true" style="flex: none; margin-top: 2px; color: {{c.accent}};"><circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="2"/><path d="M4 20c1.5-3.5 4.5-5 8-5s6.5 1.5 8 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+              <span style="flex: 1; font-size: 14px; line-height: 1.4;">{{guestBody}}</span>
+              <button type="button" style="flex: none; align-self: center; min-height: 44px; margin: -8px -8px -8px 0; padding: 0 10px; background: none; border: 0; font: inherit; font-size: 15px; font-weight: 700; color: {{c.accent}}; cursor: pointer;">{{s.signIn}}</button>
+            </div>
+          </sc-if>
+
+          <div style="display: flex; flex-direction: column; gap: 8px;">
+            <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.06em; color: {{c.textMuted}};">{{s.shareLabel}}</span>
+            <p style="{{sharePreviewStyle}}">{{shareText}}</p>
+          </div>
+
+          <button type="button" onClick="{{share}}" style="{{primaryStyle}}">
+            <span style="display: inline-flex; align-items: center; gap: 8px;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 15V3m0 0L8 7m4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              {{shareCta}}
+            </span>
+          </button>
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;">
+            <button type="button" onClick="{{openArchive}}" style="{{secondaryStyle}}">{{s.archiveLink}}</button>
+            <button type="button" onClick="{{finish}}" style="{{secondaryStyle}}">{{s.doneCta}}</button>
+          </div>
+        </div>
+      </sc-if>
+
+      <!-- ============ ARCHIVE A: calendar ============ -->
+      <sc-if value="{{isArchA}}" hint-placeholder-val="{{ false }}">
+        <div style="display: flex; flex-direction: column; gap: 16px;">
+          <p style="margin: 0; font-size: 15px; line-height: 1.45; color: {{c.textMuted}};">{{s.archiveIntro}}</p>
+          <div style="{{calCardStyle}}">
+            <span style="font-size: 15px; font-weight: 700; padding: 0 4px;">{{s.range}}</span>
+            <div aria-hidden="true" style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px;">
+              <sc-for list="{{weekLetters}}" as="w" hint-placeholder-count="7">
+                <span style="text-align: center; font-size: 12px; font-weight: 600; color: {{c.textMuted}};">{{w}}</span>
+              </sc-for>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px;">
+              <sc-for list="{{calendar}}" as="cell" hint-placeholder-count="30">
+                <button type="button" onClick="{{cell.pick}}" aria-label="{{cell.aria}}" aria-pressed="{{cell.pressed}}" style="{{cell.style}}">
+                  <span>{{cell.day}}</span>
+                  <sc-if value="{{cell.check}}" hint-placeholder-val="{{ false }}">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 6 9 17l-5-5" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  </sc-if>
+                  <sc-if value="{{cell.half}}" hint-placeholder-val="{{ false }}">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/></svg>
+                  </sc-if>
+                </button>
+              </sc-for>
+            </div>
+            <div style="display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 0 4px; font-size: 13px; color: {{c.textMuted}};">
+              <span style="display: inline-flex; align-items: center; gap: 6px;"><span style="width: 14px; height: 14px; border-radius: 4px; background: {{c.greenDim}}; color: {{c.green}}; display: inline-flex; align-items: center; justify-content: center;"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 6 9 17l-5-5" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>{{s.legendSolved}}</span>
+              <span style="display: inline-flex; align-items: center; gap: 6px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true" style="color: {{c.accent}};"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/></svg>{{s.legendProgress}}</span>
+              <span style="display: inline-flex; align-items: center; gap: 6px;"><span style="width: 12px; height: 12px; border-radius: 4px; border: 2px solid {{c.accent}};"></span>{{s.legendToday}}</span>
+            </div>
+          </div>
+
+          <div aria-live="polite" style="{{cardStyle}}">
+            <span style="font-size: 18px; font-weight: 700;">{{sel.title}}</span>
+            <span style="font-size: 15px; line-height: 1.4; color: {{c.textMuted}};">{{sel.line}}</span>
+            <button type="button" onClick="{{sel.go}}" style="{{primaryStyle}}">{{sel.cta}}</button>
+          </div>
+        </div>
+      </sc-if>
+
+      <!-- ============ ARCHIVE B: list ============ -->
+      <sc-if value="{{isArchB}}" hint-placeholder-val="{{ false }}">
+        <div style="display: flex; flex-direction: column; gap: 12px;">
+          <p style="margin: 0; font-size: 15px; line-height: 1.45; color: {{c.textMuted}};">{{s.archiveIntro}}</p>
+          <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px;">
+            <sc-for list="{{rows}}" as="r" hint-placeholder-count="10">
+              <li>
+                <button type="button" onClick="{{r.go}}" aria-label="{{r.aria}}" style="{{rowStyle}}">
+                  <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; text-align: left;">
+                    <span style="font-size: 16px; font-weight: 600;">{{r.title}}</span>
+                    <span style="font-size: 13px; color: {{c.textMuted}};">{{r.detail}}</span>
+                  </span>
+                  <span style="{{r.endStyle}}">
+                    <sc-if value="{{r.check}}" hint-placeholder-val="{{ false }}">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 6 9 17l-5-5" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </sc-if>
+                    {{r.end}}
+                  </span>
+                </button>
+              </li>
+            </sc-for>
+          </ul>
+        </div>
+      </sc-if>
+
+    </div>
+  </div>
+
+  <sc-if value="{{toast}}" hint-placeholder-val="{{ false }}">
+    <div role="status" aria-live="polite" style="position: absolute; left: 20px; right: 20px; bottom: 32px; display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: 14px; background: #191f34; color: #f8fafc; border: 1px solid rgba(148, 163, 184, 0.6); font-size: 15px;">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true" style="color: #22d3ee;"><path d="M20 6 9 17l-5-5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      {{toast}}
+    </div>
+  </sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"screen":{"editor":"enum","options":["home","done","archive"],"default":"home"},"state":{"editor":"enum","options":["fresh","progress","solved","first","merged","streak","hints","best","archive","guest"],"default":"fresh"},"archive":{"editor":"enum","options":["A","B"],"default":"A"},"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"lang":{"editor":"enum","options":["en","nl"],"default":"en"},"surface":{"editor":"enum","options":["phone","web"],"default":"phone"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { view: null, hs: null, ds: null, sel: 24, mergedHidden: false, toast: null };
+  }
+  renderVals() {
+    const P = this.props;
+    const surface = P.surface ?? 'phone';
+    const isWeb = surface === 'web';
+    const theme = isWeb ? 'dark' : (P.theme ?? 'dark');
+    const lang = P.lang ?? 'en';
+    const archive = P.archive ?? 'A';
+    const screen = this.state.view ?? (P.screen ?? 'home');
+    const propState = P.state ?? 'fresh';
+    const homeStates = ['fresh', 'progress', 'solved', 'first', 'merged'];
+    const doneStates = ['streak', 'hints', 'best', 'archive', 'guest'];
+    const hs = this.state.hs ?? (homeStates.indexOf(propState) >= 0 ? propState : 'fresh');
+    const ds = this.state.ds ?? (doneStates.indexOf(propState) >= 0 ? propState : 'streak');
+
+    const dark = {
+      bg: '#080a12', surface: '#121626', surface2: '#191f34', border: 'rgba(148, 163, 184, 0.18)',
+      strong: 'rgba(148, 163, 184, 0.6)', text: '#f8fafc', textMuted: '#aab6cc', faint: '#8794ad',
+      accent: '#22d3ee', accentDim: 'rgba(34, 211, 238, 0.14)', onAccent: '#04121a',
+      green: '#34d399', greenDim: 'rgba(52, 211, 153, 0.16)', orange: '#fb923c', orangeDim: 'rgba(251, 146, 60, 0.16)'
+    };
+    const light = {
+      bg: '#f8fafc', surface: '#ffffff', surface2: '#eef2f7', border: 'rgba(15, 23, 42, 0.12)',
+      strong: 'rgba(15, 23, 42, 0.5)', text: '#0f172a', textMuted: '#475569', faint: '#5a687e',
+      accent: '#0e7490', accentDim: 'rgba(14, 116, 144, 0.09)', onAccent: '#ffffff',
+      green: '#047857', greenDim: 'rgba(4, 120, 87, 0.10)', orange: '#ba3e0c', orangeDim: 'rgba(186, 62, 12, 0.10)'
+    };
+    const web = Object.assign({}, dark, { bg: '#020617', surface: '#0f172a', surface2: '#1e293b', border: 'rgba(71, 85, 105, 0.7)', textMuted: '#94a3b8' });
+    const c = isWeb ? web : (theme === 'light' ? light : dark);
+
+    const copy = {
+      en: {
+        dow: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], letters: ['M', 'T', 'W', 'T', 'F', 'S', 'S'],
+        mon: ['Nov', 'Dec'], diff: { easy: 'Easy', medium: 'Medium', hard: 'Hard', expert: 'Expert' },
+        sudoku: 'Sudoku', back: 'Back', webIntro: 'Pick a difficulty and play solo, or play today’s daily with everyone else.',
+        dailyLabel: 'DAILY PUZZLE', archiveLink: 'Last 30 days', last7: 'Last 7 days',
+        streak: '{n}-day streak', noStreak: 'No streak yet', best: 'Best {n}',
+        keep: 'Solve today’s puzzle to make it {n}.', first: 'Everyone gets the same puzzle today. Solve one each day to build a streak.',
+        progressLine: 'You’re {t} in. Finish today to make it {n}.', solvedLine: 'Solved in {t}. A new puzzle comes at midnight.',
+        play: 'Play', cont: 'Continue · {t}', seeResult: 'See result',
+        mergedTitle: 'Streak kept', mergedBody: 'Your days on this phone are now in your account. Streak: 5 days.', ok: 'OK',
+        gameType: 'GAME TYPE', variants: ['Classic', 'Killer', 'Binary'], easy: 'Easy', easyBlurb: 'A gentle start: singles only.',
+        doneTitle: 'Daily solved', time: 'Time', mistakes: 'Mistakes', hints: 'Hints', streakAria: 'Streak',
+        newBest: 'New best', fromArchive: 'from the archive',
+        archiveStays: 'Your streak stays at {n} days', archiveNoCount: 'Puzzles from the archive don’t count toward your streak.',
+        guestPhone: 'Your streak is saved on this phone. Sign in to keep it on every device.',
+        guestWeb: 'Your streak is saved in this browser. Sign in to keep it on every device.', signIn: 'Sign in',
+        shareLabel: 'SHARE TEXT', share: 'Share', copy: 'Copy', copied: 'Copied. No digits, so no spoilers.', shared: 'Share sheet opens with this text.',
+        doneCta: 'Done',
+        shareHead: 'Arcade Club daily Sudoku, {date}', shareSolved: 'Solved in {t}', shareStreak: '{n}-day streak', withHints: 'with hints',
+        archiveTitle: 'Last 30 days', archiveIntro: 'Play any day you missed. These puzzles don’t count toward your streak.',
+        range: '9 Nov – 8 Dec', legendSolved: 'Solved', legendProgress: 'In progress', legendToday: 'Today',
+        statSolved: 'Solved in {t}', statHint: ' · 1 hint', statHints: ' · {h} hints', statProgress: 'In progress · {t}',
+        statMissed: 'Not played yet', statToday: 'Today’s puzzle counts toward your streak.',
+        playAgain: 'Play again', today: 'today', solvedA: 'solved', progressA: 'in progress', missedA: 'not played', futureA: 'not solved yet'
+      },
+      nl: {
+        dow: ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'], letters: ['M', 'D', 'W', 'D', 'V', 'Z', 'Z'],
+        mon: ['nov', 'dec'], diff: { easy: 'Makkelijk', medium: 'Gemiddeld', hard: 'Moeilijk', expert: 'Expert' },
+        sudoku: 'Sudoku', back: 'Terug', webIntro: 'Kies een niveau en speel solo, of speel de dagpuzzel van vandaag met iedereen.',
+        dailyLabel: 'DAGPUZZEL', archiveLink: 'Laatste 30 dagen', last7: 'Laatste 7 dagen',
+        streak: '{n} dagen op rij', noStreak: 'Nog geen reeks', best: 'Record {n}',
+        keep: 'Los de puzzel van vandaag op en maak er {n} van.', first: 'Iedereen krijgt vandaag dezelfde puzzel. Los er elke dag één op en bouw een reeks op.',
+        progressLine: 'Je bent {t} bezig. Maak hem vandaag af voor {n} op rij.', solvedLine: 'Opgelost in {t}. Om middernacht komt er een nieuwe puzzel.',
+        play: 'Spelen', cont: 'Verder · {t}', seeResult: 'Bekijk resultaat',
+        mergedTitle: 'Reeks bewaard', mergedBody: 'Je dagen op deze telefoon staan nu in je account. Reeks: 5 dagen.', ok: 'Oké',
+        gameType: 'SPELTYPE', variants: ['Klassiek', 'Killer', 'Binair'], easy: 'Makkelijk', easyBlurb: 'Rustig begin: alleen singles.',
+        doneTitle: 'Dagpuzzel opgelost', time: 'Tijd', mistakes: 'Fouten', hints: 'Hints', streakAria: 'Reeks',
+        newBest: 'Nieuw record', fromArchive: 'uit het archief',
+        archiveStays: 'Je reeks blijft {n} dagen', archiveNoCount: 'Puzzels uit het archief tellen niet mee voor je reeks.',
+        guestPhone: 'Je reeks staat op deze telefoon. Log in om hem op elk apparaat te houden.',
+        guestWeb: 'Je reeks staat in deze browser. Log in om hem op elk apparaat te houden.', signIn: 'Inloggen',
+        shareLabel: 'DEELTEKST', share: 'Delen', copy: 'Kopiëren', copied: 'Gekopieerd. Geen cijfers, dus geen spoilers.', shared: 'Het deelmenu opent met deze tekst.',
+        doneCta: 'Klaar',
+        shareHead: 'Arcade Club dagsudoku, {date}', shareSolved: 'Opgelost in {t}', shareStreak: '{n} dagen op rij', withHints: 'met hints',
+        archiveTitle: 'Laatste 30 dagen', archiveIntro: 'Speel een dag die je miste. Deze puzzels tellen niet mee voor je reeks.',
+        range: '9 nov – 8 dec', legendSolved: 'Opgelost', legendProgress: 'Bezig', legendToday: 'Vandaag',
+        statSolved: 'Opgelost in {t}', statHint: ' · 1 hint', statHints: ' · {h} hints', statProgress: 'Bezig · {t}',
+        statMissed: 'Nog niet gespeeld', statToday: 'De puzzel van vandaag telt mee voor je reeks.',
+        playAgain: 'Opnieuw spelen', today: 'vandaag', solvedA: 'opgelost', progressA: 'bezig', missedA: 'niet gespeeld', futureA: 'nog niet opgelost'
+      }
+    };
+    const s = copy[lang] || copy.en;
+    const fmt = (t, v) => t.replace(/\{(\w+)\}/g, (m, k) => (v[k] !== undefined ? String(v[k]) : m));
+    const clock = (sec) => Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+
+    // 30 days: idx 0 = Mon 9 Nov 2026 ... idx 29 = Tue 8 Dec 2026 (today).
+    const DIFF_BY_DOW = ['easy', 'medium', 'medium', 'hard', 'hard', 'expert', 'expert'];
+    const BASE = { easy: 250, medium: 390, hard: 680, expert: 1010 };
+    const TODAY = 29;
+    const solvedSet = [0, 1, 2, 4, 7, 8, 9, 15, 16, 17, 18, 19, 20, 21, 22, 23, 25, 26, 27, 28];
+    const hintsAt = { 4: 1, 18: 2 };
+    const day = (i) => {
+      const dow = i % 7;
+      const d = i < 22 ? 9 + i : i - 21;
+      const m = i < 22 ? 0 : 1;
+      const diff = DIFF_BY_DOW[dow];
+      return { i: i, dow: dow, d: d, date: s.dow[dow] + ' ' + d + ' ' + s.mon[m], diff: diff, secs: BASE[diff] + (i * 37) % 90 };
+    };
+    const todayStatus = (hs === 'solved') ? 'solved' : (hs === 'progress' ? 'progress' : 'open');
+    const status = (i) => {
+      if (i === TODAY) return todayStatus;
+      if (i === 10) return 'progress';
+      return solvedSet.indexOf(i) >= 0 ? 'solved' : 'missed';
+    };
+
+    const today = day(TODAY);
+    const todayTitle = today.date + ' · ' + s.diff[today.diff];
+
+    // Strip of the last 7 days (Wed 2 Dec .. Tue 8 Dec).
+    const strip = (mode, todayDone) => {
+      const out = [];
+      for (let i = TODAY - 6; i <= TODAY; i++) {
+        const dd = day(i);
+        let st = i === TODAY ? (todayDone ? 'solved' : 'open') : status(i);
+        if (mode === 'first' && i !== TODAY) st = 'missed';
+        if (mode === 'best') st = (i === TODAY || st === 'missed') ? 'solved' : st;
+        const isToday = i === TODAY;
+        const solved = st === 'solved';
+        let style = 'width: 36px; height: 36px; box-sizing: border-box; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums;';
+        if (solved) style += ' background: ' + c.greenDim + '; color: ' + c.green + ';';
+        else style += ' background: transparent; color: ' + c.textMuted + '; border: 1px solid ' + c.border + ';';
+        if (isToday) style += ' border: 2px solid ' + c.accent + ';' + (solved ? '' : ' color: ' + c.text + ';');
+        const word = isToday ? s.today + ', ' : '';
+        out.push({
+          day: String(dd.d), letter: s.letters[dd.dow], check: solved, num: !solved,
+          style: style,
+          labelWeight: isToday ? '700' : '500', labelColor: isToday ? c.text : c.textMuted,
+          aria: word + dd.date + ', ' + (solved ? s.solvedA : (isToday ? s.futureA : s.missedA))
+        });
+      }
+      return out;
+    };
+
+    // ---- home
+    const go = (patch) => () => this.setState(patch);
+    const openArchive = go({ view: 'archive' });
+    let homeStreak = 4, homeCta = s.play, homeLine = fmt(s.keep, { n: 5 }), homeAction = go({ view: 'done', ds: 'streak' });
+    if (hs === 'progress') { homeCta = fmt(s.cont, { t: '3:12' }); homeLine = fmt(s.progressLine, { t: '3:12', n: 5 }); }
+    if (hs === 'solved') { homeStreak = 5; homeCta = s.seeResult; homeLine = fmt(s.solvedLine, { t: '6:41' }); }
+    if (hs === 'first') { homeStreak = 0; homeLine = s.first; }
+    if (hs === 'merged') { homeStreak = 5; homeLine = fmt(s.keep, { n: 6 }); }
+    const homeStrip = hs === 'first' ? strip('first', false) : (hs === 'merged' ? strip('best', false).map((d, k) => k === 6 ? strip('x', false)[6] : d) : strip('x', hs === 'solved'));
+    const homeStreakLabel = homeStreak > 0 ? fmt(s.streak, { n: homeStreak }) : s.noStreak;
+    const homeBestLabel = hs === 'first' ? '' : fmt(s.best, { n: 9 });
+
+    // ---- done
+    let stats = [{ label: s.time, value: '6:41' }, { label: s.mistakes, value: '1' }, { label: s.hints, value: '0' }];
+    let doneSub = todayTitle, doneStreak = 5, doneBest = 9, newBest = false, shareDate = today.date, shareTime = '6:41', hinted = false;
+    if (ds === 'hints') { stats = [{ label: s.time, value: '8:05' }, { label: s.mistakes, value: '0' }, { label: s.hints, value: '2' }]; shareTime = '8:05'; hinted = true; }
+    if (ds === 'best') { doneStreak = 10; doneBest = 10; newBest = true; }
+    const archived = ds === 'archive';
+    if (archived) {
+      const a = day(24);
+      stats = [{ label: s.time, value: clock(a.secs) }, { label: s.mistakes, value: '2' }, { label: s.hints, value: '0' }];
+      doneSub = a.date + ' · ' + s.diff[a.diff] + ' · ' + s.fromArchive; shareDate = a.date; shareTime = clock(a.secs);
+    }
+    const shareLines = [fmt(s.shareHead, { date: shareDate })];
+    shareLines.push(fmt(s.shareSolved, { t: shareTime }) + ' · ' + (archived ? s.fromArchive : fmt(s.shareStreak, { n: doneStreak })));
+    if (hinted) shareLines.push(s.withHints);
+    const shareText = shareLines.join('\n');
+    const doneStrip = strip(ds === 'best' ? 'best' : 'x', true);
+
+    // ---- archive A
+    const sel = this.state.sel;
+    const calendar = [];
+    for (let i = 0; i < 30; i++) {
+      const dd = day(i);
+      const st = status(i);
+      const isToday = i === TODAY;
+      const picked = i === sel;
+      let style = 'height: 44px; box-sizing: border-box; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font: inherit; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; padding: 0;';
+      if (st === 'solved') style += ' background: ' + c.greenDim + '; color: ' + c.green + '; border: 0;';
+      else if (st === 'progress') style += ' background: ' + c.accentDim + '; color: ' + c.accent + '; border: 0;';
+      else style += ' background: transparent; color: ' + c.text + '; border: 1px solid ' + c.strong + ';';
+      if (isToday) style += ' border: 2px solid ' + c.accent + ';';
+      if (picked) style += ' outline: 2px solid ' + c.text + '; outline-offset: 2px;';
+      const word = st === 'solved' ? s.solvedA : (st === 'progress' ? s.progressA : (isToday ? s.today : s.missedA));
+      calendar.push({
+        day: String(dd.d), check: st === 'solved', half: st === 'progress', style: style, pressed: picked ? 'true' : 'false',
+        aria: dd.date + ', ' + s.diff[dd.diff] + ', ' + word,
+        pick: go({ sel: i })
+      });
+    }
+    const sd = day(sel), sst = status(sel);
+    const hintNote = (i) => hintsAt[i] ? (hintsAt[i] === 1 ? s.statHint : fmt(s.statHints, { h: hintsAt[i] })) : '';
+    let selLine = s.statMissed, selCta = s.play;
+    if (sst === 'solved') { selLine = fmt(s.statSolved, { t: clock(sd.secs) }) + hintNote(sel); selCta = s.playAgain; }
+    if (sst === 'progress') { selLine = fmt(s.statProgress, { t: '3:20' }); selCta = fmt(s.cont, { t: '3:20' }); }
+    if (sel === TODAY) {
+      selLine = s.statToday;
+      if (sst === 'solved') { selLine = fmt(s.statSolved, { t: '6:41' }); selCta = s.seeResult; }
+      if (sst === 'progress') selCta = fmt(s.cont, { t: '3:12' });
+    }
+    const selObj = {
+      title: sd.date + ' · ' + s.diff[sd.diff], line: selLine, cta: selCta,
+      go: sel === TODAY ? go({ view: 'done', ds: 'streak' }) : go({ view: 'done', ds: 'archive' })
+    };
+
+    // ---- archive B
+    const rows = [];
+    for (let i = TODAY; i >= 0; i--) {
+      const dd = day(i), st = status(i);
+      let detail = s.diff[dd.diff], end = s.play, endColor = c.accent, check = false;
+      if (st === 'solved') { end = clock(i === TODAY ? 401 : dd.secs); endColor = c.green; check = true; detail += hintNote(i); }
+      if (st === 'progress') { end = s.legendProgress; endColor = c.accent; }
+      if (i === TODAY) detail = s.legendToday + ' · ' + detail;
+      rows.push({
+        title: dd.date, detail: detail, end: end, check: check,
+        endStyle: 'flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; color: ' + endColor + ';',
+        aria: dd.date + ', ' + detail + ', ' + end,
+        go: i === TODAY ? go({ view: 'done', ds: 'streak' }) : go({ view: 'done', ds: 'archive' })
+      });
+    }
+
+    // ---- shared styles
+    const r = isWeb ? '8px' : '16px';
+    const cardStyle = 'display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: ' + r + '; background: ' + c.surface + '; border: 1px solid ' + c.border + ';';
+    const calCardStyle = 'display: flex; flex-direction: column; gap: 12px; padding: 12px; border-radius: ' + r + '; background: ' + c.surface + '; border: 1px solid ' + c.border + ';';
+    const statStyle = 'display: flex; flex-direction: column; gap: 2px; padding: 12px; border-radius: ' + (isWeb ? '8px' : '12px') + '; background: ' + c.surface + '; border: 1px solid ' + c.border + ';';
+    const primaryStyle = 'min-height: ' + (isWeb ? '48px' : '52px') + '; width: 100%; border: 0; border-radius: ' + (isWeb ? '8px' : '999px') + '; background: ' + c.accent + '; color: ' + c.onAccent + '; font: inherit; font-size: 17px; font-weight: 700; cursor: pointer;';
+    const secondaryStyle = 'min-height: 48px; border-radius: ' + (isWeb ? '8px' : '999px') + '; border: 1px solid ' + c.strong + '; background: transparent; color: ' + c.text + '; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer;';
+    const noticeStyle = 'display: flex; gap: 10px; align-items: flex-start; padding: 12px 16px; border-radius: ' + (isWeb ? '8px' : '12px') + '; background: ' + c.accentDim + ';' + (isWeb ? ' border: 1px solid rgba(34, 211, 238, 0.5);' : '');
+    const streakChipStyle = 'display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 15px; font-weight: 700; '
+      + (homeStreak > 0 ? 'background: ' + c.orangeDim + '; color: ' + c.orange + ';' : 'background: ' + c.surface2 + '; color: ' + c.textMuted + ';');
+    const sharePreviewStyle = 'margin: 0; white-space: pre-line; padding: 12px 14px; border-radius: ' + (isWeb ? '8px' : '12px') + '; background: ' + c.surface2 + '; font-size: 15px; line-height: 1.5;';
+    const rowStyle = 'width: 100%; min-height: 60px; display: flex; align-items: center; gap: 12px; padding: 8px 16px; box-sizing: border-box; border-radius: ' + (isWeb ? '8px' : '12px') + '; background: ' + c.surface + '; border: 1px solid ' + c.border + '; color: ' + c.text + '; font: inherit; cursor: pointer;';
+    const diffCardStyle = 'display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px; border-radius: ' + r + '; background: ' + c.surface + '; border: 1px solid ' + c.border + ';';
+    const variants = s.variants.map((label, i) => ({
+      label: label,
+      style: 'min-height: 36px; border: 0; border-radius: 8px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;'
+        + (i === 0 ? ' background: ' + c.accent + '; color: ' + c.onAccent + ';' : ' background: transparent; color: ' + c.text + ';')
+    }));
+
+    const fontFamily = isWeb ? "Manrope, system-ui, sans-serif" : "-apple-system, 'SF Pro Text', system-ui, sans-serif";
+    const rootStyle = 'position: relative; width: 390px; height: 844px; overflow: hidden; box-sizing: border-box; display: flex; flex-direction: column; background: '
+      + c.bg + '; color: ' + c.text + '; font-family: ' + fontFamily + ';';
+
+    const isHome = screen === 'home';
+    const isDone = screen === 'done';
+    const isArch = screen === 'archive';
+    const navTitle = isHome ? s.sudoku : (isDone ? s.dailyLabel.charAt(0) + s.dailyLabel.slice(1).toLowerCase() : s.archiveTitle);
+    const webTitle = isHome ? s.sudoku : (isDone ? navTitle : s.archiveTitle);
+
+    return {
+      c: c, s: s, rootStyle: rootStyle,
+      isPhone: !isWeb, isWeb: isWeb,
+      isHome: isHome, isDone: isDone, isArchA: isArch && archive === 'A', isArchB: isArch && archive === 'B',
+      navBack: isHome ? s.back : s.sudoku, navTitle: navTitle,
+      webCrumb: isHome ? '‹ Arcade Club' : '‹ Sudoku', webTitle: webTitle,
+      goBack: isHome ? () => {} : go({ view: 'home' }),
+      openArchive: openArchive,
+      showMerged: hs === 'merged' && !this.state.mergedHidden, hideMerged: go({ mergedHidden: true }),
+      todayTitle: todayTitle, homeStreakLabel: homeStreakLabel, homeBestLabel: homeBestLabel, streakChipStyle: streakChipStyle,
+      homeStrip: homeStrip, homeLine: homeLine, homeCta: homeCta, homeAction: hs === 'solved' ? go({ view: 'done', ds: 'streak' }) : homeAction,
+      variants: variants, diffCardStyle: diffCardStyle,
+      doneSub: doneSub, stats: stats, statStyle: statStyle,
+      doneCounts: !archived, doneArchive: archived, newBest: newBest, showBest: !newBest,
+      doneStreakLabel: fmt(s.streak, { n: doneStreak }), doneBestLabel: fmt(s.best, { n: doneBest }), doneStrip: doneStrip,
+      archiveStreakLine: fmt(s.archiveStays, { n: 4 }),
+      doneGuest: ds === 'guest', guestBody: isWeb ? s.guestWeb : s.guestPhone,
+      shareText: shareText, sharePreviewStyle: sharePreviewStyle, shareCta: isWeb ? s.copy : s.share,
+      share: () => this.setState({ toast: isWeb ? s.copied : s.shared }),
+      finish: go({ view: 'home', hs: archived ? (this.state.hs ?? 'fresh') : 'solved', toast: null }),
+      weekLetters: s.letters, calendar: calendar, sel: selObj,
+      rows: rows, rowStyle: rowStyle,
+      cardStyle: cardStyle, calCardStyle: calCardStyle, primaryStyle: primaryStyle, secondaryStyle: secondaryStyle, noticeStyle: noticeStyle,
+      toast: this.state.toast
+    };
+  }
+}
+</script>
+</body>
+</html>
