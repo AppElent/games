@@ -1,0 +1,203 @@
+<!--OUT designs/party-night/phone-room_final.html-->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phone party room</title>
+<!--KIT-->
+<style>
+.pl { display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
+.pl + .pl { border-top: 1px solid var(--line); }
+.code { font: 800 34px/1 "Space Grotesk", system-ui; letter-spacing: 6px; }
+.yc { border-radius: 14px; background: var(--surface); border: 1px solid var(--line); padding: 10px 14px; display: flex; align-items: center; gap: 12px; }
+.yc b { font: 800 24px/1 "Space Grotesk", system-ui; font-variant-numeric: tabular-nums; min-width: 64px; }
+.drop { border-radius: 14px; border: 2px dashed var(--line-strong); height: 14px; }
+.drop.on { height: 56px; border-color: var(--h); background: var(--hd); display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 800; color: var(--text); }
+.song { border-radius: 18px; background: var(--hd); padding: 16px; display: flex; align-items: center; gap: 14px; }
+.eq { display: flex; gap: 4px; align-items: flex-end; height: 32px; }
+.eq span { width: 6px; border-radius: 3px; background: var(--h); }
+.big { font: 800 72px/1 "Space Grotesk", system-ui; letter-spacing: -2px; font-variant-numeric: tabular-nums; }
+.tray { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 20px 34px; background: var(--surface); border-top: 1px solid var(--line); display: flex; justify-content: space-between; }
+.bubble > span:last-child { font-size: 12px; }
+</style>
+</head>
+<body>
+<main class="study">
+<header>
+  <div class="crumbs">APP-1230 · Party night · Final, approved 2026-12-08 (round 1) · builds in APP-1233 (R3) and APP-1234 (R4)</div>
+  <h1>Phone: party lobby, turn, reveal and reactions</h1>
+  <p>Builds on the approved <a href="https://github.com/AppElent/games/blob/main/designs/party-games/room-and-join_final.md">room and join study</a> (2026-11-13, direction "Scoreboard"). What changes is listed under <a href="#changes">Changes to the approved study</a>; everything else (code, QR, ready rule, copy keys) stays as approved. Music Timeline is the example game; Beat the Clock's lobby is the same with team columns.</p>
+  <nav class="toc"><a href="#lobby">Lobby</a><a href="#turn">Turn</a><a href="#reveal">Reveal</a><a href="#react">Reactions</a><a href="#changes">Changes</a></nav>
+</header>
+
+<h2 class="group" id="lobby">Lobby with avatars and Show on TV</h2>
+<div class="row">
+<template data-pair="<b>Host lobby</b> · players show their avatar and hue; Show on TV sits next to Share" data-kind="phone">
+  <div class="board h-pink">
+    <i data-sb></i>
+    <div class="navbar"><button class="iconbtn" aria-label="Leave room"><i data-i="x"></i></button><span class="navt">Music Timeline</span><button class="iconbtn" aria-label="Room settings"><i data-i="gear"></i></button></div>
+    <div class="scroll" style="gap:14px;padding-top:6px">
+      <div class="card" style="display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center">
+        <span class="cap">Room code</span><span class="code">K7Q 4MR</span>
+        <div class="rowx" style="gap:8px"><button class="tonal"><i data-i="share" data-s="17"></i>Share</button><button class="tonal"><i data-i="qr" data-s="17"></i>QR</button><button class="tonal" aria-label="Show on TV"><i data-i="tv" data-s="17"></i>TV</button></div>
+      </div>
+      <div class="rowx"><span class="heading grow">Players · 5</span><span class="chip">1 watching</span></div>
+      <div class="card flush">
+        <div class="pl"><i data-av="headphones" data-h="amber" data-s="40" data-ring></i><span class="grow body" style="font-weight:700">Sam</span><span class="chip hue" style="--h:var(--amber);--hd:var(--amber-dim)">Host</span></div>
+        <div class="pl"><i data-av="bear" data-h="cyan" data-s="40"></i><span class="grow body" style="font-weight:700">Noor</span></div>
+        <div class="pl"><i data-av="robot" data-h="green" data-s="40"></i><span class="grow body" style="font-weight:700">Daan</span></div>
+        <div class="pl"><i data-av="owl" data-h="violet" data-s="40"></i><span class="grow body" style="font-weight:700">Mila</span></div>
+        <div class="pl"><i data-av="initial" data-name="Jesse" data-s="40"></i><span class="grow body" style="font-weight:700">Jesse</span><span class="cap">Guest</span></div>
+      </div>
+      <div class="strip"><i data-i="tv" data-s="18"></i><span>Living room TV is showing this room</span></div>
+      <button class="btn block">Start game</button>
+    </div>
+    <i data-home></i>
+  </div>
+</template>
+<template data-pair="<b>Show on TV</b> · sheet: the address and the code, nothing to pair" data-kind="phone">
+  <div class="board h-pink">
+    <i data-sb></i>
+    <div class="navbar"><button class="iconbtn" aria-label="Leave room"><i data-i="x"></i></button><span class="navt">Music Timeline</span><button class="iconbtn" aria-label="Room settings"><i data-i="gear"></i></button></div>
+    <div class="scrim"></div>
+    <div class="sheet">
+      <span class="grab"></span>
+      <span class="ttl">Show on a TV</span>
+      <span class="sec">On a TV, laptop or tablet, open this address and type the code. Everyone sees the game there; nobody needs to sign in.</span>
+      <div class="inset stack" style="gap:6px"><span class="cap">Address</span><span class="heading">arcade-club.appelent.nl/tv</span></div>
+      <div class="inset stack" style="gap:6px"><span class="cap">Room code</span><span class="code">K7Q 4MR</span></div>
+      <div class="rowx" style="gap:10px"><span class="icn h-pink" style="width:40px;height:40px"><i data-i="music" data-s="20"></i></span><span class="sec grow">Music still plays from your phone. Turn its sound up, or connect it to the TV's speaker.</span></div>
+      <button class="btn block">Done</button>
+    </div>
+    <i data-home></i>
+  </div>
+</template>
+<template data-pair="<b>Player lobby</b> · Noor's phone; tapping your own row opens the avatar picker" data-kind="phone">
+  <div class="board h-pink">
+    <i data-sb></i>
+    <div class="navbar"><button class="iconbtn" aria-label="Leave room"><i data-i="x"></i></button><span class="navt">Music Timeline</span><span style="width:44px"></span></div>
+    <div class="scroll" style="gap:14px;padding-top:6px">
+      <div class="card rowx"><i data-av="bear" data-h="cyan" data-s="56" data-ring></i><div class="grow stack" style="gap:2px"><span class="cap">You're in as</span><span class="ttl">Noor</span></div><button class="tonal"><i data-i="edit" data-s="16"></i>Change</button></div>
+      <div class="rowx"><span class="heading grow">Players · 5</span><span class="cap">K7Q 4MR</span></div>
+      <div class="card flush">
+        <div class="pl"><i data-av="headphones" data-h="amber" data-s="40"></i><span class="grow body" style="font-weight:700">Sam</span><span class="chip">Host</span></div>
+        <div class="pl"><i data-av="bear" data-h="cyan" data-s="40"></i><span class="grow body" style="font-weight:700">Noor (you)</span></div>
+        <div class="pl"><i data-av="robot" data-h="green" data-s="40"></i><span class="grow body" style="font-weight:700">Daan</span></div>
+        <div class="pl"><i data-av="owl" data-h="violet" data-s="40"></i><span class="grow body" style="font-weight:700">Mila</span></div>
+        <div class="pl"><i data-av="initial" data-name="Jesse" data-s="40"></i><span class="grow body" style="font-weight:700">Jesse</span></div>
+      </div>
+      <div class="strip" role="status"><span class="spinner"></span><span>Waiting for Sam to start the game</span></div>
+    </div>
+    <i data-home></i>
+  </div>
+</template>
+</div>
+
+<h2 class="group" id="turn">Music Timeline turn</h2>
+<p class="group-note">The active player drags the song (or uses the up and down buttons, for VoiceOver and Switch Control) into a gap in their timeline, then locks in. Everyone else watches the same timeline and can react.</p>
+<div class="row">
+<template data-pair="<b>Your turn</b> · place the song, then Lock in" data-kind="phone">
+  <div class="board h-pink">
+    <i data-sb></i>
+    <div class="navbar"><button class="iconbtn" aria-label="Room menu"><i data-i="menu"></i></button><span class="navt">Round 7 · your turn</span><span class="chip hue">6 / 10</span></div>
+    <div class="scroll" style="gap:10px;padding-top:6px">
+      <div class="song"><div class="eq"><span style="height:60%"></span><span style="height:100%"></span><span style="height:40%"></span><span style="height:80%"></span></div><div class="grow stack" style="gap:2px"><span class="heading">Mystery song</span><span class="cap">0:21 · playing on Sam's phone</span></div><button class="iconbtn" aria-label="Pause"><i data-i="pause"></i></button></div>
+      <span class="label" style="margin-top:4px">Where does it go?</span>
+      <div class="yc"><b>1971</b><span class="sec grow">Imagine</span></div>
+      <div class="drop"></div>
+      <div class="yc"><b>1984</b><span class="sec grow">Jump</span></div>
+      <div class="drop on" aria-label="Between 1984 and 1999, selected"><i data-i="music" data-s="18"></i>Here: 1985–1998</div>
+      <div class="yc"><b>1999</b><span class="sec grow">Scar Tissue</span></div>
+      <div class="drop"></div>
+      <div class="yc"><b>2012</b><span class="sec grow">Somebody That I Used to Know</span></div>
+      <div class="drop"></div>
+      <div class="rowx" style="gap:10px;margin-top:6px"><button class="iconbtn" aria-label="Move earlier"><span style="display:inline-flex;transform:rotate(-90deg)"><i data-i="chev" data-s="18"></i></span></button><button class="iconbtn" aria-label="Move later"><span style="display:inline-flex;transform:rotate(90deg)"><i data-i="chev" data-s="18"></i></span></button><button class="btn grow">Lock in</button></div>
+    </div>
+    <i data-home></i>
+  </div>
+</template>
+<template data-pair="<b>Watching</b> · Daan's phone during Noor's turn, with the reaction tray" data-kind="phone">
+  <div class="board h-pink">
+    <i data-sb></i>
+    <div class="navbar"><button class="iconbtn" aria-label="Room menu"><i data-i="menu"></i></button><span class="navt">Round 7</span><span class="chip">You: 5</span></div>
+    <div class="scroll" style="gap:10px;padding-top:6px">
+      <div class="rowx"><i data-av="bear" data-h="cyan" data-s="44" data-ring></i><div class="stack grow" style="gap:2px"><span class="ttl">Noor's turn</span><span class="cap">Noor is choosing…</span></div></div>
+      <div class="yc"><b>1971</b><span class="sec grow">Imagine</span></div>
+      <div class="yc"><b>1984</b><span class="sec grow">Jump</span></div>
+      <div class="drop on" style="height:44px">Noor is looking here</div>
+      <div class="yc"><b>1999</b><span class="sec grow">Scar Tissue</span></div>
+      <div class="yc"><b>2012</b><span class="sec grow">Somebody That I Used…</span></div>
+      <div class="card tight rowx" style="margin-top:4px"><span class="sec grow">Next up</span><div class="avstack"><i data-av="fox" data-h="pink" data-s="28"></i><i data-av="robot" data-h="green" data-s="28"></i><i data-av="owl" data-h="violet" data-s="28"></i></div></div>
+    </div>
+    <div class="bubble" style="right:40px;bottom:120px"><span>🔥</span><span>You</span></div>
+    <div class="tray" role="toolbar" aria-label="React"><span class="react">👏</span><span class="react">😂</span><span class="react">😮</span><span class="react">🔥</span><span class="react">🎉</span></div>
+  </div>
+</template>
+</div>
+
+<h2 class="group" id="reveal">Reveal</h2>
+<p class="group-note">The song card flips over the gap with a 400 ms spring (at most 8% overshoot). The result is said in words and with an icon, never by colour alone. With Reduce Motion the card cross-fades in 150 ms.</p>
+<div class="row">
+<template data-pair="<b>Right spot</b> · on Noor's phone" data-kind="phone">
+  <div class="board h-pink">
+    <i data-sb></i>
+    <div class="navbar"><button class="iconbtn" aria-label="Room menu"><i data-i="menu"></i></button><span class="navt">Round 7</span><span class="chip hue">7 / 10</span></div>
+    <div class="scroll" style="gap:10px;padding-top:6px">
+      <div class="rowx" style="gap:8px;color:var(--green)"><i data-i="check" data-s="22" data-w="3"></i><span class="ttl" style="color:var(--text)">Right spot!</span></div>
+      <div class="yc"><b>1984</b><span class="sec grow">Jump</span></div>
+      <div style="border-radius:18px;background:var(--h);color:var(--bg);padding:18px;display:flex;flex-direction:column;gap:4px;transform:scale(1.02)"><span class="big">1987</span><span class="heading">Never Let Me Down Again</span><span style="font-weight:600">Depeche Mode</span></div>
+      <div class="yc"><b>1999</b><span class="sec grow">Scar Tissue</span></div>
+      <span class="sec" style="text-align:center;margin-top:8px">The card joins your timeline. Next: Eric.</span>
+    </div>
+    <div class="bubble" style="left:40px;bottom:150px"><span>👏</span><span>Eric</span></div>
+    <div class="bubble" style="right:60px;bottom:200px"><span>🎉</span><span>Sam</span></div>
+    <i data-home></i>
+  </div>
+</template>
+<template data-pair="<b>Wrong spot</b> · the card shows where it belonged, then leaves" data-kind="phone">
+  <div class="board h-pink">
+    <i data-sb></i>
+    <div class="navbar"><button class="iconbtn" aria-label="Room menu"><i data-i="menu"></i></button><span class="navt">Round 7</span><span class="chip hue">6 / 10</span></div>
+    <div class="scroll" style="gap:10px;padding-top:6px">
+      <div class="rowx" style="gap:8px;color:var(--danger)"><i data-i="x" data-s="22" data-w="3"></i><span class="ttl" style="color:var(--text)">Not quite</span></div>
+      <div class="yc"><b>1971</b><span class="sec grow">Imagine</span></div>
+      <div style="border-radius:18px;border:2px solid var(--danger);background:var(--danger-dim);padding:16px;display:flex;flex-direction:column;gap:4px"><span class="big">1976</span><span class="heading">Dancing Queen</span><span class="sec">ABBA · belonged before Jump</span></div>
+      <div class="yc"><b>1984</b><span class="sec grow">Jump</span></div>
+      <div class="yc" style="opacity:.5"><span class="sec grow">You placed it here</span></div>
+      <div class="yc"><b>1999</b><span class="sec grow">Scar Tissue</span></div>
+      <span class="sec" style="text-align:center;margin-top:8px">No card this round. Next: Eric.</span>
+    </div>
+    <div class="bubble" style="right:50px;bottom:160px"><span>😮</span><span>Mila</span></div>
+    <i data-home></i>
+  </div>
+</template>
+</div>
+
+<h2 class="group" id="react">Reactions</h2>
+<div class="row">
+<template data-pair="<b>Reactions</b> · five fixed reactions, a 2 s cooldown, names on every bubble" data-kind="phone">
+  <div class="board h-pink">
+    <i data-sb></i>
+    <div class="navbar"><button class="iconbtn" aria-label="Room menu"><i data-i="menu"></i></button><span class="navt">Round 7</span><span class="chip">You: 5</span></div>
+    <div class="scroll" style="gap:12px;padding-top:6px">
+      <div class="rowx"><i data-av="fox" data-h="pink" data-s="44" data-ring></i><div class="stack grow" style="gap:2px"><span class="ttl">Eric's turn</span><span class="cap">Eric locked in</span></div></div>
+      <div class="card" style="height:300px;display:flex;align-items:center;justify-content:center"><span class="sec">Revealing…</span></div>
+    </div>
+    <div class="bubble" style="left:40px;bottom:150px"><span>😂</span><span>Noor</span></div>
+    <div class="bubble" style="left:130px;bottom:230px;opacity:.7"><span>🔥</span><span>Daan</span></div>
+    <div class="bubble" style="right:60px;bottom:180px"><span>😮</span><span>Sam</span></div>
+    <div class="tray" role="toolbar" aria-label="React"><span class="react" style="opacity:.4" aria-disabled="true">👏</span><span class="react" style="opacity:.4">😂</span><span class="react" style="opacity:.4">😮</span><span class="react" style="opacity:.4;box-shadow:0 0 0 2px var(--h)">🔥</span><span class="react" style="opacity:.4">🎉</span></div>
+  </div>
+</template>
+</div>
+
+<div class="notes" id="changes"><h3>Changes to the approved room study</h3><ul>
+  <li><b>Avatars and hues in the lobby.</b> The study's player rows had a name and an initial; they now show the player's avatar (from Profile, or the name fallback) on their hue. The host's row keeps the Host chip.</li>
+  <li><b>Show on TV.</b> A third tonal button next to Share and QR opens a sheet with the <code>/tv</code> address and the code. When a TV is connected the lobby says so in a strip. The TV never counts for the ready rule.</li>
+  <li><b>Player identity card.</b> The player lobby's top card shows your avatar with a Change button that opens the Profile avatar picker in a sheet; a guest's choice stays on the phone.</li>
+  <li><b>Reactions.</b> New: 👏 😂 😮 🔥 🎉, a 2 s cooldown per player, shown on every phone and the TV with the sender's name. Bubbles rise for at most 1.2 s; with Reduce Motion they appear and fade in 150 ms. VoiceOver announces "Noor reacted 😂" politely, at most once every 5 s.</li>
+  <li>Unchanged: code format, QR, ready rule, Start and the waiting strip copy, the leave confirmation, all copy keys.</li></ul></div>
+</main>
+</body>
+</html>

@@ -1,0 +1,280 @@
+<!--OUT designs/home/today-home_final.html-->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Today home</title>
+<!--KIT-->
+</head>
+<body>
+<main class="study">
+<header>
+  <div class="crumbs">APP-1230 · Home · Final, approved 2026-12-08 (round 1) · builds in APP-1232 (R1)</div>
+  <h1>Today home</h1>
+  <p>The Play tab on the phone and the web home become one "Today" home with six sections: New here?, Continue, Today, Party night, At the table, Solo and duels. Every game, in every section, uses the one shared game card.</p>
+  <nav class="toc"><a href="#card">Shared game card</a><a href="#phone">Phone</a><a href="#states">Phone states</a><a href="#web">Web 1280</a><a href="#web390">Web 390</a></nav>
+</header>
+
+<h2 class="group" id="card">The shared game card</h2>
+<p class="group-note">One component: a 64px art tile (the illustration over its hue's Dim fill), title, one-line tagline, up to three chips, trailing chevron. The first chip can take the game's hue to carry status ("Your turn"). A web-only game shows its icon chip in the same slot until APP-49 decides its future. At the largest text sizes the card stacks: art, then text, no chevron. Radius 18, 1px <code>border</code>, no shadow.</p>
+<template data-pair="<b>Card anatomy</b> · new game, a Continue item with status, a web-only game, the stacked large-text card" data-kind="sheet">
+  <div style="width:390px;padding:20px;background:var(--bg);color:var(--text);font-family:-apple-system,system-ui,sans-serif;display:flex;flex-direction:column;gap:12px">
+    <i data-card="hitster" data-title="Music Timeline" data-sub="Guess the year, build the timeline" data-chips="Party · 2–10|Online"></i>
+    <i data-card="backgammon" data-title="Backgammon" data-sub="With Daan · 2 min ago" data-chips="*Your turn"></i>
+    <i data-card="icon:hash:green" data-title="Word Links" data-sub="Daily grouping puzzle" data-chips="Web"></i>
+    <div style="font-size:22px"><i data-card="beat-the-clock" data-stack data-title="Beat the Clock" data-sub="Describe five words before time runs out" data-chips="Teams · 4–16|Online"></i></div>
+  </div>
+</template>
+
+<h2 class="group" id="phone">Phone · Play tab</h2>
+<p class="group-note">Full scroll of a returning player. The section order is fixed; an empty section is left out (no Continue items, no daily puzzle yet). Continue shows at most 3 items with "See all" opening today's full list. Long press on a Continue card keeps today's remove alert.</p>
+<div class="row">
+<template data-pair="<b>Returning player</b> · full scroll, iPhone 16 Pro" data-kind="phone">
+  <div class="board tall">
+    <i data-sb></i>
+    <div class="navbar"><span class="lt">Play</span><i data-av="fox" data-h="pink" data-s="36"></i></div>
+    <div class="scroll">
+      <div class="sec-h"><span class="label">Continue</span><span class="more">See all</span></div>
+      <div class="list">
+        <i data-card="backgammon" data-title="Backgammon" data-sub="With Daan · 2 min ago" data-chips="*Your turn"></i>
+        <i data-card="hitster" data-title="Music Timeline" data-sub="In the lobby · K7Q 4MR" data-chips="*3 players waiting"></i>
+        <i data-card="sudoku" data-title="Sudoku · Hard" data-sub="Saved game · yesterday" data-chips="62% done"></i>
+      </div>
+      <div class="sec-h"><span class="label">Today</span></div>
+      <i data-card="sudoku" data-title="Daily Sudoku" data-sub="Tuesday 8 December · Medium" data-chips="*Day 4 streak|About 8 min" data-trail="btn:Play"></i>
+      <div class="sec-h"><span class="label">Party night</span><span class="more">Show on TV</span></div>
+      <div class="list">
+        <i data-card="hitster" data-title="Music Timeline" data-sub="Guess the year, build the timeline" data-chips="Party · 2–10|Online"></i>
+        <i data-card="beat-the-clock" data-title="Beat the Clock" data-sub="Describe five words before time runs out" data-chips="Teams · 4–16|Online"></i>
+      </div>
+      <div class="sec-h"><span class="label">At the table</span></div>
+      <div class="list">
+        <i data-card="card-games" data-title="Card Club" data-sub="Pesten, Klaverjassen, Hearts and more" data-chips="2–6 players|Online"></i>
+        <i data-card="dice-games" data-title="Dice Club" data-sub="Yatzy, Ten Thousand, Mexico and more" data-chips="1–8 players|Online"></i>
+      </div>
+      <div class="sec-h"><span class="label">Solo and duels</span></div>
+      <div class="list">
+        <i data-card="sudoku" data-title="Sudoku" data-sub="Classic, Killer and Binary" data-chips="Solo|Works offline"></i>
+        <i data-card="backgammon" data-title="Backgammon" data-sub="The computer, a friend, or online" data-chips="1–2 players"></i>
+      </div>
+    </div>
+    <div class="fold"></div>
+    <i data-tabs="play"></i>
+  </div>
+</template>
+<template data-pair="<b>First run</b> · New here? replaces Continue until it is dismissed or 3 games are played" data-kind="phone">
+  <div class="board">
+    <i data-sb></i>
+    <div class="navbar"><span class="lt">Play</span><span class="iconbtn" aria-label="Profile"><i data-i="person" data-s="20"></i></span></div>
+    <div class="scroll">
+      <div class="card" style="display:flex;flex-direction:column;gap:14px;border-color:var(--line-strong)">
+        <div class="rowx" style="align-items:flex-start"><div class="grow stack"><span class="kicker">New here?</span><span class="ttl">Start with one of these</span></div><button class="iconbtn plain" aria-label="Hide" style="margin:-8px -8px 0 0"><i data-i="x" data-s="20"></i></button></div>
+        <div class="rowx"><i data-art="hitster" data-tile="44"></i><div class="grow"><div class="heading" style="font-size:16px">With friends tonight</div><div class="cap" style="font-size:14px">Music Timeline · everyone on their own phone</div></div><i data-i="chev" data-s="16"></i></div>
+        <div class="sep"></div>
+        <div class="rowx"><i data-art="sudoku" data-tile="44"></i><div class="grow"><div class="heading" style="font-size:16px">Five quiet minutes</div><div class="cap" style="font-size:14px">Daily Sudoku · one new puzzle a day</div></div><i data-i="chev" data-s="16"></i></div>
+        <div class="sep"></div>
+        <div class="rowx"><i data-art="backgammon" data-tile="44"></i><div class="grow"><div class="heading" style="font-size:16px">Just the two of you</div><div class="cap" style="font-size:14px">Backgammon · on one phone or online</div></div><i data-i="chev" data-s="16"></i></div>
+      </div>
+      <div class="sec-h"><span class="label">Today</span></div>
+      <i data-card="sudoku" data-title="Daily Sudoku" data-sub="Tuesday 8 December · Medium" data-chips="*Start a streak|About 8 min" data-trail="btn:Play"></i>
+      <div class="sec-h"><span class="label">Party night</span><span class="more">Show on TV</span></div>
+      <div class="list">
+        <i data-card="hitster" data-title="Music Timeline" data-sub="Guess the year, build the timeline" data-chips="Party · 2–10|Online"></i>
+        <i data-card="beat-the-clock" data-title="Beat the Clock" data-sub="Describe five words before time runs out" data-chips="Teams · 4–16|Online"></i>
+      </div>
+    </div>
+    <i data-tabs="play"></i>
+  </div>
+</template>
+<template data-pair="<b>iPhone SE</b> · the same scroll on a 375 × 667 screen" data-kind="se">
+  <div class="board se">
+    <i data-sb></i>
+    <div class="navbar"><span class="lt">Play</span><i data-av="fox" data-h="pink" data-s="32"></i></div>
+    <div class="scroll" style="gap:16px">
+      <div class="sec-h"><span class="label">Continue</span><span class="more">See all</span></div>
+      <div class="list">
+        <i data-card="backgammon" data-title="Backgammon" data-sub="With Daan · 2 min ago" data-chips="*Your turn"></i>
+        <i data-card="hitster" data-title="Music Timeline" data-sub="In the lobby · K7Q 4MR" data-chips="*3 players waiting"></i>
+      </div>
+      <div class="sec-h"><span class="label">Today</span></div>
+      <i data-card="sudoku" data-title="Daily Sudoku" data-sub="Tuesday 8 December" data-chips="*Day 4 streak" data-trail="btn:Play"></i>
+    </div>
+    <i data-tabs="play"></i>
+  </div>
+</template>
+</div>
+
+<h2 class="group" id="states">Phone states</h2>
+<div class="row">
+<template data-pair="<b>Loading</b> · catalog sections draw at once; only Continue and Today wait, as skeleton cards in place" data-kind="phone">
+  <div class="board">
+    <i data-sb></i>
+    <div class="navbar"><span class="lt">Play</span><i data-av="fox" data-h="pink" data-s="36"></i></div>
+    <div class="scroll">
+      <div class="sec-h"><span class="label">Continue</span></div>
+      <div class="list" aria-busy="true">
+        <div class="gcard"><span class="skel" style="width:64px;height:64px;border-radius:14px"></span><div class="grow stack" style="gap:8px"><span class="skel" style="width:60%;height:16px"></span><span class="skel" style="width:80%;height:12px"></span></div></div>
+        <div class="gcard"><span class="skel" style="width:64px;height:64px;border-radius:14px"></span><div class="grow stack" style="gap:8px"><span class="skel" style="width:50%;height:16px"></span><span class="skel" style="width:70%;height:12px"></span></div></div>
+      </div>
+      <div class="sec-h"><span class="label">Party night</span><span class="more">Show on TV</span></div>
+      <div class="list">
+        <i data-card="hitster" data-title="Music Timeline" data-sub="Guess the year, build the timeline" data-chips="Party · 2–10|Online"></i>
+        <i data-card="beat-the-clock" data-title="Beat the Clock" data-sub="Describe five words before time runs out" data-chips="Teams · 4–16|Online"></i>
+      </div>
+    </div>
+    <i data-tabs="play"></i>
+  </div>
+</template>
+<template data-pair="<b>Offline</b> · status strip; online games stay tappable and say why they can't start" data-kind="phone">
+  <div class="board">
+    <i data-sb></i>
+    <div class="navbar"><span class="lt">Play</span><i data-av="fox" data-h="pink" data-s="36"></i></div>
+    <div class="scroll">
+      <div class="strip" role="status"><i data-i="wifioff" data-s="18"></i><span>You're offline. Sudoku, saved games and Backgammon against the computer still work.</span></div>
+      <div class="sec-h"><span class="label">Continue</span></div>
+      <div class="list">
+        <i data-card="sudoku" data-title="Sudoku · Hard" data-sub="Saved game · yesterday" data-chips="62% done"></i>
+        <i data-card="backgammon" data-title="Backgammon" data-sub="With Daan" data-chips="Needs internet"></i>
+      </div>
+      <div class="sec-h"><span class="label">Party night</span></div>
+      <div class="list">
+        <i data-card="hitster" data-title="Music Timeline" data-sub="Guess the year, build the timeline" data-chips="Needs internet"></i>
+        <i data-card="beat-the-clock" data-title="Beat the Clock" data-sub="Describe five words before time runs out" data-chips="Needs internet"></i>
+      </div>
+    </div>
+    <i data-tabs="play"></i>
+  </div>
+</template>
+<template data-pair="<b>Remove from Continue</b> · long press or the accessibility action, as today" data-kind="phone">
+  <div class="board">
+    <i data-sb></i>
+    <div class="navbar"><span class="lt">Play</span><i data-av="fox" data-h="pink" data-s="36"></i></div>
+    <div class="scroll">
+      <div class="sec-h"><span class="label">Continue</span><span class="more">See all</span></div>
+      <div class="list">
+        <i data-card="backgammon" data-title="Backgammon" data-sub="With Daan · 2 min ago" data-chips="*Your turn"></i>
+        <i data-card="hitster" data-title="Music Timeline" data-sub="In the lobby · K7Q 4MR" data-chips="*3 players waiting"></i>
+      </div>
+    </div>
+    <div class="scrim" style="background:rgba(0,0,0,.4)"></div>
+    <div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:270px;border-radius:14px;background:var(--surface2);text-align:center;overflow:hidden">
+      <div style="padding:18px 16px 14px"><div style="font-weight:700;font-size:17px">Leave this online game?</div><div style="font-size:13px;margin-top:4px">It disappears from Continue. You can rejoin with the room code while the game runs.</div></div>
+      <div class="sep"></div><div style="padding:11px;color:var(--danger);font-weight:600;font-size:17px">Remove</div><div class="sep"></div><div style="padding:11px;color:var(--accent);font-weight:600;font-size:17px">Cancel</div>
+    </div>
+    <i data-tabs="play"></i>
+  </div>
+</template>
+<template data-pair="<b>Largest text</b> · cards stack, chips wrap, section order unchanged" data-kind="phone">
+  <div class="board">
+    <i data-sb></i>
+    <div class="navbar"><span class="lt" style="font-size:44px">Play</span></div>
+    <div class="scroll" style="font-size:22px">
+      <div class="sec-h"><span class="label" style="font-size:19px">Continue</span></div>
+      <i data-card="backgammon" data-stack data-title="<span style='font-size:28px'>Backgammon</span>" data-sub="<span style='font-size:22px'>With Daan · 2 min ago</span>" data-chips="*Your turn"></i>
+      <i data-card="hitster" data-stack data-title="<span style='font-size:28px'>Music Timeline</span>" data-sub="<span style='font-size:22px'>In the lobby · K7Q 4MR</span>" data-chips="*3 players waiting"></i>
+    </div>
+    <i data-tabs="play"></i>
+  </div>
+</template>
+</div>
+
+<h2 class="group" id="web">Web · 1280</h2>
+<p class="group-note">The web home uses the same sections and card, in a three-column grid, and also lists the web-only games with their icon chips. The join panel stays at the top beside the greeting. Signed out, Continue lists this browser's seats and saved puzzles, as today.</p>
+<div class="row">
+<template data-pair="<b>Web home</b> · signed in, 1280 wide" data-kind="web">
+  <div class="web">
+    <div class="siteh"><span class="brand">Arcade Club</span><span class="nav"><span class="on">Play</span><span>My games</span><span>About</span></span><span class="pill"><i data-i="tv" data-s="18"></i>TV</span><i data-av="fox" data-h="pink" data-s="40"></i></div>
+    <div class="wwrap">
+      <div style="display:grid;grid-template-columns:1fr 420px;gap:32px;align-items:end">
+        <div class="stack" style="gap:8px"><span class="kicker" style="--h:var(--accent)">Tuesday 8 December</span><h1 class="title" style="margin:0;font-size:44px;letter-spacing:-.02em">Good evening, Eric</h1><span class="sec" style="font-size:17px">Your move in Backgammon. Daily Sudoku is waiting.</span></div>
+        <div class="card" style="display:flex;gap:12px;align-items:center"><div style="flex:1;height:64px;border-radius:14px;border:1px solid var(--line-strong);background:var(--surface2);display:flex;align-items:center;padding:0 16px;font:800 26px/1 'Space Grotesk';letter-spacing:6px;color:var(--faint)">ABC 123</div><button class="btn">Join</button></div>
+      </div>
+      <div class="sec-h"><h2>Continue</h2><span class="more">See all</span></div>
+      <div class="grid g3">
+        <i data-card="backgammon" data-title="Backgammon" data-sub="With Daan · 2 min ago" data-chips="*Your turn"></i>
+        <i data-card="hitster" data-title="Music Timeline" data-sub="In the lobby · K7Q 4MR" data-chips="*3 players waiting"></i>
+        <i data-card="sudoku" data-title="Sudoku · Hard" data-sub="Saved game · yesterday" data-chips="62% done"></i>
+      </div>
+      <div class="sec-h"><h2>Today</h2></div>
+      <div class="grid g3">
+        <i data-card="sudoku" data-title="Daily Sudoku" data-sub="Tuesday 8 December · Medium" data-chips="*Day 4 streak|About 8 min" data-trail="btn:Play"></i>
+        <i data-card="icon:hash:green" data-title="Word Links" data-sub="Today's grouping puzzle" data-chips="Solved in 3 tries"></i>
+      </div>
+      <div class="sec-h"><h2>Party night</h2><span class="more">Show a room on a TV</span></div>
+      <div class="grid g3">
+        <i data-card="hitster" data-title="Music Timeline" data-sub="Guess the year, build the timeline" data-chips="Party · 2–10|Online"></i>
+        <i data-card="beat-the-clock" data-title="Beat the Clock" data-sub="Describe five words before time runs out" data-chips="Teams · 4–16|Online"></i>
+        <i data-card="icon:sparkle:green" data-title="Live Quiz" data-sub="Host-led quiz nights" data-chips="Party|Web"></i>
+        <i data-card="icon:users:pink" data-title="Signal Words" data-sub="Team clue battles" data-chips="Teams|Web"></i>
+      </div>
+      <div class="sec-h"><h2>At the table</h2></div>
+      <div class="grid g3">
+        <i data-card="card-games" data-title="Card Club" data-sub="Pesten, Klaverjassen, Hearts and more" data-chips="2–6 players|Online"></i>
+        <i data-card="dice-games" data-title="Dice Club" data-sub="Yatzy, Ten Thousand, Mexico and more" data-chips="1–8 players|Online"></i>
+        <i data-card="icon:dots:orange" data-title="Bluff Dice" data-sub="Hidden dice, bold claims" data-chips="2–8 players|Web"></i>
+      </div>
+      <div class="sec-h"><h2>Solo and duels</h2></div>
+      <div class="grid g3">
+        <i data-card="sudoku" data-title="Sudoku" data-sub="Classic, Killer and Binary" data-chips="Solo|Works offline"></i>
+        <i data-card="backgammon" data-title="Backgammon" data-sub="The computer, a friend, or online" data-chips="1–2 players"></i>
+        <i data-card="icon:crown:violet" data-title="Chess" data-sub="Direct board duels" data-chips="2 players|Web"></i>
+        <i data-card="icon:plus:amber" data-title="Connect Four" data-sub="Drop, stack, connect" data-chips="2 players|Web"></i>
+        <i data-card="icon:flame:orange" data-title="Squad Surge" data-sub="Grow your army, break the line" data-chips="Solo|Web"></i>
+      </div>
+    </div>
+  </div>
+</template>
+</div>
+
+<h2 class="group" id="web390">Web · 390 and first run</h2>
+<div class="row">
+<template data-pair="<b>Web at 390</b> · one column, the phone's order" data-kind="web390">
+  <div class="web w390" style="height:844px;overflow:hidden">
+    <div class="siteh" style="padding:0 16px"><span class="brand" style="font-size:18px">Arcade Club</span><span class="nav"></span><i data-av="fox" data-h="pink" data-s="36"></i></div>
+    <div style="padding:20px 16px;display:flex;flex-direction:column;gap:20px">
+      <h1 class="title" style="margin:0;font-size:30px">Good evening, Eric</h1>
+      <div class="card tight" style="display:flex;gap:8px"><div style="flex:1;height:52px;border-radius:12px;border:1px solid var(--line-strong);background:var(--surface2);display:flex;align-items:center;padding:0 12px;font:800 20px/1 'Space Grotesk';letter-spacing:4px;color:var(--faint)">ABC 123</div><button class="btn">Join</button></div>
+      <div class="sec-h"><span class="label">Continue</span><span class="more">See all</span></div>
+      <i data-card="backgammon" data-title="Backgammon" data-sub="With Daan · 2 min ago" data-chips="*Your turn"></i>
+      <div class="sec-h"><span class="label">Today</span></div>
+      <i data-card="sudoku" data-title="Daily Sudoku" data-sub="Tuesday 8 December · Medium" data-chips="*Day 4 streak" data-trail="btn:Play"></i>
+      <i data-card="icon:hash:green" data-title="Word Links" data-sub="Today's grouping puzzle" data-chips="Web"></i>
+    </div>
+  </div>
+</template>
+<template data-pair="<b>Web, first visit, signed out</b> · New here? as a wide card with the three first games" data-kind="web">
+  <div class="web" style="height:900px;overflow:hidden">
+    <div class="siteh"><span class="brand">Arcade Club</span><span class="nav"><span class="on">Play</span><span>About</span></span><span class="pill"><i data-i="tv" data-s="18"></i>TV</span><span class="pill">Sign in</span></div>
+    <div class="wwrap">
+      <div class="card" style="padding:28px;display:grid;grid-template-columns:300px 1fr;gap:28px;align-items:center;border-color:var(--line-strong)">
+        <div class="stack" style="gap:8px"><span class="kicker">New here?</span><h1 class="title" style="margin:0;font-size:34px;line-height:1.1">Party games for the whole room</h1><span class="sec">No download needed. Everyone plays on their own phone.</span><button class="quiet" style="margin-left:-4px">Hide this</button></div>
+        <div class="grid g3">
+          <i data-card="hitster" data-wide data-title="With friends tonight" data-sub="Music Timeline"></i>
+          <i data-card="sudoku" data-wide data-title="Five quiet minutes" data-sub="Daily Sudoku"></i>
+          <i data-card="backgammon" data-wide data-title="Just the two of you" data-sub="Backgammon"></i>
+        </div>
+      </div>
+      <div class="sec-h"><h2>Party night</h2><span class="more">Show a room on a TV</span></div>
+      <div class="grid g3">
+        <i data-card="hitster" data-title="Music Timeline" data-sub="Guess the year, build the timeline" data-chips="Party · 2–10|Online"></i>
+        <i data-card="beat-the-clock" data-title="Beat the Clock" data-sub="Describe five words before time runs out" data-chips="Teams · 4–16|Online"></i>
+        <i data-card="icon:sparkle:green" data-title="Live Quiz" data-sub="Host-led quiz nights" data-chips="Party|Web"></i>
+      </div>
+    </div>
+  </div>
+</template>
+</div>
+
+<div class="notes">
+  <h3>Decisions drawn in this round</h3>
+  <ul>
+    <li><b>Section rules.</b> New here? shows to a player with fewer than 3 finished games until they hide it. Continue: up to 3 items, newest first, "See all" opens the full list. Today: the daily puzzles (Daily Sudoku from APP-1231; Word Links on the web); left out until a daily exists. Party night, At the table and Solo and duels are fixed catalog groups.</li>
+    <li><b>Show on TV</b> in the Party night header opens the TV explainer (see Party night study).</li>
+    <li><b>Hues.</b> The phone keeps its game tints (Card Club green, Dice Club and Backgammon orange) and the web uses the same for these six games; web-only games keep DESIGN_SYSTEM.md's mapping. Approved by Eric on 2026-12-08.</li>
+    <li><b>Motion.</b> The home enters with the platform push; cards don't animate in.</li>
+  </ul>
+</div>
+</main>
+</body>
+</html>
