@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { shuffle } from "../random";
+import { mulberry32, shuffle } from "../random";
 import {
 	buildWordLinkShareText,
 	createWordLinkAttempt,
 	getDailyPuzzleId,
 	getSolvedTerms,
+	getWordLinkDailyRng,
+	getWordLinkStartOrder,
+	resumeWordLinkAttempt,
+	type StoredWordLinkAttempt,
+	shuffleWordLinkOrder,
 	sortGroupsByDifficulty,
 	submitWordLinkGuess,
 	validateWordLinkPuzzle,
@@ -350,5 +355,136 @@ describe("daily + helpers", () => {
 		const b = shuffle(TEST_PUZZLE.terms, random);
 		expect(a).toEqual(b);
 		expect([...a].sort()).toEqual([...TEST_PUZZLE.terms].sort());
+	});
+});
+
+/** The rows of 4 that hold one whole group, as group ids. */
+function wholeGroupRows(puzzle: WordLinkPuzzle, order: string[]) {
+	const rows: string[] = [];
+	for (let start = 0; start < order.length; start += 4) {
+		const row = new Set(order.slice(start, start + 4));
+		const group = puzzle.groups.find((candidate) =>
+			candidate.terms.every((term) => row.has(term)),
+		);
+		if (group) {
+			rows.push(group.id);
+		}
+	}
+	return rows;
+}
+
+function sameTerms(a: readonly string[], b: readonly string[]) {
+	return [...a].sort().join("|") === [...b].sort().join("|");
+}
+
+describe("starting order", () => {
+	it("never puts a whole group in one row, for every puzzle over a year of dailies", () => {
+		const firstDay = Date.UTC(2026, 0, 1);
+		for (const puzzle of WORD_LINK_PUZZLES) {
+			expect(wholeGroupRows(puzzle, puzzle.terms).length, puzzle.id).toBe(4);
+			for (let day = 0; day < 366; day += 1) {
+				const date = new Date(firstDay + day * 86_400_000);
+				const order = getWordLinkStartOrder(
+					puzzle,
+					getWordLinkDailyRng(puzzle.id, date),
+				);
+				expect(sameTerms(order, puzzle.terms), puzzle.id).toBe(true);
+				expect(wholeGroupRows(puzzle, order), `${puzzle.id} ${date}`).toEqual(
+					[],
+				);
+			}
+		}
+	});
+
+	it("breaks up rows even when the shuffle keeps every group together", () => {
+		// An rng of 0.999… makes every Fisher-Yates swap a no-op: stored order.
+		const order = getWordLinkStartOrder(TEST_PUZZLE, () => 0.999_999);
+		expect(sameTerms(order, TEST_PUZZLE.terms)).toBe(true);
+		expect(wholeGroupRows(TEST_PUZZLE, order)).toEqual([]);
+	});
+
+	it("starts a new attempt in a shuffled order, not the stored one", () => {
+		const attempt = createWordLinkAttempt(TEST_PUZZLE, 0, mulberry32(7));
+		expect(attempt.order).not.toEqual(TEST_PUZZLE.terms);
+		expect(sameTerms(attempt.order, TEST_PUZZLE.terms)).toBe(true);
+	});
+
+	it("gives the daily the same order on the same date and another on a different date", () => {
+		const puzzle = WORD_LINK_PUZZLES[0];
+		const morning = new Date("2026-07-04T01:00:00Z");
+		const evening = new Date("2026-07-04T23:00:00Z");
+		const nextDay = new Date("2026-07-05T01:00:00Z");
+		const first = getWordLinkStartOrder(
+			puzzle,
+			getWordLinkDailyRng(puzzle.id, morning),
+		);
+		expect(
+			getWordLinkStartOrder(puzzle, getWordLinkDailyRng(puzzle.id, evening)),
+		).toEqual(first);
+		expect(
+			getWordLinkStartOrder(puzzle, getWordLinkDailyRng(puzzle.id, nextDay)),
+		).not.toEqual(first);
+		expect(
+			getWordLinkStartOrder(
+				WORD_LINK_PUZZLES[1],
+				getWordLinkDailyRng(WORD_LINK_PUZZLES[1].id, morning),
+			),
+		).not.toEqual(first);
+	});
+});
+
+describe("resumeWordLinkAttempt", () => {
+	it("keeps a saved order and the groups already solved", () => {
+		let attempt = createWordLinkAttempt(TEST_PUZZLE, 0, mulberry32(1));
+		({ attempt } = submitWordLinkGuess(
+			TEST_PUZZLE,
+			attempt,
+			TEST_PUZZLE.groups[0].terms,
+		));
+		const reloaded = JSON.parse(JSON.stringify(attempt));
+		const resumed = resumeWordLinkAttempt(TEST_PUZZLE, reloaded, mulberry32(2));
+		expect(resumed).toEqual(attempt);
+	});
+
+	it("gives an attempt saved without an order a fresh order and keeps its progress", () => {
+		const { order: _order, ...rest } = submitWordLinkGuess(
+			TEST_PUZZLE,
+			createWordLinkAttempt(TEST_PUZZLE, 0),
+			TEST_PUZZLE.groups[1].terms,
+		).attempt;
+		const legacy: StoredWordLinkAttempt = rest;
+		const resumed = resumeWordLinkAttempt(TEST_PUZZLE, legacy, mulberry32(3));
+		expect(resumed.solvedGroupIds).toEqual(["g-colors"]);
+		expect(sameTerms(resumed.order, TEST_PUZZLE.terms)).toBe(true);
+		expect(wholeGroupRows(TEST_PUZZLE, resumed.order)).toEqual([]);
+	});
+
+	it("replaces a saved order whose terms no longer match the puzzle", () => {
+		const saved: StoredWordLinkAttempt = {
+			...createWordLinkAttempt(TEST_PUZZLE, 0),
+			order: [...TEST_PUZZLE.terms.slice(1), "ZEBRA"],
+		};
+		const resumed = resumeWordLinkAttempt(TEST_PUZZLE, saved, mulberry32(4));
+		expect(sameTerms(resumed.order, TEST_PUZZLE.terms)).toBe(true);
+	});
+
+	it("starts a new attempt when nothing is saved", () => {
+		const resumed = resumeWordLinkAttempt(
+			TEST_PUZZLE,
+			undefined,
+			mulberry32(5),
+		);
+		expect(resumed.guesses).toEqual([]);
+		expect(resumed.order).toEqual(
+			getWordLinkStartOrder(TEST_PUZZLE, mulberry32(5)),
+		);
+	});
+
+	it("reshuffles the saved order on Shuffle", () => {
+		const attempt = createWordLinkAttempt(TEST_PUZZLE, 0, mulberry32(6));
+		const shuffled = shuffleWordLinkOrder(attempt, mulberry32(8));
+		expect(shuffled.order).not.toEqual(attempt.order);
+		expect(sameTerms(shuffled.order, TEST_PUZZLE.terms)).toBe(true);
+		expect(shuffled.guesses).toBe(attempt.guesses);
 	});
 });

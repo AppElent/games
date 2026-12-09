@@ -1,0 +1,183 @@
+<!--OUT designs/results/results_final.html-->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shared results screen</title>
+<!--KIT-->
+<style>
+.res { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 8px 0 4px; }
+.pod { display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
+.pod + .pod { border-top: 1px solid var(--line); }
+.pod .rk { width: 22px; font: 800 18px/1 "Space Grotesk", system-ui; color: var(--muted); text-align: center; }
+.pod .sc { font: 800 22px/1 "Space Grotesk", system-ui; font-variant-numeric: tabular-nums; }
+.stat { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
+.stat b { font: 800 26px/1.1 "Space Grotesk", system-ui; font-variant-numeric: tabular-nums; }
+.conf { position: absolute; width: 8px; height: 14px; border-radius: 2px; }
+.acts { display: flex; flex-direction: column; gap: 10px; margin-top: auto; }
+</style>
+</head>
+<body>
+<main class="study">
+<header>
+  <div class="crumbs">APP-1230 · Results · Final, approved 2026-12-08 (round 1) · builds in APP-1240</div>
+  <h1>One results screen for every game</h1>
+  <p>Every game ends on the same layout: a headline with the winner's avatar, the standings, the game's own stats, and the actions. The game's hue tints the header; the winner's hue rings the avatar. Party games show it on every phone and the TV; solo games show it to one player.</p>
+  <nav class="toc"><a href="#party">Party</a><a href="#teams">Teams and co-op</a><a href="#solo">Solo</a><a href="#web">Web</a><a href="#motion">Motion</a></nav>
+</header>
+
+<h2 class="group" id="party">Party game results</h2>
+<div class="row">
+<template data-pair="<b>You won</b> · Eric's phone, host; confetti in the six hues, at most 1.2 s" data-kind="phone">
+  <div class="board h-pink">
+    <i data-sb></i>
+    <span class="conf" style="left:60px;top:90px;background:var(--pink);transform:rotate(20deg)"></span><span class="conf" style="left:120px;top:140px;background:var(--cyan);transform:rotate(-30deg)"></span><span class="conf" style="right:70px;top:100px;background:var(--amber);transform:rotate(50deg)"></span><span class="conf" style="right:130px;top:160px;background:var(--green);transform:rotate(-10deg)"></span><span class="conf" style="left:200px;top:80px;background:var(--violet)"></span><span class="conf" style="right:40px;top:200px;background:var(--orange);transform:rotate(70deg)"></span>
+    <div class="navbar"><button class="iconbtn" aria-label="Close"><i data-i="x"></i></button><span class="navt">Music Timeline</span><button class="iconbtn" aria-label="Share result"><i data-i="share"></i></button></div>
+    <div class="scroll" style="gap:16px">
+      <div class="res"><i data-av="fox" data-h="pink" data-s="104" data-ring></i><span class="kicker" style="margin-top:8px">Game over · 24 min</span><span class="display">You won!</span><span class="sec">10 cards in a row. Your third win this week.</span></div>
+      <div class="card flush">
+        <div class="pod"><span class="rk">1</span><i data-av="fox" data-h="pink" data-s="36"></i><span class="grow body" style="font-weight:700;text-align:left">Eric (you)</span><span class="sc">10</span></div>
+        <div class="pod"><span class="rk">2</span><i data-av="bear" data-h="cyan" data-s="36"></i><span class="grow body" style="font-weight:700;text-align:left">Noor</span><span class="sc">8</span></div>
+        <div class="pod"><span class="rk">3</span><i data-av="robot" data-h="green" data-s="36"></i><span class="grow body" style="font-weight:700;text-align:left">Daan</span><span class="sc">7</span></div>
+        <div class="pod"><span class="rk">4</span><i data-av="owl" data-h="violet" data-s="36"></i><span class="grow body" style="font-weight:700;text-align:left">Mila</span><span class="sc">5</span></div>
+      </div>
+      <div class="acts"><button class="btn block"><i data-i="refresh" data-s="18"></i>Play again</button><button class="btn2 block">Back to arcade</button></div>
+    </div>
+    <i data-home></i>
+  </div>
+</template>
+<template data-pair="<b>Someone else won</b> · Noor's phone, player: Play again waits for the host" data-kind="phone">
+  <div class="board h-pink">
+    <i data-sb></i>
+    <div class="navbar"><button class="iconbtn" aria-label="Close"><i data-i="x"></i></button><span class="navt">Music Timeline</span><button class="iconbtn" aria-label="Share result"><i data-i="share"></i></button></div>
+    <div class="scroll" style="gap:16px">
+      <div class="res"><i data-av="fox" data-h="pink" data-s="104" data-ring></i><span class="kicker" style="margin-top:8px">Game over · 24 min</span><span class="display">Eric wins</span><span class="sec">You came 2nd with 8 cards. Your best placement yet.</span></div>
+      <div class="card flush">
+        <div class="pod"><span class="rk">1</span><i data-av="fox" data-h="pink" data-s="36"></i><span class="grow body" style="font-weight:700;text-align:left">Eric</span><span class="sc">10</span></div>
+        <div class="pod" style="background:var(--accent-dim)"><span class="rk">2</span><i data-av="bear" data-h="cyan" data-s="36"></i><span class="grow body" style="font-weight:700;text-align:left">Noor (you)</span><span class="sc">8</span></div>
+        <div class="pod"><span class="rk">3</span><i data-av="robot" data-h="green" data-s="36"></i><span class="grow body" style="font-weight:700;text-align:left">Daan</span><span class="sc">7</span></div>
+        <div class="pod"><span class="rk">4</span><i data-av="owl" data-h="violet" data-s="36"></i><span class="grow body" style="font-weight:700;text-align:left">Mila</span><span class="sc">5</span></div>
+      </div>
+      <div class="acts"><div class="strip" role="status"><span class="spinner"></span><span>Waiting for Sam to start a new game</span></div><button class="btn2 block">Leave room</button></div>
+    </div>
+    <i data-home></i>
+  </div>
+</template>
+<template data-pair="<b>Tie</b> · shared first place, both avatars, no confetti for one name" data-kind="phone">
+  <div class="board h-orange">
+    <i data-sb></i>
+    <div class="navbar"><button class="iconbtn" aria-label="Close"><i data-i="x"></i></button><span class="navt">Bluff Dice</span><button class="iconbtn" aria-label="Share result"><i data-i="share"></i></button></div>
+    <div class="scroll" style="gap:16px">
+      <div class="res"><div class="avstack"><i data-av="fox" data-h="pink" data-s="88" data-ring></i><i data-av="robot" data-h="green" data-s="88" data-ring></i></div><span class="kicker" style="margin-top:8px">Game over · 18 min</span><span class="display">It's a tie</span><span class="sec">Eric and Daan share first place.</span></div>
+      <div class="card flush">
+        <div class="pod"><span class="rk">1</span><i data-av="fox" data-h="pink" data-s="36"></i><span class="grow body" style="font-weight:700;text-align:left">Eric (you)</span><span class="sc">3 dice</span></div>
+        <div class="pod"><span class="rk">1</span><i data-av="robot" data-h="green" data-s="36"></i><span class="grow body" style="font-weight:700;text-align:left">Daan</span><span class="sc">3 dice</span></div>
+        <div class="pod"><span class="rk">3</span><i data-av="owl" data-h="violet" data-s="36"></i><span class="grow body" style="font-weight:700;text-align:left">Mila</span><span class="sc">0</span></div>
+      </div>
+      <div class="acts"><button class="btn block"><i data-i="refresh" data-s="18"></i>Play again</button><button class="btn2 block">Back to arcade</button></div>
+    </div>
+    <i data-home></i>
+  </div>
+</template>
+</div>
+
+<h2 class="group" id="teams">Teams and co-op</h2>
+<div class="row">
+<template data-pair="<b>Teams</b> · Beat the Clock 31–24; members under each team" data-kind="phone">
+  <div class="board h-amber">
+    <i data-sb></i>
+    <div class="navbar"><button class="iconbtn" aria-label="Close"><i data-i="x"></i></button><span class="navt">Beat the Clock</span><button class="iconbtn" aria-label="Share result"><i data-i="share"></i></button></div>
+    <div class="scroll" style="gap:16px">
+      <div class="res"><span class="kicker">Game over · 14 turns</span><span class="display">Rockets win</span><span class="big" style="font:800 56px/1 'Space Grotesk';letter-spacing:-1px">31 <span class="muted" style="font-size:32px">–</span> 24</span><span class="sec">You were on the Rockets. Best turn: Sam, 5 of 5.</span></div>
+      <div class="card"><div class="rowx"><span class="chip hue">Rockets</span><span class="grow"></span><span class="sc" style="font:800 22px 'Space Grotesk'">31</span></div><div class="avstack" style="margin-top:10px"><i data-av="headphones" data-h="amber" data-s="32"></i><i data-av="fox" data-h="pink" data-s="32"></i><i data-av="owl" data-h="violet" data-s="32"></i></div></div>
+      <div class="card"><div class="rowx"><span class="chip hue" style="--h:var(--cyan);--hd:var(--cyan-dim)">Meteors</span><span class="grow"></span><span style="font:800 22px 'Space Grotesk'">24</span></div><div class="avstack" style="margin-top:10px"><i data-av="bear" data-h="cyan" data-s="32"></i><i data-av="robot" data-h="green" data-s="32"></i><i data-av="initial" data-name="Jesse" data-s="32"></i></div></div>
+      <div class="acts"><button class="btn block"><i data-i="refresh" data-s="18"></i>Play again</button><button class="btn2 block">Back to arcade</button></div>
+    </div>
+    <i data-home></i>
+  </div>
+</template>
+<template data-pair="<b>Co-op</b> · Music Timeline Cooperative: the room wins or loses together" data-kind="phone">
+  <div class="board h-pink">
+    <i data-sb></i>
+    <div class="navbar"><button class="iconbtn" aria-label="Close"><i data-i="x"></i></button><span class="navt">Music Timeline</span><button class="iconbtn" aria-label="Share result"><i data-i="share"></i></button></div>
+    <div class="scroll" style="gap:16px">
+      <div class="res"><div class="avstack"><i data-av="fox" data-h="pink" data-s="64"></i><i data-av="bear" data-h="cyan" data-s="64"></i><i data-av="robot" data-h="green" data-s="64"></i><i data-av="owl" data-h="violet" data-s="64"></i></div><span class="kicker" style="margin-top:8px">Cooperative · 31 min</span><span class="display">You did it together</span><span class="sec">20 cards in one timeline with 2 tokens left.</span></div>
+      <div class="card" style="display:grid;grid-template-columns:1fr 1fr;gap:16px"><div class="stat"><b>20</b><span class="cap">cards placed</span></div><div class="stat"><b>3</b><span class="cap">misses</span></div><div class="stat"><b>1962</b><span class="cap">oldest song</span></div><div class="stat"><b>Mila</b><span class="cap">most right spots</span></div></div>
+      <div class="acts"><button class="btn block"><i data-i="refresh" data-s="18"></i>Play again</button><button class="btn2 block">Back to arcade</button></div>
+    </div>
+    <i data-home></i>
+  </div>
+</template>
+</div>
+
+<h2 class="group" id="solo">Solo</h2>
+<div class="row">
+<template data-pair="<b>Solo Sudoku</b> · time, hints, personal best and streak" data-kind="phone">
+  <div class="board h-cyan">
+    <i data-sb></i>
+    <div class="navbar"><button class="iconbtn" aria-label="Close"><i data-i="x"></i></button><span class="navt">Sudoku</span><button class="iconbtn" aria-label="Share result"><i data-i="share"></i></button></div>
+    <div class="scroll" style="gap:16px">
+      <div class="res"><i data-art="sudoku" data-tile="104" data-r="24"></i><span class="kicker" style="margin-top:8px">Classic · Hard</span><span class="display">Solved!</span><span class="chip hue"><i data-i="trophy" data-s="14"></i>New personal best</span></div>
+      <div class="card" style="display:grid;grid-template-columns:1fr 1fr;gap:16px"><div class="stat"><b>12:48</b><span class="cap">time · best was 14:02</span></div><div class="stat"><b>1</b><span class="cap">hint used</span></div><div class="stat"><b>0</b><span class="cap">mistakes</span></div><div class="stat"><b>6 days</b><span class="cap">daily streak</span></div></div>
+      <div class="acts"><button class="btn block">Next puzzle</button><button class="btn2 block">Back to arcade</button></div>
+    </div>
+    <i data-home></i>
+  </div>
+</template>
+<template data-pair="<b>Guest</b> · the win is real but not saved; Sign in keeps it" data-kind="phone">
+  <div class="board h-cyan">
+    <i data-sb></i>
+    <div class="navbar"><button class="iconbtn" aria-label="Close"><i data-i="x"></i></button><span class="navt">Sudoku</span><button class="iconbtn" aria-label="Share result"><i data-i="share"></i></button></div>
+    <div class="scroll" style="gap:16px">
+      <div class="res"><i data-art="sudoku" data-tile="104" data-r="24"></i><span class="kicker" style="margin-top:8px">Classic · Medium</span><span class="display">Solved!</span><span class="sec">9:31 with no hints.</span></div>
+      <div class="card stack" style="gap:10px"><div class="rowx"><span class="icn h-cyan" style="width:40px;height:40px"><i data-i="trophy" data-s="20"></i></span><span class="heading grow">Sign in to keep this win</span></div><span class="sec">Your time, streak and personal bests are saved to your account and show on every device.</span><button class="btn block">Sign in</button></div>
+      <div class="acts"><button class="btn2 block">Next puzzle</button><button class="quiet" style="align-self:center">Back to arcade</button></div>
+    </div>
+    <i data-home></i>
+  </div>
+</template>
+<template data-pair="<b>Saving failed</b> · the result shows; a strip retries in the background" data-kind="phone">
+  <div class="board h-cyan">
+    <i data-sb></i>
+    <div class="navbar"><button class="iconbtn" aria-label="Close"><i data-i="x"></i></button><span class="navt">Sudoku</span><span style="width:44px"></span></div>
+    <div class="scroll" style="gap:16px">
+      <div class="strip" role="status"><i data-i="wifioff" data-s="18"></i><span>Offline. Your result saves when you're back online.</span></div>
+      <div class="res"><i data-art="sudoku" data-tile="104" data-r="24"></i><span class="kicker" style="margin-top:8px">Classic · Hard</span><span class="display">Solved!</span></div>
+      <div class="card" style="display:grid;grid-template-columns:1fr 1fr;gap:16px"><div class="stat"><b>12:48</b><span class="cap">time</span></div><div class="stat"><b>1</b><span class="cap">hint used</span></div></div>
+      <div class="acts"><button class="btn block">Next puzzle</button><button class="btn2 block">Back to arcade</button></div>
+    </div>
+    <i data-home></i>
+  </div>
+</template>
+</div>
+
+<h2 class="group" id="web">Web</h2>
+<div class="row">
+<template data-pair="<b>Web 1280</b> · the same blocks in two columns" data-kind="web">
+  <div class="web h-pink">
+    <div class="siteh"><span class="brand">Arcade Club</span><span class="nav"><span>Play</span><span>My games</span><span>About</span></span><span class="pill"><i data-i="tv" data-s="18"></i>TV</span><i data-av="fox" data-h="pink" data-s="40"></i></div>
+    <div class="wwrap" style="display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:start">
+      <div class="card res" style="padding:40px 24px;gap:10px"><i data-av="fox" data-h="pink" data-s="144" data-ring></i><span class="kicker" style="margin-top:10px">Music Timeline · game over · 24 min</span><h1 class="title" style="margin:0;font-size:44px">You won!</h1><span class="sec">10 cards in a row. Your third win this week.</span>
+        <div class="rowx" style="margin-top:16px;gap:12px"><button class="btn"><i data-i="refresh" data-s="18"></i>Play again</button><button class="btn2">Back to arcade</button><button class="btn2"><i data-i="share" data-s="18"></i>Share</button></div></div>
+      <div class="card flush">
+        <div class="pod"><span class="rk">1</span><i data-av="fox" data-h="pink" data-s="40"></i><span class="grow body" style="font-weight:700">Eric (you)</span><span class="sc">10</span></div>
+        <div class="pod"><span class="rk">2</span><i data-av="bear" data-h="cyan" data-s="40"></i><span class="grow body" style="font-weight:700">Noor</span><span class="sc">8</span></div>
+        <div class="pod"><span class="rk">3</span><i data-av="robot" data-h="green" data-s="40"></i><span class="grow body" style="font-weight:700">Daan</span><span class="sc">7</span></div>
+        <div class="pod"><span class="rk">4</span><i data-av="owl" data-h="violet" data-s="40"></i><span class="grow body" style="font-weight:700">Mila</span><span class="sc">5</span></div>
+        <div class="pod"><span class="rk">5</span><i data-av="headphones" data-h="amber" data-s="40"></i><span class="grow body" style="font-weight:700">Sam</span><span class="sc">4</span></div>
+      </div>
+    </div>
+  </div>
+</template>
+</div>
+
+<div class="notes" id="motion"><h3>Motion and rules</h3><ul>
+  <li><b>Enter:</b> the screen slides up 24px and fades in over 220 ms ease-out. The avatar then pops with the reveal spring (400 ms, at most 8% overshoot); standings follow 40 ms apart.</li>
+  <li><b>Celebration:</b> only for a win you share in (you, your team, co-op). Confetti in the six hues falls for at most 1.2 s and never loops; a success haptic plays once on the phone. A tie gets no confetti.</li>
+  <li><b>Reduce Motion:</b> no slide, pop or confetti; the whole screen cross-fades in 150 ms.</li>
+  <li><b>Actions:</b> the host (or a solo player) gets Play again first; a party player waits for the host and can leave. Share opens the system share sheet with a text result, never other players' account details.</li>
+  <li><b>Standings</b> use the game's own score unit (cards, points, dice, time). Your own row is tinted <code>accentDim</code> and reads "(you)".</li></ul></div>
+</main>
+</body>
+</html>
