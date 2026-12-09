@@ -1,6 +1,6 @@
 # Daily Sudoku: data model (APP-1231)
 
-Proposed for Eric's approval. Build to this file once approved; a deviation goes back to Eric. Written for the approved [Daily Sudoku study](daily_final.md) (daily card, completion, 30-day archive). It extends [convex/schema.ts](../../convex/schema.ts).
+Approved by Eric on 2026-12-09. Build to this file; a deviation goes back to Eric. Written for the approved [Daily Sudoku study](daily_final.md) (daily card, completion, 30-day archive). It extends [convex/schema.ts](../../convex/schema.ts).
 
 ## Summary
 
