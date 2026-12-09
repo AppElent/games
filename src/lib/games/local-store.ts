@@ -37,11 +37,16 @@ export function readJson<T>(key: string, fallback: T): T {
 	return readStored(key, (raw) => JSON.parse(raw) as T, fallback);
 }
 
-export function writeJson(key: string, value: unknown) {
+/** Whether the value was saved: false when storage is missing, full or blocked. */
+export function writeJson(key: string, value: unknown): boolean {
 	try {
-		localStore()?.setItem(key, JSON.stringify(value));
+		const store = localStore();
+		if (!store) return false;
+		store.setItem(key, JSON.stringify(value));
+		return true;
 	} catch {
 		// Quota or private mode.
+		return false;
 	}
 }
 

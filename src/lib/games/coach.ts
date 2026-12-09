@@ -14,15 +14,30 @@ import { readStored, writeJson } from "#/lib/games/local-store";
 /** What tips this browser has seen; players' browsers hold this key. */
 const KEY = "arcade-club.coach";
 
-const listeners = new Set<() => void>();
+type Listener = () => void;
+
+const listeners = new Set<Listener>();
+
+/**
+ * Progress the store would not take (full, blocked or missing). The coach
+ * keeps going from here, so a failed save does not bring a tip back or retry.
+ */
+let unsaved: CoachMemory | null = null;
 
 function readMemory(): CoachMemory {
-	return readStored(KEY, (raw) => parseCoachMemory(JSON.parse(raw)), {});
+	return (
+		unsaved ?? readStored(KEY, (raw) => parseCoachMemory(JSON.parse(raw)), {})
+	);
 }
 
-function writeMemory(memory: CoachMemory) {
-	writeJson(KEY, memory);
-	for (const listener of listeners) listener();
+/**
+ * Saves `memory` and tells every other coach on the page. The `writer` is not
+ * told: it already acted on this memory, and re-running it would only repeat
+ * the same write.
+ */
+function writeMemory(memory: CoachMemory, writer?: Listener) {
+	unsaved = writeJson(KEY, memory) ? null : memory;
+	for (const listener of listeners) if (listener !== writer) listener();
 }
 
 /** "Show tips again": every tip of `game` comes back. */
@@ -45,15 +60,17 @@ export function useCoach<T extends string>(
 	const [showing, setShowing] = useState<T | null>(null);
 	const showingRef = useRef<T | null>(null);
 	const [version, setVersion] = useState(0);
+	const [listener] = useState<Listener>(
+		() => () => setVersion((value) => value + 1),
+	);
 	const holding = situations.join(" ");
 
 	useEffect(() => {
-		const listener = () => setVersion((value) => value + 1);
 		listeners.add(listener);
 		return () => {
 			listeners.delete(listener);
 		};
-	}, []);
+	}, [listener]);
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: `holding` stands for `situations`; `version` re-reads the memory after a reset.
 	useEffect(() => {
@@ -69,16 +86,18 @@ export function useCoach<T extends string>(
 		const progress = coachProgress(memory, game);
 		if (over) {
 			const ended = endCoachGame(progress, gameKey);
-			if (ended !== progress) writeMemory({ ...memory, [game]: ended });
+			if (ended !== progress) {
+				writeMemory({ ...memory, [game]: ended }, listener);
+			}
 			show(null);
 			return;
 		}
 		const step = coachStep(progress, gameKey, situations, showingRef.current);
 		if (step.progress !== progress) {
-			writeMemory({ ...memory, [game]: step.progress });
+			writeMemory({ ...memory, [game]: step.progress }, listener);
 		}
 		show(step.showing);
-	}, [game, gameKey, holding, over, version]);
+	}, [game, gameKey, holding, over, version, listener]);
 
 	const dismiss = useCallback(() => {
 		showingRef.current = null;
@@ -89,8 +108,11 @@ export function useCoach<T extends string>(
 		const memory = readMemory();
 		showingRef.current = null;
 		setShowing(null);
-		writeMemory({ ...memory, [game]: skipCoach(coachProgress(memory, game)) });
-	}, [game]);
+		writeMemory(
+			{ ...memory, [game]: skipCoach(coachProgress(memory, game)) },
+			listener,
+		);
+	}, [game, listener]);
 
 	return { tip: showing, dismiss, skip };
 }

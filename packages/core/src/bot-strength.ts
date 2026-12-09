@@ -64,6 +64,11 @@ export function isStrengthOption(id: string) {
 	return id.startsWith(STRENGTH_PREFIX);
 }
 
+/** A table's house rules: its options without the bots' strength. */
+export function houseRuleOptions(options: readonly string[]): string[] {
+	return options.filter((id) => !isStrengthOption(id));
+}
+
 /** The strength a table's options name, or Hard when they name none. */
 export function tableBotStrength(options: readonly string[]): BotStrength {
 	for (const id of options) {
@@ -78,10 +83,7 @@ export function withBotStrength(
 	options: readonly string[],
 	strength: BotStrength,
 ): string[] {
-	return [
-		...options.filter((id) => !isStrengthOption(id)),
-		strengthOption(strength),
-	];
+	return [...houseRuleOptions(options), strengthOption(strength)];
 }
 
 /**
@@ -99,7 +101,7 @@ export function splitStrengthOption(
 	) {
 		return null;
 	}
-	return { rules: options.filter((id) => !isStrengthOption(id)), strength };
+	return { rules: houseRuleOptions(options), strength };
 }
 
 /**

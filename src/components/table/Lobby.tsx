@@ -1,3 +1,4 @@
+import { houseRuleOptions } from "@arcadeclub/core/bot-strength";
 import { buildInviteUrl } from "@arcadeclub/core/sessions";
 import { Bot, Plus, X } from "lucide-react";
 import { QrSharePanel } from "#/components/games/QrSharePanel";
@@ -74,6 +75,7 @@ export function TableLobby({
 	const code = table.session.joinCode ?? "";
 	const missing = Math.max(0, players.min - table.seats.length);
 	const canAdd = table.seats.length < players.max;
+	const houseRules = houseRuleOptions(table.options);
 	const url = sessionInviteUrl({ joinCode: code });
 
 	return (
@@ -158,9 +160,9 @@ export function TableLobby({
 							{words.addBot}
 						</button>
 					) : null}
-					{table.options.length > 0 ? (
+					{houseRules.length > 0 ? (
 						<p className="text-sm text-[var(--ivory-muted)]">
-							{words.houseRulesOn}: {table.options.map(optionLabel).join(", ")}
+							{words.houseRulesOn}: {houseRules.map(optionLabel).join(", ")}
 						</p>
 					) : null}
 					{controls.error ? (

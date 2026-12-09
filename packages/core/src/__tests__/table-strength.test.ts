@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+	houseRuleOptions,
 	strengthOption,
 	tableBotStrength,
 	withBotStrength,
@@ -26,19 +27,21 @@ const HARD = [strengthOption("hard")];
 type AnyEngine = TableEngine<unknown, unknown, unknown>;
 
 /**
- * One seeded game with Hard bots in `hard` seats and Easy bots in the rest.
- * The table plays Hard; an Easy seat's move is asked for again at Easy.
+ * One seeded game with Hard bots in `hard` seats and Easy bots in the rest,
+ * opened by `starter`. The table plays Hard; an Easy seat's move is asked for
+ * again at Easy.
  */
 function playGame(
 	engine: AnyEngine,
 	gameId: string,
 	seats: number,
 	hard: ReadonlySet<number>,
+	starter: number,
 	seed: number,
 ) {
 	const random = mulberry32(seed);
 	const everyone = Array.from({ length: seats }, (_, seat) => seat);
-	let state = engine.create(gameId, HARD, seats, random, seed % seats);
+	let state = engine.create(gameId, HARD, seats, random, starter);
 	for (let step = 0; step < 200_000; step++) {
 		const outcome = engine.outcome(state);
 		if (outcome.finished) return outcome.winners;
@@ -75,8 +78,9 @@ function binomialTail(wins: number, trials: number, p: number) {
 }
 
 /**
- * 500 seeded games; the Hard seats move round the table. A game counts when
- * only Hard or only Easy seats won it; with no difference Hard would win
+ * 500 seeded games; the Hard seats move round the table, and a Hard seat
+ * opens every other game, so going first favours neither side. A game counts
+ * when only Hard or only Easy seats won it; with no difference Hard would win
  * `hard seats / seats` of those.
  */
 function hardAgainstEasy(engine: AnyEngine, gameId: string, seats: number) {
@@ -85,12 +89,16 @@ function hardAgainstEasy(engine: AnyEngine, gameId: string, seats: number) {
 	const hardCount = seats === 4 ? 2 : 1;
 	let hardWins = 0;
 	let easyWins = 0;
+	let hardStarts = 0;
 	for (let game = 0; game < games; game++) {
 		const first = game % seats;
 		const hard = new Set(
 			hardCount === 2 ? [first % 2, (first % 2) + 2] : [first],
 		);
-		const winners = playGame(engine, gameId, seats, hard, game + 1);
+		// The seat after a Hard seat is always Easy, also with Hard partners.
+		const starter = game % 2 === 0 ? first : (first + 1) % seats;
+		if (hard.has(starter)) hardStarts++;
+		const winners = playGame(engine, gameId, seats, hard, starter, game + 1);
 		const hardWon = winners.some((seat) => hard.has(seat));
 		const easyWon = winners.some((seat) => !hard.has(seat));
 		if (hardWon && !easyWon) hardWins++;
@@ -98,6 +106,8 @@ function hardAgainstEasy(engine: AnyEngine, gameId: string, seats: number) {
 	}
 	const decided = hardWins + easyWins;
 	return {
+		games,
+		hardStarts,
 		hardWins,
 		decided,
 		p: binomialTail(hardWins, decided, hardCount / seats),
@@ -125,6 +135,10 @@ describe("table bot strength", () => {
 			"stacking",
 			"strength:normal",
 		]);
+		expect(houseRuleOptions(["stacking", "strength:easy"])).toEqual([
+			"stacking",
+		]);
+		expect(houseRuleOptions(["strength:easy"])).toEqual([]);
 	});
 
 	it("accepts one strength only at a game that offers it", () => {
@@ -174,6 +188,7 @@ describe("table bot strength", () => {
 		"$gameId: Hard beats Easy over 500 seeded games (one-sided p < 0.05)",
 		({ engine, gameId, seats }) => {
 			const result = hardAgainstEasy(engine, gameId, seats);
+			expect(result.hardStarts).toBe(result.games / 2);
 			expect(
 				result.p,
 				`${gameId}: Hard won ${result.hardWins} of ${result.decided}`,
