@@ -1219,6 +1219,87 @@ describe("listParticipation", () => {
 	});
 });
 
+describe("finishedCoachGames", () => {
+	/** A finished session of `gameType`; a card or dice one plays `tableGameId`. */
+	async function finished(
+		t: T,
+		gameType: "backgammon" | "card-games" | "dice-games" | "chess",
+		tableGameId?: string,
+	) {
+		const hosted = await hostSession(t, gameType, "solo");
+		if (tableGameId) {
+			await t.run((ctx) =>
+				ctx.db.insert("cardGameStates", {
+					sessionId: hosted.sessionId,
+					gameId: tableGameId,
+					options: [],
+					seats: [],
+					status: "finished",
+					version: 0,
+					createdAt: T0,
+					updatedAt: T0,
+				}),
+			);
+		}
+		await setStatus(t, hosted.sessionId, "completed");
+		return hosted;
+	}
+
+	it("has none for a guest", async () => {
+		const t = setup();
+		await expect(t.query(api.sessions.finishedCoachGames, {})).resolves.toEqual(
+			[],
+		);
+	});
+
+	it("has none for a new player, and leaves out games still being played", async () => {
+		const t = setup();
+		const playing = await hostSession(t, "card-games", "solo");
+		await t.run((ctx) =>
+			ctx.db.insert("cardGameStates", {
+				sessionId: playing.sessionId,
+				gameId: "pesten",
+				options: [],
+				seats: [],
+				status: "playing",
+				version: 0,
+				createdAt: T0,
+				updatedAt: T0,
+			}),
+		);
+		await finished(t, "chess");
+		await finished(t, "card-games", "klaverjassen");
+		await finished(t, "dice-games", "mexen");
+		await expect(
+			asUser(t, HOST_USER).query(api.sessions.finishedCoachGames, {}),
+		).resolves.toEqual([]);
+	});
+
+	it("names each coached game the account has finished", async () => {
+		const t = setup();
+		await finished(t, "card-games", "pesten");
+		await finished(t, "dice-games", "yatzy");
+		await finished(t, "backgammon");
+		await expect(
+			asUser(t, HOST_USER)
+				.query(api.sessions.finishedCoachGames, {})
+				.then((games) => games.sort()),
+		).resolves.toEqual(["backgammon", "pesten", "yatzy"]);
+		await expect(
+			asUser(t).query(api.sessions.finishedCoachGames, {}),
+		).resolves.toEqual([]);
+	});
+
+	it("leaves out a game the account only watched", async () => {
+		const t = setup();
+		const { hostId } = await finished(t, "dice-games", "yatzy");
+		await arrange(t, hostId, { role: "watcher" });
+		await expect(
+			asUser(t, HOST_USER).query(api.sessions.finishedCoachGames, {}),
+		).resolves.toEqual([]);
+	});
+});
+
 describe("ownership", () => {
 	it("answers participantNotFound to a heartbeat for someone else", async () => {
 		const t = setup();

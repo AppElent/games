@@ -8,8 +8,10 @@ import { CARD_ENGINE, type CardGameState } from "../cards/engine";
 import type { SheddingView } from "../cards/shedding";
 import {
 	backgammonSituations,
+	COACH_GAMES,
 	COACH_TIPS,
 	type CoachProgress,
+	coachGameOf,
 	coachStep,
 	endCoachGame,
 	parseCoachMemory,
@@ -121,6 +123,38 @@ describe("coach steps", () => {
 		);
 	});
 
+	it("shows nothing to a player who has finished this game, and leaves the coach as it was", () => {
+		expect(coachStep(fresh, "g1", ["a"], null, true)).toEqual({
+			showing: null,
+			progress: fresh,
+		});
+		const first = coachStep(fresh, "g1", ["a"], null);
+		expect(coachStep(first.progress, "g1", ["a"], "a", true)).toEqual({
+			showing: null,
+			progress: first.progress,
+		});
+	});
+
+	it("still shows tips to a player who has not finished this game", () => {
+		expect(coachStep(fresh, "g1", ["a"], null, false).showing).toBe("a");
+	});
+
+	it("shows tips again to a player who has finished this game once they ask", () => {
+		const memory = resetCoach({}, "pesten");
+		const step = coachStep(memory.pesten ?? fresh, "g1", ["a"], null, true);
+		expect(step.showing).toBe("a");
+		expect(step.progress).toEqual({
+			game: "g1",
+			seen: ["a"],
+			skipped: false,
+			over: false,
+			again: true,
+		});
+		// Once that game ends, the tips are over again.
+		const ended = endCoachGame(step.progress, "g1");
+		expect(coachStep(ended, "g2", ["b"], null, true).showing).toBeNull();
+	});
+
 	it("reads stored memory and drops what it cannot read", () => {
 		expect(
 			parseCoachMemory({
@@ -132,6 +166,29 @@ describe("coach steps", () => {
 			pesten: { game: "t:1", seen: ["playCard"], skipped: false, over: false },
 		});
 		expect(parseCoachMemory("nope")).toEqual({});
+		expect(
+			parseCoachMemory({
+				yatzy: { game: null, seen: [], skipped: false, again: true },
+				pesten: { game: null, seen: [], skipped: false, again: "yes" },
+			}),
+		).toEqual({
+			yatzy: { game: null, seen: [], skipped: false, over: false, again: true },
+			pesten: { game: null, seen: [], skipped: false, over: false },
+		});
+	});
+
+	it("lists every coached game", () => {
+		expect([...COACH_GAMES].sort()).toEqual(Object.keys(COACH_TIPS).sort());
+	});
+
+	it("tells which coached game a finished session was", () => {
+		expect(coachGameOf("backgammon", null)).toBe("backgammon");
+		expect(coachGameOf("card-games", "pesten")).toBe("pesten");
+		expect(coachGameOf("dice-games", "yatzy")).toBe("yatzy");
+		expect(coachGameOf("card-games", "yatzy")).toBeNull();
+		expect(coachGameOf("dice-games", "mexen")).toBeNull();
+		expect(coachGameOf("card-games", null)).toBeNull();
+		expect(coachGameOf("chess", null)).toBeNull();
 	});
 });
 

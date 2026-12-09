@@ -4,6 +4,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type CoachModule = typeof import("../coach");
 
+/** What Convex tells the coach: who is signed in and which games they finished. */
+const convex = vi.hoisted(() => ({
+	auth: { isLoading: false, isAuthenticated: false },
+	finished: undefined as string[] | undefined,
+}));
+
+vi.mock("convex/react", () => ({
+	useConvexAuth: () => convex.auth,
+	useQuery: (_query: unknown, args: unknown) =>
+		args === "skip" ? undefined : convex.finished,
+}));
+
 /** A fresh coach module per test: what it keeps in memory starts empty. */
 async function freshCoach(): Promise<CoachModule> {
 	vi.resetModules();
@@ -39,6 +51,12 @@ function Probe({
 }) {
 	seen.renders += 1;
 	seen.tip = coach.useCoach("pesten", gameKey, ["playCard"]).tip;
+	return null;
+}
+
+/** A Pesten coach that writes down every tip it renders with. */
+function Watch({ coach, tips }: { coach: CoachModule; tips: unknown[] }) {
+	tips.push(coach.useCoach("pesten", "g1", ["playCard"]).tip);
 	return null;
 }
 
@@ -123,5 +141,46 @@ describe("first-game coach when saving fails", () => {
 		expect(first.seen.renders).toBeLessThanOrEqual(5);
 		expect(second.seen.renders).toBeLessThanOrEqual(5);
 		expect(store.setItem.mock.calls.length).toBeLessThanOrEqual(2);
+	});
+});
+
+describe("first-game coach and the account's finished games", () => {
+	beforeEach(() => {
+		vi.stubGlobal("localStorage", mapStore());
+	});
+	afterEach(() => {
+		cleanup();
+		vi.unstubAllGlobals();
+		convex.auth = { isLoading: false, isAuthenticated: false };
+		convex.finished = undefined;
+	});
+
+	it("shows tips to a guest", async () => {
+		const { seen } = renderCoach(await freshCoach());
+		expect(seen.tip).toBe("playCard");
+	});
+
+	it("shows tips to a signed-in player who has not finished a Pesten game", async () => {
+		convex.auth = { isLoading: false, isAuthenticated: true };
+		convex.finished = ["yatzy"];
+		const { seen } = renderCoach(await freshCoach());
+		expect(seen.tip).toBe("playCard");
+	});
+
+	it("never shows a tip to a player who has finished a Pesten game, not even while loading", async () => {
+		const store = mapStore();
+		vi.stubGlobal("localStorage", store);
+		const coach = await freshCoach();
+		const tips: unknown[] = [];
+		convex.auth = { isLoading: true, isAuthenticated: false };
+		const view = render(<Watch coach={coach} tips={tips} />);
+		convex.auth = { isLoading: false, isAuthenticated: true };
+		view.rerender(<Watch coach={coach} tips={tips} />);
+		convex.finished = ["pesten"];
+		view.rerender(<Watch coach={coach} tips={tips} />);
+		view.rerender(<Watch coach={coach} tips={tips} />);
+		expect(tips.every((tip) => tip === null)).toBe(true);
+		// Nothing is stored: the coach is left as it was.
+		expect(store.setItem).not.toHaveBeenCalled();
 	});
 });

@@ -1,9 +1,14 @@
+import {
+	COACH_GAMES,
+	type CoachGame,
+	coachGameOf,
+} from "@arcadeclub/core/coach";
 import { seatsCarrySecret } from "@arcadeclub/core/games";
 import { MAX_TITLE_LENGTH } from "@arcadeclub/core/sessions";
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
-import { requireUserId } from "./lib/auth";
+import { getOptionalUserId, requireUserId } from "./lib/auth";
 import { gameError } from "./lib/errors";
 import {
 	findAccountParticipant,
@@ -17,6 +22,7 @@ import {
 } from "./lib/gameSession";
 import { createHostedSession } from "./lib/hostedSession";
 import { findOpenSession, joinSession } from "./lib/join";
+import { literals } from "./lib/validators";
 import {
 	authPolicyValidator,
 	gameTypeValidator,
@@ -150,6 +156,42 @@ export const listParticipation = query({
 		}
 		rows.sort((a, b) => b.session._creationTime - a.session._creationTime);
 		return rows;
+	},
+});
+
+/**
+ * The coached games (Pesten, Yatzy, Backgammon) the signed-in account has
+ * played to the end, from its latest 100 seats: the first-game coach leaves
+ * those players be. A guest has none.
+ */
+export const finishedCoachGames = query({
+	args: {},
+	returns: v.array(literals(COACH_GAMES)),
+	handler: async (ctx) => {
+		const userId = await getOptionalUserId(ctx);
+		if (!userId) return [];
+		const participations = await ctx.db
+			.query("sessionParticipants")
+			.withIndex("by_user", (q) => q.eq("userId", userId))
+			.order("desc")
+			.take(100);
+		const games = new Set<CoachGame>();
+		for (const participant of participations) {
+			if (participant.role === "watcher") continue;
+			const session = await ctx.db.get(participant.sessionId);
+			if (session?.status !== "completed") continue;
+			const table =
+				session.gameType === "card-games" || session.gameType === "dice-games"
+					? await ctx.db
+							.query("cardGameStates")
+							.withIndex("by_session", (q) => q.eq("sessionId", session._id))
+							.first()
+					: null;
+			const game = coachGameOf(session.gameType, table?.gameId ?? null);
+			if (game) games.add(game);
+			if (games.size === COACH_GAMES.length) break;
+		}
+		return [...games];
 	},
 });
 
