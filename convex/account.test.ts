@@ -109,6 +109,33 @@ describe("account.deleteMyData", () => {
 		expect(drafts).toHaveLength(1);
 	});
 
+	it("deletes the account's daily Sudokus, in batches, and nobody else's", async () => {
+		const t = setup();
+		await t.run(async (ctx) => {
+			const day = { startedAt: 1, counted: true, streak: 1, updatedAt: 1 };
+			for (let index = 0; index < 250; index += 1) {
+				const date = `day-${index}`;
+				await ctx.db.insert("sudokuDailyResults", {
+					userId: HOST_USER,
+					date,
+					...day,
+				});
+			}
+			await ctx.db.insert("sudokuDailyResults", {
+				userId: OTHER_USER,
+				date: "2026-12-08",
+				...day,
+			});
+		});
+
+		await deleteAll(t);
+
+		const left = await t.run((ctx) =>
+			ctx.db.query("sudokuDailyResults").collect(),
+		);
+		expect(left.map((row) => row.userId)).toEqual([OTHER_USER]);
+	});
+
 	it("deletes the account's own content and solo sessions, and nobody else's", async () => {
 		const t = setup();
 		const sampleId = await t.mutation(api.quiz.ensureSampleSet, {});

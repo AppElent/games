@@ -3,6 +3,7 @@
  * once the puzzle is done.
  */
 
+import { formatElapsed } from "@arcadeclub/core/elapsed";
 import type { SudokuStatus } from "@arcadeclub/core/sudoku";
 import { StyleSheet, View } from "react-native";
 import { fmt, useI18n } from "../../../i18n";
@@ -16,7 +17,6 @@ import {
 import { Button } from "../../../ui/button";
 import { Icon } from "../../../ui/icon";
 import { AppText } from "../../../ui/text";
-import { formatElapsed } from "./game-clock";
 
 export function PuzzleStatus({
 	status,

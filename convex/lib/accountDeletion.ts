@@ -94,6 +94,12 @@ const DELETION: { [T in TableNames]: Treatment<T> } = {
 				.query("sudokuStates")
 				.withIndex("by_session", (q) => q.eq("sessionId", sessionId)),
 	},
+	sudokuDailyResults: {
+		owned: (db, userId) =>
+			db
+				.query("sudokuDailyResults")
+				.withIndex("by_user_date", (q) => q.eq("userId", userId)),
+	},
 	hitsterGameStates: {
 		inSession: (db, sessionId) =>
 			db

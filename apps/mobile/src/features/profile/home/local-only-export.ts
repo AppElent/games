@@ -8,6 +8,7 @@
 import { readText, STORAGE_KEYS } from "../../../storage/local-store";
 import { readLocalMatch } from "../../backgammon/local/local-match-store";
 import { exportableSeats } from "../../sessions/session-seats";
+import { readGuestDays } from "../../sudoku/daily/daily-store";
 import { readLocalOnlySudokuSaves } from "../../sudoku/saves/sudoku-save-store";
 
 export function readLocalOnlyExport(userId: string | null) {
@@ -18,5 +19,7 @@ export function readLocalOnlyExport(userId: string | null) {
 		backgammonComputer: readLocalMatch("computer"),
 		seats: exportableSeats(),
 		sudoku: readLocalOnlySudokuSaves(userId),
+		/** The daily Sudokus a guest played here, by date. */
+		sudokuDaily: readGuestDays(),
 	};
 }

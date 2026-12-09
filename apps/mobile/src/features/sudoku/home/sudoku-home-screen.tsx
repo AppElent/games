@@ -1,7 +1,8 @@
 /**
- * Sudoku hub: pick a game type and a difficulty to start, or pick up a
+ * Sudoku hub: today's daily, pick a game type and a difficulty to start, or pick up a
  * puzzle: one saved on this phone, or, signed in, one from the account.
  */
+import { formatElapsed } from "@arcadeclub/core/elapsed";
 import {
 	SUDOKU_DIFFICULTIES,
 	SUDOKU_VARIANTS,
@@ -30,7 +31,7 @@ import { Notice } from "../../../ui/notice";
 import { Screen } from "../../../ui/screen";
 import { Segmented } from "../../../ui/segmented";
 import { AppText } from "../../../ui/text";
-import { formatElapsed } from "../components/game-clock";
+import { DailyCard } from "../daily/daily-card";
 import { sudokuSaveHref, writeSudokuSave } from "../saves/sudoku-save-store";
 import { createSudokuSaveAfterPaint } from "./create-sudoku-save";
 import { removeSudokuRow, type SudokuListRow } from "./sudoku-list";
@@ -93,6 +94,7 @@ export function SudokuHomeScreen() {
 		<>
 			<Stack.Screen options={{ title: t.catalog.sudoku.title }} />
 			<Screen>
+				<DailyCard />
 				<View style={styles.group}>
 					<AppText variant="label" accessibilityRole="header">
 						{copy.newGame.gameTypeLegend.toUpperCase()}

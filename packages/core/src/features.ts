@@ -190,7 +190,12 @@ export const FEATURES = defineFeatures([
 		status: "parity",
 		platforms: ["web", "mobile"],
 		routes: {
-			web: ["sudoku/index", "sudoku/new", "sudoku/$sessionId"],
+			web: [
+				"sudoku/index",
+				"sudoku/new",
+				"sudoku/$sessionId",
+				"sudoku/daily/**",
+			],
 			mobile: ["sudoku/**"],
 		},
 	},

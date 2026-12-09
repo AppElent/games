@@ -168,7 +168,6 @@ export const report = internalAction({
 	handler: async (ctx): Promise<number> => {
 		const dsn = process.env.SENTRY_DSN;
 		if (!dsn) return 0;
-		const target = sentryTarget(dsn);
 		const environment = process.env.SENTRY_ENVIRONMENT || "production";
 		while (await ctx.runMutation(internal.jobFailures.track, {})) {}
 		let cursor: string | null = null;
@@ -182,14 +181,7 @@ export const report = internalAction({
 				if (job.state === "pending" || job.state === "inProgress") continue;
 				if (job.failure) {
 					const event = await jobFailureEvent(job.failure, environment);
-					const status = await fetch(target.url, {
-						method: "POST",
-						headers: target.headers,
-						body: envelope(event),
-					}).then(
-						(response) => (response.ok ? 0 : response.status),
-						() => -1,
-					);
+					const status = await postSentryEvent(dsn, event);
 					if (status !== 0) {
 						refused.push(
 							`${job.failure.name} (${status < 0 ? "network" : `HTTP ${status}`})`,
@@ -240,16 +232,8 @@ export async function jobFailureEvent(
 	environment: string,
 ) {
 	const text = withholdMessage(failure.error);
-	const digest = await crypto.subtle.digest(
-		"SHA-256",
-		new TextEncoder().encode(`${SENTRY_APP}:${failure.id}`),
-	);
-	const eventId = [...new Uint8Array(digest)]
-		.map((byte) => byte.toString(16).padStart(2, "0"))
-		.join("")
-		.slice(0, 32);
 	return {
-		event_id: eventId,
+		event_id: await sentryEventId(failure.id),
 		timestamp: failure.completedTime / 1000,
 		platform: "javascript",
 		level: "error",
@@ -267,6 +251,34 @@ export async function jobFailureEvent(
 			],
 		},
 	};
+}
+
+/** A Sentry event id fixed by `key`: the same key twice is one event. */
+export async function sentryEventId(key: string) {
+	const digest = await crypto.subtle.digest(
+		"SHA-256",
+		new TextEncoder().encode(`${SENTRY_APP}:${key}`),
+	);
+	return [...new Uint8Array(digest)]
+		.map((byte) => byte.toString(16).padStart(2, "0"))
+		.join("")
+		.slice(0, 32);
+}
+
+/** Posts one event: 0 once Sentry took it, else its HTTP status, or -1 without an answer. */
+export async function postSentryEvent<Event extends { event_id: string }>(
+	dsn: string,
+	event: Event,
+) {
+	const target = sentryTarget(dsn);
+	return await fetch(target.url, {
+		method: "POST",
+		headers: target.headers,
+		body: envelope(event),
+	}).then(
+		(response) => (response.ok ? 0 : response.status),
+		() => -1,
+	);
 }
 
 function envelope(event: { event_id: string }) {

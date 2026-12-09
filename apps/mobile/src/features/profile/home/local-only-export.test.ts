@@ -9,6 +9,7 @@ import {
 	writeText,
 } from "../../../storage/local-store";
 import { writeLocalMatch } from "../../backgammon/local/local-match-store";
+import { startGuestDaily } from "../../sudoku/daily/daily-store";
 import { readLocalOnlyExport } from "./local-only-export";
 
 describe("local-only export", () => {
@@ -16,6 +17,7 @@ describe("local-only export", () => {
 		remove(STORAGE_KEYS.displayName);
 		remove(STORAGE_KEYS.backgammonLocal);
 		remove(STORAGE_KEYS.backgammonComputer);
+		remove(STORAGE_KEYS.sudokuDaily);
 		writeText(STORAGE_KEYS.seats, "[]");
 		writeJson(STORAGE_KEYS.guest, { id: "guest-secret", displayName: "G" });
 	});
@@ -27,6 +29,14 @@ describe("local-only export", () => {
 			backgammonComputer: null,
 			seats: [],
 			sudoku: [],
+			sudokuDaily: {},
+		});
+	});
+
+	it("adds the daily Sudokus played as a guest", () => {
+		startGuestDaily("2026-12-08", "save-1");
+		expect(readLocalOnlyExport(null).sudokuDaily).toEqual({
+			"2026-12-08": { counted: false, saveId: "save-1" },
 		});
 	});
 

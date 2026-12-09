@@ -1,3 +1,4 @@
+import { formatElapsed, playedSeconds } from "@arcadeclub/core/elapsed";
 import { gameErrorData } from "@arcadeclub/core/errors";
 import { digitsToString } from "@arcadeclub/core/puzzle";
 import type { SudokuBoardState } from "@arcadeclub/core/sudoku-board";
@@ -81,20 +82,6 @@ export function binaryProgress(
 	};
 }
 
-function formatElapsed(totalSeconds: number) {
-	const minutes = Math.floor(totalSeconds / 60);
-	const seconds = totalSeconds % 60;
-	return `${minutes}:${String(seconds).padStart(2, "0")}`;
-}
-
-function initialElapsed(state: PuzzleStateDoc) {
-	const running =
-		state.status === "active" && state.lastResumedAt
-			? Math.max(0, Math.round((Date.now() - state.lastResumedAt) / 1000))
-			: 0;
-	return state.elapsedSeconds + running;
-}
-
 /**
  * The session around a solo puzzle board: status, the running clock, a
  * debounced progress save, pause and completion. Sudoku and Binary share it;
@@ -114,7 +101,9 @@ export function useSoloPuzzleSession(
 	const complete = useMutation(api.sudoku.complete);
 	const keepClock = useMutation(api.sudoku.keepClock);
 	const [status, setStatus] = useState(state.status);
-	const [elapsed, setElapsed] = useState(() => initialElapsed(state));
+	const [elapsed, setElapsed] = useState(() =>
+		playedSeconds(state, Date.now()),
+	);
 
 	const elapsedRef = useRef(elapsed);
 	elapsedRef.current = elapsed;
@@ -206,23 +195,42 @@ export function useSoloPuzzleSession(
 		[send],
 	);
 
-	/** Stops the clock and records the solved grid instead of a pending save. */
+	/**
+	 * Stops the clock and records the solved grid instead of a pending save.
+	 * A daily also passes its last `progress`, whose mistakes and hints the
+	 * server reads off the board as it records the solve, and the player's
+	 * date (`solvedOn`). Convex runs a client's mutations in the order sent.
+	 */
 	const finish = useCallback(
-		(digits: number[]) => {
+		(
+			digits: number[],
+			daily?: { progress: PuzzleProgress; solvedOn: string },
+		) => {
 			clearTimeout(saveTimeout.current);
 			queued.current = null;
 			statusRef.current = "completed";
 			setStatus("completed");
-			bestEffort(
-				complete({
-					...puzzleWrite(sessionId),
-					digits: digitsToString(digits),
-					elapsedSeconds: elapsedRef.current,
-				}),
-				"sudoku:complete",
-			);
+			const seconds = elapsedRef.current;
+			if (daily) {
+				bestEffort(
+					saveProgress({
+						...puzzleWrite(sessionId),
+						...daily.progress,
+						elapsedSeconds: seconds,
+					}),
+					"sudoku:saveProgress",
+				);
+			}
+			const recorded = complete({
+				...puzzleWrite(sessionId),
+				digits: digitsToString(digits),
+				elapsedSeconds: seconds,
+				solvedOn: daily?.solvedOn,
+			});
+			bestEffort(recorded, "sudoku:complete");
+			return { seconds, recorded };
 		},
-		[complete, sessionId],
+		[complete, saveProgress, sessionId],
 	);
 
 	const togglePause = useCallback(() => {

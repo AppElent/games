@@ -26,6 +26,7 @@ import {
 	hostedSessionArgs,
 	hostGame,
 } from "./lib/hostedSession";
+import { dailyOfSession, recordDailySolve } from "./lib/sudokuDaily";
 import {
 	sudokuCageValidator,
 	sudokuDifficultyValidator,
@@ -147,7 +148,7 @@ async function requirePuzzleHost(
 }
 
 /** A puzzle has no lobby, so storing it starts its session. */
-async function insertPuzzle(
+export async function insertPuzzle(
 	ctx: MutationCtx,
 	session: Doc<"gameSessions">,
 	puzzle: ObjectType<typeof puzzleArgs>,
@@ -215,6 +216,8 @@ export const create = mutation({
 /**
  * A puzzle as its host sees it; null for anyone else, as for a puzzle that
  * does not exist. The solution and the participants never leave the server.
+ * `daily` is the date of the account's daily this board belongs to; a guest's
+ * device knows its own.
  */
 export const getBundle = query({
 	args: puzzleCallArgs,
@@ -231,12 +234,18 @@ export const getBundle = query({
 			return null;
 		}
 		const { solution: _solution, ...safeState } = state;
+		const daily = await dailyOfSession(ctx, session._id);
 		return {
 			session: { _id: session._id, title: session.title },
 			state: safeState,
+			daily: daily?.date,
 		};
 	},
 });
+
+function higherCount(stored: number | undefined, sent: number | undefined) {
+	return sent === undefined ? stored : Math.max(stored ?? 0, sent);
+}
 
 type BoardFields = Pick<
 	Doc<"sudokuStates">,
@@ -264,6 +273,9 @@ function sameBoard(a: BoardFields, b: BoardFields) {
  * builds and open tabs from before the argument send none and are not
  * checked. A completed puzzle also answers `saved: false`. The same board on
  * an older version is stored, but its clock only counts when it is ahead.
+ *
+ * `mistakes` and `hints` are a daily board's counts so far; they only go up,
+ * so a device that counted less never lowers them.
  */
 export const saveProgress = mutation({
 	args: {
@@ -275,6 +287,8 @@ export const saveProgress = mutation({
 		colors: v.array(v.number()),
 		elapsedSeconds: v.number(),
 		autoCleanup: v.optional(v.boolean()),
+		mistakes: v.optional(v.number()),
+		hints: v.optional(v.number()),
 	},
 	returns: v.object({ saved: v.boolean(), updatedAt: v.number() }),
 	handler: async (ctx, args) => {
@@ -311,6 +325,8 @@ export const saveProgress = mutation({
 			elapsedSeconds,
 			lastResumedAt: state.status === "active" ? Date.now() : undefined,
 			autoCleanup: args.autoCleanup ?? state.autoCleanup,
+			mistakes: higherCount(state.mistakes, args.mistakes),
+			hints: higherCount(state.hints, args.hints),
 			updatedAt,
 		});
 		return { saved: true, updatedAt };
@@ -367,11 +383,16 @@ export const keepClock = mutation({
 	},
 });
 
+/**
+ * Finishes a solved puzzle. `solvedOn` is the player's local date at the
+ * solve, which decides whether a daily counts for the streak.
+ */
 export const complete = mutation({
 	args: {
 		...puzzleCallArgs,
 		digits: v.string(),
 		elapsedSeconds: v.number(),
+		solvedOn: v.optional(v.string()),
 	},
 	handler: async (ctx, args) => {
 		const { session, state } = await loadGame(ctx, "sudoku", args.sessionId);
@@ -402,6 +423,11 @@ export const complete = mutation({
 			},
 			{ now, winners: [] },
 		);
+		await recordDailySolve(ctx, state, {
+			solvedOn: args.solvedOn,
+			seconds: args.elapsedSeconds,
+			now,
+		});
 		return { completed: true };
 	},
 });

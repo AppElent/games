@@ -4,11 +4,15 @@ import {
 } from "@arcadeclub/core/account-deletion";
 import { GameRuleError, gameErrorData } from "@arcadeclub/core/errors";
 import { reportError } from "../../../observability/report";
+import { forgetAccountHistory } from "../../sudoku/daily/daily-store";
 import { forgetAccountSaves } from "../../sudoku/saves/sudoku-save-store";
 import type { ReverifyOutcome } from "../reverify/use-reverify";
 import { deletionSteps, needsSignInAgain } from "./delete-account-steps";
 
 jest.mock("../../../observability/report", () => ({ reportError: jest.fn() }));
+jest.mock("../../sudoku/daily/daily-store", () => ({
+	forgetAccountHistory: jest.fn(),
+}));
 jest.mock("../../sudoku/saves/sudoku-save-store", () => ({
 	forgetAccountSaves: jest.fn(),
 }));
@@ -82,6 +86,7 @@ describe("deletionSteps", () => {
 			reverification: { level: "second_factor", afterMinutes: 5 },
 		});
 		expect(forgetAccountSaves).toHaveBeenCalledWith("user_1");
+		expect(forgetAccountHistory).toHaveBeenCalledTimes(1);
 	});
 
 	it("deletes only Arcade Club's data and the phone's saves, keeps the Clerk user, then signs out", async () => {

@@ -189,6 +189,13 @@ export const EXPORT: { [T in TableNames]: ExportTreatment<T> } = {
 				.withIndex("by_session", (q) => q.eq("sessionId", sessionId)),
 		view: ({ solution: _solution, ...state }) => state,
 	},
+	sudokuDailyResults: {
+		owned: (db, userId) =>
+			db
+				.query("sudokuDailyResults")
+				.withIndex("by_user_date", (q) => q.eq("userId", userId)),
+		view: ({ userId: _user, ...result }) => result,
+	},
 	hitsterGameStates: {
 		inSession: (db, sessionId) =>
 			db

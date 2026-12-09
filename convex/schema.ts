@@ -393,10 +393,40 @@ export default defineSchema({
 		colors: v.array(v.number()),
 		autoCleanup: v.boolean(),
 		elapsedSeconds: v.number(),
+		// Mistakes and hints so far, counted on a daily's board only.
+		mistakes: v.optional(v.number()),
+		hints: v.optional(v.number()),
 		lastResumedAt: v.optional(v.number()),
 		createdAt: v.number(),
 		updatedAt: v.number(),
 	}).index("by_session", ["sessionId"]),
+
+	// A signed-in player's daily Sudokus: one row per date, from the moment
+	// they start it. The first solve stands (docs/contracts/sudoku-daily.md).
+	sudokuDailyResults: defineTable({
+		userId: v.string(),
+		// The daily's calendar date, YYYY-MM-DD; unique per player.
+		date: v.string(),
+		// The session holding the board; absent when a guest's solve was
+		// merged and its board stayed on the device.
+		sessionId: v.optional(v.id("gameSessions")),
+		startedAt: v.number(),
+		// The first solve; absent while the daily is in progress.
+		solvedAt: v.optional(v.number()),
+		seconds: v.optional(v.number()),
+		mistakes: v.optional(v.number()),
+		hints: v.optional(v.number()),
+		// Solved on `date` itself, by the player's clock: only these build a streak.
+		counted: v.boolean(),
+		// On counted rows: the streak reached on this date.
+		streak: v.optional(v.number()),
+		// When the solve came from a guest's device at sign-in.
+		mergedAt: v.optional(v.number()),
+		updatedAt: v.number(),
+	})
+		.index("by_user_date", ["userId", "date"])
+		.index("by_user_streak", ["userId", "streak"])
+		.index("by_session", ["sessionId"]),
 
 	hitsterGameStates: defineTable({
 		sessionId: v.id("gameSessions"),

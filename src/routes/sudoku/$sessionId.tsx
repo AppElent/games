@@ -5,6 +5,7 @@ import {
 	pageShell,
 	SessionBundleRoute,
 } from "#/components/games/SessionBundleRoute";
+import { useDailyPlay } from "#/components/sudoku/daily/use-daily-play";
 import { SoloPuzzle } from "#/components/sudoku/SoloPuzzle";
 import { useGuestId } from "#/lib/games/sessions";
 import { useMessages } from "#/lib/i18n";
@@ -30,6 +31,7 @@ function SudokuSessionPage() {
 			? { sessionId: sessionId as Id<"gameSessions">, guestId }
 			: "skip",
 	);
+	const daily = useDailyPlay(sessionId, bundle?.daily ?? null);
 	return (
 		<SessionBundleRoute
 			bundle={bundle}
@@ -51,6 +53,7 @@ function SudokuSessionPage() {
 						sessionId={loaded.session._id}
 						title={loaded.session.title}
 						state={loaded.state}
+						daily={daily}
 					/>
 				</FullscreenGamePage>
 			)}

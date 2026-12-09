@@ -19,6 +19,7 @@ import {
 import { useHostSession } from "#/lib/games/use-host-session";
 import { fmt, useMessages } from "#/lib/i18n";
 import { api } from "../../../convex/_generated/api";
+import { DailyCard } from "./daily/DailyCard";
 
 /**
  * Pick a variant and difficulty for a new puzzle, or resume one: from this
@@ -111,6 +112,7 @@ export function SudokuNewPage() {
 			kicker={messages.catalog.sudoku.title}
 			heading={sudoku.newGame.heading}
 		>
+			<DailyCard />
 			<p className="mb-6 max-w-2xl text-slate-300">{sudoku.newGame.intro}</p>
 			{error ? <p className="mb-4 club-error">{error}</p> : null}
 
