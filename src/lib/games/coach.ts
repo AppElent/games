@@ -8,8 +8,10 @@ import {
 	resetCoach,
 	skipCoach,
 } from "@arcadeclub/core/coach";
+import { useConvexAuth, useQuery } from "convex/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { readStored, writeJson } from "#/lib/games/local-store";
+import { api } from "../../../convex/_generated/api";
 
 /** What tips this browser has seen; players' browsers hold this key. */
 const KEY = "arcade-club.coach";
@@ -46,10 +48,27 @@ export function resetCoachTips(game: CoachGame) {
 }
 
 /**
+ * Whether the signed-in account has finished a game of `game`, so it needs no
+ * first-game tips; undefined while that is not known yet. A guest has not.
+ */
+export function useFinishedCoachGame(game: CoachGame): boolean | undefined {
+	const { isLoading, isAuthenticated } = useConvexAuth();
+	const games = useQuery(
+		api.sessions.finishedCoachGames,
+		isAuthenticated ? {} : "skip",
+	);
+	if (isLoading) return undefined;
+	if (!isAuthenticated) return false;
+	return games?.includes(game);
+}
+
+/**
  * The first-game tip to show for `game`, given the tips whose situation holds
  * now (`situations`, most important first). `gameKey` tells one game from the
  * next; null shows nothing, for a game the coach does not cover. `over` is
- * true once that game has ended, so a rematch counts as a second game.
+ * true once that game has ended, so a rematch counts as a second game. A
+ * signed-in player who has finished a game of `game` gets no tips (none show
+ * until their account's games are known), unless they chose "Show tips again".
  */
 export function useCoach<T extends string>(
 	game: CoachGame,
@@ -64,6 +83,7 @@ export function useCoach<T extends string>(
 		() => () => setVersion((value) => value + 1),
 	);
 	const holding = situations.join(" ");
+	const finished = useFinishedCoachGame(game);
 
 	useEffect(() => {
 		listeners.add(listener);
@@ -92,12 +112,22 @@ export function useCoach<T extends string>(
 			show(null);
 			return;
 		}
-		const step = coachStep(progress, gameKey, situations, showingRef.current);
+		if (finished === undefined) {
+			show(null);
+			return;
+		}
+		const step = coachStep(
+			progress,
+			gameKey,
+			situations,
+			showingRef.current,
+			finished,
+		);
 		if (step.progress !== progress) {
 			writeMemory({ ...memory, [game]: step.progress }, listener);
 		}
 		show(step.showing);
-	}, [game, gameKey, holding, over, version, listener]);
+	}, [game, gameKey, holding, over, finished, version, listener]);
 
 	const dismiss = useCallback(() => {
 		showingRef.current = null;

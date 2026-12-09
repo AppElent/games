@@ -10,6 +10,10 @@
  * table id, a local match's start), and a screen says when that game ends
  * (`endCoachGame`), so a rematch at the same table is a second game: the tips
  * stay with the first game the coach saw, even one restarted before any tip.
+ *
+ * A signed-in player whose account has finished a game of that kind
+ * (`coachGameOf`) is not new to it: no tips, unless they asked for them with
+ * "Show tips again".
  */
 import { type BackgammonTurnState, canBearOff } from "./backgammon";
 import type { SheddingView } from "./cards/shedding";
@@ -22,6 +26,13 @@ export const COACH_TIPS = {
 } as const;
 
 export type CoachGame = keyof typeof COACH_TIPS;
+
+/** Every game the coach covers, as a list (the keys of `COACH_TIPS`). */
+export const COACH_GAMES = [
+	"pesten",
+	"yatzy",
+	"backgammon",
+] as const satisfies readonly CoachGame[];
 export type CoachTip<G extends CoachGame = CoachGame> =
 	(typeof COACH_TIPS)[G][number];
 
@@ -32,6 +43,8 @@ export type CoachProgress = {
 	skipped: boolean;
 	/** The first game has ended: no more tips. */
 	over: boolean;
+	/** "Show tips again" was chosen: tips show even to a player who has finished this game before. */
+	again?: true;
 };
 
 export type CoachMemory = Partial<Record<CoachGame, CoachProgress>>;
@@ -48,6 +61,21 @@ export function coachProgress(memory: CoachMemory, game: CoachGame) {
 }
 
 /**
+ * The coached game a finished session was, if any: Backgammon by its game
+ * type, Pesten and Yatzy by the table game (`tableGameId`) of a card or dice
+ * session.
+ */
+export function coachGameOf(
+	gameType: string,
+	tableGameId: string | null,
+): CoachGame | null {
+	if (gameType === "backgammon") return "backgammon";
+	if (gameType === "card-games" && tableGameId === "pesten") return "pesten";
+	if (gameType === "dice-games" && tableGameId === "yatzy") return "yatzy";
+	return null;
+}
+
+/**
  * The tip on show after this render, as long as this is the first game and
  * tips are not skipped: the first unseen tip whose situation holds when it
  * comes before the one already showing in `situations` (which lists them in
@@ -57,14 +85,18 @@ export function coachProgress(memory: CoachMemory, game: CoachGame) {
  * the coach sees is the first game, whether or not a tip has shown in it
  * yet: a game left or restarted before its first tip still uses it up. `progress`
  * records that game and each newly shown tip, so a tip never shows again.
+ * A player who has `finished` this kind of game on their account gets no
+ * tips and leaves `progress` as it is, unless "Show tips again" was chosen.
  */
 export function coachStep<T extends string>(
 	progress: CoachProgress,
 	gameKey: string,
 	situations: readonly T[],
 	showing: T | null,
+	finished = false,
 ): { showing: T | null; progress: CoachProgress } {
 	if (
+		(finished && !progress.again) ||
 		progress.skipped ||
 		progress.over ||
 		(progress.game !== null && progress.game !== gameKey)
@@ -100,9 +132,12 @@ export function skipCoach(progress: CoachProgress): CoachProgress {
 	return { ...progress, skipped: true };
 }
 
-/** "Show tips again": every tip, from the game being played on. */
+/**
+ * "Show tips again": every tip, from the game being played on, even for a
+ * player who has finished this game before.
+ */
 export function resetCoach(memory: CoachMemory, game: CoachGame): CoachMemory {
-	return { ...memory, [game]: FRESH };
+	return { ...memory, [game]: { ...FRESH, again: true } };
 }
 
 /** Reads stored memory; anything unreadable is a device that has seen no tips. */
@@ -125,6 +160,7 @@ export function parseCoachMemory(value: unknown): CoachMemory {
 				seen: progress.seen,
 				skipped: progress.skipped,
 				over: progress.over === true,
+				...(progress.again === true ? { again: true as const } : {}),
 			};
 		}
 	}

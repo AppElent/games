@@ -11,6 +11,18 @@ import { useCoach } from "#/lib/games/coach";
 import { LocaleProvider } from "#/lib/i18n";
 import { CoachTip, ShowTipsAgain } from "../CoachTip";
 
+/** What Convex tells the coach: who is signed in and which games they finished. */
+const convex = vi.hoisted(() => ({
+	auth: { isLoading: false, isAuthenticated: false },
+	finished: undefined as string[] | undefined,
+}));
+
+vi.mock("convex/react", () => ({
+	useConvexAuth: () => convex.auth,
+	useQuery: (_query: unknown, args: unknown) =>
+		args === "skip" ? undefined : convex.finished,
+}));
+
 const TEXT = { a: "Tip A", b: "Tip B" } as const;
 
 function Coached({
@@ -46,6 +58,8 @@ describe("first-game coach", () => {
 	afterEach(() => {
 		cleanup();
 		vi.unstubAllGlobals();
+		convex.auth = { isLoading: false, isAuthenticated: false };
+		convex.finished = undefined;
 	});
 
 	it("shows a tip in a live region, once, and keeps it to the first game", () => {
@@ -70,6 +84,31 @@ describe("first-game coach", () => {
 		});
 		expect(screen.getByText("Tip B")).toBeTruthy();
 		expect(screen.getByText("Tips are on again.")).toBeTruthy();
+	});
+
+	it("shows no tip to a player whose account has finished this game, until Show tips again", () => {
+		// Signing in: nothing shows while the account's games load.
+		convex.auth = { isLoading: true, isAuthenticated: false };
+		const view = render(<Coached gameKey="g1" situations={["a"]} />);
+		expect(screen.queryByText("Tip A")).toBeNull();
+		convex.auth = { isLoading: false, isAuthenticated: true };
+		view.rerender(<Coached gameKey="g1" situations={["a"]} />);
+		expect(screen.queryByText("Tip A")).toBeNull();
+		convex.finished = ["yatzy"];
+		view.rerender(<Coached gameKey="g1" situations={["a"]} />);
+		expect(screen.queryByText("Tip A")).toBeNull();
+
+		act(() => {
+			fireEvent.click(screen.getByRole("button", { name: "Show tips again" }));
+		});
+		expect(screen.getByText("Tip A")).toBeTruthy();
+	});
+
+	it("still shows tips to a signed-in player new to this game", () => {
+		convex.auth = { isLoading: false, isAuthenticated: true };
+		convex.finished = ["pesten", "backgammon"];
+		render(<Coached gameKey="g1" situations={["a"]} />);
+		expect(screen.getByText("Tip A")).toBeTruthy();
 	});
 
 	it("shows nothing for a game the coach does not cover", () => {
