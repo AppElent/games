@@ -5,6 +5,8 @@
  * `games.dice.games` in both locales. A game that fits no family needs a new
  * family module and a table component, not a new backend.
  */
+
+import { moveAtStrength, tableBotStrength } from "../bot-strength";
 import type { FeltColor } from "../cards/engine";
 import { GameRuleError } from "../errors";
 import type { Rng } from "../random";
@@ -12,7 +14,7 @@ import {
 	applyHouseRules,
 	type BotMove,
 	type HouseRule,
-	normalizeHouseRules,
+	normalizeTableOptions,
 	type TableEngine,
 } from "../table-engine";
 import {
@@ -26,6 +28,7 @@ import {
 	createBidding,
 	nextBiddingStarter,
 	viewBidding,
+	wildBiddingMove,
 } from "./bidding";
 import { liarsDice } from "./games/liars-dice";
 import { mexen } from "./games/mexen";
@@ -42,6 +45,7 @@ import {
 	type MexenView,
 	nextMexenStarter,
 	viewMexen,
+	wildMexenMove,
 } from "./mexen";
 import {
 	applyPushluck,
@@ -54,6 +58,7 @@ import {
 	type PushluckState,
 	type PushluckView,
 	viewPushluck,
+	wildPushluckMove,
 } from "./pushluck";
 import {
 	applyScoresheet,
@@ -66,6 +71,7 @@ import {
 	type ScoresheetState,
 	type ScoresheetView,
 	viewScoresheet,
+	wildScoresheetMove,
 } from "./scoresheet";
 
 type Definition<Family extends string, Rules> = {
@@ -131,6 +137,17 @@ export type PushluckGame = DiceGameOf<"pushluck">;
 export type BiddingGame = DiceGameOf<"bidding">;
 export const DICE_GAME_IDS = Object.keys(DICE_GAMES) as DiceGameId[];
 
+/**
+ * The games whose tables let the host pick how well the bots play: each
+ * one's Hard bot beats its Easy bot in `table-strength.test.ts`.
+ */
+export const DICE_BOT_STRENGTH_GAMES: readonly DiceGameId[] = [
+	"yatzy",
+	"tienduizend",
+	"mexen",
+	"liars-dice",
+];
+
 export function isDiceGameId(value: string): value is DiceGameId {
 	return (DICE_GAME_IDS as string[]).includes(value);
 }
@@ -176,6 +193,13 @@ type FamilyModule<F extends Family> = {
 		bots: readonly number[],
 		random: Rng,
 	) => BotMove<FamilyTypes[F]["action"]> | null;
+	/** A random legal move of the same kind as the bot's, for a weaker bot. */
+	wild: (
+		rules: FamilyTypes[F]["rules"],
+		state: FamilyTypes[F]["state"],
+		move: BotMove<FamilyTypes[F]["action"]>,
+		random: Rng,
+	) => FamilyTypes[F]["action"] | null;
 };
 
 const FAMILIES: { [F in Family]: FamilyModule<F> } = {
@@ -186,6 +210,7 @@ const FAMILIES: { [F in Family]: FamilyModule<F> } = {
 		apply: applyScoresheet,
 		view: viewScoresheet,
 		bot: botScoresheetMove,
+		wild: wildScoresheetMove,
 	},
 	mexen: {
 		actions: MEXEN_ACTIONS,
@@ -194,6 +219,7 @@ const FAMILIES: { [F in Family]: FamilyModule<F> } = {
 		apply: applyMexen,
 		view: viewMexen,
 		bot: botMexenMove,
+		wild: wildMexenMove,
 	},
 	pushluck: {
 		actions: PUSHLUCK_ACTIONS,
@@ -202,6 +228,7 @@ const FAMILIES: { [F in Family]: FamilyModule<F> } = {
 		apply: applyPushluck,
 		view: viewPushluck,
 		bot: botPushluckMove,
+		wild: wildPushluckMove,
 	},
 	bidding: {
 		actions: BIDDING_ACTIONS,
@@ -210,6 +237,7 @@ const FAMILIES: { [F in Family]: FamilyModule<F> } = {
 		apply: applyBidding,
 		view: viewBidding,
 		bot: botBiddingMove,
+		wild: wildBiddingMove,
 	},
 };
 
@@ -282,11 +310,16 @@ export function diceBotMove<F extends Family>(
 	bots: readonly number[],
 	random: Rng = Math.random,
 ): BotMove<FamilyTypes[F]["action"]> | null {
-	return familyOf<F>(game.family).bot(
-		diceRules(game, options),
-		state,
-		bots,
+	const family = familyOf<F>(game.family);
+	const rules = diceRules(game, options);
+	return moveAtStrength(
+		family.bot(rules, state, bots, random),
+		tableBotStrength(options),
 		random,
+		(move) => {
+			const action = family.wild(rules, state, move, random);
+			return action ? { ...move, action } : null;
+		},
 	);
 }
 
@@ -299,7 +332,11 @@ export function diceBotMove<F extends Family>(
 export const DICE_ENGINE: TableEngine<DiceGameState, DiceAction, DiceView> = {
 	players: (gameId) => getDiceGame(gameId).players,
 	normalizeOptions: (gameId, options) =>
-		normalizeHouseRules(getDiceGame(gameId).options, options),
+		normalizeTableOptions(
+			getDiceGame(gameId).options,
+			options,
+			(DICE_BOT_STRENGTH_GAMES as readonly string[]).includes(gameId),
+		),
 	create: (gameId, options, seats, random, starter) =>
 		createDiceGame(getDiceGame(gameId), options, seats, starter, random),
 	apply: (gameId, options, state, seat, action, random) =>

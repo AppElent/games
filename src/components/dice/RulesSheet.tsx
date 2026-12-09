@@ -10,6 +10,7 @@ import {
 	categoryEffect,
 	pushluckRuleLines,
 } from "@arcadeclub/core/dice/table-view";
+import { ShowTipsAgain } from "#/components/games/CoachTip";
 import { Sheet } from "#/components/table/Chrome";
 import { fmt, useI18n, useMessages } from "#/lib/i18n";
 
@@ -69,6 +70,7 @@ export function DiceRulesSheet({
 					</ul>
 				</Section>
 			) : null}
+			{game.id === "yatzy" ? <ShowTipsAgain game="yatzy" /> : null}
 		</Sheet>
 	);
 }

@@ -20,6 +20,7 @@ import { fmt, useI18n } from "../../../i18n";
 import { spacing } from "../../../theme";
 import { Sheet } from "../../../ui/sheet";
 import { AppText } from "../../../ui/text";
+import { ShowTipsAgain } from "../../coach/coach-tip";
 
 function Section({
 	heading,
@@ -74,6 +75,8 @@ export function DiceRulesSheet({
 					))}
 				</Section>
 			) : null}
+			{/* The first-game coach covers Yatzy only. */}
+			{game.id === "yatzy" ? <ShowTipsAgain game="yatzy" /> : null}
 		</Sheet>
 	);
 }

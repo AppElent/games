@@ -1,3 +1,4 @@
+import { BOT_STRENGTHS, type BotStrength } from "@arcadeclub/core/bot-strength";
 import { Minus, Plus } from "lucide-react";
 import type { TableMode } from "#/lib/games/use-create-table";
 
@@ -147,5 +148,37 @@ export function HouseRuleSwitches({
 				))}
 			</div>
 		</div>
+	);
+}
+
+/** How well the computer players play: Easy, Normal or Hard. */
+export function StrengthPicker({
+	strength,
+	onChange,
+	words,
+}: {
+	strength: BotStrength;
+	onChange: (strength: BotStrength) => void;
+	words: { label: string } & Record<BotStrength, string>;
+}) {
+	return (
+		<fieldset>
+			<legend className="cards-kicker mb-2">{words.label}</legend>
+			<div className="grid grid-cols-3 gap-2">
+				{BOT_STRENGTHS.map((level) => (
+					<label key={level} className="mode-option text-center">
+						<input
+							type="radio"
+							name="bot-strength"
+							value={level}
+							checked={strength === level}
+							onChange={() => onChange(level)}
+							className="sr-only"
+						/>
+						<span className="block font-bold">{words[level]}</span>
+					</label>
+				))}
+			</div>
+		</fieldset>
 	);
 }

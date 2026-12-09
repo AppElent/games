@@ -1,4 +1,7 @@
-import { newLocalMatch } from "@arcadeclub/core/backgammon-local";
+import {
+	COMPUTER_COLOR,
+	newLocalMatch,
+} from "@arcadeclub/core/backgammon-local";
 import {
 	remove,
 	STORAGE_KEYS,
@@ -12,6 +15,7 @@ describe("local-only export", () => {
 	beforeEach(() => {
 		remove(STORAGE_KEYS.displayName);
 		remove(STORAGE_KEYS.backgammonLocal);
+		remove(STORAGE_KEYS.backgammonComputer);
 		writeText(STORAGE_KEYS.seats, "[]");
 		writeJson(STORAGE_KEYS.guest, { id: "guest-secret", displayName: "G" });
 	});
@@ -20,15 +24,21 @@ describe("local-only export", () => {
 		expect(readLocalOnlyExport(null)).toEqual({
 			displayName: null,
 			backgammon: null,
+			backgammonComputer: null,
 			seats: [],
 			sudoku: [],
 		});
 	});
 
-	it("adds the typed name, the backgammon match and the seats", () => {
+	it("adds the typed name, the backgammon matches and the seats", () => {
 		writeText(STORAGE_KEYS.displayName, " Eric ");
 		const match = newLocalMatch(5);
 		writeLocalMatch(match);
+		const computer = newLocalMatch(6, undefined, {
+			color: COMPUTER_COLOR,
+			strength: "hard",
+		});
+		writeLocalMatch(computer);
 		writeJson(STORAGE_KEYS.seats, [
 			{
 				sessionId: "s1",
@@ -42,6 +52,7 @@ describe("local-only export", () => {
 		const data = readLocalOnlyExport(null);
 		expect(data.displayName).toBe("Eric");
 		expect(data.backgammon).toEqual(match);
+		expect(data.backgammonComputer).toEqual(computer);
 		expect(data.seats).toEqual([
 			{
 				sessionId: "s1",

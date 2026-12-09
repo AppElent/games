@@ -8,8 +8,11 @@ import {
 	sheddingHint,
 	sortCards,
 } from "@arcadeclub/core/cards/table-view";
+import { pestenSituations } from "@arcadeclub/core/coach";
 import { RotateCcw, RotateCw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { CoachTip } from "#/components/games/CoachTip";
+import { useCoach } from "#/lib/games/coach";
 import { fmt, plural, useI18n, useMessages } from "#/lib/i18n";
 import { Sheet } from "./Chrome";
 import { EndOverlay } from "./EndOverlay";
@@ -32,11 +35,13 @@ const SHAKE_MS = 300;
 const NO_MELD = () => null;
 
 export function SheddingTable({
+	sessionId,
 	game,
 	table,
 	view,
 	controls,
 }: {
+	sessionId: string;
 	game: CardGame;
 	table: CardTableBundle;
 	view: SheddingView;
@@ -123,6 +128,22 @@ export function SheddingTable({
 
 	const hint = sheddingHint(view, mine, words);
 
+	// First-game tips: the player's first Pesten game, with or without the computer.
+	const lastCardPenalty = rules?.lastCardPenalty ?? null;
+	const coached = game.id === "pesten" && you !== null;
+	const coach = useCoach(
+		"pesten",
+		coached ? sessionId : null,
+		coached && mine ? pestenSituations(view, you, lastCardPenalty) : [],
+		view.phase === "finished",
+	);
+	const tipText =
+		coach.tip === "lastCard"
+			? fmt(cards.coach.lastCard, { count: lastCardPenalty ?? 0 })
+			: coach.tip
+				? cards.coach[coach.tip]
+				: null;
+
 	const fresh = useFreshCards(view.hand, mine, view.events);
 	const debtor = view.lastCardDebtor;
 	const catchable =
@@ -137,6 +158,16 @@ export function SheddingTable({
 			name={name}
 			error={controls.error}
 			flightLayer={flights.layer}
+			tip={
+				coached ? (
+					<CoachTip
+						text={tipText}
+						onDismiss={coach.dismiss}
+						onSkip={coach.skip}
+						className="w-full px-2 pt-1"
+					/>
+				) : null
+			}
 			seats={
 				<SeatRow
 					table={table}

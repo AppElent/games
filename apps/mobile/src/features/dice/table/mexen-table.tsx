@@ -41,6 +41,7 @@ import { AppText } from "../../../ui/text";
 import { DiceRulesSheet } from "../rules/dice-rules-sheet";
 import { DiceEndPanel } from "./dice-end-panel";
 import { DieFace } from "./die-face";
+import { StrengthNote } from "./table-parts";
 import type { DiceTableBundle, DiceTableControls } from "./use-dice-table";
 import { useNow } from "./use-now";
 
@@ -128,6 +129,7 @@ export function MexenTable({ game, table, view, controls }: Props) {
 						) : null}
 					</View>
 				) : null}
+				<StrengthNote table={table} />
 				<Notice message={controls.error} />
 				<MexenSeats table={table} view={view} controls={controls} />
 			</Screen>

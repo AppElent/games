@@ -14,7 +14,8 @@ export function readLocalOnlyExport(userId: string | null) {
 	return {
 		/** The name typed on this phone; `null` when the player kept the default. */
 		displayName: readText(STORAGE_KEYS.displayName)?.trim() || null,
-		backgammon: readLocalMatch(),
+		backgammon: readLocalMatch("local"),
+		backgammonComputer: readLocalMatch("computer"),
 		seats: exportableSeats(),
 		sudoku: readLocalOnlySudokuSaves(userId),
 	};

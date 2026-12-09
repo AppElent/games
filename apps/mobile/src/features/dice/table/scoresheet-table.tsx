@@ -2,6 +2,7 @@
  * A score-sheet game in play: whose turn, the dice (tap to hold), the sheet
  * with what your open boxes would score, and the final standings.
  */
+import { yatzySituations } from "@arcadeclub/core/coach";
 import { diceRules, type ScoresheetGame } from "@arcadeclub/core/dice/engine";
 import type { ScoresheetView } from "@arcadeclub/core/dice/scoresheet";
 import {
@@ -39,6 +40,8 @@ import { Card } from "../../../ui/card";
 import { Notice } from "../../../ui/notice";
 import { Screen } from "../../../ui/screen";
 import { AppText } from "../../../ui/text";
+import { CoachTip } from "../../coach/coach-tip";
+import { useCoach } from "../../coach/use-coach";
 import { DiceRulesSheet } from "../rules/dice-rules-sheet";
 import { DiceEndPanel } from "./dice-end-panel";
 import { DieFace } from "./die-face";
@@ -47,6 +50,7 @@ import {
 	DiceTableHeader,
 	SeatMenu,
 	SpectatorNote,
+	StrengthNote,
 	seatManagement,
 	useAnnounce,
 } from "./table-parts";
@@ -65,7 +69,13 @@ const DIE_GAP = spacing.sm;
 const NAME_COLUMN = 124;
 const SEAT_COLUMN = 64;
 
-export function ScoresheetTable({ game, table, view, controls }: Props) {
+export function ScoresheetTable({
+	sessionId,
+	game,
+	table,
+	view,
+	controls,
+}: Props & { sessionId: string }) {
 	const { t } = useI18n();
 	const dice = t.games.dice;
 	const text = dice.games[game.id];
@@ -73,6 +83,24 @@ export function ScoresheetTable({ game, table, view, controls }: Props) {
 	const openRules = useCallback(() => setRulesOpen(true), []);
 	const news = latestNews({ dice, fmt }, table, view.events);
 	useAnnounce(news);
+
+	// First-game tips: the player's first Yatzy game, with or without the computer.
+	const you = table.you;
+	const coached = game.id === "yatzy" && you !== null;
+	const coach = useCoach(
+		"yatzy",
+		coached ? sessionId : null,
+		coached ? yatzySituations(view, you) : [],
+		view.phase === "finished",
+	);
+	const tipText =
+		coach.tip === "keepDice"
+			? fmt(dice.coach.keepDice, { rolls: view.rollsPerTurn })
+			: coach.tip === "upperBonus"
+				? fmt(dice.coach.upperBonus, view.upperBonus)
+				: coach.tip
+					? dice.coach[coach.tip]
+					: null;
 
 	return (
 		<>
@@ -90,7 +118,15 @@ export function ScoresheetTable({ game, table, view, controls }: Props) {
 					/>
 				) : null}
 				<DiceTray table={table} view={view} controls={controls} />
+				{coached ? (
+					<CoachTip
+						text={tipText}
+						onDismiss={coach.dismiss}
+						onSkip={coach.skip}
+					/>
+				) : null}
 				<SpectatorNote table={table} />
+				<StrengthNote table={table} />
 				<Notice message={controls.error} />
 				{news ? (
 					<AppText variant="caption" testID="dice-last-score">

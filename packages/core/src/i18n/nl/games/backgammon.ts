@@ -107,6 +107,54 @@ export const backgammon = {
 		creatingChallenge: "Uitdaging aanmaken...",
 		createChallengeLink: "Uitdagingslink aanmaken",
 	},
+	computer: {
+		heading: "Tegen de computer",
+		description:
+			"Jij speelt wit tegen de computer op dit apparaat. Kies hoe goed hij speelt.",
+		play: "Speel tegen de computer",
+		title: "Backgammon tegen de computer",
+		youPlay: "Jij speelt wit tegen de computer ({strength}).",
+		thinking: "De computer is aan zet…",
+		youWon: "Je hebt alle 15 schijven uitgespeeld. Gewonnen!",
+		computerWon: "De computer heeft alle 15 schijven uitgespeeld.",
+	},
+	rules: {
+		button: "Spelregels",
+		heading: "Spelregels backgammon",
+		goalHeading: "Doel",
+		goal: "Breng al je 15 schijven naar je thuisbord en speel ze uit. Wie als eerste alle 15 heeft uitgespeeld, wint.",
+		boardHeading: "Het bord",
+		board: [
+			"Het bord heeft 24 punten. Wit speelt van punt 24 naar punt 1, met zijn thuisbord op de punten 1 tot en met 6.",
+			"Zwart speelt de andere kant op, van punt 1 naar punt 24, met zijn thuisbord op de punten 19 tot en met 24.",
+		],
+		turnHeading: "Jouw beurt",
+		turn: [
+			"Gooi beide dobbelstenen. Elke dobbelsteen verplaatst één schijf zoveel punten; één schijf mag beide dobbelstenen gebruiken.",
+			"Een dubbel gooi speel je vier keer.",
+			"Je mag landen op een leeg punt, op je eigen schijven of op één schijf van de tegenstander. Twee of meer schijven van de tegenstander blokkeren een punt.",
+			"Speel een dobbelsteen zodra het kan. De beurt eindigt als geen van je overgebleven dobbelstenen nog te spelen is.",
+		],
+		hittingHeading: "Slaan en de bar",
+		hitting: [
+			"Een losse schijf op een punt is een blot. Land je op een blot van de tegenstander, dan sla je hem: hij gaat naar de bar.",
+			"Een schijf op de bar moet eerst binnenkomen in het thuisbord van de tegenstander, voordat je andere schijven mogen bewegen.",
+		],
+		bearingOffHeading: "Uitspelen",
+		bearingOff: [
+			"Staan al je schijven in je thuisbord, dan mag je ze uitspelen.",
+			"Een dobbelsteen speelt een schijf uit vanaf het punt met precies zoveel ogen te gaan, en een hogere dobbelsteen speelt uit vanaf een lager punt.",
+		],
+		notHere: "Dit spel wordt gespeeld zonder verdubbelingskubus.",
+	},
+	coach: {
+		firstRoll:
+			"Speel je witte schijven naar je thuisbord, de punten 1 tot en met 6. Elke dobbelsteen verplaatst één schijf.",
+		onBar:
+			"Je schijf is geslagen. Breng hem eerst vanaf de bar binnen: hij komt in op het thuisbord van de computer.",
+		bearOff:
+			"Al je schijven zijn thuis: speel ze nu uit, één schijf per dobbelsteen.",
+	},
 	localPlay: {
 		title: "Lokaal backgammon",
 		settingUp: "Bord wordt opgezet...",

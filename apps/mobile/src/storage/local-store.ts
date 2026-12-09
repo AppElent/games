@@ -19,6 +19,8 @@ export const STORAGE_KEYS = {
 	displayName: "arcade:display-name",
 	seats: "arcade:seats",
 	backgammonLocal: "arcade:backgammon:local",
+	backgammonComputer: "arcade:backgammon:computer",
+	coach: "arcade:coach",
 	sudokuIndex: "arcade:sudoku:index",
 	sudokuSave: (id: string) => `arcade:sudoku:save:${id}`,
 	sudokuInputSettings: "arcade:sudoku:input-settings",
@@ -35,11 +37,14 @@ export function readText(key: string): string | null {
 	}
 }
 
-export function writeText(key: string, value: string) {
+/** Whether the value was saved: false when the store is full or locked. */
+export function writeText(key: string, value: string): boolean {
 	try {
 		Storage.setItemSync(key, value);
+		return true;
 	} catch {
 		// A full or locked store loses this write; the running game keeps working.
+		return false;
 	}
 }
 
@@ -55,8 +60,8 @@ export function readJson<T>(
 	}
 }
 
-export function writeJson(key: string, value: unknown) {
-	writeText(key, JSON.stringify(value));
+export function writeJson(key: string, value: unknown): boolean {
+	return writeText(key, JSON.stringify(value));
 }
 
 export function remove(key: string) {

@@ -1,8 +1,11 @@
 /**
  * Backgammon's front door: continue or start pass-and-play on this phone,
- * or create an online challenge to send to a friend.
+ * play the computer at a chosen strength, or create an online challenge to
+ * send to a friend.
  */
 
+import { isLocalMatchInProgress } from "@arcadeclub/core/backgammon-local";
+import { BOT_STRENGTHS, type BotStrength } from "@arcadeclub/core/bot-strength";
 import { gameErrorMessage } from "@arcadeclub/core/errors";
 import { Stack, useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
@@ -13,22 +16,25 @@ import { Button } from "../../../ui/button";
 import { Card } from "../../../ui/card";
 import { Notice } from "../../../ui/notice";
 import { Screen } from "../../../ui/screen";
+import { Segmented } from "../../../ui/segmented";
 import { AppText } from "../../../ui/text";
 import { onlineSessionHref } from "../../play/app-games";
 import { HostGate } from "../../sessions/host/host-gate";
 import { useHostSession } from "../../sessions/host/use-host-session";
 import { confirmNewMatch } from "../components/confirm-new-match";
 import {
-	hubOffersContinue,
-	LOCAL_MATCH_HREF,
+	type LocalMatchMode,
+	MATCH_HREF,
 	readLocalMatch,
+	startComputerMatch,
 	startNewLocalMatch,
 } from "../local/local-match-store";
+import { BackgammonRulesSheet } from "../rules/backgammon-rules-sheet";
 
-/** Whether a pass-and-play match is under way and worth continuing. */
-function hasMatchInProgress() {
-	const match = readLocalMatch();
-	return Boolean(match && hubOffersContinue(match));
+/** Whether a match of this kind is under way and worth continuing. */
+function hasMatchInProgress(mode: LocalMatchMode) {
+	const match = readLocalMatch(mode);
+	return Boolean(match && isLocalMatchInProgress(match));
 }
 
 export function BackgammonHomeScreen() {
@@ -37,19 +43,32 @@ export function BackgammonHomeScreen() {
 	const copy = t.games.backgammon;
 	const hosting = useHostSession("backgammon");
 	const [inProgress, setInProgress] = useState(false);
+	const [computerInProgress, setComputerInProgress] = useState(false);
+	const [strength, setStrength] = useState<BotStrength>("normal");
+	const [rulesOpen, setRulesOpen] = useState(false);
 
 	useFocusEffect(
 		useCallback(() => {
-			setInProgress(hasMatchInProgress());
+			setInProgress(hasMatchInProgress("local"));
+			setComputerInProgress(hasMatchInProgress("computer"));
 		}, []),
 	);
 
 	const startLocal = () => {
 		const start = () => {
 			startNewLocalMatch();
-			router.push(LOCAL_MATCH_HREF);
+			router.push(MATCH_HREF.local);
 		};
 		if (inProgress) confirmNewMatch(t, start);
+		else start();
+	};
+
+	const startComputer = () => {
+		const start = () => {
+			startComputerMatch(strength);
+			router.push(MATCH_HREF.computer);
+		};
+		if (computerInProgress) confirmNewMatch(t, start);
 		else start();
 	};
 
@@ -74,7 +93,7 @@ export function BackgammonHomeScreen() {
 						{inProgress ? (
 							<Button
 								label={copy.newGame.continueLocal}
-								onPress={() => router.push(LOCAL_MATCH_HREF)}
+								onPress={() => router.push(MATCH_HREF.local)}
 								testID="bg-continue-local"
 							/>
 						) : null}
@@ -83,6 +102,37 @@ export function BackgammonHomeScreen() {
 							label={t.common.endScreen.newGame}
 							onPress={startLocal}
 							testID="bg-new-local"
+						/>
+					</View>
+				</Card>
+				<Card>
+					<View style={styles.section}>
+						<AppText variant="heading" accessibilityRole="header">
+							{copy.computer.heading}
+						</AppText>
+						<AppText variant="secondary">{copy.computer.description}</AppText>
+						<Segmented
+							options={BOT_STRENGTHS.map((value) => ({
+								value,
+								label: t.common.botStrength[value],
+							}))}
+							value={strength}
+							onChange={setStrength}
+							accessibilityLabel={t.common.botStrength.label}
+							testID="bg-computer-strength-picker"
+						/>
+						{computerInProgress ? (
+							<Button
+								label={copy.newGame.continueLocal}
+								onPress={() => router.push(MATCH_HREF.computer)}
+								testID="bg-continue-computer"
+							/>
+						) : null}
+						<Button
+							variant={computerInProgress ? "secondary" : "primary"}
+							label={copy.computer.play}
+							onPress={startComputer}
+							testID="bg-play-computer"
 						/>
 					</View>
 				</Card>
@@ -118,7 +168,17 @@ export function BackgammonHomeScreen() {
 						/>
 					</View>
 				</Card>
+				<Button
+					variant="plain"
+					label={copy.rules.button}
+					onPress={() => setRulesOpen(true)}
+					testID="bg-rules"
+				/>
 			</Screen>
+			<BackgammonRulesSheet
+				open={rulesOpen}
+				onClose={() => setRulesOpen(false)}
+			/>
 		</>
 	);
 }

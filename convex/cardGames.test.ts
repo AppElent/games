@@ -122,6 +122,26 @@ describe("creating a table", () => {
 		expect(session?.status).toBe("active");
 	});
 
+	it("keeps the computer's strength with the table's options (APP-1236)", async () => {
+		const t = setup();
+		const { sessionId, participantId } = await t.mutation(
+			api.cardGames.createTable,
+			tableArgs({ options: ["strength:easy"] }),
+		);
+		const table = await read(t, creds(sessionId, participantId));
+		expect(table.options).toEqual(["strength:easy"]);
+		for (const overrides of [
+			{ options: ["strength:wild"] },
+			{ options: ["strength:easy", "strength:hard"] },
+			// Mau Mau offers no strength: its levels play alike.
+			{ gameId: "maumau", options: ["strength:easy"] },
+		]) {
+			await expect(
+				t.mutation(api.cardGames.createTable, tableArgs(overrides)),
+			).rejects.toThrow();
+		}
+	});
+
 	it("rejects unknown games, unknown house rules and too many bots", async () => {
 		const t = setup();
 		for (const overrides of [

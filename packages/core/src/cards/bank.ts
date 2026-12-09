@@ -4,6 +4,8 @@
  * cards towards 21 without going over, and then the bank plays by fixed rules.
  * Points only: what differs between games (Eenentwintigen) is `BankRules` data.
  */
+
+import { randomOf } from "../bot-strength";
 import { GameRuleError } from "../errors";
 import { type Rng, shuffle } from "../random";
 import type { BotMove } from "../table-engine";
@@ -505,4 +507,16 @@ export function botBankMove(
 		action: botPlay(rules, state, state.turn),
 		pace: "turn",
 	};
+}
+
+/** A weaker bot's move in place of `move`: hit or stand at random. */
+export function wildBankMove(
+	_rules: BankRules,
+	_state: BankState,
+	move: BotMove<BankAction>,
+	random: Rng,
+): BankAction | null {
+	const { type } = move.action;
+	if (type !== "hit" && type !== "stand" && type !== "double") return null;
+	return randomOf<BankAction>([{ type: "hit" }, { type: "stand" }], random);
 }

@@ -2,6 +2,7 @@
  * A table game before it starts: invite people, fill seats, and the host
  * starts. Each game's lobby screen passes its own words and rules sheet.
  */
+import { houseRuleOptions } from "@arcadeclub/core/bot-strength";
 import { Stack, useRouter } from "expo-router";
 import { type ReactNode, useMemo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
@@ -89,6 +90,7 @@ export function TableLobby({
 	const code = table.session.joinCode ?? "";
 	const missing = Math.max(0, players.min - table.seats.length);
 	const canAdd = table.seats.length < players.max;
+	const houseRules = houseRuleOptions(table.options);
 	const headerOptions = useMemo(() => ({ title: name }), [name]);
 
 	return (
@@ -188,9 +190,9 @@ export function TableLobby({
 								testID={`${testPrefix}-add-bot`}
 							/>
 						) : null}
-						{table.options.length > 0 ? (
+						{houseRules.length > 0 ? (
 							<AppText variant="caption">
-								{`${words.houseRulesOn}: ${table.options
+								{`${words.houseRulesOn}: ${houseRules
 									.map(optionLabel)
 									.join(", ")}`}
 							</AppText>

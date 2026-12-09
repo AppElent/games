@@ -10,6 +10,7 @@ import {
 	tricksRuleLines,
 	tricksRuleSections,
 } from "@arcadeclub/core/cards/table-view";
+import { ShowTipsAgain } from "#/components/games/CoachTip";
 import { fmt, useI18n, useMessages } from "#/lib/i18n";
 import { Sheet } from "./Chrome";
 import { PlayingCard } from "./PlayingCard";
@@ -286,6 +287,7 @@ export function RulesSheet({
 					/>
 				</Section>
 			) : null}
+			{game.id === "pesten" ? <ShowTipsAgain game="pesten" /> : null}
 		</Sheet>
 	);
 }

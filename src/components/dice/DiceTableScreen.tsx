@@ -64,6 +64,7 @@ export function DiceTableScreen({
 		case "scoresheet":
 			return view.family === "scoresheet" ? (
 				<ScoresheetTable
+					sessionId={sessionId}
 					game={game}
 					table={table}
 					view={view}

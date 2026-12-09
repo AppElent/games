@@ -167,6 +167,14 @@ export const dice = {
 		lastStanding: "Last with dice",
 		outIn: "Out in round {round}",
 	},
+	coach: {
+		keepDice:
+			"Tap the dice you want to keep, then roll the others. You get {rolls} rolls a turn.",
+		scoreBox:
+			"No rolls left: pick a box on the score sheet. If nothing fits, score 0 in a box you can spare.",
+		upperBonus:
+			"Get {threshold} or more in the top boxes (ones to sixes) for a bonus of {points}.",
+	},
 	rules: {
 		heading: "How to play {game}",
 		goalHeading: "Goal",
