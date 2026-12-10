@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { DELETED_PLAYER_NAME, deleteAccountData } from "./lib/accountDeletion";
+import {
+	DELETED_PLAYER_NAME,
+	DELETION_BATCH,
+	deleteAccountData,
+} from "./lib/accountDeletion";
 import {
 	advance,
 	expectCode,
@@ -113,7 +117,7 @@ describe("account.deleteMyData", () => {
 		const t = setup();
 		await t.run(async (ctx) => {
 			const day = { startedAt: 1, counted: true, streak: 1, updatedAt: 1 };
-			for (let index = 0; index < 250; index += 1) {
+			for (let index = 0; index <= DELETION_BATCH; index += 1) {
 				const date = `day-${index}`;
 				await ctx.db.insert("sudokuDailyResults", {
 					userId: HOST_USER,
@@ -128,7 +132,7 @@ describe("account.deleteMyData", () => {
 			});
 		});
 
-		await deleteAll(t);
+		expect(await deleteAll(t)).toBeGreaterThan(1);
 
 		const left = await t.run((ctx) =>
 			ctx.db.query("sudokuDailyResults").collect(),

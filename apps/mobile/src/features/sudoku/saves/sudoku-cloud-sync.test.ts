@@ -746,7 +746,7 @@ describe("dailies", () => {
 		for (const owner of [null, ME]) {
 			for (const item of listSudokuSaves(owner)) deleteSudokuSave(item.id);
 		}
-		clearGuestDays({ announce: false });
+		clearGuestDays(readGuestDays(), { announce: false });
 		dismissMovedNotice();
 	});
 
@@ -813,6 +813,16 @@ describe("dailies", () => {
 		expect(guestDaysMoved()).toBe(true);
 		await syncSudokuSaves(account(), cloud, { now });
 		expect(calls).toHaveLength(1);
+	});
+
+	it("keeps a day solved while the others were being sent", async () => {
+		const yesterday = addDays(TODAY, -1);
+		solveGuestDaily({ ...solve, date: yesterday });
+		const { cloud } = fakeCloud({
+			mergeGuestDays: async () => solveGuestDaily(solve),
+		});
+		await syncSudokuSaves(account(), cloud, { now });
+		expect(Object.keys(readGuestDays())).toEqual([TODAY]);
 	});
 
 	it("keeps the guest days when sending them fails", async () => {

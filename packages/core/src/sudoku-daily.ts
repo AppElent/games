@@ -201,8 +201,9 @@ export function takesSolve(
 
 /**
  * `days` with `solves` added, oldest first. Streaks are recomputed from the
- * earliest changed date forward, so a list that starts mid-run keeps the
- * streaks it was given.
+ * earliest changed date forward. A known streak never gets shorter: added
+ * solves can only lengthen a run, and an account's history starts mid-run, so
+ * counting from an older solve would lose the days it does not hold.
  */
 export function addSolves(
 	days: readonly DailyDay[],
@@ -220,7 +221,8 @@ export function addSolves(
 	);
 	for (const day of sorted) {
 		if (from === null || day.date < from || !day.counted) continue;
-		day.streak = streakAfter(byDate.get(addDays(day.date, -1)));
+		const reached = streakAfter(byDate.get(addDays(day.date, -1)));
+		day.streak = Math.max(day.streak ?? 0, reached);
 	}
 	return sorted;
 }
@@ -270,7 +272,8 @@ export function historyWith(
 export type GuestDay = Omit<DailyDay, "date" | "streak"> & { saveId?: string };
 export type GuestDays = Readonly<Record<string, GuestDay>>;
 
-function isCount(value: unknown): value is number {
+/** A time or a count as it may be stored: finite and not negative. */
+export function isCount(value: unknown): value is number {
 	return typeof value === "number" && Number.isFinite(value) && value >= 0;
 }
 
@@ -316,6 +319,20 @@ export function solveGuestDay(days: GuestDays, solve: DailySolve): GuestDays {
 		...days,
 		[date]: { ...result, ...(known?.saveId && { saveId: known.saveId }) },
 	};
+}
+
+/**
+ * What is left after `sent` moved to an account: a day started or solved while
+ * the move was under way stays for the next one.
+ */
+export function withoutSentDays(days: GuestDays, sent: GuestDays): GuestDays {
+	return Object.fromEntries(
+		Object.entries(days).filter(
+			([date, day]) =>
+				day.solvedAt !== sent[date]?.solvedAt ||
+				day.saveId !== sent[date]?.saveId,
+		),
+	);
 }
 
 /** A guest's solved days, oldest first; the last 400 at most. */

@@ -490,7 +490,7 @@ export async function syncSudokuSaves(
 		if (solves.length > 0) await cloud.mergeGuestDays(solves);
 		guard();
 		// The boards are the account's already (`adoptGuestSaves`).
-		clearGuestDays({ announce: solves.length > 0 });
+		clearGuestDays(days, { announce: solves.length > 0 });
 	}
 	try {
 		await mergeGuestDays();

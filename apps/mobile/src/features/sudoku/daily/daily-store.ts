@@ -15,6 +15,7 @@ import {
 	parseGuestDays,
 	solveGuestDay,
 	startGuestDay,
+	withoutSentDays,
 } from "@arcadeclub/core/sudoku-daily";
 import {
 	readJson,
@@ -56,9 +57,14 @@ export function solveGuestDaily(solve: DailySolve) {
 	writeGuestDays(solveGuestDay(readGuestDays(), solve));
 }
 
-/** The guest days are in the account now; `announce` when one was a solve. */
-export function clearGuestDays({ announce }: { announce: boolean }) {
-	remove(STORAGE_KEYS.sudokuDaily);
+/** The `sent` days are in the account now; `announce` when one was a solve. */
+export function clearGuestDays(
+	sent: GuestDays,
+	{ announce }: { announce: boolean },
+) {
+	const days = withoutSentDays(readGuestDays(), sent);
+	if (Object.keys(days).length > 0) writeJson(STORAGE_KEYS.sudokuDaily, days);
+	else remove(STORAGE_KEYS.sudokuDaily);
 	if (announce) writeJson(STORAGE_KEYS.sudokuDailyMoved, true);
 	emit();
 }

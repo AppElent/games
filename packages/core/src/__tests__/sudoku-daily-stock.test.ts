@@ -16,8 +16,13 @@ const MIN_FUTURE_DAILIES = 14;
 
 const dates = DAILY_STOCK.map((_, index) => addDays(DAILY_STOCK_FROM, index));
 
+/** Solving and grading the whole stock takes seconds, more on a busy machine. */
+const WHOLE_STOCK_MS = 60_000;
+
 describe("daily stock", () => {
-	it("holds a puzzle with one solution for every date", () => {
+	it("holds a puzzle with one solution for every date", {
+		timeout: WHOLE_STOCK_MS,
+	}, () => {
 		const wrong = dates.filter((date) => {
 			const givens = dailyPuzzle(date)?.givens ?? "";
 			return (
@@ -28,7 +33,9 @@ describe("daily stock", () => {
 		expect(wrong).toEqual([]);
 	});
 
-	it("holds a puzzle of its weekday's difficulty for every date", () => {
+	it("holds a puzzle of its weekday's difficulty for every date", {
+		timeout: WHOLE_STOCK_MS,
+	}, () => {
 		const wrong = dates.filter(
 			(date) =>
 				gradeDaily(dailyPuzzle(date)?.givens ?? "") !== dailyDifficulty(date),

@@ -4,6 +4,7 @@ import {
 	parseGuestDays,
 	solveGuestDay,
 	startGuestDay,
+	withoutSentDays,
 } from "@arcadeclub/core/sudoku-daily";
 import { useSyncExternalStore } from "react";
 import { readJson, removeStored, writeJson } from "#/lib/games/local-store";
@@ -76,11 +77,13 @@ export function solveLocalDaily(solve: DailySolve) {
 	setDays(solveGuestDay(read().days, solve));
 }
 
-/** The guest days are in the account now; `announce` when that kept a solve. */
-export function clearLocalDailies(announce: boolean) {
-	removeStored(DAYS_KEY);
+/** The `sent` days are in the account now; `announce` when one was a solve. */
+export function clearLocalDailies(sent: GuestDays, announce: boolean) {
+	const days = withoutSentDays(read().days, sent);
+	if (Object.keys(days).length) writeJson(DAYS_KEY, days);
+	else removeStored(DAYS_KEY);
 	if (announce) writeJson(MOVED_KEY, true);
-	set({ days: {}, moved: announce || read().moved });
+	set({ days, moved: announce || read().moved });
 }
 
 /** The player has read that their days moved. */

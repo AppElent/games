@@ -1,7 +1,9 @@
+import { MAX_FOLDED_RUNNING_SECONDS } from "@arcadeclub/core/elapsed";
 import { digitsFromString } from "@arcadeclub/core/puzzle";
 import { MAX_TITLE_LENGTH } from "@arcadeclub/core/sessions";
 import { FULL_MASK, type SudokuVariant } from "@arcadeclub/core/sudoku";
 import { effectiveGrid } from "@arcadeclub/core/sudoku-board";
+import { isCount } from "@arcadeclub/core/sudoku-daily";
 import {
 	isVariantGridString,
 	SUDOKU_VARIANT_RULES,
@@ -62,6 +64,13 @@ function assertMaskArray(values: number[], cells: number) {
 	}
 }
 
+/** `v.number()` also takes NaN and Infinity, which would stay on the board. */
+function assertCounts(...values: (number | undefined)[]) {
+	if (values.some((value) => value !== undefined && !isCount(value))) {
+		throw gameError("invalidPuzzleData");
+	}
+}
+
 function mergedGrid(givens: string, digits: string) {
 	return effectiveGrid({
 		givens: digitsFromString(givens),
@@ -69,12 +78,13 @@ function mergedGrid(givens: string, digits: string) {
 	});
 }
 
+/** A longer running time is a board that was left open, as the clients read it. */
 function foldElapsed(
 	state: {
 		elapsedSeconds: number;
 		lastResumedAt?: number;
 	},
-	maxSeconds = Number.POSITIVE_INFINITY,
+	maxSeconds = MAX_FOLDED_RUNNING_SECONDS,
 ) {
 	if (!state.lastResumedAt) {
 		return state.elapsedSeconds;
@@ -302,6 +312,7 @@ export const saveProgress = mutation({
 		assertMaskArray(args.cornerNotes, grid.cells);
 		assertMaskArray(args.centerNotes, grid.cells);
 		assertMaskArray(args.colors, grid.cells);
+		assertCounts(args.elapsedSeconds, args.mistakes, args.hints);
 		const changed = !sameBoard(args, state);
 		const stale =
 			args.baseUpdatedAt !== undefined && state.updatedAt > args.baseUpdatedAt;
@@ -402,6 +413,7 @@ export const complete = mutation({
 		}
 		const grid = gridOf(state);
 		grid.assert(args.digits);
+		assertCounts(args.elapsedSeconds);
 		if (
 			!SUDOKU_VARIANT_RULES[grid.variant].solved(
 				mergedGrid(state.givens, args.digits),

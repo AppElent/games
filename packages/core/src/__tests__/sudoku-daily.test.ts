@@ -24,6 +24,7 @@ import {
 	solveGuestDay,
 	startGuestDay,
 	weekdayOf,
+	withoutSentDays,
 } from "../sudoku-daily";
 import { gradeDaily } from "../sudoku-daily-generate";
 import { DAILY_STOCK_FROM } from "../sudoku-daily-stock";
@@ -258,6 +259,31 @@ describe("streaks", () => {
 		});
 	});
 
+	// A phone keeps every daily it solved; its account answers the last 30 days.
+	it("keeps a streak longer than the history, with older solves on top", () => {
+		const all = addSolves([], run(addDays(TODAY, -44), 45));
+		const base = {
+			days: all.slice(-30),
+			current: 45,
+			best: 45,
+			bestBefore: 44,
+		};
+		for (const held of [
+			run(addDays(TODAY, -30), 31),
+			run(addDays(TODAY, -44), 45),
+			[solve(addDays(TODAY, -35))],
+		]) {
+			expect(historyWith(base, held, TODAY)).toMatchObject({
+				current: 45,
+				best: 45,
+				bestBefore: 44,
+			});
+		}
+		const tomorrow = addDays(TODAY, 1);
+		const next = [solve(addDays(TODAY, -30)), solve(tomorrow)];
+		expect(historyWith(base, next, tomorrow).current).toBe(46);
+	});
+
 	it("lets a solve on the day itself replace one that did not count", () => {
 		const archived = addSolves([], [solve(TODAY, { counted: false })]);
 		expect(archived[0].streak).toBeUndefined();
@@ -277,6 +303,24 @@ describe("guest days", () => {
 		expect(solved[TODAY]).toMatchObject({ counted: true, saveId: "save-1" });
 		const again = solveGuestDay(solved, solve(TODAY, { seconds: 1 }));
 		expect(again).toBe(solved);
+	});
+
+	it("keeps what was started or solved while the days moved", () => {
+		const sent = startGuestDay(
+			solveGuestDay({}, solve("2026-12-06")),
+			"2026-12-07",
+			"save-7",
+		);
+		expect(withoutSentDays(sent, { ...sent })).toEqual({});
+		const meanwhile = startGuestDay(
+			solveGuestDay(sent, solve("2026-12-07")),
+			TODAY,
+			"save-8",
+		);
+		expect(Object.keys(withoutSentDays(meanwhile, sent))).toEqual([
+			"2026-12-07",
+			TODAY,
+		]);
 	});
 
 	it("sends at most the last 400 solved days", () => {

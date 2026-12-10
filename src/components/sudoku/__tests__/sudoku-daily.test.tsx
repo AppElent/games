@@ -284,6 +284,23 @@ describe("signing in with guest days", () => {
 		expect(screen.queryByText("Streak kept")).toBeNull();
 	});
 
+	it("keeps them when only their unfinished board fails to move", async () => {
+		guestPlayed({
+			[YESTERDAY]: solved(),
+			[TODAY]: { counted: false, saveId: "guest" },
+		});
+		convex.signedIn = true;
+		convex.history = history;
+		convex.answers["sudoku:getBundle"] = () => {
+			throw new Error("offline");
+		};
+		show(<DailyCard />);
+		await waitFor(() => expect(named("sudoku:getBundle")).not.toHaveLength(0));
+		await act(async () => {});
+		expect(localStorage.getItem(DAYS_KEY)).toContain("guest");
+		expect(screen.queryByText("Streak kept")).toBeNull();
+	});
+
 	it("copies an unfinished guest board into the account's daily", async () => {
 		guestPlayed({ [TODAY]: { counted: false, saveId: "guest" } });
 		convex.signedIn = true;

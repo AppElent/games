@@ -1,4 +1,4 @@
-import { dailyPuzzle } from "@arcadeclub/core/sudoku-daily";
+import { addDays, dailyPuzzle } from "@arcadeclub/core/sudoku-daily";
 import { act, fireEvent, screen, within } from "@testing-library/react-native";
 import { Share } from "react-native";
 import { renderScreen } from "../../../../test/render-screen";
@@ -96,7 +96,7 @@ beforeEach(() => {
 	for (const owner of [null, ME]) {
 		for (const item of listSudokuSaves(owner)) deleteSudokuSave(item.id);
 	}
-	clearGuestDays({ announce: false });
+	clearGuestDays(readGuestDays(), { announce: false });
 	dismissMovedNotice();
 	forgetAccountHistory();
 	mockAuth.isSignedIn = false;
@@ -194,6 +194,27 @@ describe("the daily card", () => {
 		expect(screen.getByText("5-day streak")).toBeTruthy();
 	});
 
+	it("shows a streak past 30 days, with an older solve still on the phone", async () => {
+		const older = addDays(TODAY, -30);
+		writeSudokuSave({
+			...createDailySave(older, { replay: false }),
+			status: "completed",
+			daily: { date: older, mistakes: 0, hints: 0, solvedOn: older },
+			cloud: { userId: ME, synced: true },
+		});
+		signIn({
+			days: Array.from({ length: 30 }, (_, index) => ({
+				...solved(addDays(TODAY, index - 29)),
+				streak: index + 16,
+			})),
+			current: 45,
+			best: 45,
+			bestBefore: 44,
+		});
+		await renderScreen(<DailyCard />);
+		expect(screen.getByText("45-day streak")).toBeTruthy();
+	});
+
 	it("waits for a first answer, but not for long", async () => {
 		signIn(undefined);
 		await renderScreen(<DailyCard />);
@@ -211,7 +232,7 @@ describe("the daily card", () => {
 
 describe("the moved notice", () => {
 	beforeEach(() => {
-		clearGuestDays({ announce: true });
+		clearGuestDays(readGuestDays(), { announce: true });
 		signIn(streakOf5);
 	});
 

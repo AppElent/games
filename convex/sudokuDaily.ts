@@ -11,6 +11,7 @@ import {
 	DAILY_ARCHIVE_DAYS,
 	dailyPuzzle,
 	futureDailies,
+	isCount,
 	isDailyOffered,
 	lastStockedDate,
 	MAX_GUEST_DAYS,
@@ -161,8 +162,6 @@ export const history = query({
 		};
 	},
 });
-
-const isCount = (value: number) => Number.isFinite(value) && value >= 0;
 
 /**
  * Adds the days a guest solved on this device to the account they signed in

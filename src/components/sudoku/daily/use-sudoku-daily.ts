@@ -206,7 +206,7 @@ function useMoveGuestDailies(signedIn: boolean) {
 					});
 				}
 			}
-			clearLocalDailies(solves.length > 0);
+			clearLocalDailies(days, solves.length > 0);
 		})()
 			.catch(() => {})
 			.finally(() => {

@@ -38,12 +38,13 @@ table its [data model](../../designs/sudoku/APP-1231-data-model.md).
   `solvedOn` records the solve in the same transaction, and reads the counts from the
   board: the client saves a solved board without `baseUpdatedAt` first, so they arrive.
 - **The phone** shows what it solved itself on top of the last history the account
-  answered (`historyWith`), so the streak is right offline and before the sync.
+  answered (`historyWith`), so the streak is right offline and before the sync. That
+  history starts 30 days back, so adding a solve never shortens a streak it names.
 - **A guest's** days stay on the device (`arcade:sudoku:daily` on the phone,
   `arcade-club.sudoku.daily` in the browser). On sign-in `sudokuDaily.mergeGuestDays`
   combines them with the account's: no streak gets shorter, and it is safe to send
-  twice. The device clears them only after the server answered, then says **Streak
-  kept** once. An unfinished guest board becomes the account's board of that date,
+  twice. The device clears the days it sent only after the server answered, then says
+  **Streak kept** once. An unfinished guest board becomes the account's board of that date,
   unless the account already played it elsewhere.
 - **Share text** holds the date, time and streak, "with hints" when one was used, and
   never a digit of the grid.
