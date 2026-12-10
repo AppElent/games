@@ -15,13 +15,14 @@ import {
 	within,
 } from "@testing-library/react";
 import { getFunctionName } from "convex/server";
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, ComponentType, ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type Call = { name: string; args: Record<string, unknown> };
 
 const convex = vi.hoisted(() => ({
 	signedIn: false,
+	userId: "user_sam",
 	history: null as unknown,
 	bundle: null as unknown,
 	calls: [] as { name: string; args: Record<string, unknown> }[],
@@ -59,7 +60,9 @@ vi.mock("convex/react", () => {
 	};
 });
 vi.mock("@clerk/react", () => ({
-	useUser: () => ({ user: convex.signedIn ? { firstName: "Sam" } : null }),
+	useUser: () => ({
+		user: convex.signedIn ? { id: convex.userId, firstName: "Sam" } : null,
+	}),
 }));
 vi.mock("@tanstack/react-router", () => ({
 	Link: ({ to, children, ...props }: ComponentProps<"a"> & { to: string }) => (
@@ -67,7 +70,16 @@ vi.mock("@tanstack/react-router", () => ({
 			{children}
 		</a>
 	),
-	Navigate: ({ to }: { to: string }) => <p>Sent to {to}</p>,
+	Navigate: ({ to, params }: { to: string; params?: object }) => (
+		<p>
+			Sent to {to}
+			{params ? ` ${JSON.stringify(params)}` : ""}
+		</p>
+	),
+	createFileRoute: () => (options: object) => ({
+		options,
+		useParams: () => ({ sessionId: "guest" }),
+	}),
 	useNavigate: () => navigate,
 	useRouterState: () => "/sudoku/daily/2026-12-08",
 }));
@@ -75,14 +87,20 @@ vi.mock("#/components/games/FullscreenGamePage", () => ({
 	FullscreenGamePage: ({ children }: { children: ReactNode }) => children,
 }));
 
-import { reloadLocalDailies } from "#/lib/games/sudoku-daily-local";
+import {
+	reloadLocalDailies,
+	solveLocalDaily,
+} from "#/lib/games/sudoku-daily-local";
+import { rememberLocalSudokuSession } from "#/lib/games/sudoku-local";
 import { LocaleProvider } from "#/lib/i18n";
+import { Route as SessionRoute } from "#/routes/sudoku/$sessionId";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { DailyArchivePage } from "../daily/DailyArchivePage";
 import { DailyCard } from "../daily/DailyCard";
 import { DailyCompletionPage } from "../daily/DailyCompletionPage";
 import { useDailyPlay } from "../daily/use-daily-play";
 import { SoloPuzzle } from "../SoloPuzzle";
+import { SudokuNewPage } from "../SudokuNewPage";
 import type { PuzzleStateDoc } from "../useSoloPuzzleSession";
 
 const TODAY = "2026-12-08";
@@ -109,6 +127,31 @@ const solved = (over: object = {}) => ({
 	...over,
 });
 
+const SESSION = "s1" as Id<"gameSessions">;
+const givens = dailyPuzzle(TODAY)?.givens ?? "";
+const solution = digitsToString(dailySolution(givens) ?? []);
+const last = givens.indexOf("0");
+
+/** Today's board with only its first empty cell left to fill. */
+function boardState(sessionId: string) {
+	const masks = new Array(81).fill(0);
+	return {
+		sessionId,
+		status: "active",
+		givens,
+		digits: `${solution.slice(0, last)}0${solution.slice(last + 1)}`,
+		cornerNotes: masks,
+		centerNotes: masks,
+		colors: masks,
+		autoCleanup: false,
+		elapsedSeconds: 90,
+		mistakes: 1,
+		hints: 1,
+		createdAt: 1,
+		updatedAt: 1,
+	} as unknown as PuzzleStateDoc;
+}
+
 /** Just what the pages use: Node's own `localStorage` has no file here. */
 function memoryStorage() {
 	const entries = new Map<string, string>();
@@ -125,6 +168,7 @@ beforeEach(() => {
 	vi.stubGlobal("localStorage", memoryStorage());
 	reloadLocalDailies();
 	convex.signedIn = false;
+	convex.userId = "user_sam";
 	convex.history = null;
 	convex.bundle = null;
 	convex.calls.length = 0;
@@ -183,7 +227,12 @@ describe("the daily card", () => {
 		fireEvent.click(button("Play"));
 		await waitFor(() => expect(navigate).toHaveBeenCalled());
 		expect(named("sudokuDaily:start")).toEqual([
-			{ date: TODAY, title: "Daily puzzle · Tue 8 Dec", displayName: "Sam" },
+			{
+				expectedSubject: "user_sam",
+				date: TODAY,
+				title: "Daily puzzle · Tue 8 Dec",
+				displayName: "Sam",
+			},
 		]);
 		expect(named("sudoku:create")).toEqual([]);
 		expect(localStorage.getItem(DAYS_KEY)).toBeNull();
@@ -257,7 +306,10 @@ describe("signing in with guest days", () => {
 			),
 		).toBeTruthy();
 		expect(named("sudokuDaily:mergeGuestDays")).toEqual([
-			{ days: [{ date: YESTERDAY, ...solved() }] },
+			{
+				expectedSubject: "user_sam",
+				days: [{ date: YESTERDAY, ...solved() }],
+			},
 		]);
 		expect(localStorage.getItem(DAYS_KEY)).toBeNull();
 
@@ -284,7 +336,7 @@ describe("signing in with guest days", () => {
 		expect(screen.queryByText("Streak kept")).toBeNull();
 	});
 
-	it("keeps them when only their unfinished board fails to move", async () => {
+	it("keeps an unfinished board that fails to move, not the days that moved", async () => {
 		guestPlayed({
 			[YESTERDAY]: solved(),
 			[TODAY]: { counted: false, saveId: "guest" },
@@ -297,8 +349,29 @@ describe("signing in with guest days", () => {
 		show(<DailyCard />);
 		await waitFor(() => expect(named("sudoku:getBundle")).not.toHaveLength(0));
 		await act(async () => {});
-		expect(localStorage.getItem(DAYS_KEY)).toContain("guest");
-		expect(screen.queryByText("Streak kept")).toBeNull();
+		expect(JSON.parse(localStorage.getItem(DAYS_KEY) ?? "")).toEqual({
+			[TODAY]: { counted: false, saveId: "guest" },
+		});
+		expect(screen.getByText("Streak kept")).toBeTruthy();
+	});
+
+	it("sends a day solved during the move right after it", async () => {
+		guestPlayed({ [YESTERDAY]: solved() });
+		convex.signedIn = true;
+		convex.history = history;
+		convex.answers["sudokuDaily:mergeGuestDays"] = () => {
+			if (named("sudokuDaily:mergeGuestDays").length === 1) {
+				solveLocalDaily({ date: TODAY, ...solved() });
+			}
+		};
+		show(<DailyCard />);
+		await waitFor(() =>
+			expect(named("sudokuDaily:mergeGuestDays")).toHaveLength(2),
+		);
+		expect(named("sudokuDaily:mergeGuestDays")[1]).toMatchObject({
+			days: [{ date: TODAY }],
+		});
+		await waitFor(() => expect(localStorage.getItem(DAYS_KEY)).toBeNull());
 	});
 
 	it("copies an unfinished guest board into the account's daily", async () => {
@@ -327,7 +400,82 @@ describe("signing in with guest days", () => {
 			mistakes: 1,
 			hints: 2,
 		});
+		expect(named("sudokuDaily:start")[0]).toMatchObject({
+			expectedSubject: "user_sam",
+		});
 		expect(screen.queryByText("Streak kept")).toBeNull();
+	});
+
+	describe("the guest's board that was copied", () => {
+		const Page = SessionRoute.options.component as ComponentType;
+		const toMine = 'Sent to /sudoku/$sessionId {"sessionId":"mine"}';
+		const board = {
+			session: { _id: "guest", title: "Guest board" },
+			daily: null,
+			state: boardState("guest"),
+		};
+
+		beforeEach(() => {
+			guestPlayed({ [TODAY]: { counted: false, saveId: "guest" } });
+			convex.bundle = board;
+			convex.answers["sudoku:getBundle"] = () => board;
+			convex.answers["sudokuDaily:start"] = () => ({
+				sessionId: "mine",
+				createdAt: 7,
+			});
+		});
+
+		async function move() {
+			convex.signedIn = true;
+			show(<DailyCard />);
+			await waitFor(() => expect(localStorage.getItem(DAYS_KEY)).toBeNull());
+		}
+
+		it("gives way to the account's, also while it is open", async () => {
+			show(<Page />);
+			expect(screen.queryByText(toMine)).toBeNull();
+			await move();
+			expect(screen.getByText(toMine)).toBeTruthy();
+			cleanup();
+			// And from a link or the list, after a reload.
+			reloadLocalDailies();
+			show(<Page />);
+			expect(screen.getByText(toMine)).toBeTruthy();
+		});
+
+		it("gives way too when the account already played the day", async () => {
+			convex.answers["sudoku:saveProgress"] = () => ({ saved: false });
+			await move();
+			show(<Page />);
+			expect(screen.getByText(toMine)).toBeTruthy();
+		});
+
+		it("stays an ordinary puzzle for anyone else", async () => {
+			await move();
+			cleanup();
+			convex.userId = "user_other";
+			show(<Page />);
+			expect(screen.queryByText(toMine)).toBeNull();
+			cleanup();
+			convex.signedIn = false;
+			show(<Page />);
+			expect(screen.queryByText(toMine)).toBeNull();
+		});
+
+		it("leaves the list of puzzles", async () => {
+			rememberLocalSudokuSession({
+				sessionId: "guest",
+				title: "Guest board",
+				source: "generated",
+				createdAt: 1,
+			});
+			show(<SudokuNewPage />);
+			expect(screen.getByText("Guest board")).toBeTruthy();
+			cleanup();
+			convex.signedIn = true;
+			show(<SudokuNewPage />);
+			await waitFor(() => expect(screen.queryByText("Guest board")).toBeNull());
+		});
 	});
 });
 
@@ -484,32 +632,15 @@ describe("the archive", () => {
 	});
 });
 
-const SESSION = "s1" as Id<"gameSessions">;
-const givens = dailyPuzzle(TODAY)?.givens ?? "";
-const solution = digitsToString(dailySolution(givens) ?? []);
-const last = givens.indexOf("0");
-
-/** Today's board with only its first empty cell left to fill. */
 function Board({ accountDate }: { accountDate: string | null }) {
 	const daily = useDailyPlay(SESSION, accountDate);
-	const masks = new Array(81).fill(0);
-	const state = {
-		sessionId: SESSION,
-		status: "active",
-		givens,
-		digits: `${solution.slice(0, last)}0${solution.slice(last + 1)}`,
-		cornerNotes: masks,
-		centerNotes: masks,
-		colors: masks,
-		autoCleanup: false,
-		elapsedSeconds: 90,
-		mistakes: 1,
-		hints: 1,
-		createdAt: 1,
-		updatedAt: 1,
-	} as unknown as PuzzleStateDoc;
 	return (
-		<SoloPuzzle sessionId={SESSION} title="Daily" state={state} daily={daily} />
+		<SoloPuzzle
+			sessionId={SESSION}
+			title="Daily"
+			state={boardState(SESSION)}
+			daily={daily}
+		/>
 	);
 }
 

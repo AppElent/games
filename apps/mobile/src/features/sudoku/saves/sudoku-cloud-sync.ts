@@ -30,7 +30,6 @@
 import { playedSeconds } from "@arcadeclub/core/elapsed";
 import type { SESSION_STATUSES } from "@arcadeclub/core/sessions";
 import {
-	type DailySolve,
 	guestSolves,
 	isDailyOffered,
 	utcDailyDate,
@@ -102,12 +101,12 @@ export type SudokuCloud = {
 		args: FunctionArgs<SudokuApi["create"]>,
 	): Promise<{ sessionId: SessionId; updatedAt: number }>;
 	/** The account's daily session; `updatedAt` is its empty board's version. */
-	startDaily(args: {
-		date: string;
-		title: string;
-		displayName: string;
-	}): Promise<{ sessionId: SessionId; updatedAt: number }>;
-	mergeGuestDays(days: DailySolve[]): Promise<unknown>;
+	startDaily(
+		args: FunctionArgs<typeof api.sudokuDaily.start>,
+	): Promise<{ sessionId: SessionId; updatedAt: number }>;
+	mergeGuestDays(
+		args: FunctionArgs<typeof api.sudokuDaily.mergeGuestDays>,
+	): Promise<unknown>;
 	saveProgress(
 		args: FunctionArgs<SudokuApi["saveProgress"]>,
 	): Promise<FunctionReturnType<SudokuApi["saveProgress"]>>;
@@ -295,6 +294,13 @@ function errorCode(error: unknown) {
 /** Stops a run whose account is no longer the one signed in. */
 class AccountChanged extends Error {}
 
+/** The same from this side of the wire, or as the server's refusal. */
+function isAccountChange(error: unknown) {
+	return (
+		error instanceof AccountChanged || errorCode(error) === "accountChanged"
+	);
+}
+
 /**
  * One pass over `account`'s unsent saves. A save that fails stays unsent and
  * is reported to `onError`; the next run tries it again. Guest saves and days
@@ -362,7 +368,12 @@ export async function syncSudokuSaves(
 			guard();
 			const { displayName } = account;
 			session = date
-				? await cloud.startDaily({ date, title, displayName })
+				? await cloud.startDaily({
+						expectedSubject: account.userId,
+						date,
+						title,
+						displayName,
+					})
 				: await cloud.create(createArgs(save, title, displayName));
 		}
 		const { sessionId, updatedAt } = session;
@@ -487,15 +498,21 @@ export async function syncSudokuSaves(
 		if (Object.keys(days).length === 0) return;
 		const solves = guestSolves(days);
 		guard();
-		if (solves.length > 0) await cloud.mergeGuestDays(solves);
-		guard();
+		// The server refuses another account than this one, so an answer means
+		// the days are in it, also when the player switched meanwhile.
+		if (solves.length > 0) {
+			await cloud.mergeGuestDays({
+				expectedSubject: account.userId,
+				days: solves,
+			});
+		}
 		// The boards are the account's already (`adoptGuestSaves`).
 		clearGuestDays(days, { announce: solves.length > 0 });
 	}
 	try {
 		await mergeGuestDays();
 	} catch (error) {
-		if (error instanceof AccountChanged) return;
+		if (isAccountChange(error)) return;
 		onError(error);
 	}
 
@@ -506,7 +523,7 @@ export async function syncSudokuSaves(
 		try {
 			await send(item.id);
 		} catch (error) {
-			if (error instanceof AccountChanged) return;
+			if (isAccountChange(error)) return;
 			if (GONE.has(errorCode(error) ?? "")) {
 				// The session is gone from the server; the phone's copy makes a
 				// new one on the next run rather than losing the puzzle.

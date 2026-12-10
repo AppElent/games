@@ -13,14 +13,34 @@ import { readJson, removeStored, writeJson } from "#/lib/games/local-store";
  * The daily Sudokus a guest played in this browser; `saveId` is the Convex
  * session holding the board. Signing in moves them to the account
  * (`useMoveGuestDailies`), which leaves a mark until the Sudoku page has said
- * so once.
+ * so once, and says which of the account's boards took over from a guest's.
  */
 const DAYS_KEY = "arcade-club.sudoku.daily";
 const MOVED_KEY = "arcade-club.sudoku.daily-moved";
+const BOARDS_KEY = "arcade-club.sudoku.daily-boards";
+const STORED_KEYS = [DAYS_KEY, MOVED_KEY, BOARDS_KEY];
+/** More than the archive holds; the oldest go first. */
+const BOARDS_LIMIT = 60;
 
-type LocalDailies = { days: GuestDays; moved: boolean };
+/** The board that took over from a guest's, and the account it belongs to. */
+type AccountBoard = { sessionId: string; userId: string };
+/** Keyed by the guest's session. */
+type AccountBoards = Record<string, AccountBoard>;
 
-const NOTHING: LocalDailies = { days: {}, moved: false };
+type LocalDailies = { days: GuestDays; moved: boolean; boards: AccountBoards };
+
+const NOTHING: LocalDailies = { days: {}, moved: false, boards: {} };
+
+function parseBoards(stored: unknown): AccountBoards {
+	if (typeof stored !== "object" || stored === null) return {};
+	return Object.fromEntries(
+		Object.entries(stored).filter(
+			([, board]) =>
+				typeof board?.sessionId === "string" &&
+				typeof board.userId === "string",
+		),
+	);
+}
 
 /** What this page last read or wrote; storage may refuse to keep it. */
 let current: LocalDailies | null = null;
@@ -30,6 +50,7 @@ function read(): LocalDailies {
 	current ??= {
 		days: parseGuestDays(readJson<unknown>(DAYS_KEY, null)),
 		moved: readJson<unknown>(MOVED_KEY, false) === true,
+		boards: parseBoards(readJson<unknown>(BOARDS_KEY, null)),
 	};
 	return current;
 }
@@ -47,7 +68,7 @@ function setDays(days: GuestDays) {
 function subscribe(listener: () => void) {
 	// Another tab solved or moved a day.
 	const onStorage = (event: StorageEvent) => {
-		if (event.key === DAYS_KEY || event.key === MOVED_KEY || !event.key) {
+		if (!event.key || STORED_KEYS.includes(event.key)) {
 			current = null;
 			listener();
 		}
@@ -83,7 +104,17 @@ export function clearLocalDailies(sent: GuestDays, announce: boolean) {
 	if (Object.keys(days).length) writeJson(DAYS_KEY, days);
 	else removeStored(DAYS_KEY);
 	if (announce) writeJson(MOVED_KEY, true);
-	set({ days, moved: announce || read().moved });
+	set({ ...read(), days, moved: announce || read().moved });
+}
+
+/** From now on `board` is where its account plays the guest's `sessionId`. */
+export function moveLocalBoard(sessionId: string, board: AccountBoard) {
+	const { [sessionId]: _, ...rest } = read().boards;
+	const boards = Object.fromEntries(
+		[...Object.entries(rest), [sessionId, board] as const].slice(-BOARDS_LIMIT),
+	);
+	writeJson(BOARDS_KEY, boards);
+	set({ ...read(), boards });
 }
 
 /** The player has read that their days moved. */

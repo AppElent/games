@@ -29,6 +29,11 @@ function reloadIntoSession(gameType: GameType, created: CreatedSession) {
 	}
 }
 
+/** The signed-in account, as Convex knows it; undefined for a guest. */
+export function useAccountId() {
+	return useUser().user?.id;
+}
+
 /** The name the account hosts under: its first name; unset for a guest. */
 export function useAccountName() {
 	const { user } = useUser();

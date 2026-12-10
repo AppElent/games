@@ -73,8 +73,8 @@ export function useSudokuCloudSync() {
 					);
 					return { sessionId, updatedAt: createdAt };
 				},
-				mergeGuestDays: (days) =>
-					convex.mutation(api.sudokuDaily.mergeGuestDays, { days }),
+				mergeGuestDays: (args) =>
+					convex.mutation(api.sudokuDaily.mergeGuestDays, args),
 				saveProgress: (args) => convex.mutation(api.sudoku.saveProgress, args),
 				setPaused: (args) => convex.mutation(api.sudoku.setPaused, args),
 				complete: (args) => convex.mutation(api.sudoku.complete, args),

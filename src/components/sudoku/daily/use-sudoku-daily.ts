@@ -3,6 +3,7 @@ import {
 	type DailyHistory,
 	dailyPuzzle,
 	EMPTY_HISTORY,
+	type GuestDays,
 	guestHistory,
 	guestSolves,
 	historyWith,
@@ -26,12 +27,17 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { getOrCreateGuestIdentity, useGuestId } from "#/lib/games/sessions";
 import {
 	clearLocalDailies,
+	moveLocalBoard,
 	startLocalDaily,
 	useLocalDailies,
 } from "#/lib/games/sudoku-daily-local";
 import { autoSessionTitle } from "#/lib/games/sudoku-local";
 import { createSudokuSession } from "#/lib/games/sudoku-session";
-import { useAccountName, useHostSession } from "#/lib/games/use-host-session";
+import {
+	useAccountId,
+	useAccountName,
+	useHostSession,
+} from "#/lib/games/use-host-session";
 import { useI18n } from "#/lib/i18n";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
@@ -142,13 +148,15 @@ export function usePlayDaily(signedIn: boolean) {
 		[navigate],
 	);
 	const { busy, error, host } = useHostSession("sudoku", { open });
+	const userId = useAccountId();
 
 	const play = useCallback(
 		(date: string, { replay = false } = {}) =>
 			host(async ({ displayName, guestId }) => {
 				const title = dailyBoardTitle(copy, date);
 				if (signedIn && !replay) {
-					return start({ date, title, displayName });
+					if (!userId) throw new Error("No account to start a daily for");
+					return start({ expectedSubject: userId, date, title, displayName });
 				}
 				const puzzle = dailyPuzzle(date);
 				if (!puzzle) throw new Error(`No daily Sudoku for ${date}`);
@@ -167,7 +175,7 @@ export function usePlayDaily(signedIn: boolean) {
 				if (!replay) startLocalDaily(date, created.sessionId);
 				return created;
 			}, copy.sudoku.newGame.couldNotStart),
-		[host, copy, signedIn, start, create],
+		[host, copy, signedIn, userId, start, create],
 	);
 	return { busy, error, play, open };
 }
@@ -177,50 +185,93 @@ let moving: Promise<void> | null = null;
 
 /**
  * Moves the days a guest played in this browser to the account they signed in
- * with, then clears them here. A move that fails keeps them, and the next
- * daily screen tries again; the server ignores a day it already has.
+ * with, then clears them here. A move that fails keeps what it did not send,
+ * and the next daily screen tries again; the server ignores a day it already
+ * has. Days played while one runs go with the next.
  */
 function useMoveGuestDailies(signedIn: boolean) {
 	const convex = useConvex();
 	const copy = useDailyCopy();
+	const userId = useAccountId();
 	const displayName = useAccountName();
 	const { days } = useLocalDailies();
+	const [moves, setMoves] = useState(0);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: a finished move looks again for days played meanwhile.
 	useEffect(() => {
-		if (!signedIn || !displayName || !Object.keys(days).length || moving) {
+		if (
+			!signedIn ||
+			!userId ||
+			!displayName ||
+			!Object.keys(days).length ||
+			moving
+		) {
 			return;
 		}
-		moving = (async () => {
-			const solves = guestSolves(days);
-			if (solves.length) {
-				await convex.mutation(api.sudokuDaily.mergeGuestDays, { days: solves });
-			}
-			for (const [date, day] of Object.entries(days)) {
-				if (
-					day.saveId &&
-					day.solvedAt === undefined &&
-					isDailyOffered(date, utcDailyDate(Date.now()))
-				) {
-					await moveBoard(convex, date, day.saveId as SessionId, {
-						title: dailyBoardTitle(copy, date),
-						displayName,
-					});
-				}
-			}
-			clearLocalDailies(days, solves.length > 0);
-		})()
-			.catch(() => {})
-			.finally(() => {
+		moving = moveGuestDailies(convex, days, {
+			userId,
+			displayName,
+			titleOf: (date) => dailyBoardTitle(copy, date),
+		});
+		moving.then(
+			() => {
 				moving = null;
-			});
-	}, [signedIn, displayName, days, convex, copy]);
+				setMoves((count) => count + 1);
+			},
+			() => {
+				moving = null;
+			},
+		);
+	}, [signedIn, userId, displayName, days, convex, copy, moves]);
 }
 
-/** Copies a guest's unfinished board into the account's daily of that date. */
+type Account = {
+	userId: string;
+	displayName: string;
+	titleOf: (date: string) => string;
+};
+
+/**
+ * Every call names the account, so the server refuses it once the player
+ * switched to another one. What was sent is cleared at once: those days are in
+ * this account, and must not go to the next one too.
+ */
+async function moveGuestDailies(
+	convex: ConvexReactClient,
+	days: GuestDays,
+	account: Account,
+) {
+	const solves = guestSolves(days);
+	if (solves.length) {
+		await convex.mutation(api.sudokuDaily.mergeGuestDays, {
+			expectedSubject: account.userId,
+			days: solves,
+		});
+		const solved = Object.entries(days).filter(
+			([, day]) => day.solvedAt !== undefined,
+		);
+		clearLocalDailies(Object.fromEntries(solved), true);
+	}
+	for (const [date, day] of Object.entries(days)) {
+		if (
+			day.saveId &&
+			day.solvedAt === undefined &&
+			isDailyOffered(date, utcDailyDate(Date.now()))
+		) {
+			await moveBoard(convex, date, day.saveId as SessionId, account);
+		}
+	}
+	clearLocalDailies(days, false);
+}
+
+/**
+ * Copies a guest's unfinished board into the account's daily of that date,
+ * which is the one to play from then on (`useAccountBoard`).
+ */
 async function moveBoard(
 	convex: ConvexReactClient,
 	date: string,
 	sessionId: SessionId,
-	host: { title: string; displayName: string },
+	{ userId, displayName, titleOf }: Account,
 ) {
 	const bundle = await convex.query(api.sudoku.getBundle, {
 		sessionId,
@@ -228,8 +279,10 @@ async function moveBoard(
 	});
 	if (!bundle || bundle.state.status === "completed") return;
 	const started = await convex.mutation(api.sudokuDaily.start, {
+		expectedSubject: userId,
 		date,
-		...host,
+		title: titleOf(date),
+		displayName,
 	});
 	const { state } = bundle;
 	// Refused when the account already plays this day elsewhere.
@@ -245,4 +298,5 @@ async function moveBoard(
 		mistakes: state.mistakes,
 		hints: state.hints,
 	});
+	moveLocalBoard(sessionId, { sessionId: started.sessionId, userId });
 }

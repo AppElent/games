@@ -45,7 +45,12 @@ table its [data model](../../designs/sudoku/APP-1231-data-model.md).
   combines them with the account's: no streak gets shorter, and it is safe to send
   twice. The device clears the days it sent only after the server answered, then says
   **Streak kept** once. An unfinished guest board becomes the account's board of that date,
-  unless the account already played it elsewhere.
+  unless the account already played it elsewhere. In the browser that is a copy
+  (`arcade-club.sudoku.daily-boards`): for that account the guest's own session, also an
+  open one, leads to the account's board, because only a solve there counts.
+- **Account switches.** A Convex client resends a held mutation under whoever is signed in
+  when it reconnects. `start` and `mergeGuestDays` therefore take `expectedSubject` and
+  refuse another account (`accountChanged`); the device then keeps its days.
 - **Share text** holds the date, time and streak, "with hints" when one was used, and
   never a digit of the grid.
 

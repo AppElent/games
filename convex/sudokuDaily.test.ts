@@ -35,6 +35,7 @@ const player = (t: T, subject = HOST_USER) => t.withIdentity({ subject });
 
 function start(t: T, date: string, subject = HOST_USER) {
 	return player(t, subject).mutation(api.sudokuDaily.start, {
+		expectedSubject: subject,
 		date,
 		title: "Daily",
 		displayName: "Player",
@@ -123,7 +124,10 @@ function guestDay(date: string, overrides: Partial<DailySolve> = {}) {
 }
 
 function merge(t: T, days: DailySolve[], subject = HOST_USER) {
-	return player(t, subject).mutation(api.sudokuDaily.mergeGuestDays, { days });
+	return player(t, subject).mutation(api.sudokuDaily.mergeGuestDays, {
+		expectedSubject: subject,
+		days,
+	});
 }
 
 describe("start", () => {
@@ -226,6 +230,7 @@ describe("start", () => {
 		await expectCode(start(t, "2026-11-1"), "dailyNotAvailable");
 		await expectCode(
 			t.mutation(api.sudokuDaily.start, {
+				expectedSubject: HOST_USER,
 				date: DAILY_STOCK_FROM,
 				title: "Daily",
 				displayName: "Player",
@@ -500,9 +505,34 @@ describe("mergeGuestDays", () => {
 		);
 		await expectCode(merge(t, many), "invalidPuzzleData");
 		await expectCode(
-			t.mutation(api.sudokuDaily.mergeGuestDays, { days: threeDays }),
+			t.mutation(api.sudokuDaily.mergeGuestDays, {
+				expectedSubject: HOST_USER,
+				days: threeDays,
+			}),
 			"signInRequired",
 		);
+	});
+
+	it("refuses a held send that arrives as another account", async () => {
+		const t = setup();
+		const other = player(t, "user_other");
+		await expectCode(
+			other.mutation(api.sudokuDaily.mergeGuestDays, {
+				expectedSubject: HOST_USER,
+				days: threeDays,
+			}),
+			"accountChanged",
+		);
+		await expectCode(
+			other.mutation(api.sudokuDaily.start, {
+				expectedSubject: HOST_USER,
+				date: TODAY,
+				title: "Daily",
+				displayName: "Player",
+			}),
+			"accountChanged",
+		);
+		expect(await rows(t)).toEqual([]);
 	});
 
 	it("lets the account play a merged day again on a board of its own", async () => {

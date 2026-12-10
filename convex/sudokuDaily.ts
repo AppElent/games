@@ -21,7 +21,7 @@ import {
 import { v } from "convex/values";
 import { internalAction, mutation, query } from "./_generated/server";
 import { postSentryEvent, SENTRY_APP, sentryEventId } from "./jobFailures";
-import { getOptionalUserId, requireUserId } from "./lib/auth";
+import { getOptionalUserId, requireExpectedUserId } from "./lib/auth";
 import { gameError } from "./lib/errors";
 import { findGameState } from "./lib/gameSession";
 import {
@@ -37,13 +37,19 @@ import { insertPuzzle } from "./sudoku";
  * any device, or a new one, so calling it twice is safe. `createdAt` is the
  * version of the empty board it started with: a device that brings its own
  * board names it as `baseUpdatedAt` (`sudoku.saveProgress`), and is refused
- * once another device has played.
+ * once another device has played. `expectedSubject` is the account the client
+ * opens it for.
  */
 export const start = mutation({
-	args: { date: v.string(), title: v.string(), displayName: v.string() },
+	args: {
+		expectedSubject: v.string(),
+		date: v.string(),
+		title: v.string(),
+		displayName: v.string(),
+	},
 	returns: createdSessionValidator.extend({ createdAt: v.number() }),
-	handler: async (ctx, { date, title, displayName }) => {
-		const userId = await requireUserId(ctx);
+	handler: async (ctx, { expectedSubject, date, title, displayName }) => {
+		const userId = await requireExpectedUserId(ctx, expectedSubject);
 		const now = Date.now();
 		const puzzle = dailyPuzzle(date);
 		if (!puzzle || !isDailyOffered(date, utcDailyDate(now))) {
@@ -169,9 +175,11 @@ export const history = query({
  * guest's did. A run of dates in either set stays a run, so neither streak
  * gets shorter. Safe to send twice. A day the stock does not hold or that is
  * still to come is skipped, so one bad entry cannot keep the rest out.
+ * `expectedSubject` is the account they signed in with.
  */
 export const mergeGuestDays = mutation({
 	args: {
+		expectedSubject: v.string(),
 		days: v.array(
 			v.object({
 				date: v.string(),
@@ -184,8 +192,8 @@ export const mergeGuestDays = mutation({
 		),
 	},
 	returns: v.object({ merged: v.number() }),
-	handler: async (ctx, { days }) => {
-		const userId = await requireUserId(ctx);
+	handler: async (ctx, { expectedSubject, days }) => {
+		const userId = await requireExpectedUserId(ctx, expectedSubject);
 		if (days.length > MAX_GUEST_DAYS) {
 			throw gameError("invalidPuzzleData");
 		}

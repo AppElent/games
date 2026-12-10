@@ -1,10 +1,11 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { useConvexAuth, useQuery } from "convex/react";
 import { FullscreenGamePage } from "#/components/games/FullscreenGamePage";
 import {
 	pageShell,
 	SessionBundleRoute,
 } from "#/components/games/SessionBundleRoute";
+import { useAccountBoard } from "#/components/sudoku/daily/use-account-board";
 import { useDailyPlay } from "#/components/sudoku/daily/use-daily-play";
 import { SoloPuzzle } from "#/components/sudoku/SoloPuzzle";
 import { useGuestId } from "#/lib/games/sessions";
@@ -32,6 +33,17 @@ function SudokuSessionPage() {
 			: "skip",
 	);
 	const daily = useDailyPlay(sessionId, bundle?.daily ?? null);
+	const accountBoard = useAccountBoard()(sessionId);
+	// Also while the guest's board is open: signing in moved it.
+	if (accountBoard) {
+		return (
+			<Navigate
+				to="/sudoku/$sessionId"
+				params={{ sessionId: accountBoard }}
+				replace
+			/>
+		);
+	}
 	return (
 		<SessionBundleRoute
 			bundle={bundle}

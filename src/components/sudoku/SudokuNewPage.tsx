@@ -20,6 +20,7 @@ import { useHostSession } from "#/lib/games/use-host-session";
 import { fmt, useMessages } from "#/lib/i18n";
 import { api } from "../../../convex/_generated/api";
 import { DailyCard } from "./daily/DailyCard";
+import { useAccountBoard } from "./daily/use-account-board";
 
 /**
  * Pick a variant and difficulty for a new puzzle, or resume one: from this
@@ -83,7 +84,12 @@ export function SudokuNewPage() {
 		api.sessions.listParticipation,
 		isAuthenticated ? {} : "skip",
 	);
-	const recent = withAccountSudokuSessions(local, participation ?? []);
+	const accountBoard = useAccountBoard();
+	const recent = withAccountSudokuSessions(
+		// The account's own board is listed instead of the guest's it replaced.
+		local.filter((entry) => !accountBoard(entry.sessionId)),
+		participation ?? [],
+	);
 
 	useEffect(() => {
 		setLocal(listLocalSudokuSessions());

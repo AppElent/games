@@ -756,6 +756,7 @@ describe("dailies", () => {
 		await syncSudokuSaves(account(), cloud, { now });
 		expect(names()).toEqual(["startDaily", "saveProgress", "setPaused"]);
 		expect(calls[0].args).toEqual({
+			expectedSubject: ME,
 			date: TODAY,
 			title: "Classic · Easy",
 			displayName: "Me",
@@ -807,7 +808,13 @@ describe("dailies", () => {
 		const { cloud, calls } = fakeCloud();
 		await syncSudokuSaves(account(), cloud, { now });
 		expect(calls).toEqual([
-			{ name: "mergeGuestDays", args: [{ ...solve, date: yesterday }] },
+			{
+				name: "mergeGuestDays",
+				args: {
+					expectedSubject: ME,
+					days: [{ ...solve, date: yesterday }],
+				},
+			},
 		]);
 		expect(readGuestDays()).toEqual({});
 		expect(guestDaysMoved()).toBe(true);
@@ -823,6 +830,38 @@ describe("dailies", () => {
 		});
 		await syncSudokuSaves(account(), cloud, { now });
 		expect(Object.keys(readGuestDays())).toEqual([TODAY]);
+	});
+
+	it("keeps the guest days when the server sees another account", async () => {
+		solveGuestDaily(solve);
+		writeSudokuSave(gridSave("unsent", 1));
+		const errors: unknown[] = [];
+		const { cloud, names } = fakeCloud({
+			mergeGuestDays: async () => {
+				throw new ConvexError({ code: "accountChanged" });
+			},
+		});
+		await syncSudokuSaves(account(), cloud, {
+			now,
+			onError: (error) => errors.push(error),
+		});
+		expect(Object.keys(readGuestDays())).toEqual([TODAY]);
+		expect(names()).toEqual([]);
+		expect(errors).toEqual([]);
+	});
+
+	it("doesn't send the days again after a switch that came behind them", async () => {
+		solveGuestDaily(solve);
+		let signedIn = true;
+		const { cloud } = fakeCloud({
+			mergeGuestDays: async () => {
+				signedIn = false;
+			},
+		});
+		await syncSudokuSaves(account({ isCurrent: () => signedIn }), cloud, {
+			now,
+		});
+		expect(readGuestDays()).toEqual({});
 	});
 
 	it("keeps the guest days when sending them fails", async () => {

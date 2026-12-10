@@ -12,7 +12,7 @@ import {
 import type { NamedTableInfo, Query } from "convex/server";
 import type { DataModel, Doc, Id, TableNames } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
-import { requireUserId } from "./auth";
+import { requireExpectedUserId } from "./auth";
 import { gameError } from "./errors";
 import { findGameState, listParticipants } from "./gameSession";
 
@@ -230,8 +230,7 @@ export async function deleteOwnDataBatch(
 	ctx: MutationCtx,
 	expectedSubject: string,
 ) {
-	const userId = await requireUserId(ctx);
-	if (userId !== expectedSubject) throw gameError("accountChanged");
+	const userId = await requireExpectedUserId(ctx, expectedSubject);
 	if (await inActiveGame(ctx, userId, Date.now())) {
 		throw gameError("accountInActiveGame", {
 			minutes: ACTIVE_GAME_WINDOW_MINUTES,
