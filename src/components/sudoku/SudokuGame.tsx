@@ -50,6 +50,7 @@ import { SudokuInputSettingsPanel } from "./SudokuInputSettingsPanel";
 import { SudokuKeypad } from "./SudokuKeypad";
 import {
 	bestEffort,
+	type PuzzleMove,
 	type PuzzleStateDoc,
 	puzzleWrite,
 	sudokuProgress,
@@ -63,6 +64,7 @@ type SudokuGameProps = {
 	/** Another device has saved a newer board; reload it. */
 	onStale: () => void;
 	daily?: DailyPlay;
+	move?: PuzzleMove;
 };
 
 export function SudokuGame({
@@ -71,12 +73,13 @@ export function SudokuGame({
 	state,
 	onStale,
 	daily,
+	move,
 }: SudokuGameProps) {
 	const messages = useMessages();
 	const sudoku = messages.games.sudoku;
 	const rename = useMutation(api.sudoku.rename);
 	const { status, elapsedLabel, isActive, scheduleSave, finish, togglePause } =
-		useSoloPuzzleSession(sessionId, state, onStale);
+		useSoloPuzzleSession(sessionId, state, onStale, move);
 
 	const [history, setHistory] = useState<SudokuHistory>(() =>
 		createHistory(

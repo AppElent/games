@@ -3,7 +3,7 @@ import type { Id } from "../../../convex/_generated/dataModel";
 import { BinaryGame } from "./BinaryGame";
 import type { DailyPlay } from "./daily/use-daily-counts";
 import { SudokuGame } from "./SudokuGame";
-import type { PuzzleStateDoc } from "./useSoloPuzzleSession";
+import type { PuzzleMove, PuzzleStateDoc } from "./useSoloPuzzleSession";
 
 type SoloPuzzleProps = {
 	sessionId: Id<"gameSessions">;
@@ -12,6 +12,8 @@ type SoloPuzzleProps = {
 	state: PuzzleStateDoc;
 	/** Set on a daily: its date, and what its solve leads to. */
 	daily?: DailyPlay;
+	/** Set once an account's board took over from this guest's daily. */
+	move?: PuzzleMove;
 };
 
 /**
@@ -26,6 +28,7 @@ export function SoloPuzzle({
 	title,
 	state,
 	daily,
+	move,
 }: SoloPuzzleProps) {
 	const [reloads, setReloads] = useState(0);
 	const reload = useCallback(() => setReloads((count) => count + 1), []);
@@ -34,6 +37,6 @@ export function SoloPuzzle({
 	return state.variant === "binary" ? (
 		<BinaryGame key={reloads} {...props} />
 	) : (
-		<SudokuGame key={reloads} {...props} daily={daily} />
+		<SudokuGame key={reloads} {...props} daily={daily} move={move} />
 	);
 }

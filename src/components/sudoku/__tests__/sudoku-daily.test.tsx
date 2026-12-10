@@ -152,6 +152,19 @@ function boardState(sessionId: string) {
 	} as unknown as PuzzleStateDoc;
 }
 
+/** Places `digit` in the one empty cell. */
+function place(digit: string) {
+	const row = Math.floor(last / 9) + 1;
+	fireEvent.click(
+		screen.getByRole("button", {
+			name: new RegExp(`^Row ${row}, column ${(last % 9) + 1}(,|$)`),
+		}),
+	);
+	fireEvent.keyDown(window, { key: digit });
+}
+const right = solution[last] ?? "";
+const wrong = right === "1" ? "2" : "1";
+
 /** Just what the pages use: Node's own `localStorage` has no file here. */
 function memoryStorage() {
 	const entries = new Map<string, string>();
@@ -423,6 +436,10 @@ describe("signing in with guest days", () => {
 				sessionId: "mine",
 				createdAt: 7,
 			});
+			convex.answers["sudoku:saveProgress"] = () => ({
+				saved: true,
+				updatedAt: 8,
+			});
 		});
 
 		async function move() {
@@ -431,23 +448,78 @@ describe("signing in with guest days", () => {
 			await waitFor(() => expect(localStorage.getItem(DAYS_KEY)).toBeNull());
 		}
 
-		it("gives way to the account's, also while it is open", async () => {
-			show(<Page />);
-			expect(screen.queryByText(toMine)).toBeNull();
+		const opened = {
+			to: "/sudoku/$sessionId",
+			params: { sessionId: "mine" },
+			replace: true,
+		};
+
+		it("gives way to the account's, from a link or after a reload", async () => {
 			await move();
-			expect(screen.getByText(toMine)).toBeTruthy();
 			cleanup();
-			// And from a link or the list, after a reload.
 			reloadLocalDailies();
+			show(<Page />);
+			await waitFor(() => expect(navigate).toHaveBeenCalledWith(opened));
+			expect(named("sudoku:saveProgress")).toHaveLength(1);
+			cleanup();
+			convex.bundle = null;
 			show(<Page />);
 			expect(screen.getByText(toMine)).toBeTruthy();
 		});
 
-		it("gives way too when the account already played the day", async () => {
-			convex.answers["sudoku:saveProgress"] = () => ({ saved: false });
+		it("brings along what another tab saved after the copy", async () => {
 			await move();
+			cleanup();
+			convex.bundle = {
+				...board,
+				state: { ...board.state, digits: solution, updatedAt: 5 },
+			};
 			show(<Page />);
-			expect(screen.getByText(toMine)).toBeTruthy();
+			await waitFor(() => expect(navigate).toHaveBeenCalledWith(opened));
+			expect(named("sudoku:saveProgress")[1]).toMatchObject({
+				sessionId: "mine",
+				baseUpdatedAt: 8,
+				digits: solution,
+			});
+		});
+
+		it("gives way while it is open, once its last digits are there", async () => {
+			show(<Page />);
+			let arrive = () => {};
+			convex.answers["sudoku:saveProgress"] = (args) => {
+				if (args.baseUpdatedAt === 7) {
+					// Played on after the copy was read, and not saved yet.
+					place(wrong);
+					return { saved: true, updatedAt: 8 };
+				}
+				return new Promise((resolve) => {
+					arrive = () => resolve({ saved: true, updatedAt: 9 });
+				});
+			};
+			await move();
+			await waitFor(() => expect(named("sudoku:saveProgress")).toHaveLength(2));
+			expect(named("sudoku:saveProgress")[1]).toMatchObject({
+				sessionId: "mine",
+				baseUpdatedAt: 8,
+				digits: `${solution.slice(0, last)}${wrong}${solution.slice(last + 1)}`,
+				mistakes: 2,
+			});
+			expect(navigate).not.toHaveBeenCalled();
+			expect(screen.getByText("Loading puzzle...")).toBeTruthy();
+			await act(async () => arrive());
+			expect(navigate).toHaveBeenCalledWith(opened);
+		});
+
+		it("gives way too when the account already played the day", async () => {
+			show(<Page />);
+			convex.answers["sudoku:saveProgress"] = () => {
+				place(wrong);
+				return { saved: false, updatedAt: 20 };
+			};
+			await move();
+			await waitFor(() => expect(navigate).toHaveBeenCalledWith(opened));
+			// Its own board stands: nothing from here goes over it.
+			expect(named("sudoku:saveProgress")).toHaveLength(1);
 		});
 
 		it("stays an ordinary puzzle for anyone else", async () => {
@@ -455,11 +527,32 @@ describe("signing in with guest days", () => {
 			cleanup();
 			convex.userId = "user_other";
 			show(<Page />);
-			expect(screen.queryByText(toMine)).toBeNull();
+			await act(async () => {});
+			expect(navigate).not.toHaveBeenCalled();
+			expect(button(/^Row 1, column 1(,|$)/)).toBeTruthy();
 			cleanup();
 			convex.signedIn = false;
 			show(<Page />);
-			expect(screen.queryByText(toMine)).toBeNull();
+			await act(async () => {});
+			expect(navigate).not.toHaveBeenCalled();
+			expect(button(/^Row 1, column 1(,|$)/)).toBeTruthy();
+		});
+
+		it("still counts in a tab that doesn't know of the sign-in", async () => {
+			await move();
+			cleanup();
+			convex.signedIn = false;
+			show(<Page />);
+			place(right);
+			expect(JSON.parse(localStorage.getItem(DAYS_KEY) ?? "")).toMatchObject({
+				[TODAY]: { counted: true, seconds: 90 },
+			});
+			cleanup();
+			convex.signedIn = true;
+			show(<DailyCard />);
+			await waitFor(() =>
+				expect(named("sudokuDaily:mergeGuestDays")).toHaveLength(1),
+			);
 		});
 
 		it("leaves the list of puzzles", async () => {
@@ -645,23 +738,11 @@ function Board({ accountDate }: { accountDate: string | null }) {
 }
 
 describe("solving a daily", () => {
-	function fill(digit: string) {
-		const row = Math.floor(last / 9) + 1;
-		fireEvent.click(
-			screen.getByRole("button", {
-				name: new RegExp(`^Row ${row}, column ${(last % 9) + 1}(,|$)`),
-			}),
-		);
-		fireEvent.keyDown(window, { key: digit });
-	}
-	const right = solution[last] ?? "";
-	const wrong = right === "1" ? "2" : "1";
-
 	it("records a guest's solve in this browser and shows its result", () => {
 		guestPlayed({ [TODAY]: { counted: false, saveId: SESSION } });
 		show(<Board accountDate={null} />);
-		fill(wrong);
-		fill(right);
+		place(wrong);
+		place(right);
 		expect(JSON.parse(localStorage.getItem(DAYS_KEY) ?? "")[TODAY]).toEqual({
 			solvedAt: expect.any(Number),
 			seconds: 90,
@@ -681,7 +762,7 @@ describe("solving a daily", () => {
 		guestPlayed({ [TODAY]: { counted: false, saveId: SESSION } });
 		show(<Board accountDate={null} />);
 		vi.setSystemTime(new Date(2026, 11, 9, 0, 1));
-		fill(right);
+		place(right);
 		expect(
 			JSON.parse(localStorage.getItem(DAYS_KEY) ?? "")[TODAY].counted,
 		).toBe(false);
@@ -690,8 +771,8 @@ describe("solving a daily", () => {
 	it("sends an account's counts before the solve, then shows its result", async () => {
 		convex.signedIn = true;
 		show(<Board accountDate={TODAY} />);
-		fill(wrong);
-		fill(right);
+		place(wrong);
+		place(right);
 		expect(convex.calls.map((call) => call.name)).toEqual([
 			"sudoku:saveProgress",
 			"sudoku:complete",
@@ -710,15 +791,15 @@ describe("solving a daily", () => {
 		convex.signedIn = true;
 		convex.answers["sudoku:complete"] = () => Promise.reject(new Error("no"));
 		show(<Board accountDate={TODAY} />);
-		fill(right);
+		place(right);
 		await act(async () => {});
 		expect(navigate).not.toHaveBeenCalled();
 	});
 
 	it("counts nothing on a replay", () => {
 		show(<Board accountDate={null} />);
-		fill(wrong);
-		fill(right);
+		place(wrong);
+		place(right);
 		expect(named("sudoku:complete")[0]?.solvedOn).toBeUndefined();
 		expect(named("sudoku:saveProgress")).toEqual([]);
 		expect(navigate).not.toHaveBeenCalled();

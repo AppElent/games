@@ -10,15 +10,19 @@ import type { DailyPlay } from "./use-daily-counts";
  * What makes an open puzzle a daily: `accountDate` from the server, or the
  * guest day in this browser that names the session. Undefined for any other
  * puzzle, a replay of a daily included. Its solve leads to the result page.
+ * A guest's board that moved to an account stays a daily here: a tab that was
+ * open does not know of the sign-in, and its solve goes with the next move.
  */
 export function useDailyPlay(
 	sessionId: string,
 	accountDate: string | null,
 ): DailyPlay | undefined {
 	const navigate = useNavigate();
-	const { days } = useLocalDailies();
+	const { days, boards } = useLocalDailies();
 	const guestDate =
-		Object.keys(days).find((date) => days[date]?.saveId === sessionId) ?? null;
+		Object.keys(days).find((date) => days[date]?.saveId === sessionId) ??
+		boards[sessionId]?.date ??
+		null;
 	const date = accountDate ?? guestDate;
 	return useMemo(() => {
 		if (!date) return undefined;

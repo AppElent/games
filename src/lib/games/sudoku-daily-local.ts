@@ -23,7 +23,17 @@ const STORED_KEYS = [DAYS_KEY, MOVED_KEY, BOARDS_KEY];
 const BOARDS_LIMIT = 60;
 
 /** The board that took over from a guest's, and the account it belongs to. */
-type AccountBoard = { sessionId: string; userId: string };
+export type AccountBoard = {
+	/** The daily both boards are of. */
+	date: string;
+	sessionId: string;
+	userId: string;
+	/**
+	 * The versions at the copy: of the guest's board, and of the account's
+	 * after it. None when the account already had its own board.
+	 */
+	copied?: { from: number; to: number };
+};
 /** Keyed by the guest's session. */
 type AccountBoards = Record<string, AccountBoard>;
 
@@ -36,7 +46,8 @@ function parseBoards(stored: unknown): AccountBoards {
 	return Object.fromEntries(
 		Object.entries(stored).filter(
 			([, board]) =>
-				typeof board?.sessionId === "string" &&
+				typeof board?.date === "string" &&
+				typeof board.sessionId === "string" &&
 				typeof board.userId === "string",
 		),
 	);

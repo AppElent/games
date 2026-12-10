@@ -41,6 +41,7 @@ import {
 import { useI18n } from "#/lib/i18n";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
+import { storedProgress } from "../useSoloPuzzleSession";
 
 type SessionId = Id<"gameSessions">;
 
@@ -286,17 +287,16 @@ async function moveBoard(
 	});
 	const { state } = bundle;
 	// Refused when the account already plays this day elsewhere.
-	await convex.mutation(api.sudoku.saveProgress, {
+	const { saved, updatedAt } = await convex.mutation(api.sudoku.saveProgress, {
 		sessionId: started.sessionId,
 		baseUpdatedAt: started.createdAt,
-		digits: state.digits,
-		cornerNotes: state.cornerNotes,
-		centerNotes: state.centerNotes,
-		colors: state.colors,
-		autoCleanup: state.autoCleanup,
+		...storedProgress(state),
 		elapsedSeconds: playedSeconds(state, Date.now()),
-		mistakes: state.mistakes,
-		hints: state.hints,
 	});
-	moveLocalBoard(sessionId, { sessionId: started.sessionId, userId });
+	moveLocalBoard(sessionId, {
+		date,
+		sessionId: started.sessionId,
+		userId,
+		...(saved && { copied: { from: state.updatedAt, to: updatedAt } }),
+	});
 }

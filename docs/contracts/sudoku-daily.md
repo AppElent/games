@@ -47,7 +47,9 @@ table its [data model](../../designs/sudoku/APP-1231-data-model.md).
   **Streak kept** once. An unfinished guest board becomes the account's board of that date,
   unless the account already played it elsewhere. In the browser that is a copy
   (`arcade-club.sudoku.daily-boards`): for that account the guest's own session, also an
-  open one, leads to the account's board, because only a solve there counts.
+  open one, leads to the account's board, because only a solve there counts. An open board
+  first hands over what was played since the copy. A tab that was open before the sign-in
+  plays on as a guest until it reloads; a solve there is a guest day, sent with the next move.
 - **Account switches.** A Convex client resends a held mutation under whoever is signed in
   when it reconnects. `start` and `mergeGuestDays` therefore take `expectedSubject` and
   refuse another account (`accountChanged`); the device then keeps its days.

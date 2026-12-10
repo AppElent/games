@@ -21,6 +21,18 @@ export type PuzzleProgress = Omit<
 	"sessionId" | "guestId" | "elapsedSeconds" | "baseUpdatedAt"
 >;
 
+/** Another session takes over from this one while its board is open. */
+export type PuzzleMove = {
+	sessionId: Id<"gameSessions">;
+	/**
+	 * The versions at the copy: of this board, and of the other after it. None
+	 * when the other had a board of its own, which stands.
+	 */
+	copied?: { from: number; to: number };
+	/** Runs once; `sent` settles when what was played since the copy is there. */
+	leave: (sent: Promise<unknown>) => void;
+};
+
 const SAVE_DEBOUNCE_MS = 1200;
 /**
  * How often a running puzzle folds its clock on the server (`keepClock`).
@@ -66,6 +78,16 @@ export function sudokuProgress(
 	};
 }
 
+/** A stored board as a save writes it. */
+export function storedProgress(state: PuzzleStateDoc): PuzzleProgress {
+	const { digits, cornerNotes, centerNotes, colors } = state;
+	const { autoCleanup, mistakes, hints } = state;
+	return {
+		...{ digits, cornerNotes, centerNotes, colors },
+		...{ autoCleanup, mistakes, hints },
+	};
+}
+
 /**
  * A binary grid through the same mutation: it has no notes or colours, so
  * those masks are sent empty.
@@ -90,11 +112,15 @@ export function binaryProgress(
  * Each save names the version its board builds on. When another device has
  * saved a newer board, the server refuses the save and `onStale` runs: the
  * owner reloads the board from the stored puzzle (`SoloPuzzle`).
+ *
+ * On a `move` the board hands over what was played since the copy, saved or
+ * not: the copy was made elsewhere while the player may have played on here.
  */
 export function useSoloPuzzleSession(
 	sessionId: Id<"gameSessions">,
 	state: PuzzleStateDoc,
 	onStale: () => void,
+	move?: PuzzleMove,
 ) {
 	const saveProgress = useMutation(api.sudoku.saveProgress);
 	const setPaused = useMutation(api.sudoku.setPaused);
@@ -186,9 +212,34 @@ export function useSoloPuzzleSession(
 		[saveProgress, sessionId, onStale],
 	);
 
+	const latest = useRef<PuzzleProgress | null>(null);
+	const moved = useRef(false);
+	useEffect(() => {
+		// A board solved here has recorded its own solve.
+		if (!move || moved.current || statusRef.current === "completed") return;
+		moved.current = true;
+		clearTimeout(saveTimeout.current);
+		const { copied } = move;
+		const progress =
+			latest.current ??
+			(copied && state.updatedAt > copied.from ? storedProgress(state) : null);
+		const sent =
+			copied && progress
+				? saveProgress({
+						...puzzleWrite(move.sessionId),
+						...progress,
+						baseUpdatedAt: copied.to,
+						elapsedSeconds: elapsedRef.current,
+					})
+				: Promise.resolve();
+		bestEffort(sent, "sudoku:saveProgress");
+		move.leave(sent);
+	}, [move, saveProgress, state]);
+
 	/** Saves `progress` once input has been quiet for a moment. */
 	const scheduleSave = useCallback(
 		(progress: PuzzleProgress) => {
+			latest.current = progress;
 			clearTimeout(saveTimeout.current);
 			saveTimeout.current = setTimeout(() => send(progress), SAVE_DEBOUNCE_MS);
 		},
