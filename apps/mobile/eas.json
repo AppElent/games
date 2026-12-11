@@ -25,21 +25,18 @@
 				"simulator": true
 			}
 		},
-		"preview": {
+		"preview-internal": {
+			"distribution": "internal",
 			"autoIncrement": true,
 			"channel": "preview",
 			"node": "22.18.0",
 			"environment": "preview",
+			"android": {
+				"buildType": "apk"
+			},
 			"env": {
 				"APP_VARIANT": "preview",
 				"SHARP_IGNORE_GLOBAL_LIBVIPS": "1"
-			}
-		},
-		"preview-internal": {
-			"extends": "preview",
-			"distribution": "internal",
-			"android": {
-				"buildType": "apk"
 			}
 		},
 		"production": {
@@ -54,7 +51,6 @@
 		}
 	},
 	"submit": {
-		"preview": {},
 		"production": { "ios": { "ascAppId": "6832923667" } }
 	}
 }
