@@ -23,17 +23,22 @@ export const MAX_PLAYER_NAME_LENGTH = 32;
 
 /**
  * One character as a reader sees it: a flag's two letters, or a code point
- * with what joins onto it (skin tone, accent, the rest of a family emoji).
+ * with what joins onto it. In the order of the pattern: the rest of a family
+ * emoji, a consonant that a virama stacks or joins (Hindi, Bengali, Burmese,
+ * Khmer), vowel signs and accents, the Thai and Lao vowel am, the vowels and
+ * finals of decomposed Korean, half-width Japanese voicing marks, skin tones,
+ * and the tags of a subdivision flag.
  * A joiner never takes a flag's letter: that would split the flag after it.
  * Spelled out because Hermes has no `Intl.Segmenter`. The repeat is bounded
  * so that endless stacked accents still split somewhere.
  */
 const VISIBLE_CHARACTER =
-	/[\u{1f1e6}-\u{1f1ff}]{2}|.(?:\u200d[^\u{1f1e6}-\u{1f1ff}]?|[\u0300-\u036f]|[\ufe00-\ufe0f]|\u20e3|[\u{1f3fb}-\u{1f3ff}]|[\u{e0020}-\u{e007f}]){0,9}/gsu;
+	/[\u{1f1e6}-\u{1f1ff}]{2}|.(?:\u200d[^\u{1f1e6}-\u{1f1ff}]?|[\u094d\u09cd\u0acd\u0b4d\u0c4d\u0d4d\u1039\u17d2\u1a60\u1b44\u1bab\ua9c0\uaaf6]\p{L}|[\p{M}\u200c]|[\u0e33\u0eb3\u1160-\u11ff\uff9e\uff9f]|[\u{1f3fb}-\u{1f3ff}]|[\u{e0020}-\u{e007f}]){0,9}/gsu;
 
 /**
- * Trimmed, and cut to at most `maxLength` UTF-16 units without splitting an
- * emoji: half of one is not valid text, and Convex refuses to store it.
+ * Trimmed, and cut to at most `maxLength` UTF-16 units without splitting a
+ * character. Half an emoji is not valid text, and Convex refuses to store it;
+ * a letter without its vowel sign reads as another syllable.
  */
 export function trimToLength(value: string, maxLength: number) {
 	const text = value.trim();

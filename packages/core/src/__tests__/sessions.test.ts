@@ -10,6 +10,7 @@ import {
 	isSeatSecret,
 	isUnguessableGuestId,
 	MAX_PLAYER_NAME_LENGTH,
+	MAX_TITLE_LENGTH,
 	normalizeJoinCode,
 	parseInvite,
 	resolveGuestIdentity,
@@ -179,6 +180,12 @@ describe("trimToLength", () => {
 		["a keycap", "1️⃣"],
 		["a subdivision flag", "🏴󠁧󠁢󠁥󠁮󠁧󠁿"],
 		["an accent", "e\u0301"],
+		["a Hindi vowel sign", "\u0915\u093f"],
+		["a Hindi conjunct", "\u0915\u094d\u0937\u093f"],
+		["a Hindi conjunct with a joiner", "\u0915\u094d\u200d\u0937"],
+		["a Burmese stack", "\u1000\u1039\u1000"],
+		["a Khmer stack", "\u179f\u17d2\u179a\u17b8"],
+		["a half-width Japanese letter", "\uff76\uff9e"],
 	])("keeps or drops %s whole at every limit", (_kind, symbol) => {
 		const text = `abc${symbol}${symbol}def`;
 		const whole = [
@@ -197,14 +204,48 @@ describe("trimToLength", () => {
 		}
 	});
 
-	it("keeps part of a name that is one letter under endless accents", () => {
-		const name = trimToLength(
-			`a${"\u0301".repeat(200)}`,
-			MAX_PLAYER_NAME_LENGTH,
-		);
-		expect(name[0]).toBe("a");
-		expect(name.length).toBeLessThanOrEqual(MAX_PLAYER_NAME_LENGTH);
+	// Each letter carries marks, escaped where an editor could compose them.
+	const SCRIPTS = [
+		["Hindi", "\u0915\u093f"],
+		["a Hindi conjunct", "\u0915\u094d\u0937"],
+		["Bengali", "\u09ac\u09be\u0982"],
+		["Tamil", "\u0ba8\u0bbf"],
+		["Thai", "\u0e17\u0e35\u0e48"],
+		["Thai am", "\u0e19\u0e49\u0e33"],
+		["Lao am", "\u0e99\u0ec9\u0eb3"],
+		["Burmese", "\u1019\u103c\u102d\u102f"],
+		["Arabic", "\u0645\u064f\u0651"],
+		["Hebrew", "\u05e9\u05c1\u05b8"],
+		["decomposed Korean", "\u1112\u1161\u11ab"],
+	] as const;
+
+	it.each(
+		[MAX_PLAYER_NAME_LENGTH, MAX_TITLE_LENGTH].flatMap((limit) =>
+			SCRIPTS.map(([script, letter]) => ({ limit, script, letter })),
+		),
+	)("cuts $script at $limit where Intl.Segmenter does", ({ limit, letter }) => {
+		const segmenter = new Intl.Segmenter("en", { granularity: "grapheme" });
+		for (let before = limit - letter.length; before <= limit; before += 1) {
+			const text = "a".repeat(before) + letter.repeat(3);
+			const next = segmenter.segment(text).containing(limit);
+			expect(trimToLength(text, limit)).toBe(text.slice(0, next?.index));
+		}
+		// The letter itself is one character, so the loop above cuts around it.
+		expect([...segmenter.segment(letter)]).toHaveLength(1);
 	});
+
+	it.each([
+		["accents", "\u0301"],
+		["joined emoji", "\u200d😀"],
+		["viramas and letters", "\u094d\u{20000}"],
+	])(
+		"keeps part of a name that is one letter under endless %s",
+		(_kind, part) => {
+			const name = trimToLength(`a${part.repeat(200)}`, MAX_PLAYER_NAME_LENGTH);
+			expect(name[0]).toBe("a");
+			expect(name.length).toBeLessThanOrEqual(MAX_PLAYER_NAME_LENGTH);
+		},
+	);
 });
 
 describe("seatSecretAfterJoin", () => {
