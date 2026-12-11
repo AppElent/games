@@ -50,11 +50,12 @@ APP_VARIANT=development pnpm exec expo start --dev-client
 dev-client build; never run plain `expo run:ios`. It runs `expo prebuild`, builds
 with `APP_VARIANT=development` and a UTF-8 locale, installs the app and starts
 Metro on port 8093 (`runMobile.port`), so it needs no `--port`. Without
-`--device` it takes the first booted iPhone simulator, which can be another
-thread's: agents pass their own, `--device "$(node scripts/run-mobile.mjs udid)"`
-from the repo root. With `--no-bundler` the app still opens on Metro's default
-port 8081 (APP-1577): follow it with `node scripts/run-mobile.mjs up`, which
-installs that build and opens it on its own Metro.
+`--device` it takes the first booted iPhone simulator, else the first available
+one, which can be another thread's: agents claim their own simulator and build
+with `--no-bundler`, as in [Verify on a device](#verify-on-a-device).
+`--no-bundler` still opens the app on Metro's default port 8081 (APP-1577), so
+follow it with `node scripts/run-mobile.mjs up`, which installs that build and
+opens it on its own Metro.
 
 Other local iOS commands that run `pod install`, such as `expo prebuild -p ios`,
 still need a UTF-8 locale first (`export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8`, or
@@ -209,11 +210,20 @@ changes (a new native module, `app.json` plugins, icons) still need a new build.
 
 ## Verify on a device
 
-On an iOS simulator, build the dev client with `devbuild:ios` (see
-[Run locally](#run-locally)), then run it with `node scripts/run-mobile.mjs up`
-([mobile run](../standards/mobile-run.md); Metro on port 8093) and drive it with
-`node scripts/run-mobile.mjs ad …` (`open`, `press 'id="…"'`, `fill`, `snapshot -i`);
-`down` releases the simulator. Android emulators: claim one through
+On an iOS simulator, run the dev client with `node scripts/run-mobile.mjs up`
+([mobile run](../standards/mobile-run.md); Metro on port 8093). With no build yet,
+`up` claims the simulator and stops; build for that simulator, then run `up`
+again (from the repo root):
+
+```bash
+node scripts/run-mobile.mjs up             # claims the simulator; stops if there is no build
+pnpm --filter ./apps/mobile devbuild:ios --no-bundler --device "$(node scripts/run-mobile.mjs udid)"
+node scripts/run-mobile.mjs up             # installs the new build and opens it
+```
+
+`devbuild:ios` refuses an empty `--device`, which is what `udid` gives before `up`
+has claimed a simulator. Drive the app with `node scripts/run-mobile.mjs ad …`
+(`open`, `press 'id="…"'`, `fill`, `snapshot -i`); `down` releases the simulator. Android emulators: claim one through
 `~/.agents/bin/sim claim android` and drive it with `agent-device`.
 Useful entry points:
 
