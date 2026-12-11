@@ -1,7 +1,7 @@
 ---
 type: runbook
 description: Read when running, verifying or building the Arcade Club mobile app (apps/mobile).
-version: 2.1.0
+version: 2.2.0
 ---
 
 # Mobile app
@@ -39,15 +39,27 @@ Icon changes need a new build; an EAS Update can't change the home-screen icon.
 
 ```bash
 pnpm exec convex dev                                   # root: backend
+pnpm --filter ./apps/mobile devbuild:ios               # iOS: builds, installs and opens the dev client
 cd apps/mobile
-APP_VARIANT=development pnpm exec expo run:android     # or run:ios; builds + installs the dev client
+APP_VARIANT=development pnpm exec expo run:android     # Android: builds + installs the dev client
 APP_VARIANT=development pnpm exec expo start --dev-client
 ```
 
-Before `expo run:ios` or `expo prebuild -p ios`, set a UTF-8 locale
-(`export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8`, or in your shell profile): they
-run `pod install`, which crashes with a Ruby `Encoding::CompatibilityError`
-otherwise.
+`devbuild:ios` (`apps/mobile/scripts/devbuild-ios.mjs`, the
+[mobile baseline](../standards/mobile-baseline.md) template) is the iOS
+dev-client build; never run plain `expo run:ios`. It runs `expo prebuild`, builds
+with `APP_VARIANT=development` and a UTF-8 locale, installs the app and starts
+Metro on port 8093 (`runMobile.port`), so it needs no `--port`. Without
+`--device` it takes the first booted iPhone simulator, which can be another
+thread's: agents pass their own, `--device "$(node scripts/run-mobile.mjs udid)"`
+from the repo root. With `--no-bundler` the app still opens on Metro's default
+port 8081 (APP-1577): follow it with `node scripts/run-mobile.mjs up`, which
+installs that build and opens it on its own Metro.
+
+Other local iOS commands that run `pod install`, such as `expo prebuild -p ios`,
+still need a UTF-8 locale first (`export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8`, or
+in your shell profile); without it they crash with a Ruby
+`Encoding::CompatibilityError`.
 
 With a local Convex backend (`EXPO_PUBLIC_CONVEX_URL=http://127.0.0.1:3210`), an
 Android emulator needs `adb reverse tcp:3210 tcp:3210` (and the Metro port) after
@@ -197,7 +209,8 @@ changes (a new native module, `app.json` plugins, icons) still need a new build.
 
 ## Verify on a device
 
-On an iOS simulator, run the dev client with `node scripts/run-mobile.mjs up`
+On an iOS simulator, build the dev client with `devbuild:ios` (see
+[Run locally](#run-locally)), then run it with `node scripts/run-mobile.mjs up`
 ([mobile run](../standards/mobile-run.md); Metro on port 8093) and drive it with
 `node scripts/run-mobile.mjs ad …` (`open`, `press 'id="…"'`, `fill`, `snapshot -i`);
 `down` releases the simulator. Android emulators: claim one through
