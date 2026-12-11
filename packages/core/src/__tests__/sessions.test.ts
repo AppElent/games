@@ -210,6 +210,7 @@ describe("trimToLength", () => {
 		["Hindi", "\u0915\u093f"],
 		["a Hindi conjunct", "\u0915\u094d\u0937"],
 		["Bengali", "\u09ac\u09be\u0982"],
+		["Bengali ra with ya", "\u09b0\u200d\u09cd\u09af"],
 		["Tamil", "\u0ba8\u0bbf"],
 		["Thai", "\u0e17\u0e35\u0e48"],
 		["Thai am", "\u0e19\u0e49\u0e33"],
@@ -218,6 +219,8 @@ describe("trimToLength", () => {
 		["Arabic", "\u0645\u064f\u0651"],
 		["Hebrew", "\u05e9\u05c1\u05b8"],
 		["decomposed Korean", "\u1112\u1161\u11ab"],
+		["Korean with two finals", "\u1100\u1161\u11af\u11a8"],
+		["Korean with two leading consonants", "\u1107\u1109\u1161"],
 	] as const;
 
 	it.each(

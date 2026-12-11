@@ -37,18 +37,21 @@ const CONSONANT = String.raw`[\u0915-\u0939\u0958-\u095f\u0978-\u097f\u0995-\u09
 /** The sign between two such consonants. Sinhala joins only with a joiner. */
 const VIRAMA = String.raw`(?:[\u094d\u09cd\u0acd\u0b4d\u0c4d\u0d4d\u1039\u17d2\u1a60\u1b44\u1bab\ua9c0\uaaf6]\u200d?|\u0dca\u200d)`;
 
+/** A Korean syllable in parts: leading consonants, then vowels, then finals. */
+const KOREAN = String.raw`(?:[\u1100-\u115f\ua960-\ua97c]{0,4}[\uac00-\ud7a3]|[\u1100-\u115f\ua960-\ua97c]{1,4}|[\u1160-\u11ff\ud7b0-\ud7fb])[\u1160-\u11a7\ud7b0-\ud7c6]{0,3}[\u11a8-\u11ff\ud7cb-\ud7fb]{0,3}`;
+
 /**
  * One character as a reader sees it, spelled out because Hermes has no
  * `Intl.Segmenter`: an emoji with what is joined to it, a letter of joined
- * consonants, or a flag's two letters, a decomposed Korean syllable or any
- * other code point. Every repeat is bounded, so that a match stays under
+ * consonants, or a flag's two letters, a Korean syllable or any other code
+ * point. Every repeat is bounded, so that a match stays under
  * `MAX_PLAYER_NAME_LENGTH` and endless stacked accents still split somewhere.
  */
 const VISIBLE_CHARACTER = new RegExp(
 	[
 		String.raw`\p{Extended_Pictographic}(?:\u200d\p{Extended_Pictographic}|${EXTEND}){0,9}`,
-		String.raw`${CONSONANT}(?:\p{Mn}?${VIRAMA}${CONSONANT}){0,4}${EXTEND}{0,7}`,
-		String.raw`(?:[\u{1f1e6}-\u{1f1ff}]{2}|[\u1100-\u115f\uac00-\ud7a3][\u1160-\u11ff]{0,2}|.)${EXTEND}{0,9}`,
+		String.raw`${CONSONANT}(?:[\p{Mn}\u200d]?${VIRAMA}${CONSONANT}){0,4}${EXTEND}{0,7}`,
+		String.raw`(?:[\u{1f1e6}-\u{1f1ff}]{2}|${KOREAN}|.)${EXTEND}{0,9}`,
 	].join("|"),
 	"gsu",
 );
