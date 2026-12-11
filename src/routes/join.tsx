@@ -1,3 +1,7 @@
+import {
+	MAX_PLAYER_NAME_LENGTH,
+	trimToLength,
+} from "@arcadeclub/core/sessions";
 import { useUser } from "@clerk/react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
@@ -36,7 +40,9 @@ function JoinPage() {
 	useEffect(() => {
 		if (!prefilled.current && user?.firstName) {
 			prefilled.current = true;
-			setName((current) => current || user.firstName || "");
+			// `maxLength` limits typing only, not a name set from here.
+			const firstName = trimToLength(user.firstName, MAX_PLAYER_NAME_LENGTH);
+			setName((current) => current || firstName);
 		}
 	}, [user]);
 
@@ -76,6 +82,7 @@ function JoinPage() {
 				<input
 					id="join-name"
 					value={name}
+					maxLength={MAX_PLAYER_NAME_LENGTH}
 					onChange={(event) => setName(event.target.value)}
 					className="club-field mb-4 w-full rounded-md px-3 py-2"
 					placeholder={messages.common.joinPanel.playerNamePlaceholder}

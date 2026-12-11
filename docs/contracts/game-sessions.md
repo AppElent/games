@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing how online games create, join, seat, start, finish or reopen a session, or how a game route renders.
-version: 1.2.0
+version: 1.3.0
 status: current
 ---
 
@@ -24,6 +24,11 @@ skill.
 - `convex/lib/gameSession.ts` is the one owner of loading, starting, finishing and
   reopening a session. The two-seat games (backgammon, chess, connect four) share
   seats, turns and rematches through their `Duel` descriptor in `convex/lib/duel.ts`.
+- The server stores a session title of at most `MAX_TITLE_LENGTH` (80) and a player
+  name of at most `MAX_PLAYER_NAME_LENGTH` (32) characters, both in
+  `packages/core/src/sessions.ts`. Hosting and joining cut a longer one with
+  `trimToLength`, never refuse it: installed phone builds have no error to show.
+  Only `sessions.rename` refuses.
 - Rules live in `packages/core` (`@arcadeclub/core`, pure, no dependencies), which
   throws `GameRuleError`. Convex wraps rule calls in `rules()` and throws keyed
   `gameError(code)`; clients localize the code from `serverErrors`. Chess rules wrap

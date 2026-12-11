@@ -10,6 +10,7 @@ import {
 	FORMATTED_JOIN_CODE_MAX_LENGTH,
 	formatJoinCode,
 	isJoinCodeLike,
+	MAX_PLAYER_NAME_LENGTH,
 	normalizeJoinCode,
 } from "@arcadeclub/core/sessions";
 import { useConvex } from "convex/react";
@@ -26,10 +27,7 @@ import { Screen } from "../../../ui/screen";
 import { AppText } from "../../../ui/text";
 import { TextField } from "../../../ui/text-field";
 import { isOnlineAppGame, onlineSessionHref } from "../../play/app-games";
-import {
-	PLAYER_NAME_MAX,
-	usePlayerIdentity,
-} from "../../players/identity/use-player-identity";
+import { usePlayerIdentity } from "../../players/identity/use-player-identity";
 import { openWebPage, webJoinUrl } from "../session-links";
 import { useJoinSession } from "../use-join-session";
 
@@ -136,7 +134,7 @@ export function JoinScreen({ shareToken, initialCode }: Props) {
 				label={copy.displayName}
 				value={name}
 				onChangeText={setName}
-				maxLength={PLAYER_NAME_MAX}
+				maxLength={MAX_PLAYER_NAME_LENGTH}
 				autoComplete="nickname"
 				returnKeyType="join"
 				onSubmitEditing={submit}

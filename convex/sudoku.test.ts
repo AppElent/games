@@ -1090,6 +1090,17 @@ describe("rename", () => {
 		expect(session?.title).toBe("x".repeat(80));
 	});
 
+	it("drops an emoji across the limit whole", async () => {
+		const t = setup();
+		const { sessionId } = await soloSession(t);
+		await t.mutation(api.sudoku.rename, {
+			sessionId,
+			guestId: SOLVER,
+			title: `${"x".repeat(79)}😀`,
+		});
+		expect((await getDoc(t, sessionId))?.title).toBe("x".repeat(79));
+	});
+
 	it("answers titleEmpty for a blank title", async () => {
 		const t = setup();
 		const { sessionId } = await soloSession(t);

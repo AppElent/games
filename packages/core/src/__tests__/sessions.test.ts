@@ -9,10 +9,12 @@ import {
 	isJoinCodeLike,
 	isSeatSecret,
 	isUnguessableGuestId,
+	MAX_PLAYER_NAME_LENGTH,
 	normalizeJoinCode,
 	parseInvite,
 	resolveGuestIdentity,
 	seatSecretAfterJoin,
+	trimToLength,
 } from "../sessions";
 
 const UUID = () => "0f8fad5b-d9cb-469f-a165-70867728950e";
@@ -147,6 +149,54 @@ describe("session helpers", () => {
 		expect(parseInvite("https://games.example/join")).toBeNull();
 		expect(parseInvite("WIFI:S:home;T:WPA;P:secret;;")).toBeNull();
 		expect(parseInvite("hello world, long text")).toBeNull();
+	});
+});
+
+describe("trimToLength", () => {
+	it("trims, and keeps text up to the limit whole", () => {
+		expect(trimToLength("  Anna  ", 8)).toBe("Anna");
+		expect(trimToLength(`  ${"x".repeat(8)}  `, 8)).toBe("x".repeat(8));
+		expect(trimToLength("   ", 8)).toBe("");
+	});
+
+	it("cuts longer text at the limit, leaving no space at the end", () => {
+		expect(trimToLength("x".repeat(9), 8)).toBe("x".repeat(8));
+		expect(trimToLength("Anna-Li van Dam", 8)).toBe("Anna-Li");
+	});
+
+	it.each([
+		["a surrogate pair", "😀"],
+		["a skin tone", "👍🏽"],
+		["a flag", "🇳🇱"],
+		["a family", "👨‍👩‍👧‍👦"],
+		["a keycap", "1️⃣"],
+		["a subdivision flag", "🏴󠁧󠁢󠁥󠁮󠁧󠁿"],
+		["an accent", "e\u0301"],
+	])("keeps or drops %s whole at every limit", (_kind, symbol) => {
+		const text = `abc${symbol}${symbol}def`;
+		const whole = [
+			"a",
+			"ab",
+			"abc",
+			`abc${symbol}`,
+			`abc${symbol}${symbol}`,
+			`abc${symbol}${symbol}d`,
+			`abc${symbol}${symbol}de`,
+			text,
+		];
+		for (let limit = 1; limit <= text.length; limit += 1) {
+			const longest = whole.filter((prefix) => prefix.length <= limit).at(-1);
+			expect(trimToLength(text, limit)).toBe(longest);
+		}
+	});
+
+	it("keeps part of a name that is one letter under endless accents", () => {
+		const name = trimToLength(
+			`a${"\u0301".repeat(200)}`,
+			MAX_PLAYER_NAME_LENGTH,
+		);
+		expect(name[0]).toBe("a");
+		expect(name.length).toBeLessThanOrEqual(MAX_PLAYER_NAME_LENGTH);
 	});
 });
 
