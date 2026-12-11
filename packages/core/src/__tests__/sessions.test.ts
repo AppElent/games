@@ -164,6 +164,13 @@ describe("trimToLength", () => {
 		expect(trimToLength("Anna-Li van Dam", 8)).toBe("Anna-Li");
 	});
 
+	it("keeps or drops a flag whole after a joiner that joins nothing", () => {
+		const start = `${"x".repeat(28)}a\u200d`;
+		const name = `${start}🇳🇱`;
+		expect(trimToLength(name, MAX_PLAYER_NAME_LENGTH)).toBe(start);
+		expect(trimToLength(`${name}x`, name.length)).toBe(name);
+	});
+
 	it.each([
 		["a surrogate pair", "😀"],
 		["a skin tone", "👍🏽"],

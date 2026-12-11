@@ -24,11 +24,12 @@ export const MAX_PLAYER_NAME_LENGTH = 32;
 /**
  * One character as a reader sees it: a flag's two letters, or a code point
  * with what joins onto it (skin tone, accent, the rest of a family emoji).
+ * A joiner never takes a flag's letter: that would split the flag after it.
  * Spelled out because Hermes has no `Intl.Segmenter`. The repeat is bounded
  * so that endless stacked accents still split somewhere.
  */
 const VISIBLE_CHARACTER =
-	/[\u{1f1e6}-\u{1f1ff}]{2}|.(?:\u200d.|[\u0300-\u036f]|[\ufe00-\ufe0f]|\u20e3|[\u{1f3fb}-\u{1f3ff}]|[\u{e0020}-\u{e007f}]){0,9}/gsu;
+	/[\u{1f1e6}-\u{1f1ff}]{2}|.(?:\u200d[^\u{1f1e6}-\u{1f1ff}]?|[\u0300-\u036f]|[\ufe00-\ufe0f]|\u20e3|[\u{1f3fb}-\u{1f3ff}]|[\u{e0020}-\u{e007f}]){0,9}/gsu;
 
 /**
  * Trimmed, and cut to at most `maxLength` UTF-16 units without splitting an
