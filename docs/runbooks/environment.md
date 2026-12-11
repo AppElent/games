@@ -56,13 +56,31 @@ pnpm env:apply production --only eas
 ## Local and worktrees
 
 Every worktree is prepared by `node scripts/workspace.mjs prepare --editor <host>`
-([workspaces](../standards/workspaces.md)); `t3.json` runs it when T3 Code creates a
-worktree. It writes `.env.local` and `apps/mobile/.env.local` from Infisical `dev`,
-then, per `appelent.json` (`backend.mode: "cloud"`), creates the worktree's own Convex
-deployment, applies its Convex values, pushes the functions and writes its URL into
-both files. `node scripts/workspace.mjs clean` removes what prepare created. Never copy
-dotenv files between checkouts; in the main checkout, `pnpm env:apply local --only
-file` regenerates them.
+([workspaces](../standards/workspaces.md)). It writes `.env.local` and
+`apps/mobile/.env.local` from Infisical `dev`, with the URL of the shared dev deployment.
+
+T3 Code runs only the "Prepare worktree" action saved on its project, never `t3.json` by
+itself: that file is what "Import from t3.json" copies. The action passes
+`--backend none`, so web and phone use the shared dev deployment and no cloud deployment
+is created. It leaves `CONVEX_DEPLOYMENT` out, so the Convex CLI has no deployment
+selected there. Its `|| true` lets the thread start when prepare fails; then run
+`pnpm env:apply local --only file`.
+
+A worktree that changes the backend needs its own deployment:
+
+```sh
+node scripts/workspace.mjs clean
+node scripts/workspace.mjs prepare --backend cloud
+```
+
+`clean` comes first, because prepare refuses a changed backend mode. This prepare creates
+the deployment, applies its Convex values, pushes the functions and writes its URL into
+both files; so does prepare without `--backend`, per `backend.mode` in `appelent.json`.
+Do not run `pnpm env:apply local --only file` there: it puts the shared URL back.
+
+`node scripts/workspace.mjs clean` removes what prepare created. Never copy dotenv files
+between checkouts; in the main checkout, `pnpm env:apply local --only file` regenerates
+them.
 
 Generated files hold only manifest values. To add one, add it to the manifest.
 `EXPO_PUBLIC_SENTRY_DEBUG` (Infisical `sentry-debug`, optional) is the one local-only
@@ -106,10 +124,10 @@ pnpm mobile:update:preview
 ```
 
 `ship:dev` names the dev deployment itself and clears `CONVEX_DEPLOY_KEY`. Without that,
-the Convex CLI would push to whatever `.env.local` selects, which in a prepared worktree
-is the worktree backend and its scoped key. `convex dev` also rewrites `.env.local` for
-the deployment it pushed to, so `ship:dev` runs it through `scripts/keep-env-local.mjs`,
-which puts the file back exactly as it was.
+the Convex CLI would push to whatever `.env.local` selects, which in a worktree with its
+own backend is that backend and its scoped key. `convex dev` also rewrites `.env.local`
+for the deployment it pushed to, so `ship:dev` runs it through
+`scripts/keep-env-local.mjs`, which puts the file back exactly as it was.
 
 ## Convex deployment values
 
@@ -130,10 +148,10 @@ for Eric's go.
 
 Some placements are produced by tools, not copied from Infisical:
 
-- `CONVEX_DEPLOYMENT` and `VITE_CONVEX_URL` in `.env.local`, and
-  `EXPO_PUBLIC_CONVEX_URL` in `apps/mobile/.env.local`, come from workspace prepare (or
-  `pnpm exec convex dev`). On a physical device, point the mobile URL at a deployment
-  the phone can reach (see [mobile.md](mobile.md)).
+- `CONVEX_DEPLOYMENT` in `.env.local` comes from a workspace prepare that makes its own
+  backend (or `pnpm exec convex dev`). That prepare also replaces the shared dev URL in
+  `VITE_CONVEX_URL` and `EXPO_PUBLIC_CONVEX_URL`. On a physical device, point the mobile
+  URL at a deployment the phone can reach (see [mobile.md](mobile.md)).
 - The preview and deploy workflows get `VITE_CONVEX_URL` from `convex deploy`.
 
 The test-user email and password are public client values (Vite and Metro inline

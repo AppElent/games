@@ -33,6 +33,24 @@ describe("Arcade Club environment manifest", () => {
 		}
 	});
 
+	it("writes the shared dev backend URL for web and phone in local", () => {
+		// `workspace prepare --backend none` gets its URL only from env apply (APP-1558).
+		const urls = placements("local")
+			.filter(
+				({ entry, destination }) =>
+					entry.infisicalKey === "convex-url" && destination.kind === "file",
+			)
+			.map(({ name, destination, suppliedBy }) => [
+				destination.path,
+				name,
+				suppliedBy,
+			]);
+		expect(urls).toEqual([
+			[".env.local", "VITE_CONVEX_URL", null],
+			["apps/mobile/.env.local", "EXPO_PUBLIC_CONVEX_URL", null],
+		]);
+	});
+
 	it("keeps test-user values in local and dev", () => {
 		for (const environment of ["preview", "staging", "production"]) {
 			expect(
