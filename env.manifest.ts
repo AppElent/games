@@ -48,8 +48,6 @@ export const ENTRIES = [
 				name: "VITE_CONVEX_URL",
 				environments: ALL,
 				suppliedIn: {
-					local:
-						"workspace prepare (or `convex dev`) writes the selected deployment",
 					preview: "convex deploy --cmd-url-env-var-name CONVEX_URL",
 					staging: "convex deploy --cmd-url-env-var-name CONVEX_URL",
 					production: "convex deploy --cmd-url-env-var-name CONVEX_URL",
@@ -59,9 +57,6 @@ export const ENTRIES = [
 			"expo-local": {
 				name: "EXPO_PUBLIC_CONVEX_URL",
 				environments: ["local"],
-				suppliedIn: {
-					local: "workspace prepare writes the selected backend URL",
-				},
 			},
 		},
 	},
@@ -76,7 +71,7 @@ export const ENTRIES = [
 				environments: ["local"],
 				suppliedIn: {
 					local:
-						"workspace prepare (or `convex dev`) writes the selected deployment",
+						"workspace prepare with its own backend (or `convex dev`) writes the selected deployment",
 				},
 			},
 		},

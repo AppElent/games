@@ -28,7 +28,7 @@ Icon changes need a new build; an EAS Update can't change the home-screen icon.
 
 | Variable | Value |
 | --- | --- |
-| `EXPO_PUBLIC_CONVEX_URL` | The worktree's backend, written by workspace prepare. On a physical device use a deployment it can reach, such as the dev deployment (`https://zany-parakeet-507.eu-west-1.convex.cloud`, as in the EAS `development` environment) |
+| `EXPO_PUBLIC_CONVEX_URL` | The shared dev deployment, or the worktree's own backend when prepare made one. On a physical device use a deployment it can reach, such as the dev deployment (`https://zany-parakeet-507.eu-west-1.convex.cloud`, as in the EAS `development` environment) |
 | `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` | Same Clerk instance as the web app; its Native API must be enabled |
 | `EXPO_PUBLIC_WEB_ORIGIN` | Web origin for share links. Unset: invites share the room code only and challenge links are hidden |
 | `EXPO_PUBLIC_TEST_USER_EMAIL` / `_PASSWORD` | Optional, `pk_test_` only: prefill sign-in |
