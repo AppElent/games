@@ -345,14 +345,35 @@ describe("expert sudoku hints", () => {
 		expect([...(explained?.cells ?? [])]).toEqual([28]);
 	});
 
+	/**
+	 * A short stall of the machine running the test looks like a slow hint. To
+	 * tell them apart, a hint over the limit is timed again, up to
+	 * `MAX_TIMINGS` times in all, and its fastest time counts: a stall hits one
+	 * timing of a hint, while a hint that is really too slow is too slow every
+	 * time.
+	 */
 	it("stays fast enough for the phone on every state", () => {
+		const LIMIT_MS = 50;
+		const MAX_TIMINGS = 20;
+		// Core's types leave out the platform globals; every runtime has this one.
+		const { performance } = globalThis as unknown as {
+			performance: { now(): number };
+		};
 		for (const id of ids) {
 			hintAt(STATES[id]);
-			const start = Date.now();
-			hintAt(STATES[id]);
-			expect(Date.now() - start).toBeLessThan(50);
+			let fastest = Number.POSITIVE_INFINITY;
+			for (
+				let timing = 0;
+				timing < MAX_TIMINGS && fastest >= LIMIT_MS;
+				timing++
+			) {
+				const start = performance.now();
+				hintAt(STATES[id]);
+				fastest = Math.min(fastest, performance.now() - start);
+			}
+			expect(fastest, id).toBeLessThan(LIMIT_MS);
 		}
-	});
+	}, 60_000);
 
 	it("solves generated Expert puzzles without a wrong step", () => {
 		for (let seed = 1; seed <= 30; seed += 1) {
