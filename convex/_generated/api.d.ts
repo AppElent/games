@@ -31,6 +31,7 @@ import type * as lib_errors from "../lib/errors.js";
 import type * as lib_gameSession from "../lib/gameSession.js";
 import type * as lib_hostedSession from "../lib/hostedSession.js";
 import type * as lib_join from "../lib/join.js";
+import type * as lib_sudokuDaily from "../lib/sudokuDaily.js";
 import type * as lib_tableGames from "../lib/tableGames.js";
 import type * as lib_tableSeats from "../lib/tableSeats.js";
 import type * as lib_validators from "../lib/validators.js";
@@ -38,6 +39,7 @@ import type * as quiz from "../quiz.js";
 import type * as sessions from "../sessions.js";
 import type * as signalWords from "../signalWords.js";
 import type * as sudoku from "../sudoku.js";
+import type * as sudokuDaily from "../sudokuDaily.js";
 import type * as workbench from "../workbench.js";
 
 import type {
@@ -70,6 +72,7 @@ declare const fullApi: ApiFromModules<{
   "lib/gameSession": typeof lib_gameSession;
   "lib/hostedSession": typeof lib_hostedSession;
   "lib/join": typeof lib_join;
+  "lib/sudokuDaily": typeof lib_sudokuDaily;
   "lib/tableGames": typeof lib_tableGames;
   "lib/tableSeats": typeof lib_tableSeats;
   "lib/validators": typeof lib_validators;
@@ -77,6 +80,7 @@ declare const fullApi: ApiFromModules<{
   sessions: typeof sessions;
   signalWords: typeof signalWords;
   sudoku: typeof sudoku;
+  sudokuDaily: typeof sudokuDaily;
   workbench: typeof workbench;
 }>;
 

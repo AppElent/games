@@ -10,7 +10,13 @@ import {
 import { act, renderHook } from "@testing-library/react-native";
 import type { ReactNode } from "react";
 import { LocaleProvider } from "../../../i18n";
-import { type GridSave, isSudokuSaveOpen } from "../saves/sudoku-save-store";
+import { createDailySave } from "../daily/create-daily-save";
+import {
+	deleteSudokuSave,
+	type GridSave,
+	isSudokuSaveOpen,
+	readSudokuSave,
+} from "../saves/sudoku-save-store";
 import { useSudokuGame } from "./use-sudoku-game";
 
 const save: GridSave = {
@@ -188,5 +194,92 @@ describe("sudoku hints", () => {
 		expect(result.current.hint?.aboveMaxLevel).toBeUndefined();
 		expect(result.current.hint?.technique).toBe(offered?.technique);
 		expect(result.current.hintLevel).toBe(1);
+	});
+});
+
+describe("a daily's counts", () => {
+	const DATE = "2026-12-08";
+	const daily = createDailySave(DATE, { replay: false }, 1);
+	const solution = daily.solution ?? "";
+	const open = [...daily.board.givens].flatMap((given, cell) =>
+		given === "0" ? [cell] : [],
+	);
+	const counts = () => {
+		const stored = readSudokuSave(daily.id);
+		return stored?.variant === "binary" ? undefined : stored?.daily;
+	};
+
+	afterEach(() => deleteSudokuSave(daily.id));
+
+	const play = (save: GridSave) =>
+		renderHook(() => useSudokuGame(save, DEFAULT_SUDOKU_INPUT_SETTINGS), {
+			wrapper,
+		});
+	async function place(result: Hook, cell: number, digit: number) {
+		await act(async () => result.current.selectCell(cell));
+		await act(async () => result.current.enter(digit));
+	}
+
+	it("counts a digit that differs from the solution, once", async () => {
+		const { result } = await play(daily);
+		const right = Number(solution[open[0]]);
+		await place(result, open[0], right === 9 ? 1 : right + 1);
+		expect(counts()).toEqual({ date: DATE, mistakes: 1, hints: 0 });
+		// Neither the right digit nor stepping through the moves adds one.
+		await place(result, open[1], Number(solution[open[1]]));
+		await act(async () => result.current.undo());
+		await act(async () => result.current.undo());
+		await act(async () => result.current.redo());
+		await act(async () => result.current.restart());
+		expect(counts()).toEqual({ date: DATE, mistakes: 1, hints: 0 });
+	});
+
+	it("counts a hint when it is shown, not when it says more", async () => {
+		const { result } = await play(daily);
+		await act(async () => result.current.requestHint());
+		expect(result.current.hint).not.toBeNull();
+		await act(async () => result.current.requestHint());
+		await act(async () => result.current.requestHint());
+		expect(counts()?.hints).toBe(1);
+		await act(async () => result.current.dismissHint());
+		await act(async () => result.current.requestHint());
+		expect(counts()?.hints).toBe(2);
+	});
+
+	it("keeps the player's date with the solve", async () => {
+		const last = open[0];
+		const { result } = await play({
+			...daily,
+			board: {
+				...daily.board,
+				digits: [...solution]
+					.map((digit, cell) =>
+						cell === last || daily.board.givens[cell] !== "0" ? "0" : digit,
+					)
+					.join(""),
+			},
+		});
+		jest.useFakeTimers({ doNotFake: ["nextTick", "setImmediate"] });
+		jest.setSystemTime(new Date(2026, 11, 9, 0, 5));
+		try {
+			await place(result, last, Number(solution[last]));
+		} finally {
+			jest.useRealTimers();
+		}
+		expect(result.current.session.status).toBe("completed");
+		expect(counts()).toEqual({
+			date: DATE,
+			mistakes: 0,
+			hints: 0,
+			solvedOn: "2026-12-09",
+		});
+	});
+
+	it("counts nothing on another puzzle", async () => {
+		const replay = createDailySave(DATE, { replay: true }, 1);
+		const { result } = await play({ ...replay, id: daily.id });
+		await act(async () => result.current.requestHint());
+		expect(readSudokuSave(daily.id)).not.toBeNull();
+		expect(counts()).toBeUndefined();
 	});
 });

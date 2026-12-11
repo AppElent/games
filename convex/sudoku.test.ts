@@ -1,3 +1,4 @@
+import { MAX_FOLDED_RUNNING_SECONDS } from "@arcadeclub/core/elapsed";
 import { digitsToString } from "@arcadeclub/core/puzzle";
 import { generateVariantPuzzle } from "@arcadeclub/core/sudoku-variants";
 import { describe, expect, it } from "vitest";
@@ -863,6 +864,29 @@ describe("only the host reads", () => {
 	});
 });
 
+describe("times and counts", () => {
+	it.each([Number.NaN, Number.POSITIVE_INFINITY, -1])(
+		"refuses %s",
+		async (value) => {
+			const t = setup();
+			const { sessionId } = await createPuzzle(t);
+			for (const field of ["elapsedSeconds", "mistakes", "hints"]) {
+				await expectCode(
+					t.mutation(api.sudoku.saveProgress, {
+						...progress(sessionId),
+						[field]: value,
+					}),
+					"invalidPuzzleData",
+				);
+			}
+			await expectCode(
+				complete(t, sessionId, SOLVED, value),
+				"invalidPuzzleData",
+			);
+		},
+	);
+});
+
 describe("setPaused", () => {
 	it("folds running time into elapsed on pause, rounding to seconds", async () => {
 		const t = setup();
@@ -879,6 +903,20 @@ describe("setPaused", () => {
 		expect(paused.lastResumedAt).toBeUndefined();
 		// The board did not change, so its version does not either.
 		expect(paused.updatedAt).toBe(T0);
+	});
+
+	it("adds no idle hours of a board left open", async () => {
+		const t = setup();
+		const { sessionId } = await createPuzzle(t);
+		advance(10 * 3600_000);
+		await t.mutation(api.sudoku.setPaused, {
+			sessionId,
+			guestId: SOLVER,
+			paused: true,
+		});
+		expect((await storedState(t, sessionId)).elapsedSeconds).toBe(
+			MAX_FOLDED_RUNNING_SECONDS,
+		);
 	});
 
 	it("does not add time on a second pause, and restarts the timer on resume", async () => {

@@ -152,6 +152,8 @@ export const serverErrors = {
 	invalidBinarySize: "That binary board size is not supported.",
 	puzzleConflictingDigits: "The puzzle contains conflicting digits.",
 	gridNotSolved: "The grid is not solved yet.",
+	dailyNotAvailable:
+		"This daily puzzle isn’t available. Check the date on your device.",
 	cagesUnsatisfied: "The solution does not match the cages.",
 	quizSetNotFound: "Quiz set not found.",
 	quizNotPrepared: "The quiz has not been prepared.",

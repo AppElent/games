@@ -3,6 +3,7 @@
  * clock and status, written back to the save store on every change.
  */
 
+import { digitsToString } from "@arcadeclub/core/puzzle";
 import { parseGrid } from "@arcadeclub/core/sudoku";
 import {
 	applyAction,
@@ -19,6 +20,11 @@ import {
 	serializeBoard,
 	undo,
 } from "@arcadeclub/core/sudoku-board";
+import {
+	dailySolution,
+	localDailyDate,
+	newMistakes,
+} from "@arcadeclub/core/sudoku-daily";
 import {
 	findHint,
 	type HintHistory,
@@ -60,6 +66,13 @@ export function useSudokuGame(
 	const [hint, setHint] = useState<SudokuHint | null>(null);
 	const [hintLevel, setHintLevel] = useState<1 | 2 | 3>(1);
 	const [noHint, setNoHint] = useState(false);
+	// A daily's result. Undo, redo and restart leave the counts alone.
+	const [daily, setDaily] = useState(save.daily);
+	const countHint = useCallback(
+		() =>
+			setDaily((counts) => counts && { ...counts, hints: counts.hints + 1 }),
+		[],
+	);
 	// Eliminations of hints explained in full, so the next hint moves on.
 	const hintHistory = useRef<HintHistory>([]);
 	// The board the shown hint was found on.
@@ -72,9 +85,10 @@ export function useSudokuGame(
 				...progress,
 				board: serializeBoard(history.current),
 				autoCleanup,
+				daily,
 				updatedAt: Date.now(),
 			}),
-		[save, history, autoCleanup],
+		[save, history, autoCleanup, daily],
 	);
 	const session = usePuzzleSession(save, write);
 	const { statusRef, complete } = session;
@@ -111,6 +125,9 @@ export function useSudokuGame(
 			setNoHint(false);
 			if (solved(next)) {
 				complete();
+				setDaily(
+					(counts) => counts && { ...counts, solvedOn: localDailyDate() },
+				);
 				setSelectedCell(null);
 				haptics.gameWon();
 			}
@@ -128,6 +145,17 @@ export function useSudokuGame(
 			}
 			const before = effectiveGrid(history.current);
 			commit(next, history);
+			const answer =
+				daily && dailySolution(digitsToString(history.current.givens));
+			const wrong = answer
+				? newMistakes(history.current, next.current, answer)
+				: 0;
+			if (wrong > 0) {
+				setDaily(
+					(counts) =>
+						counts && { ...counts, mistakes: counts.mistakes + wrong },
+				);
+			}
 			if (action.type === "setDigit") {
 				const after = effectiveGrid(next.current);
 				const placed =
@@ -141,7 +169,7 @@ export function useSudokuGame(
 				haptics.selectionChanged();
 			}
 		},
-		[history, autoCleanup, commit, statusRef],
+		[history, autoCleanup, commit, statusRef, daily],
 	);
 
 	const enter = useCallback(
@@ -187,6 +215,7 @@ export function useSudokuGame(
 		if (statusRef.current !== "active") return;
 		if (hint?.aboveMaxLevel) {
 			setHint({ ...hint, aboveMaxLevel: undefined });
+			countHint();
 			return;
 		}
 		if (hint) {
@@ -212,6 +241,8 @@ export function useSudokuGame(
 		setHint(found);
 		setHintLevel(1);
 		setNoHint(!found);
+		// One above the maximum counts once the player shows it anyway.
+		if (found && !found.aboveMaxLevel) countHint();
 	}, [
 		hint,
 		hintLevel,
@@ -220,6 +251,7 @@ export function useSudokuGame(
 		cages,
 		statusRef,
 		inputSettings.hintsUpTo,
+		countHint,
 	]);
 
 	// A changed maximum makes an open hint's offer or level stale.

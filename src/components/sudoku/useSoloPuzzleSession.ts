@@ -1,3 +1,4 @@
+import { formatElapsed, playedSeconds } from "@arcadeclub/core/elapsed";
 import { gameErrorData } from "@arcadeclub/core/errors";
 import { digitsToString } from "@arcadeclub/core/puzzle";
 import type { SudokuBoardState } from "@arcadeclub/core/sudoku-board";
@@ -19,6 +20,18 @@ export type PuzzleProgress = Omit<
 	FunctionArgs<typeof api.sudoku.saveProgress>,
 	"sessionId" | "guestId" | "elapsedSeconds" | "baseUpdatedAt"
 >;
+
+/** Another session takes over from this one while its board is open. */
+export type PuzzleMove = {
+	sessionId: Id<"gameSessions">;
+	/**
+	 * The versions at the copy: of this board, and of the other after it. None
+	 * when the other had a board of its own, which stands.
+	 */
+	copied?: { from: number; to: number };
+	/** Runs once; `sent` settles when what was played since the copy is there. */
+	leave: (sent: Promise<unknown>) => void;
+};
 
 const SAVE_DEBOUNCE_MS = 1200;
 /**
@@ -65,6 +78,16 @@ export function sudokuProgress(
 	};
 }
 
+/** A stored board as a save writes it. */
+export function storedProgress(state: PuzzleStateDoc): PuzzleProgress {
+	const { digits, cornerNotes, centerNotes, colors } = state;
+	const { autoCleanup, mistakes, hints } = state;
+	return {
+		...{ digits, cornerNotes, centerNotes, colors },
+		...{ autoCleanup, mistakes, hints },
+	};
+}
+
 /**
  * A binary grid through the same mutation: it has no notes or colours, so
  * those masks are sent empty.
@@ -81,20 +104,6 @@ export function binaryProgress(
 	};
 }
 
-function formatElapsed(totalSeconds: number) {
-	const minutes = Math.floor(totalSeconds / 60);
-	const seconds = totalSeconds % 60;
-	return `${minutes}:${String(seconds).padStart(2, "0")}`;
-}
-
-function initialElapsed(state: PuzzleStateDoc) {
-	const running =
-		state.status === "active" && state.lastResumedAt
-			? Math.max(0, Math.round((Date.now() - state.lastResumedAt) / 1000))
-			: 0;
-	return state.elapsedSeconds + running;
-}
-
 /**
  * The session around a solo puzzle board: status, the running clock, a
  * debounced progress save, pause and completion. Sudoku and Binary share it;
@@ -103,18 +112,24 @@ function initialElapsed(state: PuzzleStateDoc) {
  * Each save names the version its board builds on. When another device has
  * saved a newer board, the server refuses the save and `onStale` runs: the
  * owner reloads the board from the stored puzzle (`SoloPuzzle`).
+ *
+ * On a `move` the board hands over what was played since the copy, saved or
+ * not: the copy was made elsewhere while the player may have played on here.
  */
 export function useSoloPuzzleSession(
 	sessionId: Id<"gameSessions">,
 	state: PuzzleStateDoc,
 	onStale: () => void,
+	move?: PuzzleMove,
 ) {
 	const saveProgress = useMutation(api.sudoku.saveProgress);
 	const setPaused = useMutation(api.sudoku.setPaused);
 	const complete = useMutation(api.sudoku.complete);
 	const keepClock = useMutation(api.sudoku.keepClock);
 	const [status, setStatus] = useState(state.status);
-	const [elapsed, setElapsed] = useState(() => initialElapsed(state));
+	const [elapsed, setElapsed] = useState(() =>
+		playedSeconds(state, Date.now()),
+	);
 
 	const elapsedRef = useRef(elapsed);
 	elapsedRef.current = elapsed;
@@ -197,32 +212,76 @@ export function useSoloPuzzleSession(
 		[saveProgress, sessionId, onStale],
 	);
 
+	const latest = useRef<PuzzleProgress | null>(null);
+	const moved = useRef(false);
+	useEffect(() => {
+		// A board solved here has recorded its own solve.
+		if (!move || moved.current || statusRef.current === "completed") return;
+		moved.current = true;
+		clearTimeout(saveTimeout.current);
+		const { copied } = move;
+		const progress =
+			latest.current ??
+			(copied && state.updatedAt > copied.from ? storedProgress(state) : null);
+		const sent =
+			copied && progress
+				? saveProgress({
+						...puzzleWrite(move.sessionId),
+						...progress,
+						baseUpdatedAt: copied.to,
+						elapsedSeconds: elapsedRef.current,
+					})
+				: Promise.resolve();
+		bestEffort(sent, "sudoku:saveProgress");
+		move.leave(sent);
+	}, [move, saveProgress, state]);
+
 	/** Saves `progress` once input has been quiet for a moment. */
 	const scheduleSave = useCallback(
 		(progress: PuzzleProgress) => {
+			latest.current = progress;
 			clearTimeout(saveTimeout.current);
 			saveTimeout.current = setTimeout(() => send(progress), SAVE_DEBOUNCE_MS);
 		},
 		[send],
 	);
 
-	/** Stops the clock and records the solved grid instead of a pending save. */
+	/**
+	 * Stops the clock and records the solved grid instead of a pending save.
+	 * A daily also passes its last `progress`, whose mistakes and hints the
+	 * server reads off the board as it records the solve, and the player's
+	 * date (`solvedOn`). Convex runs a client's mutations in the order sent.
+	 */
 	const finish = useCallback(
-		(digits: number[]) => {
+		(
+			digits: number[],
+			daily?: { progress: PuzzleProgress; solvedOn: string },
+		) => {
 			clearTimeout(saveTimeout.current);
 			queued.current = null;
 			statusRef.current = "completed";
 			setStatus("completed");
-			bestEffort(
-				complete({
-					...puzzleWrite(sessionId),
-					digits: digitsToString(digits),
-					elapsedSeconds: elapsedRef.current,
-				}),
-				"sudoku:complete",
-			);
+			const seconds = elapsedRef.current;
+			if (daily) {
+				bestEffort(
+					saveProgress({
+						...puzzleWrite(sessionId),
+						...daily.progress,
+						elapsedSeconds: seconds,
+					}),
+					"sudoku:saveProgress",
+				);
+			}
+			const recorded = complete({
+				...puzzleWrite(sessionId),
+				digits: digitsToString(digits),
+				elapsedSeconds: seconds,
+				solvedOn: daily?.solvedOn,
+			});
+			bestEffort(recorded, "sudoku:complete");
+			return { seconds, recorded };
 		},
-		[complete, sessionId],
+		[complete, saveProgress, sessionId],
 	);
 
 	const togglePause = useCallback(() => {

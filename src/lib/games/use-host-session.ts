@@ -29,6 +29,20 @@ function reloadIntoSession(gameType: GameType, created: CreatedSession) {
 	}
 }
 
+/** The signed-in account, as Convex knows it; undefined for a guest. */
+export function useAccountId() {
+	return useUser().user?.id;
+}
+
+/** The name the account hosts under: its first name; unset for a guest. */
+export function useAccountName() {
+	const { user } = useUser();
+	const messages = useMessages();
+	return user
+		? user.firstName || user.username || messages.common.session.host
+		: undefined;
+}
+
 /**
  * Hosting one game: `create` runs its mutation as this host, then `open` takes this tab into the session (by default it takes the seat
  * and reloads). `busy` stays set through that, and clears only on failure.
@@ -37,11 +51,7 @@ export function useHostSession(
 	gameType: GameType,
 	{ open }: { open?: (created: CreatedSession) => Promise<unknown> } = {},
 ) {
-	const { user } = useUser();
-	const messages = useMessages();
-	const accountName = user
-		? user.firstName || user.username || messages.common.session.host
-		: undefined;
+	const accountName = useAccountName();
 	const { error, run } = useGameAction();
 	const [busy, setBusy] = useState(false);
 

@@ -1,11 +1,15 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Navigate, useNavigate } from "@tanstack/react-router";
 import { useConvexAuth, useQuery } from "convex/react";
+import { useMemo, useState } from "react";
 import { FullscreenGamePage } from "#/components/games/FullscreenGamePage";
 import {
 	pageShell,
 	SessionBundleRoute,
 } from "#/components/games/SessionBundleRoute";
+import { useAccountBoard } from "#/components/sudoku/daily/use-account-board";
+import { useDailyPlay } from "#/components/sudoku/daily/use-daily-play";
 import { SoloPuzzle } from "#/components/sudoku/SoloPuzzle";
+import type { PuzzleMove } from "#/components/sudoku/useSoloPuzzleSession";
 import { useGuestId } from "#/lib/games/sessions";
 import { useMessages } from "#/lib/i18n";
 import { api } from "../../../convex/_generated/api";
@@ -30,9 +34,41 @@ function SudokuSessionPage() {
 			? { sessionId: sessionId as Id<"gameSessions">, guestId }
 			: "skip",
 	);
+	const daily = useDailyPlay(sessionId, bundle?.daily ?? null);
+	const accountBoard = useAccountBoard()(sessionId);
+	const navigate = useNavigate();
+	const [left, setLeft] = useState<string | null>(null);
+	// Signing in moved the guest's board while it is open here.
+	const move = useMemo((): PuzzleMove | undefined => {
+		if (!accountBoard) return undefined;
+		const to = accountBoard.sessionId as Id<"gameSessions">;
+		const open = () =>
+			navigate({
+				to: "/sudoku/$sessionId",
+				params: { sessionId: to },
+				replace: true,
+			});
+		return {
+			sessionId: to,
+			copied: accountBoard.copied,
+			leave: (sent) => {
+				setLeft(sessionId);
+				sent.then(open, open);
+			},
+		};
+	}, [accountBoard, navigate, sessionId]);
+	if (accountBoard && bundle === null) {
+		return (
+			<Navigate
+				to="/sudoku/$sessionId"
+				params={{ sessionId: accountBoard.sessionId }}
+				replace
+			/>
+		);
+	}
 	return (
 		<SessionBundleRoute
-			bundle={bundle}
+			bundle={left === sessionId ? undefined : bundle}
 			shell={pageShell(messages.catalog.sudoku.title)}
 			loading={messages.games.sudoku.session.loadingPuzzle}
 			notFound={messages.games.sudoku.session.puzzleNotFound}
@@ -51,6 +87,8 @@ function SudokuSessionPage() {
 						sessionId={loaded.session._id}
 						title={loaded.session.title}
 						state={loaded.state}
+						daily={daily}
+						move={move}
 					/>
 				</FullscreenGamePage>
 			)}
