@@ -1,7 +1,7 @@
 ---
 type: runbook
 description: Read when running, verifying or building the Arcade Club mobile app (apps/mobile).
-version: 2.1.0
+version: 2.2.0
 ---
 
 # Mobile app
@@ -78,9 +78,14 @@ To install the preview app next to the dev app on an iPhone, build `preview-inte
 runs against production Clerk and Convex, so it only sees Convex changes once they're
 deployed to production.
 
+The app has three builds: `development`, `preview-internal` and `production`
+([mobile distribution](../standards/mobile-distribution.md)). Preview is ad hoc only,
+for registered devices; there is no store preview profile.
+
 ### TestFlight
 
-The App Store Connect app is `6832923667` (`submit.production.ios.ascAppId` in
+TestFlight takes the `production` build, the same binary that later goes to the App
+Store. The App Store Connect app is `6832923667` (`submit.production.ios.ascAppId` in
 `eas.json`). Release with:
 
 ```bash
