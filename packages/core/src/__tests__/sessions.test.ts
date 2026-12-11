@@ -9,10 +9,13 @@ import {
 	isJoinCodeLike,
 	isSeatSecret,
 	isUnguessableGuestId,
+	MAX_PLAYER_NAME_LENGTH,
+	MAX_TITLE_LENGTH,
 	normalizeJoinCode,
 	parseInvite,
 	resolveGuestIdentity,
 	seatSecretAfterJoin,
+	trimToLength,
 } from "../sessions";
 
 const UUID = () => "0f8fad5b-d9cb-469f-a165-70867728950e";
@@ -148,6 +151,120 @@ describe("session helpers", () => {
 		expect(parseInvite("WIFI:S:home;T:WPA;P:secret;;")).toBeNull();
 		expect(parseInvite("hello world, long text")).toBeNull();
 	});
+});
+
+describe("trimToLength", () => {
+	it("trims, and keeps text up to the limit whole", () => {
+		expect(trimToLength("  Anna  ", 8)).toBe("Anna");
+		expect(trimToLength(`  ${"x".repeat(8)}  `, 8)).toBe("x".repeat(8));
+		expect(trimToLength("   ", 8)).toBe("");
+	});
+
+	it("cuts longer text at the limit, leaving no space at the end", () => {
+		expect(trimToLength("x".repeat(9), 8)).toBe("x".repeat(8));
+		expect(trimToLength("Anna-Li van Dam", 8)).toBe("Anna-Li");
+	});
+
+	it("keeps or drops a flag whole after a joiner that joins nothing", () => {
+		const start = `${"x".repeat(28)}a\u200d`;
+		const name = `${start}🇳🇱`;
+		expect(trimToLength(name, MAX_PLAYER_NAME_LENGTH)).toBe(start);
+		expect(trimToLength(`${name}x`, name.length)).toBe(name);
+	});
+
+	it.each([
+		["a surrogate pair", "😀"],
+		["a skin tone", "👍🏽"],
+		["a flag", "🇳🇱"],
+		["a family", "👨‍👩‍👧‍👦"],
+		["a keycap", "1️⃣"],
+		["a subdivision flag", "🏴󠁧󠁢󠁥󠁮󠁧󠁿"],
+		["an accent", "e\u0301"],
+		["a Hindi vowel sign", "\u0915\u093f"],
+		["a Hindi conjunct", "\u0915\u094d\u0937\u093f"],
+		["a Hindi conjunct with a joiner", "\u0915\u094d\u200d\u0937"],
+		["a Burmese stack", "\u1000\u1039\u1000"],
+		["a Sinhala joined letter", "\u0dc1\u0dca\u200d\u0dbb\u0dd3"],
+		["a Khmer stack", "\u179f\u17d2\u179a\u17b8"],
+		["a half-width Japanese letter", "\uff76\uff9e"],
+	])("keeps or drops %s whole at every limit", (_kind, symbol) => {
+		const text = `abc${symbol}${symbol}def`;
+		const whole = [
+			"a",
+			"ab",
+			"abc",
+			`abc${symbol}`,
+			`abc${symbol}${symbol}`,
+			`abc${symbol}${symbol}d`,
+			`abc${symbol}${symbol}de`,
+			text,
+		];
+		for (let limit = 1; limit <= text.length; limit += 1) {
+			const longest = whole.filter((prefix) => prefix.length <= limit).at(-1);
+			expect(trimToLength(text, limit)).toBe(longest);
+		}
+	});
+
+	// Each letter carries marks, escaped where an editor could compose them.
+	const SCRIPTS = [
+		["Hindi", "\u0915\u093f"],
+		["a Hindi conjunct", "\u0915\u094d\u0937"],
+		["Bengali", "\u09ac\u09be\u0982"],
+		["Bengali ra with ya", "\u09b0\u200d\u09cd\u09af"],
+		["Tamil", "\u0ba8\u0bbf"],
+		["Thai", "\u0e17\u0e35\u0e48"],
+		["Thai am", "\u0e19\u0e49\u0e33"],
+		["Lao am", "\u0e99\u0ec9\u0eb3"],
+		["Burmese", "\u1019\u103c\u102d\u102f"],
+		["Arabic", "\u0645\u064f\u0651"],
+		["Hebrew", "\u05e9\u05c1\u05b8"],
+		["decomposed Korean", "\u1112\u1161\u11ab"],
+		["Korean with two finals", "\u1100\u1161\u11af\u11a8"],
+		["Korean with two leading consonants", "\u1107\u1109\u1161"],
+	] as const;
+
+	it.each(
+		[MAX_PLAYER_NAME_LENGTH, MAX_TITLE_LENGTH].flatMap((limit) =>
+			SCRIPTS.map(([script, letter]) => ({ limit, script, letter })),
+		),
+	)("cuts $script at $limit where Intl.Segmenter does", ({ limit, letter }) => {
+		const segmenter = new Intl.Segmenter("en", { granularity: "grapheme" });
+		for (let before = limit - letter.length; before <= limit; before += 1) {
+			const text = "a".repeat(before) + letter.repeat(3);
+			const next = segmenter.segment(text).containing(limit);
+			expect(trimToLength(text, limit)).toBe(text.slice(0, next?.index));
+		}
+		// The letter itself is one character, so the loop above cuts around it.
+		expect([...segmenter.segment(letter)]).toHaveLength(1);
+	});
+
+	it("keeps an emoji whole after text that ends in a joiner", () => {
+		const start = `${"x".repeat(13)}\u0915\u094d\u200d\u0937\u093f\u200d`;
+		const kiss = "👩🏿\u200d❤\ufe0f\u200d💋\u200d👨🏽";
+		expect(trimToLength(start + kiss, MAX_PLAYER_NAME_LENGTH)).toBe(start);
+	});
+
+	it.each([
+		["Latin letter", "A"],
+		["Hindi vowel", "\u0905"],
+		["Chinese letter", "\u6f22"],
+	])("keeps a Hindi letter that fits before a %s", (_kind, next) => {
+		const fits = `${"x".repeat(30)}\u0915\u094d`;
+		expect(trimToLength(fits + next, MAX_PLAYER_NAME_LENGTH)).toBe(fits);
+	});
+
+	it.each([
+		["accents", "\u0301"],
+		["joined emoji", "\u200d😀"],
+		["viramas and letters", "\u094d\u0915"],
+	])(
+		"keeps part of a name that is one letter under endless %s",
+		(_kind, part) => {
+			const name = trimToLength(`a${part.repeat(200)}`, MAX_PLAYER_NAME_LENGTH);
+			expect(name[0]).toBe("a");
+			expect(name.length).toBeLessThanOrEqual(MAX_PLAYER_NAME_LENGTH);
+		},
+	);
 });
 
 describe("seatSecretAfterJoin", () => {

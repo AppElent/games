@@ -7,6 +7,7 @@ import { ACCOUNT_PORTAL_URL } from "@arcadeclub/core/account-portal";
 import { gameErrorMessage } from "@arcadeclub/core/errors";
 import { legalPageUrl } from "@arcadeclub/core/legal";
 import { LOCALES } from "@arcadeclub/core/messages";
+import { MAX_PLAYER_NAME_LENGTH } from "@arcadeclub/core/sessions";
 import { useAuth, useUser } from "@clerk/expo";
 import Constants from "expo-constants";
 import { useRouter } from "expo-router";
@@ -32,10 +33,7 @@ import { Segmented } from "../../../ui/segmented";
 import { AppText } from "../../../ui/text";
 import { TextField } from "../../../ui/text-field";
 import { buildInfoLine } from "../../../updates/build-info";
-import {
-	PLAYER_NAME_MAX,
-	usePlayerIdentity,
-} from "../../players/identity/use-player-identity";
+import { usePlayerIdentity } from "../../players/identity/use-player-identity";
 import { AccountNameCard } from "../account/account-name-card";
 import { useExportData } from "./use-export-data";
 
@@ -173,7 +171,7 @@ export function ProfileScreen() {
 					placeholder={identity.defaultName}
 					onChangeText={setName}
 					onEndEditing={() => identity.setDisplayName(name)}
-					maxLength={PLAYER_NAME_MAX}
+					maxLength={MAX_PLAYER_NAME_LENGTH}
 					autoComplete="nickname"
 					returnKeyType="done"
 					testID="profile-display-name"

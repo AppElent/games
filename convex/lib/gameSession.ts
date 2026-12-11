@@ -1,6 +1,10 @@
 import type { GameErrorCode } from "@arcadeclub/core/errors";
 import type { GameType, SessionGameType } from "@arcadeclub/core/games";
-import { isUnguessableGuestId } from "@arcadeclub/core/sessions";
+import {
+	isUnguessableGuestId,
+	MAX_PLAYER_NAME_LENGTH,
+	trimToLength,
+} from "@arcadeclub/core/sessions";
 import { type ObjectType, v } from "convex/values";
 import type { Doc, Id, TableNames } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
@@ -321,6 +325,7 @@ export async function insertParticipant(
 ) {
 	return await ctx.db.insert("sessionParticipants", {
 		...row,
+		displayName: trimToLength(row.displayName, MAX_PLAYER_NAME_LENGTH),
 		guestId: row.userId ? undefined : row.guestId,
 		connected: true,
 		lastSeen: Date.now(),

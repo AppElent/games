@@ -18,6 +18,64 @@ export const PARTICIPANT_ROLES = ["host", "player", "watcher"] as const;
 /** The longest session title the server stores. */
 export const MAX_TITLE_LENGTH = 80;
 
+/** The longest player name the server stores. */
+export const MAX_PLAYER_NAME_LENGTH = 32;
+
+/**
+ * What joins onto the code point before it: accents and vowel signs, joiners,
+ * the Thai and Lao vowel am, half-width Japanese voicing marks, skin tones and
+ * the tags of a subdivision flag.
+ */
+const EXTEND = String.raw`[\p{M}\u200c\u200d\u0e33\u0eb3\uff9e\uff9f\u{1f3fb}-\u{1f3ff}\u{e0020}-\u{e007f}]`;
+
+/**
+ * The consonants that a virama joins into one letter, in the scripts of India,
+ * Sri Lanka, Burma, Cambodia and Indonesia.
+ */
+const CONSONANT = String.raw`[\u0915-\u0939\u0958-\u095f\u0978-\u097f\u0995-\u09b9\u09dc-\u09df\u09f0\u09f1\u0a95-\u0ab9\u0af9\u0b15-\u0b39\u0b5c-\u0b5f\u0b71\u0c15-\u0c39\u0c58-\u0c5a\u0d15-\u0d3a\u0d9a-\u0dc6\u1000-\u102a\u103f\u1050-\u1055\u105a-\u105d\u1061\u1065\u1066\u106e-\u1070\u1075-\u1081\u108e\u1780-\u17b3\u1a20-\u1a54\u1b0b\u1b0c\u1b13-\u1b33\u1b45-\u1b4c\u1b83-\u1ba0\u1bae\u1baf\u1bbb-\u1bbd\ua989-\ua98b\ua98f-\ua9b2\ua9e0-\ua9ef\ua9fa-\ua9fe\uaa60-\uaa7f\uaae0-\uaaea\uabc0-\uabda]`;
+
+/** The sign between two such consonants. Sinhala joins only with a joiner. */
+const VIRAMA = String.raw`(?:[\u094d\u09cd\u0acd\u0b4d\u0c4d\u0d4d\u1039\u17d2\u1a60\u1b44\u1bab\ua9c0\uaaf6]\u200d?|\u0dca\u200d)`;
+
+/** A Korean syllable in parts: leading consonants, then vowels, then finals. */
+const KOREAN = String.raw`(?:[\u1100-\u115f\ua960-\ua97c]{0,4}[\uac00-\ud7a3]|[\u1100-\u115f\ua960-\ua97c]{1,4}|[\u1160-\u11ff\ud7b0-\ud7fb])[\u1160-\u11a7\ud7b0-\ud7c6]{0,3}[\u11a8-\u11ff\ud7cb-\ud7fb]{0,3}`;
+
+/**
+ * One character as a reader sees it, spelled out because Hermes has no
+ * `Intl.Segmenter`: an emoji with what is joined to it, a letter of joined
+ * consonants, or a flag's two letters, a Korean syllable or any other code
+ * point. Every repeat is bounded, so that a match stays under
+ * `MAX_PLAYER_NAME_LENGTH` and endless stacked accents still split somewhere.
+ */
+const VISIBLE_CHARACTER = new RegExp(
+	[
+		String.raw`\p{Extended_Pictographic}(?:\u200d\p{Extended_Pictographic}|${EXTEND}){0,9}`,
+		String.raw`${CONSONANT}(?:[\p{Mn}\u200d]?${VIRAMA}${CONSONANT}){0,4}${EXTEND}{0,7}`,
+		String.raw`(?:[\u{1f1e6}-\u{1f1ff}]{2}|${KOREAN}|.)${EXTEND}{0,9}`,
+	].join("|"),
+	"gsu",
+);
+
+/**
+ * Trimmed, and cut to at most `maxLength` UTF-16 units without splitting a
+ * character. Half an emoji is not valid text, and Convex refuses to store it;
+ * a letter without its vowel sign reads as another syllable.
+ */
+export function trimToLength(value: string, maxLength: number) {
+	const text = value.trim();
+	if (text.length <= maxLength) {
+		return text;
+	}
+	let kept = "";
+	for (const [character] of text.matchAll(VISIBLE_CHARACTER)) {
+		if (kept.length + character.length > maxLength) {
+			break;
+		}
+		kept += character;
+	}
+	return kept.trimEnd();
+}
+
 export type LocalGuestIdentity = {
 	id: string;
 	displayName: string;
