@@ -184,6 +184,7 @@ describe("trimToLength", () => {
 		["a Hindi conjunct", "\u0915\u094d\u0937\u093f"],
 		["a Hindi conjunct with a joiner", "\u0915\u094d\u200d\u0937"],
 		["a Burmese stack", "\u1000\u1039\u1000"],
+		["a Sinhala joined letter", "\u0dc1\u0dca\u200d\u0dbb\u0dd3"],
 		["a Khmer stack", "\u179f\u17d2\u179a\u17b8"],
 		["a half-width Japanese letter", "\uff76\uff9e"],
 	])("keeps or drops %s whole at every limit", (_kind, symbol) => {
@@ -234,10 +235,25 @@ describe("trimToLength", () => {
 		expect([...segmenter.segment(letter)]).toHaveLength(1);
 	});
 
+	it("keeps an emoji whole after text that ends in a joiner", () => {
+		const start = `${"x".repeat(13)}\u0915\u094d\u200d\u0937\u093f\u200d`;
+		const kiss = "👩🏿\u200d❤\ufe0f\u200d💋\u200d👨🏽";
+		expect(trimToLength(start + kiss, MAX_PLAYER_NAME_LENGTH)).toBe(start);
+	});
+
+	it.each([
+		["Latin letter", "A"],
+		["Hindi vowel", "\u0905"],
+		["Chinese letter", "\u6f22"],
+	])("keeps a Hindi letter that fits before a %s", (_kind, next) => {
+		const fits = `${"x".repeat(30)}\u0915\u094d`;
+		expect(trimToLength(fits + next, MAX_PLAYER_NAME_LENGTH)).toBe(fits);
+	});
+
 	it.each([
 		["accents", "\u0301"],
 		["joined emoji", "\u200d😀"],
-		["viramas and letters", "\u094d\u{20000}"],
+		["viramas and letters", "\u094d\u0915"],
 	])(
 		"keeps part of a name that is one letter under endless %s",
 		(_kind, part) => {
