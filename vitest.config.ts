@@ -29,6 +29,14 @@ export default defineConfig({
 				},
 			},
 			{
+				test: {
+					// Node scripts of the phone app; its Jest suite runs only src/**.
+					name: "mobile-scripts",
+					include: ["apps/mobile/scripts/**/*.test.mjs"],
+					environment: "node",
+				},
+			},
+			{
 				resolve,
 				test: {
 					name: "convex",
