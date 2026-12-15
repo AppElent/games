@@ -55,10 +55,13 @@ function parseBoards(stored: unknown): AccountBoards {
 
 /** What this page last read or wrote; storage may refuse to keep it. */
 let current: LocalDailies | null = null;
+let failedWriteBase: string | null = null;
 const listeners = new Set<() => void>();
 
 function read(): LocalDailies {
-	current ??= {
+	if (current) return current;
+	failedWriteBase = null;
+	current = {
 		days: parseGuestDays(readJson<unknown>(DAYS_KEY, null)),
 		moved: readJson<unknown>(MOVED_KEY, false) === true,
 		boards: parseBoards(readJson<unknown>(BOARDS_KEY, null)),
@@ -118,14 +121,42 @@ export function clearLocalDailies(sent: GuestDays, announce: boolean) {
 	set({ ...read(), days, moved: announce || read().moved });
 }
 
+// The account page may have no storage listener. Recheck storage before
+// editing, including on retries after a failed write.
+function latestBoards() {
+	const stored = parseBoards(readJson<unknown>(BOARDS_KEY, read().boards));
+	// Keep memory-only changes while storage is unchanged.
+	const retry =
+		failedWriteBase !== null && failedWriteBase === JSON.stringify(stored);
+	return { stored, latest: retry ? read().boards : stored, retry };
+}
+
+function setBoards(previous: AccountBoards, boards: AccountBoards) {
+	failedWriteBase = writeJson(BOARDS_KEY, boards)
+		? null
+		: JSON.stringify(previous);
+	set({ ...read(), boards });
+}
+
+export function forgetLocalBoards(userId: string) {
+	const { stored, latest, retry } = latestBoards();
+	const entries = Object.entries(latest);
+	const remaining = entries.filter(([, board]) => board.userId !== userId);
+	if (retry || remaining.length !== entries.length) {
+		setBoards(stored, Object.fromEntries(remaining));
+	} else {
+		set({ ...read(), boards: stored });
+	}
+}
+
 /** From now on `board` is where its account plays the guest's `sessionId`. */
 export function moveLocalBoard(sessionId: string, board: AccountBoard) {
-	const { [sessionId]: _, ...rest } = read().boards;
+	const { stored, latest } = latestBoards();
+	const { [sessionId]: _, ...rest } = latest;
 	const boards = Object.fromEntries(
 		[...Object.entries(rest), [sessionId, board] as const].slice(-BOARDS_LIMIT),
 	);
-	writeJson(BOARDS_KEY, boards);
-	set({ ...read(), boards });
+	setBoards(stored, boards);
 }
 
 /** The player has read that their days moved. */

@@ -13,6 +13,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useConvexAuth, useMutation } from "convex/react";
 import { useRef, useState } from "react";
 import { useErrorMessage } from "#/lib/games/errors";
+import { forgetLocalBoards } from "#/lib/games/sudoku-daily-local";
 import { useGameAction } from "#/lib/games/use-game-action";
 import { useMessages } from "#/lib/i18n";
 import { api } from "../../../convex/_generated/api";
@@ -100,8 +101,9 @@ export function useDeleteAccount() {
 					const batch = await deleteMyData({
 						expectedSubject: account.userId,
 					});
-					if (scope === "account" && batch.done) {
-						dataGoneFor.current = account.userId;
+					if (batch.done) {
+						if (scope === "account") dataGoneFor.current = account.userId;
+						forgetLocalBoards(account.userId);
 					}
 					return batch;
 				},
