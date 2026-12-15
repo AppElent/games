@@ -468,6 +468,51 @@ describe("signing in with guest days", () => {
 			expect(screen.getByText(toMine)).toBeTruthy();
 		});
 
+		it("keeps a guest hint saved after the copy across a reload", async () => {
+			convex.answers["sudoku:getBundle"] = () => ({
+				...board,
+				state: { ...board.state, hints: 0 },
+			});
+			await move();
+			cleanup();
+			// The guest tab saved its first hint without changing the board version.
+			convex.bundle = {
+				...board,
+				state: { ...board.state, lastResumedAt: Date.now() - 30_000 },
+			};
+			reloadLocalDailies();
+			show(<Page />);
+			await waitFor(() => expect(navigate).toHaveBeenCalledWith(opened));
+			const handoff = named("sudoku:saveProgress")[1];
+			expect(handoff).toMatchObject({
+				sessionId: "mine",
+				baseUpdatedAt: 8,
+				digits: board.state.digits,
+				hints: 1,
+				elapsedSeconds: 90,
+			});
+			expect(handoff.autoCleanup).toBeUndefined();
+
+			cleanup();
+			convex.history = {
+				days: [
+					{
+						date: TODAY,
+						...solved({
+							hints: handoff.hints,
+							seconds: handoff.elapsedSeconds,
+						}),
+						streak: 1,
+					},
+				],
+				current: 1,
+				best: 1,
+				bestBefore: 0,
+			};
+			show(<DailyCompletionPage date={TODAY} />);
+			expect(screen.getByText(/1:30.*with hints/)).toBeTruthy();
+		});
+
 		it("brings along what another tab saved after the copy", async () => {
 			await move();
 			cleanup();

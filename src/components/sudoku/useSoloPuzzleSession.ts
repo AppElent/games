@@ -12,6 +12,7 @@ import {
 	useState,
 } from "react";
 import { getOrCreateGuestIdentity } from "#/lib/games/sessions";
+import type { AccountBoard } from "#/lib/games/sudoku-daily-local";
 import { reportHostOnlyRejection } from "#/lib/observability/convex";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
@@ -35,7 +36,7 @@ export type PuzzleMove = {
 	 * The versions at the copy: of this board, and of the other after it. None
 	 * when the other had a board of its own, which stands.
 	 */
-	copied?: { from: number; to: number };
+	copied?: AccountBoard["copied"];
 	/** Runs once; `sent` settles when what was played since the copy is there. */
 	leave: (sent: Promise<unknown>) => void;
 };
@@ -251,20 +252,27 @@ export function useSoloPuzzleSession(
 			// This tab may still show an older board than another tab copied.
 			// A hint or an undone mistake can increase counts without changing
 			// the board version. An equal version is safe to send in that case.
-			const progress =
-				savedProgress.current && baseUpdatedAt.current >= newest
-					? savedProgress.current
-					: state.updatedAt > copied.from
-						? storedProgress(state)
-						: null;
-			if (progress) {
-				await saveProgress({
-					...puzzleWrite(move.sessionId),
-					...progress,
-					baseUpdatedAt: copied.to,
-					elapsedSeconds: elapsedRef.current,
-				});
+			const countsAdvanced =
+				state.updatedAt === copied.from &&
+				((state.hints ?? 0) > (copied.hints ?? 0) ||
+					(state.mistakes ?? 0) > (copied.mistakes ?? 0));
+			let progress = savedProgress.current;
+			let elapsedSeconds = elapsedRef.current;
+			if (!progress || baseUpdatedAt.current < newest) {
+				if (state.updatedAt <= copied.from && !countsAdvanced) return;
+				progress = storedProgress(state);
+				if (countsAdvanced) {
+					// Keep the account's cleanup setting and exclude time since the guest left.
+					delete progress.autoCleanup;
+					elapsedSeconds = state.elapsedSeconds;
+				}
 			}
+			await saveProgress({
+				...puzzleWrite(move.sessionId),
+				...progress,
+				baseUpdatedAt: copied.to,
+				elapsedSeconds,
+			});
 		};
 		const sent = handOver();
 		bestEffort(sent, "sudoku:saveProgress");
