@@ -18,6 +18,7 @@ import { PuzzleFrame } from "../components/puzzle-frame";
 import { PuzzleRestartButton } from "../components/puzzle-restart-button";
 import { saveTitle } from "../components/puzzle-title";
 import { useBoardSize } from "../components/use-board-size";
+import { useDailyFinish } from "../daily/use-daily-finish";
 import type { GridSave } from "../saves/sudoku-save-store";
 import { SudokuBoard } from "./sudoku-board";
 import { SudokuInputSettingsPanel } from "./sudoku-input-settings-panel";
@@ -33,6 +34,7 @@ export function SudokuGameScreen({ save }: { save: GridSave }) {
 	const [inputSettings, setInputSettings] = useSudokuInputSettings();
 	const game = useSudokuGame(save, inputSettings);
 	const { status } = game.session;
+	useDailyFinish(save, status);
 	const { size, wide } = useBoardSize(400);
 
 	const controls =

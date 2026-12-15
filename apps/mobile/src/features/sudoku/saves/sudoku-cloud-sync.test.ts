@@ -1,14 +1,24 @@
+import { MAX_FOLDED_RUNNING_SECONDS } from "@arcadeclub/core/elapsed";
 import {
 	createBoardState,
 	serializeBoard,
 } from "@arcadeclub/core/sudoku-board";
+import { addDays, utcDailyDate } from "@arcadeclub/core/sudoku-daily";
 import { ConvexError } from "convex/values";
 import type { Id } from "../../../convex/api";
+import { createDailySave } from "../daily/create-daily-save";
+import {
+	clearGuestDays,
+	dismissMovedNotice,
+	guestDaysMoved,
+	readGuestDays,
+	solveGuestDaily,
+	startGuestDaily,
+} from "../daily/daily-store";
 import {
 	type AccountSession,
 	type CloudBundle,
 	createSyncRunner,
-	MAX_FOLDED_RUNNING_SECONDS,
 	type SudokuCloud,
 	type SyncAccount,
 	saveFromBundle,
@@ -69,6 +79,11 @@ function fakeCloud(overrides: Partial<SudokuCloud> = {}) {
 			sessionId: SESSION,
 			updatedAt: 1_000,
 		}) as SudokuCloud["create"],
+		startDaily: record("startDaily", {
+			sessionId: SESSION,
+			updatedAt: 1_000,
+		}) as SudokuCloud["startDaily"],
+		mergeGuestDays: record("mergeGuestDays"),
 		saveProgress: record("saveProgress", {
 			saved: true,
 			updatedAt: 2_000,
@@ -703,5 +718,187 @@ describe("saveFromBundle", () => {
 				loadedUpdatedAt: 9_000,
 			},
 		});
+	});
+});
+
+describe("dailies", () => {
+	const TODAY = utcDailyDate(Date.UTC(2026, 11, 8, 12));
+	const now = () => Date.UTC(2026, 11, 8, 12);
+	const solve = {
+		date: TODAY,
+		solvedAt: 5,
+		seconds: 372,
+		mistakes: 2,
+		hints: 1,
+		counted: true,
+	};
+
+	function solvedDaily(date = TODAY): GridSave {
+		const save = createDailySave(date, { replay: false }, 1);
+		return {
+			...save,
+			status: "completed",
+			daily: { date, mistakes: 2, hints: 1, solvedOn: TODAY },
+		};
+	}
+
+	beforeEach(() => {
+		for (const owner of [null, ME]) {
+			for (const item of listSudokuSaves(owner)) deleteSudokuSave(item.id);
+		}
+		clearGuestDays(readGuestDays(), { announce: false });
+		dismissMovedNotice();
+	});
+
+	it("starts a daily as the account's one session for its date", async () => {
+		writeSudokuSave(createDailySave(TODAY, { replay: false }, 1));
+		const { cloud, calls, names } = fakeCloud();
+		await syncSudokuSaves(account(), cloud, { now });
+		expect(names()).toEqual(["startDaily", "saveProgress", "setPaused"]);
+		expect(calls[0].args).toEqual({
+			expectedSubject: ME,
+			date: TODAY,
+			title: "Classic · Easy",
+			displayName: "Me",
+		});
+		// Refused when another device already played it.
+		expect(calls[1].args).toMatchObject({
+			baseUpdatedAt: 1_000,
+			mistakes: 0,
+			hints: 0,
+		});
+	});
+
+	it("sends a solved daily whatever another device saved, with the day it was solved", async () => {
+		writeSudokuSave(solvedDaily());
+		const { cloud, calls, names } = fakeCloud();
+		await syncSudokuSaves(account(), cloud, { now });
+		expect(names()).toEqual(["startDaily", "saveProgress", "complete"]);
+		expect(calls[1].args).toMatchObject({ mistakes: 2, hints: 1 });
+		expect(calls[1].args).toHaveProperty("baseUpdatedAt", undefined);
+		expect(calls[2].args).toMatchObject({ solvedOn: TODAY });
+	});
+
+	it("keeps a board from before the archive as an ordinary puzzle", async () => {
+		writeSudokuSave(createDailySave(addDays(TODAY, -35), { replay: false }, 1));
+		const { cloud, names } = fakeCloud();
+		await syncSudokuSaves(account(), cloud, { now });
+		expect(names()[0]).toBe("create");
+	});
+
+	it("gives way to the account's board of that day already on this phone", async () => {
+		writeSudokuSave({
+			...createDailySave(TODAY, { replay: false }, 1),
+			id: "account",
+			cloud: { userId: ME, sessionId: SESSION, synced: true },
+		});
+		writeSudokuSave({
+			...createDailySave(TODAY, { replay: false }, 2),
+			id: "guest",
+		});
+		const { cloud } = fakeCloud();
+		await syncSudokuSaves(account(), cloud, { now });
+		expect(listSudokuSaves(ME).map((item) => item.id)).toEqual(["account"]);
+	});
+
+	it("moves the days played as a guest to the account, and says so once", async () => {
+		const yesterday = addDays(TODAY, -1);
+		solveGuestDaily({ ...solve, date: yesterday });
+		startGuestDaily(TODAY, "unfinished");
+		const { cloud, calls } = fakeCloud();
+		await syncSudokuSaves(account(), cloud, { now });
+		expect(calls).toEqual([
+			{
+				name: "mergeGuestDays",
+				args: {
+					expectedSubject: ME,
+					days: [{ ...solve, date: yesterday }],
+				},
+			},
+		]);
+		expect(readGuestDays()).toEqual({});
+		expect(guestDaysMoved()).toBe(true);
+		await syncSudokuSaves(account(), cloud, { now });
+		expect(calls).toHaveLength(1);
+	});
+
+	it("keeps a day solved while the others were being sent", async () => {
+		const yesterday = addDays(TODAY, -1);
+		solveGuestDaily({ ...solve, date: yesterday });
+		const { cloud } = fakeCloud({
+			mergeGuestDays: async () => solveGuestDaily(solve),
+		});
+		await syncSudokuSaves(account(), cloud, { now });
+		expect(Object.keys(readGuestDays())).toEqual([TODAY]);
+	});
+
+	it("keeps the guest days when the server sees another account", async () => {
+		solveGuestDaily(solve);
+		writeSudokuSave(gridSave("unsent", 1));
+		const errors: unknown[] = [];
+		const { cloud, names } = fakeCloud({
+			mergeGuestDays: async () => {
+				throw new ConvexError({ code: "accountChanged" });
+			},
+		});
+		await syncSudokuSaves(account(), cloud, {
+			now,
+			onError: (error) => errors.push(error),
+		});
+		expect(Object.keys(readGuestDays())).toEqual([TODAY]);
+		expect(names()).toEqual([]);
+		expect(errors).toEqual([]);
+	});
+
+	it("doesn't send the days again after a switch that came behind them", async () => {
+		solveGuestDaily(solve);
+		let signedIn = true;
+		const { cloud } = fakeCloud({
+			mergeGuestDays: async () => {
+				signedIn = false;
+			},
+		});
+		await syncSudokuSaves(account({ isCurrent: () => signedIn }), cloud, {
+			now,
+		});
+		expect(readGuestDays()).toEqual({});
+	});
+
+	it("keeps the guest days when sending them fails", async () => {
+		solveGuestDaily(solve);
+		const errors: unknown[] = [];
+		const { cloud } = fakeCloud({
+			mergeGuestDays: async () => {
+				throw new Error("network");
+			},
+		});
+		await syncSudokuSaves(account(), cloud, {
+			now,
+			onError: (error) => errors.push(error),
+		});
+		expect(errors).toHaveLength(1);
+		expect(readGuestDays()[TODAY]).toMatchObject({ seconds: 372 });
+		expect(guestDaysMoved()).toBe(false);
+	});
+
+	it("opens the account's daily with its counts", () => {
+		const { board } = createDailySave(TODAY, { replay: false }, 1);
+		const bundle = {
+			daily: TODAY,
+			session: { _id: SESSION, title: "Daily puzzle" },
+			state: {
+				status: "active",
+				variant: "classic",
+				givens: board.givens,
+				digits: board.digits,
+				elapsedSeconds: 60,
+				mistakes: 3,
+				updatedAt: 9,
+				autoCleanup: true,
+			},
+		} as unknown as CloudBundle;
+		expect(
+			saveFromBundle(bundle, { id: "a", userId: ME, now: 0 }).daily,
+		).toEqual({ date: TODAY, mistakes: 3, hints: 0 });
 	});
 });

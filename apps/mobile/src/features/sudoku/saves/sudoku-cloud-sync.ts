@@ -21,14 +21,27 @@
  * phone takes the server's board instead; a solved board stands. So that a
  * save whose answer got lost is not mistaken for another device's, the link
  * keeps the board being sent until its answer is stored.
+ *
+ * A daily goes to the account's one session for its date
+ * (`sudokuDaily.start`, safe to repeat), so a daily started offline here and
+ * played on the web too ends up as one board. Days solved as a guest are
+ * merged first, so the streak is right before any board is sent.
  */
+import { playedSeconds } from "@arcadeclub/core/elapsed";
 import type { SESSION_STATUSES } from "@arcadeclub/core/sessions";
+import {
+	guestSolves,
+	isDailyOffered,
+	utcDailyDate,
+} from "@arcadeclub/core/sudoku-daily";
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import { ConvexError } from "convex/values";
 import type { api, Id } from "../../../convex/api";
+import { clearGuestDays, readGuestDays } from "../daily/daily-store";
 import {
 	adoptGuestSaves,
 	type CloudLink,
+	deleteSudokuSave,
 	findSudokuSaveBySession,
 	hasUnsentChanges,
 	hideSudokuSession,
@@ -87,6 +100,13 @@ export type SudokuCloud = {
 	create(
 		args: FunctionArgs<SudokuApi["create"]>,
 	): Promise<{ sessionId: SessionId; updatedAt: number }>;
+	/** The account's daily session; `updatedAt` is its empty board's version. */
+	startDaily(
+		args: FunctionArgs<typeof api.sudokuDaily.start>,
+	): Promise<{ sessionId: SessionId; updatedAt: number }>;
+	mergeGuestDays(
+		args: FunctionArgs<typeof api.sudokuDaily.mergeGuestDays>,
+	): Promise<unknown>;
 	saveProgress(
 		args: FunctionArgs<SudokuApi["saveProgress"]>,
 	): Promise<FunctionReturnType<SudokuApi["saveProgress"]>>;
@@ -107,15 +127,6 @@ export type SyncAccount = {
 
 /** How far the phone's clock may run ahead of the server's. */
 const CLOCK_SKEW_MS = 10 * 60_000;
-/**
- * The most running time `saveFromBundle` folds into the clock. While the
- * phone plays, every save (each 15 s of play and each move) moves the
- * server's `lastResumedAt`, so a session that is still running was resumed
- * moments ago. A killed or crashed app sends no pause, and its session would
- * otherwise add all the idle time since. The bound only has to cover a web
- * tab that plays on without saving, as a player thinking over a move does.
- */
-export const MAX_FOLDED_RUNNING_SECONDS = 5 * 60;
 /** The server's answer when a session no longer exists. */
 const GONE = new Set(["gameNotFound", "sessionNotFound"]);
 
@@ -189,16 +200,18 @@ export function progressArgs(
 		colors: save.board.colors,
 		elapsedSeconds: save.elapsedSeconds,
 		autoCleanup: save.autoCleanup,
+		...(save.daily && {
+			mistakes: save.daily.mistakes,
+			hints: save.daily.hints,
+		}),
 	};
 }
 
 /**
  * An account session as a save on this phone. The clock folds in the time
- * the session has run since it was last resumed, as the web does, but at most
- * `MAX_FOLDED_RUNNING_SECONDS`: a session left running by a killed app is
- * not still being played. The server
- * never sends a puzzle's source or solution, so a `local` copy of the same
- * puzzle lends its own.
+ * the session has run since it was last resumed, as the web does
+ * (`playedSeconds`). The server never sends a puzzle's source or solution, so
+ * a `local` copy of the same puzzle lends its own.
  */
 export function saveFromBundle(
 	bundle: CloudBundle,
@@ -210,18 +223,11 @@ export function saveFromBundle(
 	}: { id: string; userId: string; now: number; local?: SudokuSave },
 ): SudokuSave {
 	const { session, state } = bundle;
-	const running =
-		state.status === "active" && state.lastResumedAt
-			? Math.min(
-					MAX_FOLDED_RUNNING_SECONDS,
-					Math.max(0, Math.round((now - state.lastResumedAt) / 1000)),
-				)
-			: 0;
 	const base = {
 		id,
 		difficulty: state.difficulty,
 		updatedAt: state.updatedAt,
-		elapsedSeconds: state.elapsedSeconds + running,
+		elapsedSeconds: playedSeconds(state, now),
 		status: state.status === "completed" ? "completed" : "active",
 		cloud: {
 			userId,
@@ -249,6 +255,13 @@ export function saveFromBundle(
 				source: local.source,
 				solution: local.solution,
 			}),
+		...(bundle.daily && {
+			daily: {
+				date: bundle.daily,
+				mistakes: state.mistakes ?? 0,
+				hints: state.hints ?? 0,
+			},
+		}),
 		board: {
 			givens: state.givens,
 			digits: state.digits,
@@ -281,10 +294,17 @@ function errorCode(error: unknown) {
 /** Stops a run whose account is no longer the one signed in. */
 class AccountChanged extends Error {}
 
+/** The same from this side of the wire, or as the server's refusal. */
+function isAccountChange(error: unknown) {
+	return (
+		error instanceof AccountChanged || errorCode(error) === "accountChanged"
+	);
+}
+
 /**
  * One pass over `account`'s unsent saves. A save that fails stays unsent and
- * is reported to `onError`; the next run tries it again. Guest saves on the
- * phone become the account's first, so they upload once.
+ * is reported to `onError`; the next run tries it again. Guest saves and days
+ * on the phone become the account's first, so they upload once.
  */
 export async function syncSudokuSaves(
 	account: SyncAccount,
@@ -328,9 +348,16 @@ export async function syncSudokuSaves(
 		return undefined;
 	}
 
+	/** Null when `save` is no daily, or one too old for the server to start. */
+	function dailyDate(save: SudokuSave) {
+		const date = save.daily?.date;
+		return date && isDailyOffered(date, utcDailyDate(now())) ? date : null;
+	}
+
 	async function ensureSession(save: SudokuSave, link: CloudLink) {
 		if (link.sessionId) return asSessionId(link.sessionId);
-		let session = await findCreated(save, link);
+		const date = dailyDate(save);
+		let session = date ? undefined : await findCreated(save, link);
 		if (!session) {
 			const title = link.title ?? account.titleOf(save);
 			updateCloudLink(save.id, (current) => ({
@@ -339,9 +366,15 @@ export async function syncSudokuSaves(
 				createStartedAt: now(),
 			}));
 			guard();
-			session = await cloud.create(
-				createArgs(save, title, account.displayName),
-			);
+			const { displayName } = account;
+			session = date
+				? await cloud.startDaily({
+						expectedSubject: account.userId,
+						date,
+						title,
+						displayName,
+					})
+				: await cloud.create(createArgs(save, title, displayName));
 		}
 		const { sessionId, updatedAt } = session;
 		// The Convex client resends a held create under whoever is signed in
@@ -349,6 +382,17 @@ export async function syncSudokuSaves(
 		// this account's session. The save stays unlinked with its start time;
 		// the owner's next run finds the session in their account or makes one.
 		guard();
+		// This phone already holds the account's board of that day: an unfinished
+		// second one, started as a guest, gives way to it.
+		const held = findSudokuSaveBySession(sessionId);
+		if (
+			held &&
+			readSudokuSave(save.id)?.status !== "completed" &&
+			!isSudokuSaveOpen(save.id)
+		) {
+			deleteSudokuSave(save.id);
+			return undefined;
+		}
 		const linked = updateCloudLink(save.id, (current) => ({
 			...current,
 			sessionId,
@@ -414,9 +458,12 @@ export async function syncSudokuSaves(
 			...current,
 			sending: boardKey(progress),
 		}));
+		// The server reads a daily's mistakes and hints off the board, so a solved
+		// one is stored whatever another device saved since.
+		const solvedDaily = latest.daily && latest.status === "completed";
 		const { saved, updatedAt } = await cloud.saveProgress({
 			...progress,
-			baseUpdatedAt: latest.cloud?.baseUpdatedAt,
+			baseUpdatedAt: solvedDaily ? undefined : latest.cloud?.baseUpdatedAt,
 		});
 		updateCloudLink(id, (current) => ({
 			...current,
@@ -431,6 +478,7 @@ export async function syncSudokuSaves(
 				sessionId,
 				digits: digitsOf(latest),
 				elapsedSeconds: latest.elapsedSeconds,
+				solvedOn: latest.daily?.solvedOn,
 			});
 		} else {
 			// Nobody plays it on the server between the phone's saves, so its
@@ -444,6 +492,30 @@ export async function syncSudokuSaves(
 		markSynced(id, latest.updatedAt);
 	}
 
+	/** Sends the days solved as a guest; a failed send keeps them. */
+	async function mergeGuestDays() {
+		const days = readGuestDays();
+		if (Object.keys(days).length === 0) return;
+		const solves = guestSolves(days);
+		guard();
+		// The server refuses another account than this one, so an answer means
+		// the days are in it, also when the player switched meanwhile.
+		if (solves.length > 0) {
+			await cloud.mergeGuestDays({
+				expectedSubject: account.userId,
+				days: solves,
+			});
+		}
+		// The boards are the account's already (`adoptGuestSaves`).
+		clearGuestDays(days, { announce: solves.length > 0 });
+	}
+	try {
+		await mergeGuestDays();
+	} catch (error) {
+		if (isAccountChange(error)) return;
+		onError(error);
+	}
+
 	const pending = listSudokuSaves(account.userId)
 		.filter(hasUnsentChanges)
 		.sort((a, b) => a.updatedAt - b.updatedAt);
@@ -451,7 +523,7 @@ export async function syncSudokuSaves(
 		try {
 			await send(item.id);
 		} catch (error) {
-			if (error instanceof AccountChanged) return;
+			if (isAccountChange(error)) return;
 			if (GONE.has(errorCode(error) ?? "")) {
 				// The session is gone from the server; the phone's copy makes a
 				// new one on the next run rather than losing the puzzle.

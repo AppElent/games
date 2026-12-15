@@ -14,6 +14,7 @@ import {
 	redo,
 	undo,
 } from "@arcadeclub/core/sudoku-board";
+import { localDailyDate } from "@arcadeclub/core/sudoku-daily";
 import {
 	describeHint,
 	findHint,
@@ -42,12 +43,14 @@ import { renameLocalSudokuSession } from "#/lib/games/sudoku-local";
 import { fmt, useMessages } from "#/lib/i18n";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
+import { type DailyPlay, useDailyCounts } from "./daily/use-daily-counts";
 import { CompletedBanner, PauseOverlay, PuzzleHeader } from "./PuzzleChrome";
 import { SUDOKU_COLORS, SudokuBoard } from "./SudokuBoard";
 import { SudokuInputSettingsPanel } from "./SudokuInputSettingsPanel";
 import { SudokuKeypad } from "./SudokuKeypad";
 import {
 	bestEffort,
+	type PuzzleMove,
 	type PuzzleStateDoc,
 	puzzleWrite,
 	sudokuProgress,
@@ -60,6 +63,8 @@ type SudokuGameProps = {
 	state: PuzzleStateDoc;
 	/** Another device has saved a newer board; reload it. */
 	onStale: () => void;
+	daily?: DailyPlay;
+	move?: PuzzleMove;
 };
 
 export function SudokuGame({
@@ -67,12 +72,14 @@ export function SudokuGame({
 	title,
 	state,
 	onStale,
+	daily,
+	move,
 }: SudokuGameProps) {
 	const messages = useMessages();
 	const sudoku = messages.games.sudoku;
 	const rename = useMutation(api.sudoku.rename);
 	const { status, elapsedLabel, isActive, scheduleSave, finish, togglePause } =
-		useSoloPuzzleSession(sessionId, state, onStale);
+		useSoloPuzzleSession(sessionId, state, onStale, move);
 
 	const [history, setHistory] = useState<SudokuHistory>(() =>
 		createHistory(
@@ -103,6 +110,8 @@ export function SudokuGame({
 	const [editingTitle, setEditingTitle] = useState(false);
 	const [titleDraft, setTitleDraft] = useState(title);
 
+	const counts = useDailyCounts(state, daily !== undefined);
+
 	const board = history.current;
 	const cages = state.cages;
 	const conflicts = useMemo(
@@ -122,10 +131,17 @@ export function SudokuGame({
 	const historyRef = useRef(history);
 	historyRef.current = history;
 
+	const progressOf = useCallback(
+		(next: SudokuHistory, nextAutoCleanup: boolean) => ({
+			...sudokuProgress(next.current, nextAutoCleanup),
+			...counts.read(),
+		}),
+		[counts],
+	);
 	const save = useCallback(
 		(next: SudokuHistory, nextAutoCleanup: boolean) =>
-			scheduleSave(sudokuProgress(next.current, nextAutoCleanup)),
-		[scheduleSave],
+			scheduleSave(progressOf(next, nextAutoCleanup)),
+		[scheduleSave, progressOf],
 	);
 
 	/** Moves to `next` and saves it; a solved board completes the session. */
@@ -137,11 +153,21 @@ export function SudokuGame({
 			historyRef.current = next;
 			setHistory(next);
 			save(next, autoCleanup);
-			if (checkSolved && isBoardSolved(next.current, cages)) {
-				finish(next.current.digits);
+			if (!checkSolved || !isBoardSolved(next.current, cages)) {
+				return;
 			}
+			if (!daily) {
+				finish(next.current.digits);
+				return;
+			}
+			const solvedOn = localDailyDate();
+			const { seconds, recorded } = finish(next.current.digits, {
+				progress: progressOf(next, autoCleanup),
+				solvedOn,
+			});
+			daily.onSolved({ seconds, solvedOn, ...counts.total() }, recorded);
 		},
-		[save, autoCleanup, cages, finish],
+		[save, autoCleanup, cages, finish, daily, progressOf, counts],
 	);
 
 	const dispatch = useCallback(
@@ -151,9 +177,11 @@ export function SudokuGame({
 			}
 			setHint(null);
 			setNoHint(false);
-			commit(applyAction(historyRef.current, action, { autoCleanup }), true);
+			const next = applyAction(historyRef.current, action, { autoCleanup });
+			counts.placed(historyRef.current.current, next.current);
+			commit(next, true);
 		},
-		[isActive, commit, autoCleanup],
+		[isActive, commit, autoCleanup, counts],
 	);
 
 	const handleUndo = useCallback(() => {
@@ -231,6 +259,13 @@ export function SudokuGame({
 		saveSudokuInputSettings(next);
 	}, []);
 
+	/** Counts a hint on a daily, and saves the count without a move. */
+	const hintShown = useCallback(() => {
+		if (counts.hintShown()) {
+			save(historyRef.current, autoCleanup);
+		}
+	}, [counts, save, autoCleanup]);
+
 	const requestHint = useCallback(() => {
 		if (!isActive() || hint) {
 			return;
@@ -246,7 +281,11 @@ export function SudokuGame({
 		});
 		setHint(found);
 		setNoHint(!found);
-	}, [isActive, hint, history, cages, inputSettings.hintsUpTo]);
+		// One above the maximum shows nothing yet; "Show anyway" counts it.
+		if (found && !found.aboveMaxLevel) {
+			hintShown();
+		}
+	}, [isActive, hint, history, cages, inputSettings.hintsUpTo, hintShown]);
 
 	// A changed maximum makes an open hint's offer or level stale.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: runs only when the maximum changes.
@@ -494,11 +533,10 @@ export function SudokuGame({
 							{hint?.aboveMaxLevel ? (
 								<button
 									type="button"
-									onClick={() =>
-										setHint((shown) =>
-											shown ? { ...shown, aboveMaxLevel: undefined } : shown,
-										)
-									}
+									onClick={() => {
+										setHint({ ...hint, aboveMaxLevel: undefined });
+										hintShown();
+									}}
 									className="mt-2 rounded-md border border-amber-300/50 px-2 py-1 text-xs font-semibold hover:bg-amber-400/20"
 								>
 									{sudoku.game.showHintAnyway}
