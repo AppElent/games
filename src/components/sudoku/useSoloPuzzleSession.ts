@@ -37,8 +37,8 @@ export type PuzzleMove = {
 	 * when the other had a board of its own, which stands.
 	 */
 	copied?: AccountBoard["copied"];
-	/** Runs once; `sent` settles when what was played since the copy is there. */
-	leave: (sent: Promise<unknown>) => void;
+	/** Only leave on true. A declined write keeps this tab's edit playable. */
+	leave: (sent: Promise<boolean>) => void;
 };
 
 const SAVE_DEBOUNCE_MS = 1200;
@@ -181,6 +181,7 @@ export function useSoloPuzzleSession(
 	const savedProgress = useRef<PuzzleProgress | null>(null);
 	const queued = useRef<PuzzleProgress | null>(null);
 
+	const moved = useRef(false);
 	const send = useCallback(
 		(progress: PuzzleProgress) => {
 			if (statusRef.current === "completed") {
@@ -207,7 +208,11 @@ export function useSoloPuzzleSession(
 					queued.current = null;
 					clearTimeout(saveTimeout.current);
 					// A board solved meanwhile stands: `complete` decides.
-					if (mounted.current && statusRef.current !== "completed") {
+					if (
+						!moved.current &&
+						mounted.current &&
+						statusRef.current !== "completed"
+					) {
 						reloading.current = true;
 						onStale();
 					}
@@ -226,7 +231,6 @@ export function useSoloPuzzleSession(
 		[saveProgress, sessionId, onStale],
 	);
 
-	const moved = useRef(false);
 	useEffect(() => {
 		// A board solved here has recorded its own solve.
 		if (!move || moved.current || statusRef.current === "completed") return;
@@ -234,20 +238,20 @@ export function useSoloPuzzleSession(
 		clearTimeout(saveTimeout.current);
 		const { copied } = move;
 		const handOver = async () => {
-			if (!copied) return;
+			if (!copied) return true;
 			// Finish any guest write in flight, then flush the debounce to the
 			// guest first. A reconnect under another account can reject the copy.
 			queued.current = null;
 			await saving.current;
 			const local = latest.current;
 			const newest = Math.max(copied.from, state.updatedAt);
-			if (
-				local &&
-				baseUpdatedAt.current >= newest &&
-				local !== savedProgress.current
-			) {
+			if (local && local !== savedProgress.current) {
+				// Neither a newer guest snapshot nor a declined flush contains
+				// this tab's pending edit. Keep its history for Undo and Redo.
+				if (baseUpdatedAt.current < newest) return false;
 				send(local);
 				await saving.current;
+				if (savedProgress.current !== local) return false;
 			}
 			// This tab may still show an older board than another tab copied.
 			// A hint or an undone mistake can increase counts without changing
@@ -259,7 +263,7 @@ export function useSoloPuzzleSession(
 			let progress = savedProgress.current;
 			let elapsedSeconds = elapsedRef.current;
 			if (!progress || baseUpdatedAt.current < newest) {
-				if (state.updatedAt <= copied.from && !countsAdvanced) return;
+				if (state.updatedAt <= copied.from && !countsAdvanced) return true;
 				progress = storedProgress(state);
 				if (countsAdvanced) {
 					// Keep the account's cleanup setting and exclude time since the guest left.
@@ -267,12 +271,15 @@ export function useSoloPuzzleSession(
 					elapsedSeconds = state.elapsedSeconds;
 				}
 			}
-			await saveProgress({
+			const { saved } = await saveProgress({
 				...puzzleWrite(move.sessionId),
 				...progress,
 				baseUpdatedAt: copied.to,
 				elapsedSeconds,
 			});
+			// A reopened guest link has no local edit to recover. If the
+			// account advanced past that stored snapshot, open it as usual.
+			return saved || progress !== savedProgress.current;
 		};
 		const sent = handOver();
 		bestEffort(sent, "sudoku:saveProgress");
