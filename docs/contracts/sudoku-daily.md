@@ -35,8 +35,9 @@ table its [data model](../../designs/sudoku/APP-1231-data-model.md).
   a hint above the player's maximum counts only once they show it anyway.
 - **Signed in**, `sudokuDaily.start` gives the account's one session for a date, so it
   is safe to repeat and every device continues the same board. `sudoku.complete` with
-  `solvedOn` records the solve in the same transaction, using the board's counts when
-  the client sends none with the solve.
+  `solvedOn` records the solve in the same transaction, using board counts for a first
+  completion when the client sends none. Older builds cannot correct a finished
+  session or credit an expired ordinary board. Already synced saves are not resent.
 - **Late phone sync** (Eric approved 2026-12-11, APP-1493). A solve on the daily's own
   date replaces an archive result with its time, mistakes and hints. The phone sends
   those counts with completion because a finished session refuses progress. Recompute

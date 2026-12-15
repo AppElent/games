@@ -1,6 +1,5 @@
 import {
 	addDays,
-	DAILY_ARCHIVE_DAYS,
 	type DailySolve,
 	dailyPuzzle,
 	streakAfter,
@@ -87,11 +86,12 @@ export async function recordDailySolve(
 		date = row.date;
 	} else {
 		// Past the archive the phone uploads an ordinary completed board.
+		// The phone can cross midnight first, so don't recheck archive age.
 		// Only credit an explicit solve matching that day's Classic puzzle.
 		if (
 			!onDay ||
 			!solvedOn ||
-			solvedOn >= addDays(utcDailyDate(now), -DAILY_ARCHIVE_DAYS) ||
+			solvedOn > addDays(utcDailyDate(now), 1) ||
 			(state.variant ?? "classic") !== "classic" ||
 			dailyPuzzle(solvedOn)?.givens !== state.givens
 		) {
