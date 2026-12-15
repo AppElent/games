@@ -483,6 +483,63 @@ describe("signing in with guest days", () => {
 			});
 		});
 
+		it("does not overwrite a newer copy with this tab's earlier save", async () => {
+			show(<Page />);
+			convex.answers["sudoku:saveProgress"] = ({ sessionId }) => ({
+				saved: true,
+				updatedAt: sessionId === "guest" ? 2 : 8,
+			});
+			place(wrong);
+			await waitFor(
+				() => expect(named("sudoku:saveProgress")).toHaveLength(1),
+				{ timeout: 3000 },
+			);
+			// A second tab saved version 3 before sign-in read the guest board.
+			convex.answers["sudoku:getBundle"] = () => ({
+				...board,
+				state: { ...board.state, updatedAt: 3, digits: solution },
+			});
+			await move();
+			await waitFor(() => expect(navigate).toHaveBeenCalledWith(opened));
+			expect(
+				named("sudoku:saveProgress")
+					.filter((a) => a.sessionId === "mine")
+					.map((a) => a.digits),
+			).toEqual([solution]);
+		});
+
+		it("keeps a pending edit on the guest when the account changes offline", async () => {
+			show(<Page />);
+			let reject = () => {};
+			convex.answers["sudoku:saveProgress"] = (args) => {
+				if (args.baseUpdatedAt === 7) {
+					place(wrong);
+					return { saved: true, updatedAt: 8 };
+				}
+				if (args.sessionId === "guest") return { saved: true, updatedAt: 2 };
+				return new Promise((_, fail) => {
+					reject = () => fail(new Error("hostOnly"));
+				});
+			};
+			await move();
+			await waitFor(() =>
+				expect(
+					named("sudoku:saveProgress").filter((a) => a.sessionId === "mine"),
+				).toHaveLength(2),
+			);
+			convex.userId = "user_other";
+			await act(async () => reject());
+			expect(named("sudoku:saveProgress")).toContainEqual(
+				expect.objectContaining({
+					sessionId: "guest",
+					baseUpdatedAt: 1,
+					digits: `${solution.slice(0, last)}${wrong}${solution.slice(last + 1)}`,
+				}),
+			);
+			expect(navigate).not.toHaveBeenCalled();
+			expect(button(/^Row 1, column 1(,|$)/)).toBeTruthy();
+		});
+
 		it("gives way while it is open, once its last digits are there", async () => {
 			show(<Page />);
 			let arrive = () => {};
@@ -492,13 +549,14 @@ describe("signing in with guest days", () => {
 					place(wrong);
 					return { saved: true, updatedAt: 8 };
 				}
+				if (args.sessionId === "guest") return { saved: true, updatedAt: 2 };
 				return new Promise((resolve) => {
 					arrive = () => resolve({ saved: true, updatedAt: 9 });
 				});
 			};
 			await move();
-			await waitFor(() => expect(named("sudoku:saveProgress")).toHaveLength(2));
-			expect(named("sudoku:saveProgress")[1]).toMatchObject({
+			await waitFor(() => expect(named("sudoku:saveProgress")).toHaveLength(3));
+			expect(named("sudoku:saveProgress")[2]).toMatchObject({
 				sessionId: "mine",
 				baseUpdatedAt: 8,
 				digits: `${solution.slice(0, last)}${wrong}${solution.slice(last + 1)}`,

@@ -167,7 +167,9 @@ export function useSoloPuzzleSession(
 	// the one each save answers with. Saves go one at a time, because a save
 	// sent before the last one's answer would name an outdated version.
 	const baseUpdatedAt = useRef(state.updatedAt);
-	const saving = useRef(false);
+	const saving = useRef<Promise<void> | null>(null);
+	const latest = useRef<PuzzleProgress | null>(null);
+	const savedProgress = useRef<PuzzleProgress | null>(null);
 	const queued = useRef<PuzzleProgress | null>(null);
 
 	const send = useCallback(
@@ -179,7 +181,7 @@ export function useSoloPuzzleSession(
 				queued.current = progress;
 				return;
 			}
-			saving.current = true;
+
 			const write = async () => {
 				try {
 					const { saved, updatedAt } = await saveProgress({
@@ -190,6 +192,7 @@ export function useSoloPuzzleSession(
 					});
 					if (saved) {
 						baseUpdatedAt.current = updatedAt;
+						savedProgress.current = progress;
 						return;
 					}
 					queued.current = null;
@@ -199,7 +202,7 @@ export function useSoloPuzzleSession(
 						onStale();
 					}
 				} finally {
-					saving.current = false;
+					saving.current = null;
 					const next = queued.current;
 					queued.current = null;
 					if (next) {
@@ -207,12 +210,12 @@ export function useSoloPuzzleSession(
 					}
 				}
 			};
-			bestEffort(write(), "sudoku:saveProgress");
+			saving.current = write();
+			bestEffort(saving.current, "sudoku:saveProgress");
 		},
 		[saveProgress, sessionId, onStale],
 	);
 
-	const latest = useRef<PuzzleProgress | null>(null);
 	const moved = useRef(false);
 	useEffect(() => {
 		// A board solved here has recorded its own solve.
@@ -220,21 +223,44 @@ export function useSoloPuzzleSession(
 		moved.current = true;
 		clearTimeout(saveTimeout.current);
 		const { copied } = move;
-		const progress =
-			latest.current ??
-			(copied && state.updatedAt > copied.from ? storedProgress(state) : null);
-		const sent =
-			copied && progress
-				? saveProgress({
-						...puzzleWrite(move.sessionId),
-						...progress,
-						baseUpdatedAt: copied.to,
-						elapsedSeconds: elapsedRef.current,
-					})
-				: Promise.resolve();
+		const handOver = async () => {
+			if (!copied) return;
+			// Finish any guest write in flight, then flush the debounce to the
+			// guest first. A reconnect under another account can reject the copy.
+			queued.current = null;
+			await saving.current;
+			const local = latest.current;
+			const newest = Math.max(copied.from, state.updatedAt);
+			if (
+				local &&
+				baseUpdatedAt.current >= newest &&
+				local !== savedProgress.current
+			) {
+				send(local);
+				await saving.current;
+			}
+			// This tab may still show an older board than another tab copied.
+			const progress =
+				savedProgress.current &&
+				baseUpdatedAt.current > copied.from &&
+				baseUpdatedAt.current >= state.updatedAt
+					? savedProgress.current
+					: state.updatedAt > copied.from
+						? storedProgress(state)
+						: null;
+			if (progress) {
+				await saveProgress({
+					...puzzleWrite(move.sessionId),
+					...progress,
+					baseUpdatedAt: copied.to,
+					elapsedSeconds: elapsedRef.current,
+				});
+			}
+		};
+		const sent = handOver();
 		bestEffort(sent, "sudoku:saveProgress");
 		move.leave(sent);
-	}, [move, saveProgress, state]);
+	}, [move, saveProgress, send, state]);
 
 	/** Saves `progress` once input has been quiet for a moment. */
 	const scheduleSave = useCallback(

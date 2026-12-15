@@ -37,10 +37,12 @@ function SudokuSessionPage() {
 	const daily = useDailyPlay(sessionId, bundle?.daily ?? null);
 	const accountBoard = useAccountBoard()(sessionId);
 	const navigate = useNavigate();
+	const [failedTarget, setFailedTarget] = useState<string | null>(null);
 	const [left, setLeft] = useState<string | null>(null);
 	// Signing in moved the guest's board while it is open here.
 	const move = useMemo((): PuzzleMove | undefined => {
-		if (!accountBoard) return undefined;
+		if (!accountBoard || accountBoard.sessionId === failedTarget)
+			return undefined;
 		const to = accountBoard.sessionId as Id<"gameSessions">;
 		const open = () =>
 			navigate({
@@ -53,10 +55,13 @@ function SudokuSessionPage() {
 			copied: accountBoard.copied,
 			leave: (sent) => {
 				setLeft(sessionId);
-				sent.then(open, open);
+				sent.then(open, () => {
+					setFailedTarget(to);
+					setLeft(null);
+				});
 			},
 		};
-	}, [accountBoard, navigate, sessionId]);
+	}, [accountBoard, failedTarget, navigate, sessionId]);
 	if (accountBoard && bundle === null) {
 		return (
 			<Navigate
