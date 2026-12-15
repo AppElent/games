@@ -36,6 +36,8 @@ export type PuzzleMove = {
 	 * when the other had a board of its own, which stands.
 	 */
 	copied?: { from: number; to: number };
+	/** A rejected handover may have saved counts without advancing the guest version. */
+	retry: boolean;
 	/** Runs once; `sent` settles when what was played since the copy is there. */
 	leave: (sent: Promise<unknown>) => void;
 };
@@ -254,7 +256,8 @@ export function useSoloPuzzleSession(
 			const progress =
 				savedProgress.current && baseUpdatedAt.current >= newest
 					? savedProgress.current
-					: state.updatedAt > copied.from
+					: state.updatedAt > copied.from ||
+							(move.retry && state.updatedAt === copied.from)
 						? storedProgress(state)
 						: null;
 			if (progress) {
