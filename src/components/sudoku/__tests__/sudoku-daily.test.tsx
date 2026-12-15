@@ -196,6 +196,38 @@ afterEach(() => {
 });
 
 describe("the daily card", () => {
+	it.each(["focus", "visibilitychange"])(
+		"plays the new daily after midnight on %s",
+		async (event) => {
+			convex.answers["sudoku:create"] = () => ({
+				sessionId: "s1",
+				participantId: "p1",
+			});
+			show(<DailyCard />);
+			expect(
+				screen.getByRole("heading", { name: "Tue 8 Dec · Medium" }),
+			).toBeTruthy();
+
+			vi.setSystemTime(new Date(2026, 11, 9, 0, 1));
+			act(() => {
+				const target = event === "focus" ? window : document;
+				target.dispatchEvent(new Event(event));
+			});
+
+			expect(
+				screen.getByRole("heading", { name: "Wed 9 Dec · Medium" }),
+			).toBeTruthy();
+			fireEvent.click(button("Play"));
+			await waitFor(() => expect(navigate).toHaveBeenCalled());
+			expect(named("sudoku:create")[0]).toMatchObject({
+				givens: dailyPuzzle("2026-12-09")?.givens,
+			});
+			expect(JSON.parse(localStorage.getItem(DAYS_KEY) ?? "")).toEqual({
+				"2026-12-09": { counted: false, saveId: "s1" },
+			});
+		},
+	);
+
 	it("offers today's puzzle to a new player", () => {
 		show(<DailyCard />);
 		expect(
