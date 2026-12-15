@@ -319,12 +319,14 @@ export const saveProgress = mutation({
 		if (changed && stale) {
 			return { saved: false, updatedAt: state.updatedAt };
 		}
-		// A hint can arrive from a slower guest tab even on the current
-		// version: neither hints nor elapsed time change the board version.
-		const elapsedSeconds =
-			!changed && args.baseUpdatedAt !== undefined
-				? Math.max(args.elapsedSeconds, foldElapsed(state))
-				: args.elapsedSeconds;
+		// A current version can carry a slower guest tab's clock, or a phone's
+		// delayed pause. Keep time already saved, but don't count network delay
+		// as play. Only a stale version missed play on a newer board.
+		let elapsedSeconds = args.elapsedSeconds;
+		if (!changed && args.baseUpdatedAt !== undefined) {
+			const stored = stale ? foldElapsed(state) : state.elapsedSeconds;
+			elapsedSeconds = Math.max(elapsedSeconds, stored);
+		}
 		// Strictly later, so two saves in one millisecond stay two versions.
 		const updatedAt = changed
 			? Math.max(Date.now(), state.updatedAt + 1)

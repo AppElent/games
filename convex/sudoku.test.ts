@@ -535,6 +535,39 @@ describe("saveProgress", () => {
 			expect((await storedState(t, sessionId)).elapsedSeconds).toBe(50);
 		});
 
+		it("does not add offline time when a phone sends its pause late", async () => {
+			const t = setup();
+			const { sessionId, updatedAt } = await createPuzzle(t);
+			const move = await t.mutation(
+				api.sudoku.saveProgress,
+				progress(sessionId, {
+					digits: PHONE,
+					baseUpdatedAt: updatedAt,
+					elapsedSeconds: 60,
+				}),
+			);
+			// The phone paused two seconds later, but reconnected five minutes late.
+			advance(302_000);
+			await t.mutation(
+				api.sudoku.saveProgress,
+				progress(sessionId, {
+					digits: PHONE,
+					baseUpdatedAt: move.updatedAt,
+					elapsedSeconds: 62,
+				}),
+			);
+			await t.mutation(api.sudoku.setPaused, {
+				sessionId,
+				guestId: SOLVER,
+				paused: true,
+			});
+			expect(await storedState(t, sessionId)).toMatchObject({
+				status: "paused",
+				elapsedSeconds: 62,
+				updatedAt: move.updatedAt,
+			});
+		});
+
 		it("keeps the copied clock when a guest tab hands over a hint on the same version", async () => {
 			const t = setup();
 			const { sessionId, updatedAt } = await createPuzzle(t);
@@ -561,7 +594,8 @@ describe("saveProgress", () => {
 				),
 			).resolves.toEqual({ saved: true, updatedAt: copy.updatedAt });
 			expect(await storedState(t, sessionId)).toMatchObject({
-				elapsedSeconds: 93,
+				// Neither clock recorded the three seconds spent in transit.
+				elapsedSeconds: 90,
 				lastResumedAt: Date.now(),
 				hints: 2,
 			});
