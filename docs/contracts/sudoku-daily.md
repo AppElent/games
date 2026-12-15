@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing the daily Sudoku (its stock, streaks, archive, share text, guest merge or exports) on web, phone or Convex.
-version: 1.2.0
+version: 1.3.0
 status: current
 ---
 
@@ -26,7 +26,7 @@ table its [data model](../../designs/sudoku/APP-1231-data-model.md).
   its own UTC date + 1 (`isDailyOffered`), which covers every time zone. The client is
   trusted on its date: there is no leaderboard.
 - **Streak.** A solve counts when it happens on the daily's own date; the streak is the
-  run of counted dates that ends today or yesterday. The first solve of a date stands.
+  run of counted dates that ends today or yesterday. The first counted solve stands.
   An archive solve is recorded but never counts. A replay (**Play again**) is an
   ordinary Sudoku and is not recorded.
 - **Counts.** Only a daily's board counts mistakes and hints. A mistake is a placed
@@ -35,8 +35,15 @@ table its [data model](../../designs/sudoku/APP-1231-data-model.md).
   a hint above the player's maximum counts only once they show it anyway.
 - **Signed in**, `sudokuDaily.start` gives the account's one session for a date, so it
   is safe to repeat and every device continues the same board. `sudoku.complete` with
-  `solvedOn` records the solve in the same transaction, and reads the counts from the
-  board: the client saves a solved board without `baseUpdatedAt` first, so they arrive.
+  `solvedOn` records the solve in the same transaction, using the board's counts when
+  the client sends none with the solve.
+- **Late phone sync** (Eric approved 2026-12-11, APP-1493). A solve on the daily's own
+  date replaces an archive result with its time, mistakes and hints. The phone sends
+  those counts with completion because a finished session refuses progress. Recompute
+  the streak through later consecutive days. Repeat sends leave the result alone.
+  Past the archive, the phone uploads an ordinary board. An explicit on-day completion
+  matching the stocked puzzle still earns the day without opening an expired daily.
+  Unfinished boards and replays earn no day.
 - **The phone** shows what it solved itself on top of the last history the account
   answered (`historyWith`), so the streak is right offline and before the sync. That
   history starts 30 days back, so adding a solve never shortens a streak it names.

@@ -13,6 +13,7 @@ import { type ObjectType, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { mutation, query } from "./_generated/server";
+import { requireExpectedUserId } from "./lib/auth";
 import { gameError, rules } from "./lib/errors";
 import {
 	findGameState,
@@ -407,16 +408,23 @@ export const complete = mutation({
 		digits: v.string(),
 		elapsedSeconds: v.number(),
 		solvedOn: v.optional(v.string()),
+		onDay: v.optional(
+			v.object({
+				expectedSubject: v.string(),
+				mistakes: v.number(),
+				hints: v.number(),
+			}),
+		),
 	},
 	handler: async (ctx, args) => {
 		const { session, state } = await loadGame(ctx, "sudoku", args.sessionId);
 		await requirePuzzleHost(ctx, session, args.guestId);
-		if (state.status === "completed") {
+		if (state.status === "completed" && !args.onDay) {
 			return { completed: true };
 		}
 		const grid = gridOf(state);
 		grid.assert(args.digits);
-		assertCounts(args.elapsedSeconds);
+		assertCounts(args.elapsedSeconds, args.onDay?.mistakes, args.onDay?.hints);
 		if (
 			!SUDOKU_VARIANT_RULES[grid.variant].solved(
 				mergedGrid(state.givens, args.digits),
@@ -426,19 +434,26 @@ export const complete = mutation({
 			throw gameError("gridNotSolved");
 		}
 		const now = Date.now();
-		await finishSession(
-			ctx,
-			state,
-			{
-				status: "completed",
-				digits: args.digits,
-				elapsedSeconds: args.elapsedSeconds,
-				lastResumedAt: undefined,
-				updatedAt: Math.max(now, state.updatedAt + 1),
-			},
-			{ now, winners: [] },
-		);
+		if (state.status !== "completed") {
+			await finishSession(
+				ctx,
+				state,
+				{
+					status: "completed",
+					digits: args.digits,
+					elapsedSeconds: args.elapsedSeconds,
+					lastResumedAt: undefined,
+					updatedAt: Math.max(now, state.updatedAt + 1),
+				},
+				{ now, winners: [] },
+			);
+		}
 		await recordDailySolve(ctx, state, {
+			onDay: args.onDay && {
+				userId: await requireExpectedUserId(ctx, args.onDay.expectedSubject),
+				mistakes: args.onDay.mistakes,
+				hints: args.onDay.hints,
+			},
 			solvedOn: args.solvedOn,
 			seconds: args.elapsedSeconds,
 			now,

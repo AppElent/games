@@ -29,7 +29,7 @@ import {
 	createdSessionValidator,
 	hostGame,
 } from "./lib/hostedSession";
-import { dailyRow, mergeSolve, restreak } from "./lib/sudokuDaily";
+import { dailyRow, restreak, storeSolve } from "./lib/sudokuDaily";
 import { insertPuzzle } from "./sudoku";
 
 /**
@@ -211,7 +211,7 @@ export const mergeGuestDays = mutation({
 			}
 			const row = await dailyRow(ctx, userId, date);
 			if (!takesSolve(row, day)) continue;
-			await mergeSolve(ctx, userId, row, day, now);
+			await storeSolve(ctx, userId, row, { ...day, mergedAt: now }, now);
 			merged.push(date);
 		}
 		merged.sort();

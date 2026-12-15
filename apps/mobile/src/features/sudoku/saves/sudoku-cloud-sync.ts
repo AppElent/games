@@ -479,6 +479,16 @@ export async function syncSudokuSaves(
 				digits: digitsOf(latest),
 				elapsedSeconds: latest.elapsedSeconds,
 				solvedOn: latest.daily?.solvedOn,
+				// A completed archive board refuses progress. The original solve
+				// must carry its own counts even when that write was refused.
+				...(latest.daily &&
+					latest.daily.solvedOn === latest.daily.date && {
+						onDay: {
+							expectedSubject: account.userId,
+							mistakes: latest.daily.mistakes,
+							hints: latest.daily.hints,
+						},
+					}),
 			});
 		} else {
 			// Nobody plays it on the server between the phone's saves, so its

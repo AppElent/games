@@ -2,6 +2,12 @@
 
 Approved by Eric on 2026-12-09. Build to this file; a deviation goes back to Eric. Written for the approved [Daily Sudoku study](daily_final.md) (daily card, completion, 30-day archive). It extends [convex/schema.ts](../../convex/schema.ts).
 
+## Late sync amendment (APP-1493)
+
+Eric approved both exceptions on 2026-12-11. In the field descriptions, the first
+solve means the first on-day solve if one arrives, otherwise the first archive solve.
+An on-day solve takes precedence regardless of upload order. No schema change.
+
 ## Summary
 
 - **One new table, `sudokuDailyResults`:** one row per signed-in player and daily date. The row appears when the player starts that day's daily and records the first solve: time, mistakes, hints, and whether it counted for the streak.
@@ -18,7 +24,7 @@ Approved by Eric on 2026-12-09. Build to this file; a deviation goes back to Eri
 | --- | --- | --- | --- |
 | `userId` | `v.string()` | yes | The Clerk user id (auth subject), as `sessionParticipants.userId`. |
 | `date` | `v.string()` | yes | The daily's local calendar date, `YYYY-MM-DD` (10 characters, checked by the shared core helper). Unique per `userId`. Names the puzzle in the stock. |
-| `sessionId` | `v.optional(v.id("gameSessions"))` | no | The account's Sudoku session that holds the board (its `sudokuStates` row). Absent on a row merged from a guest whose board stayed on the device. |
+| `sessionId` | `v.optional(v.id("gameSessions"))` | no | The account's Sudoku session that holds the board (its `sudokuStates` row). Absent for a guest merge without a board or a late result uploaded as an ordinary puzzle. |
 | `startedAt` | `v.number()` | yes | When the player first opened this date's daily in the account, or when the guest merge wrote the row. |
 | `solvedAt` | `v.optional(v.number())` | no | When the first solve was recorded. Absent: started, not solved (the archive's "In progress"). |
 | `seconds` | `v.optional(v.number())` | no | Time of the first solve. A replay ("Play again") never changes it. |
@@ -59,9 +65,9 @@ erDiagram
 
 ## Flow and rules
 
-1. **Start (public mutation, signed in):** takes `date`. It refuses a date that is not in the stock, later than the server's UTC date + 1 day (the earliest time zone), or older than the 30-day archive. When the player has a row for `date` with a session, it returns that session ("Continue", on any device). Otherwise it creates the session and its `sudokuStates` from the stock's givens (`source: "generated"`, the date's difficulty) and inserts the row, or links the session to a merged row without one.
+1. **Start (public mutation, signed in):** takes `date`. It refuses a date that is not in the stock, later than the server's UTC date + 1 day (the earliest time zone), or older than the 30-day archive. When the player has a row for `date` with a session, it returns that session ("Continue", on any device). Otherwise it creates the session and its `sudokuStates` from the stock's givens (`source: "generated"`, the date's difficulty) and inserts the row, or links the session to a merged row without one. A phone syncing past the archive uploads an ordinary puzzle instead. Only an explicit on-day completion matching the stocked Classic givens records a day, even after 30 days. An unfinished board stays ordinary.
 2. **Play:** the existing `saveProgress`, `setPaused` and `keepClock`, plus `mistakes` and `hints` on `saveProgress`.
-3. **Solve:** `sudoku.complete` takes the player's local date at the solve (`solvedOn`). When the session has a daily row without `solvedAt`, it writes `solvedAt`, `seconds`, `mistakes`, `hints` (from the board) and `counted = solvedOn === date`, then sets `streak` and walks forward along `by_user_date` to update later `counted` rows until the first gap. The walk matters only for a late write, such as a phone that solved yesterday offline and syncs after today's web solve. A row with `solvedAt` already set is not changed: replays and archive solves never move the streak.
+3. **Solve:** `sudoku.complete` takes the player's local date at the solve (`solvedOn`). When the session has a daily row without `solvedAt`, it writes `solvedAt`, `seconds`, `mistakes`, `hints` (from the board) and `counted = solvedOn === date`, then sets `streak` and walks forward along `by_user_date` to update later `counted` rows until the first gap. The walk matters only for a late write, such as a phone that solved yesterday offline and syncs after today's web solve. An on-day completion may replace an uncounted archive result even after the session finished. Use the phone’s time, mistakes and hints from completion, clear guest provenance and recompute later streaks. Older clients may omit the counts and use the board values. Replays, duplicate sends and further archive solves leave a solved row unchanged.
 4. **Read (public query, signed in):** returns the last 30 rows by `by_user_date`, the current streak (the `streak` on today's row, else on yesterday's, else 0; "today" is the date the client passes, checked as in step 1) and the best streak (`by_user_streak`, highest first). A guest's client computes the same from its local days with the same core helper.
 5. **Guest merge (public mutation, once per sign-in on a device that holds guest days):** takes at most 400 guest days `{date, solvedAt, seconds, mistakes, hints, counted}`, each date in the stock and not in the future. Per date:
    - no account row: insert it with `mergedAt`;

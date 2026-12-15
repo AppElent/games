@@ -1,7 +1,10 @@
 import {
 	addDays,
+	DAILY_ARCHIVE_DAYS,
 	type DailySolve,
+	dailyPuzzle,
 	streakAfter,
+	takesSolve,
 	utcDailyDate,
 } from "@arcadeclub/core/sudoku-daily";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -60,41 +63,74 @@ export async function restreak(
 	}
 }
 
-/**
- * Records the solve of a daily's session; any other session has no daily row.
- * The first solve stands, so a day already solved is left as it is.
- */
+/** A completed session stays finished even when an earlier solve wins the day. */
 export async function recordDailySolve(
 	ctx: MutationCtx,
-	state: Pick<Doc<"sudokuStates">, "sessionId" | "mistakes" | "hints">,
-	solve: { solvedOn: string | undefined; seconds: number; now: number },
+	state: Doc<"sudokuStates">,
+	{
+		solvedOn,
+		seconds,
+		now,
+		onDay,
+	}: {
+		solvedOn: string | undefined;
+		seconds: number;
+		now: number;
+		onDay?: { userId: string; mistakes: number; hints: number };
+	},
 ) {
-	const row = await dailyOfSession(ctx, state.sessionId);
-	if (!row || row.solvedAt !== undefined) return;
-	// An installed build from before dailies can finish one from its list. It
-	// sends no date, and the server's is the closest there is.
-	const solvedOn = solve.solvedOn ?? utcDailyDate(solve.now);
-	const counted = solvedOn === row.date;
-	await ctx.db.patch(row._id, {
-		solvedAt: solve.now,
-		seconds: solve.seconds,
-		mistakes: state.mistakes ?? 0,
-		hints: state.hints ?? 0,
-		counted,
-		updatedAt: solve.now,
-	});
-	if (counted) await restreak(ctx, row.userId, row.date, row.date);
+	let row = await dailyOfSession(ctx, state.sessionId);
+	let userId: string;
+	let date: string;
+	if (row) {
+		userId = row.userId;
+		date = row.date;
+	} else {
+		// Past the archive the phone uploads an ordinary completed board.
+		// Only credit an explicit solve matching that day's Classic puzzle.
+		if (
+			!onDay ||
+			!solvedOn ||
+			solvedOn >= addDays(utcDailyDate(now), -DAILY_ARCHIVE_DAYS) ||
+			(state.variant ?? "classic") !== "classic" ||
+			dailyPuzzle(solvedOn)?.givens !== state.givens
+		) {
+			return;
+		}
+		userId = onDay.userId;
+		date = solvedOn;
+		row = await dailyRow(ctx, userId, date);
+	}
+	// Older builds may omit the local date or send counts only on the board.
+	const counted = (solvedOn ?? utcDailyDate(now)) === date;
+	if (!takesSolve(row, { counted })) return;
+	await storeSolve(
+		ctx,
+		userId,
+		row,
+		{
+			date,
+			solvedAt: now,
+			seconds,
+			mistakes: onDay?.mistakes ?? state.mistakes ?? 0,
+			hints: onDay?.hints ?? state.hints ?? 0,
+			counted,
+			mergedAt: undefined,
+		},
+		now,
+	);
+	if (counted) await restreak(ctx, userId, date, date);
 }
 
-/** Stores a guest's solve on its date's row. */
-export async function mergeSolve(
+/** Store a winning solve without replacing an existing session link. */
+export async function storeSolve(
 	ctx: MutationCtx,
 	userId: string,
 	row: Doc<"sudokuDailyResults"> | null,
-	{ date, ...solve }: DailySolve,
+	{ date, ...solve }: DailySolve & { mergedAt?: number },
 	now: number,
 ) {
-	const merged = { ...solve, mergedAt: now, updatedAt: now };
+	const merged = { ...solve, updatedAt: now };
 	if (row) {
 		await ctx.db.patch(row._id, merged);
 		return;
