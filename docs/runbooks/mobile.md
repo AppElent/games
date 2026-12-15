@@ -1,7 +1,7 @@
 ---
 type: runbook
 description: Read when running, verifying or building the Arcade Club mobile app (apps/mobile).
-version: 2.2.0
+version: 2.3.0
 ---
 
 # Mobile app
@@ -51,11 +51,9 @@ dev-client build; never run plain `expo run:ios`. It runs `expo prebuild`, build
 with `APP_VARIANT=development` and a UTF-8 locale, installs the app and starts
 Metro on port 8093 (`runMobile.port`), so it needs no `--port`. Without
 `--device` it takes the first booted iPhone simulator, else the first available
-one, which can be another thread's: agents claim their own simulator and build
-with `--no-bundler`, as in [Verify on a device](#verify-on-a-device).
-`--no-bundler` still opens the app on Metro's default port 8081 (APP-1577), so
-follow it with `node scripts/run-mobile.mjs up`, which installs that build and
-opens it on its own Metro.
+one. Agents use a leased simulator and an existing dev client as described in
+[Verify on a device](#verify-on-a-device). The app's local build script does
+not yet support the toolkit's `--build-only` option.
 
 Other local iOS commands that run `pod install`, such as `expo prebuild -p ios`,
 still need a UTF-8 locale first (`export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8`, or
@@ -87,12 +85,13 @@ interactively so EAS can sign in to Apple and create the provisioning profile; a
 `pnpm exec expo start --dev-client` on the same network.
 
 To install the preview app next to the dev app on an iPhone, build `preview-internal`
-(ad-hoc, `com.appelent.arcadeclub.preview`) and open the build page on the phone. It
+(ad hoc only, `com.appelent.arcadeclub.preview`) and open the build page on the phone. It
 runs against production Clerk and Convex, so it only sees Convex changes once they're
 deployed to production.
 
 ### TestFlight
 
+TestFlight uses the `production` build, the same binary that goes to the App Store.
 The App Store Connect app is `6832923667` (`submit.production.ios.ascAppId` in
 `eas.json`). Release with:
 
@@ -210,21 +209,21 @@ changes (a new native module, `app.json` plugins, icons) still need a new build.
 
 ## Verify on a device
 
-On an iOS simulator, run the dev client with `node scripts/run-mobile.mjs up`
-([mobile run](../standards/mobile-run.md); Metro on port 8093). With no build yet,
-`up` claims the simulator and stops; build for that simulator, then run `up`
-again (from the repo root):
+For iOS, use T3's `device_list` and `device_open` on the Simlock host. From the
+repo root, pass the returned command to the [mobile runner](../standards/mobile-run.md)
+to install the dev client and start Metro on port 8093.
 
 ```bash
-node scripts/run-mobile.mjs up             # claims the simulator; stops if there is no build
-pnpm --filter ./apps/mobile devbuild:ios --no-bundler --device "$(node scripts/run-mobile.mjs udid)"
-node scripts/run-mobile.mjs up             # installs the new build and opens it
+node scripts/run-mobile.mjs up --device "<command from device_open>"
 ```
 
-`devbuild:ios` refuses an empty `--device`, which is what `udid` gives before `up`
-has claimed a simulator. Drive the app with `node scripts/run-mobile.mjs ad …`
-(`open`, `press 'id="…"'`, `fill`, `snapshot -i`); `down` releases the simulator. Android emulators: claim one through
-`~/.agents/bin/sim claim android` and drive it with `agent-device`.
+If no build is available locally, set `RUN_MOBILE_APP` to the extracted
+`.app` from a `development-simulator` build and repeat the command.
+Drive the app with `node scripts/run-mobile.mjs ad …`. When finished, run
+`node scripts/run-mobile.mjs down` to stop Metro, then use `device_close`
+with `shutdown: true` to return the device. For Android, use the emulator's
+bound `agent-device` command.
+
 Useful entry points:
 
 - `arcadeclub-dev://join?code=ABCDEF` / `arcadeclub-dev://join?token=…`: join flows.
