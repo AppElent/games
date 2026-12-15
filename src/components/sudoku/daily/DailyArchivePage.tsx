@@ -55,7 +55,10 @@ function Archive({ daily }: { daily: SudokuDaily }) {
 		calendar.cells.find((cell) => cell.date === picked)?.date ?? today;
 	return (
 		<>
-			<section aria-label={words.archiveTitle} className={`${CARD} px-3 py-3`}>
+			<section
+				aria-label={words.archiveTitle}
+				className={`${CARD} px-2 py-3 sm:px-3`}
+			>
 				<h2 className="m-0 px-1 text-[15px] font-bold text-white">
 					{calendar.range}
 				</h2>
