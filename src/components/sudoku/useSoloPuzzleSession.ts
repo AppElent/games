@@ -4,11 +4,18 @@ import { digitsToString } from "@arcadeclub/core/puzzle";
 import type { SudokuBoardState } from "@arcadeclub/core/sudoku-board";
 import { useMutation } from "convex/react";
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+	useCallback,
+	useEffect,
+	useEffectEvent,
+	useRef,
+	useState,
+} from "react";
 import { getOrCreateGuestIdentity } from "#/lib/games/sessions";
 import { reportHostOnlyRejection } from "#/lib/observability/convex";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
+import { usePagePause } from "./use-page-pause";
 
 /** The stored puzzle, minus the solution the server never sends. */
 export type PuzzleStateDoc = NonNullable<
@@ -155,6 +162,7 @@ export function useSoloPuzzleSession(
 		undefined,
 	);
 	const mounted = useRef(false);
+	const reloading = useRef(false);
 	useEffect(() => {
 		mounted.current = true;
 		return () => {
@@ -199,6 +207,7 @@ export function useSoloPuzzleSession(
 					clearTimeout(saveTimeout.current);
 					// A board solved meanwhile stands: `complete` decides.
 					if (mounted.current && statusRef.current !== "completed") {
+						reloading.current = true;
 						onStale();
 					}
 				} finally {
@@ -310,17 +319,48 @@ export function useSoloPuzzleSession(
 		[complete, saveProgress, sessionId],
 	);
 
+	const pagePause = usePagePause();
+	const changePause = useCallback(
+		(paused: boolean, write: typeof pagePause) => {
+			statusRef.current = paused ? "paused" : "active";
+			setStatus(statusRef.current);
+			bestEffort(
+				write({ ...puzzleWrite(sessionId), paused }),
+				"sudoku:setPaused",
+			);
+		},
+		[sessionId],
+	);
+
 	const togglePause = useCallback(() => {
 		if (statusRef.current === "completed") {
 			return;
 		}
-		const pausing = statusRef.current === "active";
-		setStatus(pausing ? "paused" : "active");
-		bestEffort(
-			setPaused({ ...puzzleWrite(sessionId), paused: pausing }),
-			"sudoku:setPaused",
-		);
-	}, [setPaused, sessionId]);
+		changePause(statusRef.current === "active", setPaused);
+	}, [changePause, setPaused]);
+
+	// A page can enter the back/forward cache without unmounting. Pause
+	// immediately there, but keep running when the tab is only hidden.
+	const pauseOnLeave = useEffectEvent((unloading: boolean) => {
+		if (
+			statusRef.current === "active" &&
+			!reloading.current &&
+			!moved.current
+		) {
+			changePause(true, unloading ? pagePause : setPaused);
+		}
+	});
+	useEffect(() => {
+		const onPageHide = () => pauseOnLeave(true);
+		window.addEventListener("pagehide", onPageHide);
+		return () => {
+			window.removeEventListener("pagehide", onPageHide);
+			// StrictMode sets the same board up again in this turn.
+			queueMicrotask(() => {
+				if (!mounted.current) pauseOnLeave(false);
+			});
+		};
+	}, []);
 
 	/** Read at event time, so a handler never acts on a stale status. */
 	const isActive = useCallback(() => statusRef.current === "active", []);

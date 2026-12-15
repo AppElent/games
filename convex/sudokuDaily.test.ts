@@ -380,6 +380,25 @@ describe("history", () => {
 		).toBeNull();
 	});
 
+	it("keeps a late heartbeat and excludes time away from the daily card and solve", async () => {
+		const t = setup();
+		const { sessionId } = await start(t, TODAY);
+		vi.setSystemTime(Date.now() + 120_000);
+		await player(t).mutation(api.sudoku.keepClock, { sessionId });
+		vi.setSystemTime(Date.now() + 12_000);
+		await player(t).mutation(api.sudoku.setPaused, { sessionId, paused: true });
+		vi.setSystemTime(Date.now() + 3600_000);
+		const [{ playing }] = (await history(t)).days;
+		expect(playing).toEqual({ sessionId, seconds: 132 });
+		if (!playing) throw new Error("Missing daily board");
+		await player(t).mutation(api.sudoku.setPaused, {
+			sessionId,
+			paused: false,
+		});
+		await complete(t, sessionId, TODAY, TODAY, playing.seconds);
+		expect((await rows(t))[0].seconds).toBe(132);
+	});
+
 	it("holds the last 30 days, the board in play and nobody else's", async () => {
 		const t = setup();
 		await merge(t, [guestDay("2026-11-09"), guestDay("2026-11-08")]);
