@@ -60,6 +60,7 @@ vi.mock("convex/react", () => {
 	};
 });
 vi.mock("@clerk/react", () => ({
+	useAuth: () => ({ isSignedIn: convex.signedIn }),
 	useUser: () => ({
 		user: convex.signedIn ? { id: convex.userId, firstName: "Sam" } : null,
 	}),

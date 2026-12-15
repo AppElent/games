@@ -18,7 +18,9 @@ type Save = {
 };
 
 const saves = vi.hoisted(() => [] as Save[]);
+const pauses = vi.hoisted(() => [] as unknown[]);
 const completed = vi.hoisted(() => [] as unknown[]);
+vi.mock("@clerk/react", () => ({ useAuth: () => ({ isSignedIn: false }) }));
 vi.mock("convex/react", () => ({
 	useMutation: (ref: Parameters<typeof getFunctionName>[0]) => {
 		const name = getFunctionName(ref);
@@ -26,6 +28,7 @@ vi.mock("convex/react", () => ({
 			if (name === "sudoku:saveProgress") {
 				return new Promise<Answer>((answer) => saves.push({ args, answer }));
 			}
+			if (name === "sudoku:setPaused") pauses.push(args);
 			if (name === "sudoku:complete") completed.push(args);
 			return Promise.resolve(null);
 		};
@@ -94,6 +97,7 @@ beforeEach(() => {
 	vi.useFakeTimers();
 	saves.length = 0;
 	completed.length = 0;
+	pauses.length = 0;
 });
 afterEach(() => {
 	cleanup();
@@ -139,6 +143,7 @@ it("takes the stored board when a save is refused, and saves on from there", asy
 	// The subscription shows the phone's board before the refusal settles.
 	rerender(puzzle(binary("002".padEnd(36, "0"), 300)));
 	await answer(0, { saved: false, updatedAt: 300 });
+	expect(pauses).toHaveLength(0);
 	expect(cell(1).textContent).toBe("");
 	expect(cell(3).textContent).toBe("1");
 	await quiet();
@@ -162,6 +167,7 @@ it("takes the stored board on a classic puzzle too", async () => {
 	});
 	rerender(puzzle(classic("07".padEnd(81, "0"), 300)));
 	await answer(0, { saved: false, updatedAt: 300 });
+	expect(pauses).toHaveLength(0);
 	expect(cell(1).textContent).toBe("");
 	expect(cell(2).textContent).toBe("7");
 });

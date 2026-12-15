@@ -22,6 +22,7 @@ vi.mock("@arcadeclub/core/sudoku-hints", async (importOriginal) => ({
 	...(await importOriginal<typeof import("@arcadeclub/core/sudoku-hints")>()),
 	findHint: () => found.hint,
 }));
+vi.mock("@clerk/react", () => ({ useAuth: () => ({ isSignedIn: false }) }));
 vi.mock("convex/react", () => ({
 	useMutation: () => () => Promise.resolve(null),
 }));
