@@ -1,7 +1,7 @@
 ---
 type: contract
-description: Read when changing the daily Sudoku (its stock, streaks, archive, share text or guest merge), on web, phone or Convex.
-version: 1.0.0
+description: Read when changing the daily Sudoku (its stock, streaks, archive, share text, guest merge or exports) on web, phone or Convex.
+version: 1.1.0
 status: current
 ---
 
@@ -55,6 +55,19 @@ table its [data model](../../designs/sudoku/APP-1231-data-model.md).
   refuse another account (`accountChanged`); the device then keeps its days.
 - **Share text** holds the date, time and streak, "with hints" when one was used, and
   never a digit of the grid.
+
+## Downloads
+
+On both web and phone, **Download my data** includes only the signed-in account's
+Daily Sudoku results in `tables.sudokuDailyResults`. Guest days stay out of that
+table until they merge, including when a transfer fails. After a successful merge,
+the download includes the resulting account rows.
+
+- **Browser.** Guest days are stored per browser profile. Several people can share
+  a profile, so the local entries alone cannot establish which account they belong
+  to. The browser has no separate guest download.
+- **Phone.** The same file also lists guest days still stored on that phone under
+  `localOnly.sudokuDaily`, separate from the account rows.
 
 ## Acceptance
 
