@@ -291,6 +291,7 @@ export const saveProgress = mutation({
 	args: {
 		...puzzleCallArgs,
 		baseUpdatedAt: v.optional(v.number()),
+		countsOnly: v.optional(v.boolean()),
 		digits: v.string(),
 		cornerNotes: v.array(v.number()),
 		centerNotes: v.array(v.number()),
@@ -316,8 +317,18 @@ export const saveProgress = mutation({
 		const changed = !sameBoard(args, state);
 		const stale =
 			args.baseUpdatedAt !== undefined && state.updatedAt > args.baseUpdatedAt;
-		if (changed && stale) {
+		if (changed && (stale || args.countsOnly)) {
 			return { saved: false, updatedAt: state.updatedAt };
+		}
+		const counts = {
+			mistakes: higherCount(state.mistakes, args.mistakes),
+			hints: higherCount(state.hints, args.hints),
+		};
+		// A reloaded guest has no clock for the account's ongoing play.
+		// Leave both elapsedSeconds and lastResumedAt exactly as they are.
+		if (args.countsOnly) {
+			await ctx.db.patch(state._id, counts);
+			return { saved: true, updatedAt: state.updatedAt };
 		}
 		// A current version can carry a slower guest tab's clock, or a phone's
 		// delayed pause. Keep time already saved, but don't count network delay
@@ -339,8 +350,7 @@ export const saveProgress = mutation({
 			elapsedSeconds,
 			lastResumedAt: state.status === "active" ? Date.now() : undefined,
 			autoCleanup: args.autoCleanup ?? state.autoCleanup,
-			mistakes: higherCount(state.mistakes, args.mistakes),
-			hints: higherCount(state.hints, args.hints),
+			...counts,
 			updatedAt,
 		});
 		return { saved: true, updatedAt };

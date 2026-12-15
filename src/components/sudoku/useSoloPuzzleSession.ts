@@ -266,7 +266,7 @@ export function useSoloPuzzleSession(
 				if (state.updatedAt <= copied.from && !countsAdvanced) return true;
 				progress = storedProgress(state);
 				if (countsAdvanced) {
-					// Keep the account's cleanup setting and exclude time since the guest left.
+					progress.countsOnly = true;
 					delete progress.autoCleanup;
 					elapsedSeconds = state.elapsedSeconds;
 				}

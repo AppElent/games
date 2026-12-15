@@ -485,6 +485,7 @@ describe("signing in with guest days", () => {
 			await waitFor(() => expect(navigate).toHaveBeenCalledWith(opened));
 			const handoff = named("sudoku:saveProgress")[1];
 			expect(handoff).toMatchObject({
+				countsOnly: true,
 				sessionId: "mine",
 				baseUpdatedAt: 8,
 				digits: board.state.digits,
