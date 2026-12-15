@@ -54,6 +54,7 @@ Metro on port 8093 (`runMobile.port`), so it needs no `--port`. Without
 one. Agents use a leased simulator and an existing dev client as described in
 [Verify on a device](#verify-on-a-device). The app's local build script does
 not yet support the toolkit's `--build-only` option.
+With `--no-bundler`, it still opens the app on Metro’s default port 8081 (APP-1577).
 
 Other local iOS commands that run `pod install`, such as `expo prebuild -p ios`,
 still need a UTF-8 locale first (`export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8`, or
@@ -211,7 +212,9 @@ changes (a new native module, `app.json` plugins, icons) still need a new build.
 
 For iOS, use T3's `device_list` and `device_open` on the Simlock host. From the
 repo root, pass the returned command to the [mobile runner](../standards/mobile-run.md)
-to install the dev client and start Metro on port 8093.
+to install the dev client and start Metro on port 8093. Keep the default private
+state directory. If you set `RUN_MOBILE_STATE`, only your account should be able
+to write there because the runner saves the device command there.
 
 ```bash
 node scripts/run-mobile.mjs up --device "<command from device_open>"
