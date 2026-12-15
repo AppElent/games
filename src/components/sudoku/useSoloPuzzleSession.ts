@@ -37,6 +37,8 @@ export type PuzzleMove = {
 	 * when the other had a board of its own, which stands.
 	 */
 	copied?: AccountBoard["copied"];
+	/** A rejected handover may have saved counts without advancing the guest version. */
+	retry: boolean;
 	/** Only leave on true. A declined write keeps this tab's edit playable. */
 	leave: (sent: Promise<boolean>) => void;
 };
@@ -181,7 +183,9 @@ export function useSoloPuzzleSession(
 	const savedProgress = useRef<PuzzleProgress | null>(null);
 	const queued = useRef<PuzzleProgress | null>(null);
 
-	const moved = useRef(false);
+	// Activity preserves this tab after a rejection. Guard each handover
+	// separately so the owner can return without losing local history.
+	const moved = useRef<PuzzleMove | null>(null);
 	const send = useCallback(
 		(progress: PuzzleProgress) => {
 			if (statusRef.current === "completed") {
@@ -233,8 +237,9 @@ export function useSoloPuzzleSession(
 
 	useEffect(() => {
 		// A board solved here has recorded its own solve.
-		if (!move || moved.current || statusRef.current === "completed") return;
-		moved.current = true;
+		if (!move || moved.current === move || statusRef.current === "completed")
+			return;
+		moved.current = move;
 		clearTimeout(saveTimeout.current);
 		const { copied } = move;
 		const handOver = async () => {
@@ -256,16 +261,17 @@ export function useSoloPuzzleSession(
 			// This tab may still show an older board than another tab copied.
 			// A hint or an undone mistake can increase counts without changing
 			// the board version. An equal version is safe to send in that case.
-			const countsAdvanced =
+			const handoffCounts =
 				state.updatedAt === copied.from &&
-				((state.hints ?? 0) > (copied.hints ?? 0) ||
+				(move.retry ||
+					(state.hints ?? 0) > (copied.hints ?? 0) ||
 					(state.mistakes ?? 0) > (copied.mistakes ?? 0));
 			let progress = savedProgress.current;
 			let elapsedSeconds = elapsedRef.current;
 			if (!progress || baseUpdatedAt.current < newest) {
-				if (state.updatedAt <= copied.from && !countsAdvanced) return true;
+				if (state.updatedAt <= copied.from && !handoffCounts) return true;
 				progress = storedProgress(state);
-				if (countsAdvanced) {
+				if (handoffCounts) {
 					progress.countsOnly = true;
 					delete progress.autoCleanup;
 					elapsedSeconds = state.elapsedSeconds;

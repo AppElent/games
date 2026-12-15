@@ -639,55 +639,107 @@ describe("signing in with guest days", () => {
 			"retains the pending digit when the account write is %s",
 			async (outcome) => {
 				const { cell } = edit(last, wrong);
+				let finishWrite = () => {};
 				convex.answers["sudoku:saveProgress"] = ({
 					sessionId,
 					baseUpdatedAt,
 				}) => {
 					if (baseUpdatedAt === 7) return { saved: true, updatedAt: 8 };
 					if (sessionId === "guest") return { saved: true, updatedAt: 2 };
-					if (outcome === "rejected") throw new Error("offline");
-					return { saved: false, updatedAt: 9 };
+					return new Promise((resolve, reject) => {
+						finishWrite = () => {
+							if (outcome === "rejected") reject(new Error("offline"));
+							else resolve({ saved: false, updatedAt: 9 });
+						};
+					});
 				};
 				await move();
 				await waitFor(() =>
 					expect(named("sudoku:saveProgress")).toHaveLength(3),
 				);
+				expect(screen.getByText("Loading puzzle...")).toBeTruthy();
+				await act(async () => finishWrite());
 				expect(navigate).not.toHaveBeenCalled();
 				expect(cell().textContent).toBe(wrong);
 			},
 		);
 
-		it("keeps a pending edit on the guest when the account changes offline", async () => {
-			show(<Page />);
-			let reject = () => {};
-			convex.answers["sudoku:saveProgress"] = (args) => {
-				if (args.baseUpdatedAt === 7) {
-					place(wrong);
-					return { saved: true, updatedAt: 8 };
-				}
-				if (args.sessionId === "guest") return { saved: true, updatedAt: 2 };
-				return new Promise((_, fail) => {
-					reject = () => fail(new Error("hostOnly"));
+		it.each(["digit", "hint"])(
+			"retries the pending guest %s only when the original account returns",
+			async (edit) => {
+				const hint = edit === "hint";
+				const progress = hint
+					? { digits: board.state.digits, hints: 2 }
+					: {
+							digits: `${solution.slice(0, last)}${wrong}${solution.slice(last + 1)}`,
+							mistakes: 2,
+						};
+				const saves = () =>
+					named("sudoku:saveProgress").filter((a) => a.sessionId === "mine");
+				const { rerender } = show(<Page />);
+				const switchTo = (userId: string) => {
+					convex.userId = userId;
+					rerender(
+						<LocaleProvider initialLocale="en">
+							<Page />
+						</LocaleProvider>,
+					);
+				};
+				let reject = () => {};
+				convex.answers["sudoku:saveProgress"] = (args) => {
+					if (args.baseUpdatedAt === 7) {
+						if (hint) fireEvent.click(button("Hint"));
+						else place(wrong);
+						return { saved: true, updatedAt: 8 };
+					}
+					if (args.sessionId === "guest")
+						return { saved: true, updatedAt: hint ? 1 : 2 };
+					return new Promise((_, fail) => {
+						reject = () => fail(new Error("hostOnly"));
+					});
+				};
+				await move();
+				await waitFor(() => expect(saves()).toHaveLength(2));
+				convex.bundle = {
+					...board,
+					state: { ...board.state, ...progress, updatedAt: hint ? 1 : 2 },
+				};
+				switchTo("user_other");
+				await act(async () => reject());
+				expect(named("sudoku:saveProgress")).toContainEqual(
+					expect.objectContaining({
+						sessionId: "guest",
+						baseUpdatedAt: 1,
+						...progress,
+					}),
+				);
+				expect(navigate).not.toHaveBeenCalled();
+				expect(button(/^Row 1, column 1(,|$)/)).toBeTruthy();
+
+				switchTo("user_other");
+				expect(saves()).toHaveLength(2);
+
+				switchTo("user_sam");
+				await waitFor(() => expect(saves()).toHaveLength(3));
+				expect(saves()[2]).toMatchObject({ ...progress, baseUpdatedAt: 8 });
+				// A second rejection while still signed in must not start a loop.
+				await act(async () => reject());
+				switchTo("user_sam");
+				expect(button(/^Row 1, column 1(,|$)/)).toBeTruthy();
+				expect(saves()).toHaveLength(3);
+				expect(navigate).not.toHaveBeenCalled();
+
+				switchTo("user_other");
+				convex.answers["sudoku:saveProgress"] = () => ({
+					saved: true,
+					updatedAt: 9,
 				});
-			};
-			await move();
-			await waitFor(() =>
-				expect(
-					named("sudoku:saveProgress").filter((a) => a.sessionId === "mine"),
-				).toHaveLength(2),
-			);
-			convex.userId = "user_other";
-			await act(async () => reject());
-			expect(named("sudoku:saveProgress")).toContainEqual(
-				expect.objectContaining({
-					sessionId: "guest",
-					baseUpdatedAt: 1,
-					digits: `${solution.slice(0, last)}${wrong}${solution.slice(last + 1)}`,
-				}),
-			);
-			expect(navigate).not.toHaveBeenCalled();
-			expect(button(/^Row 1, column 1(,|$)/)).toBeTruthy();
-		});
+				switchTo("user_sam");
+				await waitFor(() => expect(navigate).toHaveBeenCalledWith(opened));
+				expect(saves()).toHaveLength(4);
+				expect(saves()[3]).toMatchObject({ ...progress, baseUpdatedAt: 8 });
+			},
+		);
 
 		it("hands over a hint even when the digits keep their version", async () => {
 			show(<Page />);
