@@ -240,10 +240,10 @@ export function useSoloPuzzleSession(
 				await saving.current;
 			}
 			// This tab may still show an older board than another tab copied.
+			// A hint or an undone mistake can increase counts without changing
+			// the board version. An equal version is safe to send in that case.
 			const progress =
-				savedProgress.current &&
-				baseUpdatedAt.current > copied.from &&
-				baseUpdatedAt.current >= state.updatedAt
+				savedProgress.current && baseUpdatedAt.current >= newest
 					? savedProgress.current
 					: state.updatedAt > copied.from
 						? storedProgress(state)

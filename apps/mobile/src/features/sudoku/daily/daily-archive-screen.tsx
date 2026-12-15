@@ -240,13 +240,21 @@ function SelectedDay({ daily, date }: { daily: SudokuDaily; date: string }) {
 const createStyles = (colors: Tokens) =>
 	StyleSheet.create({
 		card: { gap: spacing.md },
-		calendar: { gap: spacing.md, padding: spacing.md },
+		// Borrow from the screen gutters so seven 44-point days and the six
+		// gaps fit even at 360 points wide.
+		calendar: {
+			gap: spacing.md,
+			paddingVertical: spacing.md,
+			paddingHorizontal: spacing.sm,
+			marginHorizontal: -spacing.md,
+		},
 		weeks: { gap: spacing.xxs },
 		week: { flexDirection: "row", gap: spacing.xxs },
 		letter: { flex: 1, textAlign: "center" },
 		empty: { flex: 1 },
 		day: {
 			flex: 1,
+			minWidth: metrics.hitTarget,
 			minHeight: metrics.hitTarget,
 			borderRadius: radius.sm,
 			alignItems: "center",

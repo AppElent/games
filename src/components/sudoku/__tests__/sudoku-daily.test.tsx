@@ -540,6 +540,28 @@ describe("signing in with guest days", () => {
 			expect(button(/^Row 1, column 1(,|$)/)).toBeTruthy();
 		});
 
+		it("hands over a hint even when the digits keep their version", async () => {
+			show(<Page />);
+			convex.answers["sudoku:saveProgress"] = (args) => {
+				if (args.baseUpdatedAt === 7) {
+					fireEvent.click(button("Hint"));
+					return { saved: true, updatedAt: 8 };
+				}
+				// Convex only advances the version for a changed board.
+				return { saved: true, updatedAt: args.baseUpdatedAt };
+			};
+			await move();
+			await waitFor(() => expect(navigate).toHaveBeenCalledWith(opened));
+			expect(named("sudoku:saveProgress")).toContainEqual(
+				expect.objectContaining({
+					sessionId: "mine",
+					baseUpdatedAt: 8,
+					hints: 2,
+					digits: board.state.digits,
+				}),
+			);
+		});
+
 		it("gives way while it is open, once its last digits are there", async () => {
 			show(<Page />);
 			let arrive = () => {};

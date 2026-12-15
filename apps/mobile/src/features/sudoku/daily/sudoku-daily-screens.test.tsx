@@ -330,6 +330,9 @@ describe("the archive", () => {
 		await renderScreen(<DailyArchiveScreen />);
 		const days = screen.getAllByTestId(/^sudoku-daily-\d/);
 		expect(days).toHaveLength(30);
+		for (const day of days) {
+			expect(day).toHaveStyle({ minWidth: 44, minHeight: 44 });
+		}
 		expect(days[0].props.accessibilityLabel).toBe(
 			"Mon 9 Nov, Easy, not played",
 		);
