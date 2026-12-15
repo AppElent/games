@@ -1,6 +1,6 @@
 import { createFileRoute, Navigate, useNavigate } from "@tanstack/react-router";
 import { useConvexAuth, useQuery } from "convex/react";
-import { useMemo, useState } from "react";
+import { Activity, useMemo, useState } from "react";
 import { FullscreenGamePage } from "#/components/games/FullscreenGamePage";
 import {
 	pageShell,
@@ -55,10 +55,11 @@ function SudokuSessionPage() {
 			copied: accountBoard.copied,
 			leave: (sent) => {
 				setLeft(sessionId);
-				sent.then(open, () => {
+				const stay = () => {
 					setFailedTarget(to);
 					setLeft(null);
-				});
+				};
+				sent.then((saved) => (saved ? open() : stay()), stay);
 			},
 		};
 	}, [accountBoard, failedTarget, navigate, sessionId]);
@@ -73,29 +74,39 @@ function SudokuSessionPage() {
 	}
 	return (
 		<SessionBundleRoute
-			bundle={left === sessionId ? undefined : bundle}
+			bundle={bundle}
 			shell={pageShell(messages.catalog.sudoku.title)}
 			loading={messages.games.sudoku.session.loadingPuzzle}
 			notFound={messages.games.sudoku.session.puzzleNotFound}
 		>
 			{(loaded) => (
-				<FullscreenGamePage
-					title={loaded.session.title}
-					// Wide enough on desktop for the board and the 360px
-					// controls column side by side; narrower would squeeze
-					// the keypad.
-					maxWidthClassName="max-w-2xl lg:max-w-5xl"
-				>
-					<SoloPuzzle
-						// Remount when switching sessions so local state resets.
-						key={loaded.session._id}
-						sessionId={loaded.session._id}
-						title={loaded.session.title}
-						state={loaded.state}
-						daily={daily}
-						move={move}
-					/>
-				</FullscreenGamePage>
+				<>
+					{left === sessionId &&
+						pageShell(messages.catalog.sudoku.title)(
+							messages.games.sudoku.session.loadingPuzzle,
+							"loading",
+						)}
+					{/* Suspend input and timers without discarding the local board. */}
+					<Activity mode={left === sessionId ? "hidden" : "visible"}>
+						<FullscreenGamePage
+							title={loaded.session.title}
+							// Wide enough on desktop for the board and the 360px
+							// controls column side by side; narrower would squeeze
+							// the keypad.
+							maxWidthClassName="max-w-2xl lg:max-w-5xl"
+						>
+							<SoloPuzzle
+								// Remount when switching sessions so local state resets.
+								key={loaded.session._id}
+								sessionId={loaded.session._id}
+								title={loaded.session.title}
+								state={loaded.state}
+								daily={daily}
+								move={move}
+							/>
+						</FullscreenGamePage>
+					</Activity>
+				</>
 			)}
 		</SessionBundleRoute>
 	);
