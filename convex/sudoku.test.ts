@@ -535,6 +535,38 @@ describe("saveProgress", () => {
 			expect((await storedState(t, sessionId)).elapsedSeconds).toBe(50);
 		});
 
+		it("keeps the copied clock when a guest tab hands over a hint on the same version", async () => {
+			const t = setup();
+			const { sessionId, updatedAt } = await createPuzzle(t);
+			const copy = await t.mutation(
+				api.sudoku.saveProgress,
+				progress(sessionId, {
+					digits: WEB,
+					baseUpdatedAt: updatedAt,
+					elapsedSeconds: 90,
+					hints: 1,
+				}),
+			);
+			// A hint does not advance the version. The other tab's clock is behind.
+			advance(3000);
+			await expect(
+				t.mutation(
+					api.sudoku.saveProgress,
+					progress(sessionId, {
+						digits: WEB,
+						baseUpdatedAt: copy.updatedAt,
+						elapsedSeconds: 60,
+						hints: 2,
+					}),
+				),
+			).resolves.toEqual({ saved: true, updatedAt: copy.updatedAt });
+			expect(await storedState(t, sessionId)).toMatchObject({
+				elapsedSeconds: 93,
+				lastResumedAt: Date.now(),
+				hints: 2,
+			});
+		});
+
 		it("never lowers the clock from a stale base with the same board", async () => {
 			const t = setup();
 			const { sessionId, stale } = await webSavedSince(t);

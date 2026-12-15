@@ -281,8 +281,8 @@ function sameBoard(a: BoardFields, b: BoardFields) {
  * stored board is newer and differs, nothing is written and `saved` is false:
  * the caller takes the stored board instead (`getBundle`). Installed phone
  * builds and open tabs from before the argument send none and are not
- * checked. A completed puzzle also answers `saved: false`. The same board on
- * an older version is stored, but its clock only counts when it is ahead.
+ * checked. A completed puzzle also answers `saved: false`. A versioned save of
+ * the same board may advance the clock but never turn it back.
  *
  * `mistakes` and `hints` are a daily board's counts so far; they only go up,
  * so a device that counted less never lowers them.
@@ -319,11 +319,12 @@ export const saveProgress = mutation({
 		if (changed && stale) {
 			return { saved: false, updatedAt: state.updatedAt };
 		}
-		// A device on an older version has not seen the time another one has
-		// played since, so its clock never lowers the stored one.
-		const elapsedSeconds = stale
-			? Math.max(args.elapsedSeconds, foldElapsed(state))
-			: args.elapsedSeconds;
+		// A hint can arrive from a slower guest tab even on the current
+		// version: neither hints nor elapsed time change the board version.
+		const elapsedSeconds =
+			!changed && args.baseUpdatedAt !== undefined
+				? Math.max(args.elapsedSeconds, foldElapsed(state))
+				: args.elapsedSeconds;
 		// Strictly later, so two saves in one millisecond stay two versions.
 		const updatedAt = changed
 			? Math.max(Date.now(), state.updatedAt + 1)
