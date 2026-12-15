@@ -1,6 +1,6 @@
 import { addDays, dailyPuzzle } from "@arcadeclub/core/sudoku-daily";
 import { act, fireEvent, screen, within } from "@testing-library/react-native";
-import { Share } from "react-native";
+import { AppState, Share } from "react-native";
 import { renderScreen } from "../../../../test/render-screen";
 import { useQuery } from "../../../convex/query-cache";
 import { SudokuPlayScreen } from "../play/sudoku-play-screen";
@@ -27,6 +27,8 @@ import {
 	writeAccountHistory,
 } from "./daily-store";
 
+type FocusEffect = () => undefined | (() => void);
+const mockFocusEffects = new Set<FocusEffect>();
 const mockRouter = {
 	push: jest.fn(),
 	replace: jest.fn(),
@@ -43,9 +45,15 @@ jest.mock("expo-router", () => {
 		Stack: { Screen: () => null },
 		Redirect: ({ href }: { href: string }) => <Text>{`Sent to ${href}`}</Text>,
 		useRouter: () => mockRouter,
-		// Every screen here is the one in front, until it is unmounted.
-		useFocusEffect: (effect: () => undefined | (() => void)) =>
-			useEffect(effect, [effect]),
+		useFocusEffect: (effect: FocusEffect) =>
+			useEffect(() => {
+				mockFocusEffects.add(effect);
+				const cleanup = effect();
+				return () => {
+					mockFocusEffects.delete(effect);
+					cleanup?.();
+				};
+			}, [effect]),
 	};
 });
 jest.mock("@clerk/expo", () => ({ useAuth: () => mockAuth }));
@@ -107,6 +115,37 @@ beforeEach(() => {
 afterEach(() => jest.useRealTimers());
 
 describe("the daily card", () => {
+	it("refreshes after midnight when the app returns from the background", async () => {
+		const listeners = jest.mocked(AppState.addEventListener);
+		await renderScreen(<DailyCard />);
+		expect(screen.getByText("Tue 8 Dec · Medium")).toBeTruthy();
+		const change = (state: "background" | "active") =>
+			act(() => {
+				for (const [event, listener] of listeners.mock.calls) {
+					if (event === "change") listener(state);
+				}
+			});
+		await change("background");
+		jest.setSystemTime(new Date(2026, 11, 9, 0, 1));
+		await change("active");
+		expect(screen.getByText("Wed 9 Dec · Medium")).toBeTruthy();
+	});
+
+	it("plays the new daily when the screen regains focus after midnight", async () => {
+		await renderScreen(<DailyCard />);
+		expect(screen.getByText("Tue 8 Dec · Medium")).toBeTruthy();
+		jest.setSystemTime(new Date(2026, 11, 9, 0, 1));
+		await act(() => {
+			for (const effect of mockFocusEffects) effect();
+		});
+		expect(screen.getByText("Wed 9 Dec · Medium")).toBeTruthy();
+		await press("Play");
+		expect(onlySave(null)).toMatchObject({
+			daily: { date: "2026-12-09" },
+			board: { givens: dailyPuzzle("2026-12-09")?.givens },
+		});
+	});
+
 	it("starts today's puzzle as a guest's, kept on the phone", async () => {
 		await renderScreen(<DailyCard />);
 		expect(screen.getByText("Tue 8 Dec · Medium")).toBeTruthy();
