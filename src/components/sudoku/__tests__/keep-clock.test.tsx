@@ -103,6 +103,7 @@ it("stops while paused and starts again on resume", async () => {
 	fireEvent.click(screen.getByRole("button", { name: "Resume" }));
 	await wait(KEEP_CLOCK_MS);
 	expect(kept()).toHaveLength(1);
+	expect(kept()[0].args).toMatchObject({ elapsedSeconds: 60 });
 });
 
 const pauses = () => calls.filter((call) => call.name === "sudoku:setPaused");
@@ -111,6 +112,7 @@ it("sends the signed-in player’s pause with their Convex session", async () =>
 	auth.isSignedIn = true;
 	render(puzzle("active"));
 	await wait(12_000);
+	vi.setSystemTime(Date.now() + 5000);
 	fireEvent(window, new Event("pagehide"));
 	await wait(0);
 	expect(auth.getToken).toHaveBeenCalledWith({ template: "convex" });
@@ -120,11 +122,25 @@ it("sends the signed-in player’s pause with their Convex session", async () =>
 	});
 	expect(JSON.parse(String(request?.body))).toMatchObject({
 		path: "sudoku:setPaused",
-		args: [{ sessionId: SESSION, paused: true, elapsedSeconds: 12 }],
+		args: [{ sessionId: SESSION, paused: true, elapsedSeconds: 17 }],
 	});
 });
 
 for (const variant of ["classic", "binary"]) {
+	it(`${variant} counts delayed ticks but bounds sleep at two heartbeat periods`, async () => {
+		render(puzzle("active", variant));
+		// Move wall time without delivering any interval callbacks.
+		vi.setSystemTime(Date.now() + 30_000);
+		await wait(KEEP_CLOCK_MS);
+		expect(kept()[0].args).toMatchObject({ elapsedSeconds: 90 });
+		expect(screen.getByText("1:30")).toBeTruthy();
+		vi.setSystemTime(Date.now() + 8 * 3600_000);
+		await wait(KEEP_CLOCK_MS);
+		expect(kept()[1].args).toMatchObject({ elapsedSeconds: 210 });
+		await wait(KEEP_CLOCK_MS);
+		expect(kept()[2].args).toMatchObject({ elapsedSeconds: 270 });
+	});
+
 	it(`${variant} pauses on navigation but stays active across StrictMode and backgrounding`, async () => {
 		const board = render(<StrictMode>{puzzle("active", variant)}</StrictMode>);
 		fireEvent(document, new Event("visibilitychange"));

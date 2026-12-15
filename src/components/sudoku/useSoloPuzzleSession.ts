@@ -48,6 +48,22 @@ const SAVE_DEBOUNCE_MS = 1200;
  */
 export const KEEP_CLOCK_MS = 60_000;
 
+type PuzzleClock = { elapsedMs: number; since: number | null };
+
+// Timers can be throttled while hidden. Count wall time since the last
+// heartbeat, bounded like the server fold so a sleeping laptop adds no hours.
+function elapsedMs(clock: PuzzleClock, now: number) {
+	if (clock.since === null) return clock.elapsedMs;
+	return (
+		clock.elapsedMs +
+		Math.min(2 * KEEP_CLOCK_MS, Math.max(0, now - clock.since))
+	);
+}
+
+function clockSeconds(clock: PuzzleClock) {
+	return Math.floor(elapsedMs(clock, Date.now()) / 1000);
+}
+
 /**
  * A solo puzzle saves, pauses and completes on a best-effort basis: a failed
  * write is dropped and the board keeps going. This is the one place that
@@ -138,35 +154,42 @@ export function useSoloPuzzleSession(
 		playedSeconds(state, Date.now()),
 	);
 
-	const elapsedRef = useRef(elapsed);
+	const clock = useRef<PuzzleClock>({ elapsedMs: elapsed * 1000, since: null });
 	const statusRef = useRef(status);
 	statusRef.current = status;
 
-	useEffect(() => {
-		if (status !== "active") {
-			return;
-		}
-		// The heartbeat can run before React renders the tick at the same second.
-		const timer = setInterval(() => {
-			elapsedRef.current += 1;
-			setElapsed(elapsedRef.current);
-		}, 1000);
-		const heartbeat = setInterval(
-			() =>
-				bestEffort(
-					keepClock({
-						...puzzleWrite(sessionId),
-						elapsedSeconds: elapsedRef.current,
-					}),
-					"sudoku:keepClock",
-				),
-			KEEP_CLOCK_MS,
+	// Keep fractional seconds across heartbeats and freeze at the event,
+	// before a queued mutation or a token refresh can add network delay.
+	const syncClock = useCallback((running: boolean) => {
+		const now = Date.now();
+		const ms = elapsedMs(clock.current, now);
+		clock.current = { elapsedMs: ms, since: running ? now : null };
+		const seconds = Math.floor(ms / 1000);
+		setElapsed(seconds);
+		return seconds;
+	}, []);
+
+	const sendHeartbeat = useEffectEvent(() => {
+		if (statusRef.current !== "active") return;
+		bestEffort(
+			keepClock({ ...puzzleWrite(sessionId), elapsedSeconds: syncClock(true) }),
+			"sudoku:keepClock",
 		);
+	});
+
+	useEffect(() => {
+		if (status !== "active") return;
+		clock.current.since ??= Date.now();
+		const timer = setInterval(
+			() => setElapsed(clockSeconds(clock.current)),
+			1000,
+		);
+		const heartbeat = setInterval(sendHeartbeat, KEEP_CLOCK_MS);
 		return () => {
 			clearInterval(timer);
 			clearInterval(heartbeat);
 		};
-	}, [status, keepClock, sessionId]);
+	}, [status]);
 
 	const saveTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(
 		undefined,
@@ -206,7 +229,7 @@ export function useSoloPuzzleSession(
 						...puzzleWrite(sessionId),
 						...progress,
 						baseUpdatedAt: baseUpdatedAt.current,
-						elapsedSeconds: elapsedRef.current,
+						elapsedSeconds: clockSeconds(clock.current),
 					});
 					if (saved) {
 						baseUpdatedAt.current = updatedAt;
@@ -272,7 +295,7 @@ export function useSoloPuzzleSession(
 					...puzzleWrite(move.sessionId),
 					...progress,
 					baseUpdatedAt: copied.to,
-					elapsedSeconds: elapsedRef.current,
+					elapsedSeconds: clockSeconds(clock.current),
 				});
 			}
 		};
@@ -306,7 +329,7 @@ export function useSoloPuzzleSession(
 			queued.current = null;
 			statusRef.current = "completed";
 			setStatus("completed");
-			const seconds = elapsedRef.current;
+			const seconds = syncClock(false);
 			if (daily) {
 				bestEffort(
 					saveProgress({
@@ -326,7 +349,7 @@ export function useSoloPuzzleSession(
 			bestEffort(recorded, "sudoku:complete");
 			return { seconds, recorded };
 		},
-		[complete, saveProgress, sessionId],
+		[complete, saveProgress, sessionId, syncClock],
 	);
 
 	const pagePause = usePagePause();
@@ -334,16 +357,17 @@ export function useSoloPuzzleSession(
 		(paused: boolean, write: typeof pagePause) => {
 			statusRef.current = paused ? "paused" : "active";
 			setStatus(statusRef.current);
+			const seconds = syncClock(!paused);
 			bestEffort(
 				write({
 					...puzzleWrite(sessionId),
 					paused,
-					elapsedSeconds: paused ? elapsedRef.current : undefined,
+					elapsedSeconds: paused ? seconds : undefined,
 				}),
 				"sudoku:setPaused",
 			);
 		},
-		[sessionId],
+		[sessionId, syncClock],
 	);
 
 	const togglePause = useCallback(() => {
