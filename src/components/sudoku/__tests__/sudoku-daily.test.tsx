@@ -564,6 +564,11 @@ describe("signing in with guest days", () => {
 		});
 
 		it("gives way while it is open, once its last digits are there", async () => {
+			// This open tab is behind the 90-second board read for the copy.
+			convex.bundle = {
+				...board,
+				state: { ...board.state, elapsedSeconds: 60 },
+			};
 			show(<Page />);
 			let arrive = () => {};
 			convex.answers["sudoku:saveProgress"] = (args) => {
@@ -579,9 +584,14 @@ describe("signing in with guest days", () => {
 			};
 			await move();
 			await waitFor(() => expect(named("sudoku:saveProgress")).toHaveLength(3));
+			expect(named("sudoku:saveProgress")[0]).toMatchObject({
+				sessionId: "mine",
+				elapsedSeconds: 90,
+			});
 			expect(named("sudoku:saveProgress")[2]).toMatchObject({
 				sessionId: "mine",
 				baseUpdatedAt: 8,
+				elapsedSeconds: 60,
 				digits: `${solution.slice(0, last)}${wrong}${solution.slice(last + 1)}`,
 				mistakes: 2,
 			});
