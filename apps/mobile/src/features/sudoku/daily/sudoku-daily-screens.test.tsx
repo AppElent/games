@@ -1,8 +1,9 @@
 import { addDays, dailyPuzzle } from "@arcadeclub/core/sudoku-daily";
 import { act, fireEvent, screen, within } from "@testing-library/react-native";
-import { AppState, Share } from "react-native";
+import { AppState, Dimensions, Share, StyleSheet } from "react-native";
 import { renderScreen } from "../../../../test/render-screen";
 import { useQuery } from "../../../convex/query-cache";
+import { metrics } from "../../../theme";
 import { SudokuPlayScreen } from "../play/sudoku-play-screen";
 import {
 	deleteSudokuSave,
@@ -384,6 +385,40 @@ describe("the archive", () => {
 		expect(
 			screen.getByText("Today’s puzzle counts toward your streak."),
 		).toBeTruthy();
+	});
+
+	it("fits Sunday under its weekday at 320 points", async () => {
+		const window = Dimensions.get("window");
+		const display = Dimensions.get("screen");
+		Dimensions.set({ window: { ...window, width: 320 }, screen: display });
+		try {
+			await renderScreen(<DailyArchiveScreen />);
+			const sunday = screen.getByTestId("sudoku-daily-2026-12-06");
+			const row = StyleSheet.flatten(sunday.parent?.props.style);
+			const heading = screen.getByRole("header");
+			const card = StyleSheet.flatten(heading.parent?.props.style);
+			const inset =
+				metrics.screenGutter +
+				card.marginHorizontal +
+				card.borderWidth +
+				card.paddingHorizontal;
+			expect(
+				2 * inset + 7 * metrics.hitTarget + 6 * (row.gap ?? 0),
+			).toBeLessThanOrEqual(320);
+			const weekday = screen.getByText("W", { includeHiddenElements: true });
+			expect(weekday.parent?.props.style).toEqual(row);
+			const column = { flex: 1, minWidth: metrics.hitTarget };
+			expect(weekday).toHaveStyle(column);
+			const lastWeek = screen.getByTestId(`sudoku-daily-${TODAY}`).parent;
+			expect(lastWeek?.children).toHaveLength(7);
+			for (const slot of lastWeek?.children ?? []) {
+				expect(slot).toHaveStyle(column);
+			}
+			await fireEvent.press(sunday);
+			expect(sunday.props.accessibilityState.selected).toBe(true);
+		} finally {
+			await act(() => Dimensions.set({ window, screen: display }));
+		}
 	});
 
 	it("replays a solved day as an ordinary puzzle", async () => {
