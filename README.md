@@ -24,7 +24,7 @@ Arcade Club is a real-time games web app built with TanStack Start, Clerk, and C
 This project uses [pnpm](https://pnpm.io) — never npm or yarn.
 
 1. `pnpm install`
-2. `pnpm env:apply local --only file` writes `.env.local` and `apps/mobile/.env.local` from Infisical, and `pnpm exec convex dev` adds the Convex deployment and URL. A worktree runs `node scripts/workspace.mjs prepare` instead (T3 Code does it on creation through `t3.json`), which also gives it its own Convex backend. See `docs/runbooks/environment.md`.
+2. `pnpm env:apply local --only file` writes `.env.local` and `apps/mobile/.env.local` from Infisical, with the URL of the shared dev deployment, and `pnpm exec convex dev` adds the Convex deployment it selects. A worktree runs `node scripts/workspace.mjs prepare` instead. T3 Code runs only the "Prepare worktree" action saved on its project; `t3.json` is what its import button copies. That action uses the shared dev deployment. For a deployment of its own, a worktree runs `node scripts/workspace.mjs clean`, then `node scripts/workspace.mjs prepare --backend cloud`. See `docs/runbooks/environment.md`.
 
 ## Development
 

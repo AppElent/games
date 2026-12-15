@@ -1,6 +1,6 @@
 import { MAX_FOLDED_RUNNING_SECONDS } from "@arcadeclub/core/elapsed";
 import { digitsFromString } from "@arcadeclub/core/puzzle";
-import { MAX_TITLE_LENGTH } from "@arcadeclub/core/sessions";
+import { MAX_TITLE_LENGTH, trimToLength } from "@arcadeclub/core/sessions";
 import { FULL_MASK, type SudokuVariant } from "@arcadeclub/core/sudoku";
 import { effectiveGrid } from "@arcadeclub/core/sudoku-board";
 import { isCount } from "@arcadeclub/core/sudoku-daily";
@@ -457,7 +457,7 @@ export const rename = mutation({
 			"sessionNotFound",
 		);
 		await requirePuzzleHost(ctx, session, args.guestId);
-		const title = args.title.trim().slice(0, MAX_TITLE_LENGTH);
+		const title = trimToLength(args.title, MAX_TITLE_LENGTH);
 		if (!title) {
 			throw gameError("titleEmpty");
 		}

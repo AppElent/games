@@ -5,6 +5,7 @@ import {
 	type JoinMode,
 	type SessionGameType,
 } from "@arcadeclub/core/games";
+import { MAX_TITLE_LENGTH, trimToLength } from "@arcadeclub/core/sessions";
 import { type ObjectType, v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
@@ -80,7 +81,7 @@ export async function createHostedSession(
 		status: "lobby",
 		joinMode: args.joinMode,
 		authPolicy: args.authPolicy,
-		title: args.title,
+		title: trimToLength(args.title, MAX_TITLE_LENGTH),
 		hostUserId: userId,
 		joinCode,
 		shareToken,

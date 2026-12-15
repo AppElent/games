@@ -17,6 +17,7 @@ import {
 	hostSession,
 	impostor,
 	impostors,
+	JOINER_NAME,
 	joinWithCode,
 	otherGameSession,
 	outsider,
@@ -171,7 +172,7 @@ describe("joining", () => {
 		const { participants } = await bundle(t, sessionId);
 		expect(fields(participants[1])).toEqual({
 			sessionId,
-			displayName: guestIdOf("two"),
+			displayName: JOINER_NAME,
 			role: "player",
 			connected: true,
 			lastSeen: T0,

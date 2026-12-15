@@ -363,6 +363,9 @@ export async function shareTokenOf(t: T, sessionId: SessionId) {
 	return token;
 }
 
+/** The name `joinWithToken` and `joinWithCode` join under. */
+export const JOINER_NAME = "Joiner";
+
 /** A guest following a link. */
 export function joinWithToken(
 	t: T,
@@ -372,7 +375,7 @@ export function joinWithToken(
 ) {
 	return t.mutation(api.sessions.joinByToken, {
 		shareToken,
-		displayName: guestId,
+		displayName: JOINER_NAME,
 		guestId,
 		...options,
 	});
@@ -387,7 +390,7 @@ export function joinWithCode(
 ) {
 	return t.mutation(api.sessions.joinByCode, {
 		joinCode,
-		displayName: guestId,
+		displayName: JOINER_NAME,
 		guestId,
 		...options,
 	});

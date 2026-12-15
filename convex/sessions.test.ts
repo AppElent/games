@@ -16,6 +16,7 @@ import {
 	hostSession,
 	impostor,
 	impostors,
+	JOINER_NAME,
 	joinWithCode,
 	joinWithToken,
 	type ParticipantId,
@@ -72,6 +73,80 @@ function setStatus(
 ) {
 	return arrange(t, sessionId, { status });
 }
+
+/** What is sent, and what is stored, for text limited to `max` characters. */
+function limited(max: number) {
+	return [
+		{ kind: "spaces around it", sent: "  Anna  ", stored: "Anna" },
+		{ kind: "only spaces", sent: "   ", stored: "" },
+		{
+			kind: "the exact limit",
+			sent: ` ${"x".repeat(max)} `,
+			stored: "x".repeat(max),
+		},
+		{
+			kind: "more than the limit",
+			sent: "x".repeat(200),
+			stored: "x".repeat(max),
+		},
+		{
+			kind: "an emoji across the limit",
+			sent: `${"x".repeat(max - 1)}😀`,
+			stored: "x".repeat(max - 1),
+		},
+	];
+}
+
+describe("title and name limits", () => {
+	it.each(limited(80))("stores a title with $kind", async (title) => {
+		const t = setup();
+		const host = { displayName: "Host", guestId: guestIdOf("host") };
+		const created = await asUser(t).mutation(api.sessions.create, {
+			...host,
+			gameType: GAME,
+			joinMode: "room",
+			authPolicy: "guestAllowed",
+			title: title.sent,
+		});
+		expect((await getDoc(t, created.sessionId))?.title).toBe(title.stored);
+		// A game's own `create` hosts through the same helper.
+		const game = await asUser(t).mutation(api.connectFour.create, {
+			...host,
+			title: title.sent,
+		});
+		expect((await getDoc(t, game.sessionId))?.title).toBe(title.stored);
+	});
+
+	it.each(limited(32))("stores a name with $kind", async (name) => {
+		const t = setup();
+		const created = await asUser(t).mutation(api.sessions.create, {
+			gameType: GAME,
+			joinMode: "room",
+			authPolicy: "guestAllowed",
+			title: "Room",
+			displayName: name.sent,
+		});
+		const game = await asUser(t).mutation(api.connectFour.create, {
+			title: "Game",
+			displayName: name.sent,
+		});
+		const { joinCode } = await room(t);
+		const byCode = await t.mutation(api.sessions.joinByCode, {
+			joinCode,
+			displayName: name.sent,
+			guestId: guestIdOf("code"),
+		});
+		const { shareToken } = await challenge(t);
+		const byLink = await t.mutation(api.sessions.joinByToken, {
+			shareToken,
+			displayName: name.sent,
+			guestId: guestIdOf("link"),
+		});
+		for (const { participantId } of [created, game, byCode, byLink]) {
+			expect((await getDoc(t, participantId))?.displayName).toBe(name.stored);
+		}
+	});
+});
 
 describe("create", () => {
 	it("stores a guest's solo session and host row, with no invite", async () => {
@@ -222,7 +297,7 @@ describe("joinByCode", () => {
 		expect(fields(await getDoc(t, joined.participantId))).toEqual({
 			sessionId,
 			guestId: guestIdOf("one"),
-			displayName: guestIdOf("one"),
+			displayName: JOINER_NAME,
 			role: "player",
 			connected: true,
 			lastSeen: T0,
@@ -277,7 +352,7 @@ describe("joinByCode", () => {
 		const row = await getDoc(t, first.participantId);
 		expect(row?.connected).toBe(true);
 		expect(row?.lastSeen).toBe(T0 + 1000);
-		expect(row?.displayName).toBe(guestIdOf("one"));
+		expect(row?.displayName).toBe(JOINER_NAME);
 		expect(await allParticipants(t, sessionId)).toHaveLength(2);
 	});
 
@@ -419,7 +494,7 @@ describe("joinByToken", () => {
 		expect(fields(await getDoc(t, joined.participantId))).toEqual({
 			sessionId,
 			guestId: guestIdOf("one"),
-			displayName: guestIdOf("one"),
+			displayName: JOINER_NAME,
 			role: "player",
 			connected: true,
 			lastSeen: T0,

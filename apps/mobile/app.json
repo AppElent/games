@@ -16,7 +16,8 @@
 			"supportsTablet": true,
 			"infoPlist": {
 				"CFBundleAllowMixedLocalizations": true,
-				"ITSAppUsesNonExemptEncryption": false
+				"ITSAppUsesNonExemptEncryption": false,
+				"MKSellsDigitalGoods": false
 			}
 		},
 		"android": {

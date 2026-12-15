@@ -12,7 +12,9 @@ import { messages } from "@arcadeclub/core/messages";
 import {
 	getGuestDisplayName,
 	type LocalGuestIdentity,
+	MAX_PLAYER_NAME_LENGTH,
 	resolveGuestIdentity,
+	trimToLength,
 } from "@arcadeclub/core/sessions";
 import { useUser } from "@clerk/expo";
 import { randomUUID } from "expo-crypto";
@@ -25,8 +27,6 @@ import {
 	writeJson,
 	writeText,
 } from "../../../storage/local-store";
-
-export const PLAYER_NAME_MAX = 32;
 
 function parseGuestIdentity(value: unknown): LocalGuestIdentity | null {
 	const guest = value as LocalGuestIdentity | null;
@@ -68,7 +68,7 @@ export function usePlayerIdentity() {
 	const displayName = savedName?.trim() || defaultName;
 
 	const setDisplayName = useCallback((next: string) => {
-		const trimmed = next.trim().slice(0, PLAYER_NAME_MAX);
+		const trimmed = trimToLength(next, MAX_PLAYER_NAME_LENGTH);
 		writeText(STORAGE_KEYS.displayName, trimmed);
 		setSavedName(trimmed);
 	}, []);

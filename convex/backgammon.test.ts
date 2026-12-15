@@ -18,6 +18,7 @@ import {
 	HOSTED,
 	hostSession,
 	impostors,
+	JOINER_NAME,
 	joinWithCode,
 	joinWithToken,
 	otherGameSession,
@@ -197,7 +198,7 @@ describe("joining", () => {
 		expect(fields(await getDoc(t, joined.participantId))).toEqual({
 			sessionId,
 			guestId: guestIdOf("black"),
-			displayName: guestIdOf("black"),
+			displayName: JOINER_NAME,
 			role: "player",
 			seat: "black",
 			connected: true,
