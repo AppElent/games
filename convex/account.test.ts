@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { DELETED_PLAYER_NAME, deleteAccountData } from "./lib/accountDeletion";
+import {
+	DELETED_PLAYER_NAME,
+	DELETION_BATCH,
+	deleteAccountData,
+} from "./lib/accountDeletion";
 import {
 	advance,
 	expectCode,
@@ -107,6 +111,33 @@ describe("account.deleteMyData", () => {
 			ctx.db.query("contentDrafts").collect(),
 		);
 		expect(drafts).toHaveLength(1);
+	});
+
+	it("deletes the account's daily Sudokus, in batches, and nobody else's", async () => {
+		const t = setup();
+		await t.run(async (ctx) => {
+			const day = { startedAt: 1, counted: true, streak: 1, updatedAt: 1 };
+			for (let index = 0; index <= DELETION_BATCH; index += 1) {
+				const date = `day-${index}`;
+				await ctx.db.insert("sudokuDailyResults", {
+					userId: HOST_USER,
+					date,
+					...day,
+				});
+			}
+			await ctx.db.insert("sudokuDailyResults", {
+				userId: OTHER_USER,
+				date: "2026-12-08",
+				...day,
+			});
+		});
+
+		expect(await deleteAll(t)).toBeGreaterThan(1);
+
+		const left = await t.run((ctx) =>
+			ctx.db.query("sudokuDailyResults").collect(),
+		);
+		expect(left.map((row) => row.userId)).toEqual([OTHER_USER]);
 	});
 
 	it("deletes the account's own content and solo sessions, and nobody else's", async () => {

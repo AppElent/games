@@ -1,5 +1,6 @@
 import { cronJobs } from "convex/server";
 import { internal } from "./_generated/api";
+import { viaScheduler } from "./jobFailures";
 
 const crons = cronJobs();
 
@@ -11,6 +12,14 @@ crons.interval(
 	{ minutes: 60 },
 	internal.jobFailures.report,
 	{},
+);
+
+// Warns while the deployed daily Sudoku stock is running out (APP-1231).
+crons.daily(
+	"check the daily Sudoku stock",
+	{ hourUTC: 6, minuteUTC: 0 },
+	internal.jobFailures.runCron,
+	viaScheduler(internal.sudokuDaily.checkStock, {}),
 );
 
 export default crons;

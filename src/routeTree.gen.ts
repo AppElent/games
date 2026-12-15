@@ -64,6 +64,8 @@ import { Route as QuizSessionIdPlayRouteImport } from './routes/quiz/$sessionId/
 import { Route as QuizSetsIndexRouteImport } from './routes/quiz/sets/index'
 import { Route as QuizSetsQuizSetIdRouteImport } from './routes/quiz/sets/$quizSetId'
 import { Route as QuizSetsNewRouteImport } from './routes/quiz/sets/new'
+import { Route as SudokuDailyIndexRouteImport } from './routes/sudoku/daily/index'
+import { Route as SudokuDailyDateRouteImport } from './routes/sudoku/daily/$date'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -341,6 +343,16 @@ const QuizSetsNewRoute = QuizSetsNewRouteImport.update({
   path: '/quiz/sets/new',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SudokuDailyIndexRoute = SudokuDailyIndexRouteImport.update({
+  id: '/sudoku/daily/',
+  path: '/sudoku/daily/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SudokuDailyDateRoute = SudokuDailyDateRouteImport.update({
+  id: '/sudoku/daily/$date',
+  path: '/sudoku/daily/$date',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -397,7 +409,9 @@ export interface FileRoutesByFullPath {
   '/quiz/$sessionId/play': typeof QuizSessionIdPlayRoute
   '/quiz/sets/$quizSetId': typeof QuizSetsQuizSetIdRoute
   '/quiz/sets/new': typeof QuizSetsNewRoute
+  '/sudoku/daily/$date': typeof SudokuDailyDateRoute
   '/quiz/sets/': typeof QuizSetsIndexRoute
+  '/sudoku/daily/': typeof SudokuDailyIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -454,7 +468,9 @@ export interface FileRoutesByTo {
   '/quiz/$sessionId/play': typeof QuizSessionIdPlayRoute
   '/quiz/sets/$quizSetId': typeof QuizSetsQuizSetIdRoute
   '/quiz/sets/new': typeof QuizSetsNewRoute
+  '/sudoku/daily/$date': typeof SudokuDailyDateRoute
   '/quiz/sets': typeof QuizSetsIndexRoute
+  '/sudoku/daily': typeof SudokuDailyIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -512,7 +528,9 @@ export interface FileRoutesById {
   '/quiz/$sessionId/play': typeof QuizSessionIdPlayRoute
   '/quiz/sets/$quizSetId': typeof QuizSetsQuizSetIdRoute
   '/quiz/sets/new': typeof QuizSetsNewRoute
+  '/sudoku/daily/$date': typeof SudokuDailyDateRoute
   '/quiz/sets/': typeof QuizSetsIndexRoute
+  '/sudoku/daily/': typeof SudokuDailyIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -571,7 +589,9 @@ export interface FileRouteTypes {
     | '/quiz/$sessionId/play'
     | '/quiz/sets/$quizSetId'
     | '/quiz/sets/new'
+    | '/sudoku/daily/$date'
     | '/quiz/sets/'
+    | '/sudoku/daily/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -628,7 +648,9 @@ export interface FileRouteTypes {
     | '/quiz/$sessionId/play'
     | '/quiz/sets/$quizSetId'
     | '/quiz/sets/new'
+    | '/sudoku/daily/$date'
     | '/quiz/sets'
+    | '/sudoku/daily'
   id:
     | '__root__'
     | '/'
@@ -685,7 +707,9 @@ export interface FileRouteTypes {
     | '/quiz/$sessionId/play'
     | '/quiz/sets/$quizSetId'
     | '/quiz/sets/new'
+    | '/sudoku/daily/$date'
     | '/quiz/sets/'
+    | '/sudoku/daily/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -743,7 +767,9 @@ export interface RootRouteChildren {
   QuizSessionIdPlayRoute: typeof QuizSessionIdPlayRoute
   QuizSetsQuizSetIdRoute: typeof QuizSetsQuizSetIdRoute
   QuizSetsNewRoute: typeof QuizSetsNewRoute
+  SudokuDailyDateRoute: typeof SudokuDailyDateRoute
   QuizSetsIndexRoute: typeof QuizSetsIndexRoute
+  SudokuDailyIndexRoute: typeof SudokuDailyIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1133,6 +1159,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof QuizSetsNewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sudoku/daily/': {
+      id: '/sudoku/daily/'
+      path: '/sudoku/daily'
+      fullPath: '/sudoku/daily/'
+      preLoaderRoute: typeof SudokuDailyIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sudoku/daily/$date': {
+      id: '/sudoku/daily/$date'
+      path: '/sudoku/daily/$date'
+      fullPath: '/sudoku/daily/$date'
+      preLoaderRoute: typeof SudokuDailyDateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -1191,8 +1231,19 @@ const rootRouteChildren: RootRouteChildren = {
   QuizSessionIdPlayRoute: QuizSessionIdPlayRoute,
   QuizSetsQuizSetIdRoute: QuizSetsQuizSetIdRoute,
   QuizSetsNewRoute: QuizSetsNewRoute,
+  SudokuDailyDateRoute: SudokuDailyDateRoute,
   QuizSetsIndexRoute: QuizSetsIndexRoute,
+  SudokuDailyIndexRoute: SudokuDailyIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { createStart } from '@tanstack/react-start'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+  }
+}

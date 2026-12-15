@@ -13,6 +13,7 @@ import {
 } from "@arcadeclub/core/account-deletion";
 import { GameRuleError, gameErrorData } from "@arcadeclub/core/errors";
 import { reportError } from "../../../observability/report";
+import { forgetAccountHistory } from "../../sudoku/daily/daily-store";
 import { forgetAccountSaves } from "../../sudoku/saves/sudoku-save-store";
 import type { ReverifyOutcome } from "../reverify/use-reverify";
 
@@ -57,9 +58,10 @@ export function deletionSteps({
 		},
 		deleteBatch,
 		signOut: async () => {
-			// The account's puzzles are gone from the server; its copies on
-			// this phone go with them.
+			// The account's puzzles and dailies are gone from the server; their
+			// copies on this phone go with them.
 			forgetAccountSaves(account.userId);
+			forgetAccountHistory();
 			await signOut();
 		},
 	};

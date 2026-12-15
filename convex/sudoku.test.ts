@@ -1,3 +1,4 @@
+import { MAX_FOLDED_RUNNING_SECONDS } from "@arcadeclub/core/elapsed";
 import { digitsToString } from "@arcadeclub/core/puzzle";
 import { generateVariantPuzzle } from "@arcadeclub/core/sudoku-variants";
 import { describe, expect, it } from "vitest";
@@ -534,6 +535,72 @@ describe("saveProgress", () => {
 			expect((await storedState(t, sessionId)).elapsedSeconds).toBe(50);
 		});
 
+		it("does not add offline time when a phone sends its pause late", async () => {
+			const t = setup();
+			const { sessionId, updatedAt } = await createPuzzle(t);
+			const move = await t.mutation(
+				api.sudoku.saveProgress,
+				progress(sessionId, {
+					digits: PHONE,
+					baseUpdatedAt: updatedAt,
+					elapsedSeconds: 60,
+				}),
+			);
+			// The phone paused two seconds later, but reconnected five minutes late.
+			advance(302_000);
+			await t.mutation(
+				api.sudoku.saveProgress,
+				progress(sessionId, {
+					digits: PHONE,
+					baseUpdatedAt: move.updatedAt,
+					elapsedSeconds: 62,
+				}),
+			);
+			await t.mutation(api.sudoku.setPaused, {
+				sessionId,
+				guestId: SOLVER,
+				paused: true,
+			});
+			expect(await storedState(t, sessionId)).toMatchObject({
+				status: "paused",
+				elapsedSeconds: 62,
+				updatedAt: move.updatedAt,
+			});
+		});
+
+		it("keeps the copied clock when a guest tab hands over a hint on the same version", async () => {
+			const t = setup();
+			const { sessionId, updatedAt } = await createPuzzle(t);
+			const copy = await t.mutation(
+				api.sudoku.saveProgress,
+				progress(sessionId, {
+					digits: WEB,
+					baseUpdatedAt: updatedAt,
+					elapsedSeconds: 90,
+					hints: 1,
+				}),
+			);
+			// A hint does not advance the version. The other tab's clock is behind.
+			advance(3000);
+			await expect(
+				t.mutation(
+					api.sudoku.saveProgress,
+					progress(sessionId, {
+						digits: WEB,
+						baseUpdatedAt: copy.updatedAt,
+						elapsedSeconds: 60,
+						hints: 2,
+					}),
+				),
+			).resolves.toEqual({ saved: true, updatedAt: copy.updatedAt });
+			expect(await storedState(t, sessionId)).toMatchObject({
+				// Neither clock recorded the three seconds spent in transit.
+				elapsedSeconds: 90,
+				lastResumedAt: Date.now(),
+				hints: 2,
+			});
+		});
+
 		it("never lowers the clock from a stale base with the same board", async () => {
 			const t = setup();
 			const { sessionId, stale } = await webSavedSince(t);
@@ -863,6 +930,29 @@ describe("only the host reads", () => {
 	});
 });
 
+describe("times and counts", () => {
+	it.each([Number.NaN, Number.POSITIVE_INFINITY, -1])(
+		"refuses %s",
+		async (value) => {
+			const t = setup();
+			const { sessionId } = await createPuzzle(t);
+			for (const field of ["elapsedSeconds", "mistakes", "hints"]) {
+				await expectCode(
+					t.mutation(api.sudoku.saveProgress, {
+						...progress(sessionId),
+						[field]: value,
+					}),
+					"invalidPuzzleData",
+				);
+			}
+			await expectCode(
+				complete(t, sessionId, SOLVED, value),
+				"invalidPuzzleData",
+			);
+		},
+	);
+});
+
 describe("setPaused", () => {
 	it("folds running time into elapsed on pause, rounding to seconds", async () => {
 		const t = setup();
@@ -879,6 +969,20 @@ describe("setPaused", () => {
 		expect(paused.lastResumedAt).toBeUndefined();
 		// The board did not change, so its version does not either.
 		expect(paused.updatedAt).toBe(T0);
+	});
+
+	it("adds no idle hours of a board left open", async () => {
+		const t = setup();
+		const { sessionId } = await createPuzzle(t);
+		advance(10 * 3600_000);
+		await t.mutation(api.sudoku.setPaused, {
+			sessionId,
+			guestId: SOLVER,
+			paused: true,
+		});
+		expect((await storedState(t, sessionId)).elapsedSeconds).toBe(
+			MAX_FOLDED_RUNNING_SECONDS,
+		);
 	});
 
 	it("does not add time on a second pause, and restarts the timer on resume", async () => {

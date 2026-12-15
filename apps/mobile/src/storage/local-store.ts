@@ -25,6 +25,9 @@ export const STORAGE_KEYS = {
 	sudokuSave: (id: string) => `arcade:sudoku:save:${id}`,
 	sudokuInputSettings: "arcade:sudoku:input-settings",
 	sudokuHidden: "arcade:sudoku:hidden",
+	sudokuDaily: "arcade:sudoku:daily",
+	sudokuDailyMoved: "arcade:sudoku:daily-moved",
+	sudokuDailyAccount: "arcade:sudoku:daily-account",
 	continueHidden: "arcade:continue:hidden",
 } as const;
 

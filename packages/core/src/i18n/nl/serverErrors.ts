@@ -156,6 +156,8 @@ export const serverErrors = {
 	invalidBinarySize: "Die binaire bordgrootte wordt niet ondersteund.",
 	puzzleConflictingDigits: "De puzzel bevat conflicterende cijfers.",
 	gridNotSolved: "Het rooster is nog niet opgelost.",
+	dailyNotAvailable:
+		"Deze dagpuzzel is niet beschikbaar. Controleer de datum op je apparaat.",
 	cagesUnsatisfied: "De oplossing klopt niet met de kooien.",
 	quizSetNotFound: "Quizset niet gevonden.",
 	quizNotPrepared: "De quiz is nog niet voorbereid.",

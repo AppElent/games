@@ -34,6 +34,7 @@ import {
 	SUDOKU_VARIANTS,
 } from "@arcadeclub/core/sudoku";
 import type { SerializedSudokuBoard } from "@arcadeclub/core/sudoku-board";
+import { isDailyDate } from "@arcadeclub/core/sudoku-daily";
 import type { KillerCage } from "@arcadeclub/core/sudoku-killer";
 import type { Href } from "expo-router";
 import {
@@ -78,8 +79,20 @@ type SaveBase = {
 	cloud?: CloudLink;
 };
 
+/** What a daily's first solve records, counted on its board as it is played. */
+export type DailyBoard = {
+	/** The daily's date, `YYYY-MM-DD`. */
+	date: string;
+	mistakes: number;
+	hints: number;
+	/** The player's date when they solved it on this phone. */
+	solvedOn?: string;
+};
+
 export type GridSave = SaveBase & {
 	variant: "classic" | "killer";
+	/** Set on a daily Sudoku; a replay of one is an ordinary puzzle. */
+	daily?: DailyBoard;
 	board: SerializedSudokuBoard;
 	/**
 	 * Absent for a scanned puzzle, and for one from the account: the server
@@ -92,6 +105,7 @@ export type GridSave = SaveBase & {
 
 export type BinarySave = SaveBase & {
 	variant: "binary";
+	daily?: undefined;
 	size: number;
 	givens: string;
 	entries: string;
@@ -109,6 +123,7 @@ export type SudokuSaveSummary = Pick<
 	| "elapsedSeconds"
 	| "updatedAt"
 	| "cloud"
+	| "daily"
 >;
 
 const LIMIT = 30;
@@ -142,11 +157,23 @@ const fromAccount = (item: { cloud?: CloudLink }) =>
 const scannedOrFromAccount = (item: { source?: "scan"; cloud?: CloudLink }) =>
 	item.source === "scan" || fromAccount(item);
 
+function isDailyBoard(value: unknown): value is DailyBoard {
+	const daily = value as DailyBoard | null;
+	return (
+		typeof daily?.date === "string" &&
+		isDailyDate(daily.date) &&
+		typeof daily.mistakes === "number" &&
+		typeof daily.hints === "number" &&
+		(daily.solvedOn === undefined || typeof daily.solvedOn === "string")
+	);
+}
+
 function isSummary(value: unknown): value is SudokuSaveSummary {
 	const item = value as SudokuSaveSummary | null;
 	if (typeof item?.id !== "string") return false;
 	if (item.cloud !== undefined && !isCloudLink(item.cloud)) return false;
 	if (item.source !== undefined && item.source !== "scan") return false;
+	if (item.daily !== undefined && !isDailyBoard(item.daily)) return false;
 	return (
 		includes(SUDOKU_VARIANTS, item.variant) &&
 		(includes(PUZZLE_DIFFICULTIES, item.difficulty) ||
@@ -226,6 +253,7 @@ function summarize(save: SudokuSave): SudokuSaveSummary {
 		elapsedSeconds,
 		updatedAt,
 		cloud: save.cloud,
+		daily: save.daily,
 	};
 }
 
@@ -304,7 +332,8 @@ const listeners = new Set<(change: SaveChange) => void>();
 
 /**
  * Called after every write: `game` for a move or a new puzzle (the sync
- * sends it), `sync` for what the sync itself stored (the list redraws).
+ * sends it), `sync` for a change with nothing to send, such as what the sync
+ * itself stored or a removed puzzle (the list redraws).
  */
 export function onSudokuSaveWritten(listener: (change: SaveChange) => void) {
 	listeners.add(listener);
@@ -408,6 +437,7 @@ export function deleteSudokuSave(id: string) {
 		STORAGE_KEYS.sudokuIndex,
 		readIndex().filter((item) => item.id !== id),
 	);
+	emit("sync");
 }
 
 function readHidden(): string[] {

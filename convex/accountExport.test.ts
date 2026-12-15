@@ -296,6 +296,30 @@ describe("account.exportMyData", () => {
 		expect(text).not.toContain("secret-hand");
 	});
 
+	it("exports the account's daily Sudokus and no one else's", async () => {
+		const t = setup();
+		const day = {
+			date: "2026-12-08",
+			startedAt: 1,
+			solvedAt: 2,
+			seconds: 401,
+			mistakes: 2,
+			hints: 1,
+			counted: true,
+			streak: 4,
+			updatedAt: 2,
+		};
+		await t.run(async (ctx) => {
+			await ctx.db.insert("sudokuDailyResults", { userId: HOST_USER, ...day });
+			await ctx.db.insert("sudokuDailyResults", { userId: OTHER_USER, ...day });
+		});
+
+		const tables = await exportAll(t);
+
+		expect(tables.sudokuDailyResults).toEqual([expect.objectContaining(day)]);
+		expect(JSON.stringify(tables)).not.toContain(HOST_USER);
+	});
+
 	it("pages through every seat and owned row, each exported once", async () => {
 		const t = setup();
 		const sessions = [];

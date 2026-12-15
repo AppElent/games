@@ -17,6 +17,17 @@ export async function requireUserId(ctx: Ctx) {
 	return userId;
 }
 
+/**
+ * The caller, refused unless they are the account the client meant. A Convex
+ * client resends a held mutation under whoever is signed in when it
+ * reconnects, so one that hands over device data names its account.
+ */
+export async function requireExpectedUserId(ctx: Ctx, expectedSubject: string) {
+	const userId = await requireUserId(ctx);
+	if (userId !== expectedSubject) throw gameError("accountChanged");
+	return userId;
+}
+
 /** A row this user owns. Someone else's looks exactly like a missing one. */
 export function requireOwned<Row extends { ownerUserId?: string }>(
 	row: Row | null,

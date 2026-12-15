@@ -1,0 +1,67 @@
+---
+type: contract
+description: Read when changing the daily Sudoku (its stock, streaks, archive, share text or guest merge), on web, phone or Convex.
+version: 1.0.0
+status: current
+---
+
+# Daily Sudoku
+
+One shared Classic Sudoku per calendar date, with a streak and a 30-day archive.
+The screens follow the [approved study](../../designs/sudoku/daily_final.md), the
+table its [data model](../../designs/sudoku/APP-1231-data-model.md).
+
+## Behavior
+
+- `packages/core/src/sudoku-daily.ts` holds the rules both clients and Convex use,
+  `sudoku-daily-view.ts` what the screens say. Web and phone only draw it.
+- **Stock.** `sudoku-daily-stock.ts` holds the givens per date, so a daily is the same
+  for everyone and opens offline. The weekday sets the difficulty (`dailyDifficulty`).
+  Never change or remove a date that has been offered: boards and results point at it.
+  `pnpm sudoku:dailies` extends the stock to a year ahead and keeps what is there.
+- **Stock warnings.** The `check the daily Sudoku stock` cron alerts in Sentry once a
+  day while the *deployed* stock has fewer than 90 future dailies. CI fails below 14.
+  A client past the end of its stock shows no daily card.
+- **Today** is the player's local date. The server offers a date from 30 days back to
+  its own UTC date + 1 (`isDailyOffered`), which covers every time zone. The client is
+  trusted on its date: there is no leaderboard.
+- **Streak.** A solve counts when it happens on the daily's own date; the streak is the
+  run of counted dates that ends today or yesterday. The first solve of a date stands.
+  An archive solve is recorded but never counts. A replay (**Play again**) is an
+  ordinary Sudoku and is not recorded.
+- **Counts.** Only a daily's board counts mistakes and hints. A mistake is a placed
+  digit that differs from the solution; undo, redo and restart neither add nor remove
+  one. A hint counts when it is shown: **Tell me more** on the same hint adds none, and
+  a hint above the player's maximum counts only once they show it anyway.
+- **Signed in**, `sudokuDaily.start` gives the account's one session for a date, so it
+  is safe to repeat and every device continues the same board. `sudoku.complete` with
+  `solvedOn` records the solve in the same transaction, and reads the counts from the
+  board: the client saves a solved board without `baseUpdatedAt` first, so they arrive.
+- **The phone** shows what it solved itself on top of the last history the account
+  answered (`historyWith`), so the streak is right offline and before the sync. That
+  history starts 30 days back, so adding a solve never shortens a streak it names.
+- **A guest's** days stay on the device (`arcade:sudoku:daily` on the phone,
+  `arcade-club.sudoku.daily` in the browser). On sign-in `sudokuDaily.mergeGuestDays`
+  combines them with the account's: no streak gets shorter, and it is safe to send
+  twice. The device clears the days it sent only after the server answered, then says
+  **Streak kept** once. An unfinished guest board becomes the account's board of that date,
+  unless the account already played it elsewhere. In the browser that is a copy
+  (`arcade-club.sudoku.daily-boards`): for that account the guest's own session, also an
+  open one, leads to the account's board, because only a solve there counts. An open board
+  first hands over what was played since the copy. A tab that was open before the sign-in
+  plays on as a guest until it reloads; a solve there is a guest day, sent with the next move.
+- **Account switches.** A Convex client resends a held mutation under whoever is signed in
+  when it reconnects. `start` and `mergeGuestDays` therefore take `expectedSubject` and
+  refuse another account (`accountChanged`); the device then keeps its days.
+- **Share text** holds the date, time and streak, "with hints" when one was used, and
+  never a digit of the grid.
+
+## Acceptance
+
+- `packages/core/src/__tests__/sudoku-daily-stock.test.ts` (every stored daily has one
+  solution and its weekday's difficulty), `sudoku-daily.test.ts` (streaks, midnight,
+  daylight saving) and `sudoku-daily-view.test.ts`,
+- `convex/sudokuDaily.test.ts`, and the account export and deletion tests,
+- `src/components/sudoku/__tests__/sudoku-daily.test.tsx`,
+- `apps/mobile/src/features/sudoku/daily/sudoku-daily-screens.test.tsx` and the
+  dailies in `saves/sudoku-cloud-sync.test.ts` and `grid/use-sudoku-game.test.tsx` pass.
