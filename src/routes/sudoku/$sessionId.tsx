@@ -1,6 +1,6 @@
 import { createFileRoute, Navigate, useNavigate } from "@tanstack/react-router";
 import { useConvexAuth, useQuery } from "convex/react";
-import { Activity, useMemo, useState } from "react";
+import { Activity, useEffect, useMemo, useState } from "react";
 import { FullscreenGamePage } from "#/components/games/FullscreenGamePage";
 import {
 	pageShell,
@@ -37,12 +37,27 @@ function SudokuSessionPage() {
 	const daily = useDailyPlay(sessionId, bundle?.daily ?? null);
 	const accountBoard = useAccountBoard()(sessionId);
 	const navigate = useNavigate();
-	const [failedTarget, setFailedTarget] = useState<string | null>(null);
+	const [attempt, setAttempt] = useState<{
+		target: string;
+		retry: boolean;
+	} | null>(null);
 	const [left, setLeft] = useState<string | null>(null);
+	// Allow one attempt while this account owns the target. Ownership can
+	// change before a pending offline write rejects.
+	const target = accountBoard?.sessionId;
+	useEffect(() => {
+		setAttempt((last) =>
+			last && last.target !== target && !last.retry
+				? { ...last, retry: true }
+				: last,
+		);
+	}, [target]);
+
 	// Signing in moved the guest's board while it is open here.
 	const move = useMemo((): PuzzleMove | undefined => {
-		if (!accountBoard || accountBoard.sessionId === failedTarget)
-			return undefined;
+		if (!accountBoard) return undefined;
+		const retry = attempt?.target === accountBoard.sessionId;
+		if (retry && !attempt.retry) return undefined;
 		const to = accountBoard.sessionId as Id<"gameSessions">;
 		const open = () =>
 			navigate({
@@ -53,16 +68,17 @@ function SudokuSessionPage() {
 		return {
 			sessionId: to,
 			copied: accountBoard.copied,
+			retry,
 			leave: (sent) => {
+				setAttempt({ target: to, retry: false });
 				setLeft(sessionId);
 				const stay = () => {
-					setFailedTarget(to);
 					setLeft(null);
 				};
 				sent.then((saved) => (saved ? open() : stay()), stay);
 			},
 		};
-	}, [accountBoard, failedTarget, navigate, sessionId]);
+	}, [accountBoard, attempt, navigate, sessionId]);
 	if (accountBoard && bundle === null) {
 		return (
 			<Navigate

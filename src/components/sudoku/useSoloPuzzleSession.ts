@@ -36,6 +36,8 @@ export type PuzzleMove = {
 	 * when the other had a board of its own, which stands.
 	 */
 	copied?: { from: number; to: number };
+	/** A rejected handover may have saved counts without advancing the guest version. */
+	retry: boolean;
 	/** Only leave on true. A declined write keeps this tab's edit playable. */
 	leave: (sent: Promise<boolean>) => void;
 };
@@ -180,7 +182,9 @@ export function useSoloPuzzleSession(
 	const savedProgress = useRef<PuzzleProgress | null>(null);
 	const queued = useRef<PuzzleProgress | null>(null);
 
-	const moved = useRef(false);
+	// Activity preserves this tab after a rejection. Guard each handover
+	// separately so the owner can return without losing local history.
+	const moved = useRef<PuzzleMove | null>(null);
 	const send = useCallback(
 		(progress: PuzzleProgress) => {
 			if (statusRef.current === "completed") {
@@ -232,8 +236,9 @@ export function useSoloPuzzleSession(
 
 	useEffect(() => {
 		// A board solved here has recorded its own solve.
-		if (!move || moved.current || statusRef.current === "completed") return;
-		moved.current = true;
+		if (!move || moved.current === move || statusRef.current === "completed")
+			return;
+		moved.current = move;
 		clearTimeout(saveTimeout.current);
 		const { copied } = move;
 		const handOver = async () => {
@@ -258,7 +263,8 @@ export function useSoloPuzzleSession(
 			const progress =
 				savedProgress.current && baseUpdatedAt.current >= newest
 					? savedProgress.current
-					: state.updatedAt > copied.from
+					: state.updatedAt > copied.from ||
+							(move.retry && state.updatedAt === copied.from)
 						? storedProgress(state)
 						: null;
 			if (!progress) return true;
