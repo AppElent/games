@@ -87,7 +87,12 @@ it("folds the clock on the server each minute while the puzzle runs, without a b
 	render(puzzle("active"));
 	await wait(KEEP_CLOCK_MS * 6);
 	expect(kept()).toHaveLength(6);
-	expect(kept()[0].args).toMatchObject({ sessionId: SESSION });
+	kept().forEach(({ args }, index) => {
+		expect(args).toMatchObject({
+			sessionId: SESSION,
+			elapsedSeconds: (index + 1) * 60,
+		});
+	});
 	expect(calls.some((call) => call.name === "sudoku:saveProgress")).toBe(false);
 });
 
@@ -105,6 +110,7 @@ const pauses = () => calls.filter((call) => call.name === "sudoku:setPaused");
 it("sends the signed-in player’s pause with their Convex session", async () => {
 	auth.isSignedIn = true;
 	render(puzzle("active"));
+	await wait(12_000);
 	fireEvent(window, new Event("pagehide"));
 	await wait(0);
 	expect(auth.getToken).toHaveBeenCalledWith({ template: "convex" });
@@ -114,7 +120,7 @@ it("sends the signed-in player’s pause with their Convex session", async () =>
 	});
 	expect(JSON.parse(String(request?.body))).toMatchObject({
 		path: "sudoku:setPaused",
-		args: [{ sessionId: SESSION, paused: true }],
+		args: [{ sessionId: SESSION, paused: true, elapsedSeconds: 12 }],
 	});
 });
 

@@ -139,7 +139,6 @@ export function useSoloPuzzleSession(
 	);
 
 	const elapsedRef = useRef(elapsed);
-	elapsedRef.current = elapsed;
 	const statusRef = useRef(status);
 	statusRef.current = status;
 
@@ -147,9 +146,20 @@ export function useSoloPuzzleSession(
 		if (status !== "active") {
 			return;
 		}
-		const timer = setInterval(() => setElapsed((value) => value + 1), 1000);
+		// The heartbeat can run before React renders the tick at the same second.
+		const timer = setInterval(() => {
+			elapsedRef.current += 1;
+			setElapsed(elapsedRef.current);
+		}, 1000);
 		const heartbeat = setInterval(
-			() => bestEffort(keepClock(puzzleWrite(sessionId)), "sudoku:keepClock"),
+			() =>
+				bestEffort(
+					keepClock({
+						...puzzleWrite(sessionId),
+						elapsedSeconds: elapsedRef.current,
+					}),
+					"sudoku:keepClock",
+				),
 			KEEP_CLOCK_MS,
 		);
 		return () => {
@@ -325,7 +335,11 @@ export function useSoloPuzzleSession(
 			statusRef.current = paused ? "paused" : "active";
 			setStatus(statusRef.current);
 			bestEffort(
-				write({ ...puzzleWrite(sessionId), paused }),
+				write({
+					...puzzleWrite(sessionId),
+					paused,
+					elapsedSeconds: paused ? elapsedRef.current : undefined,
+				}),
 				"sudoku:setPaused",
 			);
 		},
