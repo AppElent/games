@@ -568,6 +568,36 @@ describe("saveProgress", () => {
 			});
 		});
 
+		it("keeps the copied clock when a slower guest tab hands over new digits", async () => {
+			const t = setup();
+			const { sessionId, updatedAt } = await createPuzzle(t);
+			const copy = await t.mutation(
+				api.sudoku.saveProgress,
+				progress(sessionId, {
+					digits: PHONE,
+					baseUpdatedAt: updatedAt,
+					elapsedSeconds: 90,
+				}),
+			);
+			advance(3000);
+			const handover = await t.mutation(
+				api.sudoku.saveProgress,
+				progress(sessionId, {
+					digits: WEB,
+					baseUpdatedAt: copy.updatedAt,
+					elapsedSeconds: 60,
+				}),
+			);
+			expect(handover.saved).toBe(true);
+			expect(handover.updatedAt).toBeGreaterThan(copy.updatedAt);
+			expect(await storedState(t, sessionId)).toMatchObject({
+				digits: WEB,
+				elapsedSeconds: 90,
+				lastResumedAt: Date.now(),
+				updatedAt: handover.updatedAt,
+			});
+		});
+
 		it("keeps the copied clock when a guest tab hands over a hint on the same version", async () => {
 			const t = setup();
 			const { sessionId, updatedAt } = await createPuzzle(t);

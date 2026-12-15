@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing the daily Sudoku (its stock, streaks, archive, share text or guest merge), on web, phone or Convex.
-version: 1.0.0
+version: 1.1.0
 status: current
 ---
 
@@ -48,7 +48,11 @@ table its [data model](../../designs/sudoku/APP-1231-data-model.md).
   unless the account already played it elsewhere. In the browser that is a copy
   (`arcade-club.sudoku.daily-boards`): for that account the guest's own session, also an
   open one, leads to the account's board, because only a solve there counts. An open board
-  first hands over what was played since the copy. A tab that was open before the sign-in
+  first hands over what was played since the copy. If another tab wins the save
+  or the transfer fails, the open tab keeps its local edit and Undo/Redo history.
+  Copy any unsent digit to the account before closing or reloading that tab. A guest
+  link with only an older stored snapshot still opens the newer account board.
+  A tab that was open before the sign-in
   plays on as a guest until it reloads; a solve there is a guest day, sent with the next move.
 - **Account switches.** A Convex client resends a held mutation under whoever is signed in
   when it reconnects. `start` and `mergeGuestDays` therefore take `expectedSubject` and
