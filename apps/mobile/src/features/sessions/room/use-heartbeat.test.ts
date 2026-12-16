@@ -1,0 +1,66 @@
+import { HEARTBEAT_MS } from "@arcadeclub/core/presence";
+import { act, renderHook } from "@testing-library/react-native";
+import { AppState, type AppStateStatus } from "react-native";
+import type { Id } from "../../../convex/api";
+import { useHeartbeat } from "./use-heartbeat";
+
+const mockBeat = jest.fn(() => Promise.resolve());
+let mockLoading = false;
+jest.mock("convex/react", () => ({
+	useMutation: () => mockBeat,
+	useConvexAuth: () => ({ isLoading: mockLoading }),
+}));
+jest.mock("../../players/identity/use-player-identity", () => ({
+	readGuestIdentity: () => ({ id: "guest-1" }),
+}));
+
+const SEAT = "seat-1" as Id<"sessionParticipants">;
+let toState: (state: AppStateStatus) => void;
+const remove = jest.fn();
+
+beforeEach(() => {
+	jest.useFakeTimers();
+	jest.clearAllMocks();
+	mockLoading = false;
+	jest.spyOn(AppState, "addEventListener").mockImplementation((_, listener) => {
+		toState = listener as typeof toState;
+		return { remove } as ReturnType<typeof AppState.addEventListener>;
+	});
+});
+afterEach(() => {
+	jest.useRealTimers();
+	jest.restoreAllMocks();
+});
+
+it("beats at once, on the interval, and when the app is back in front", async () => {
+	const { unmount } = await renderHook(() => useHeartbeat(SEAT));
+	expect(mockBeat).toHaveBeenCalledTimes(1);
+	expect(mockBeat).toHaveBeenCalledWith({
+		participantId: SEAT,
+		guestId: "guest-1",
+	});
+	await act(async () => jest.advanceTimersByTime(HEARTBEAT_MS));
+	expect(mockBeat).toHaveBeenCalledTimes(2);
+	await act(async () => toState("background"));
+	expect(mockBeat).toHaveBeenCalledTimes(2);
+	await act(async () => toState("active"));
+	expect(mockBeat).toHaveBeenCalledTimes(3);
+	await unmount();
+	expect(remove).toHaveBeenCalled();
+	jest.advanceTimersByTime(HEARTBEAT_MS);
+	expect(mockBeat).toHaveBeenCalledTimes(3);
+});
+
+it("waits for sign-in to settle, and for a seat", async () => {
+	mockLoading = true;
+	const { rerender } = await renderHook(
+		({ seat }: { seat: typeof SEAT | null }) => useHeartbeat(seat),
+		{ initialProps: { seat: SEAT as typeof SEAT | null } },
+	);
+	expect(mockBeat).not.toHaveBeenCalled();
+	mockLoading = false;
+	await rerender({ seat: null });
+	expect(mockBeat).not.toHaveBeenCalled();
+	await rerender({ seat: SEAT });
+	expect(mockBeat).toHaveBeenCalledTimes(1);
+});

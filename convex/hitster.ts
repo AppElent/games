@@ -300,7 +300,14 @@ export const reveal = mutation({
 			throw gameError("nothingToReveal");
 		}
 		const { currentCardId } = state;
-		const revealed = rules(() => resolveHitsterReveal(state, currentCardId));
+		const players = await listPlayers(ctx, args.sessionId);
+		const revealed = rules(() =>
+			resolveHitsterReveal(
+				state,
+				currentCardId,
+				players.map((player) => player._id),
+			),
+		);
 		const now = Date.now();
 		const patch = { ...revealed, updatedAt: now };
 		if (revealed.phase === "finished") {

@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing how online games create, join, seat, start, finish or reopen a session, or how a game route renders.
-version: 1.4.0
+version: 1.4.1
 status: current
 ---
 
@@ -71,7 +71,8 @@ skill.
   `convex/sessions.ts`. A locked room refuses newcomers (`roomLocked`) and still lets
   its own players back in. A removed player keeps a marked row (`kickedAt`), which is
   how their screen knows to say so, and cannot rejoin (`removedByHost`). Music Timeline
-  gives them no more turns; bluff dice still deals them in.
+  gives them no more turns, and an answer they had locked wins nothing (in co-op it still
+  counts for the team); bluff dice still deals them in.
 - A watcher joins with `asSpectator` and sees no game actions.
 - Play again keeps the room: the game's mutation deals anew to everyone still in it and
   calls `reopenSession`, so the session, code and seats stay the same.

@@ -1065,6 +1065,39 @@ describe("removing a player mid-game", () => {
 		});
 		expect((await storedState(t, sessionId)).activeIndex).toBe(2);
 	});
+
+	it("does not let the active player win from outside the room", async () => {
+		const t = setup();
+		const { host, sessionId, hostId, guest, stateId } = await startedGame(t, {
+			targetCards: 3,
+		});
+		await arrange(t, stateId, {
+			activeIndex: 1,
+			timelines: [
+				{ participantId: hostId, cardIds: [DANCING_QUEEN.id] },
+				{
+					participantId: guest,
+					cardIds: [ROLLING_STONE.id, ROLLING_DEEP.id],
+				},
+			],
+		});
+		await submitGuess(t, sessionId, guest, 1);
+		await host.mutation(api.sessions.kickParticipant, {
+			sessionId,
+			hostParticipantId: hostId,
+			targetParticipantId: guest,
+		});
+		await reveal(t, sessionId, hostId);
+		const stored = await storedState(t, sessionId);
+		expect(stored.phase).toBe("reveal");
+		expect(stored.winnerParticipantId).toBeUndefined();
+		// The only player left keeps the turn.
+		for (let round = 0; round < 2; round += 1) {
+			await nextRound(t, sessionId, hostId);
+			expect((await storedState(t, sessionId)).activeIndex).toBe(0);
+			await reveal(t, sessionId, hostId);
+		}
+	});
 });
 
 describe("playAgain", () => {
