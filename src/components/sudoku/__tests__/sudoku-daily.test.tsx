@@ -60,7 +60,10 @@ vi.mock("convex/react", () => {
 	};
 });
 vi.mock("@clerk/react", () => ({
-	useAuth: () => ({ isSignedIn: convex.signedIn }),
+	useAuth: () => ({
+		isSignedIn: convex.signedIn,
+		getToken: async () => "test-token",
+	}),
 	useUser: () => ({
 		user: convex.signedIn ? { id: convex.userId, firstName: "Sam" } : null,
 	}),
@@ -719,6 +722,98 @@ describe("signing in with guest days", () => {
 				expect(cell().textContent).toBe(wrong);
 			},
 		);
+
+		describe("the clock when the player leaves", () => {
+			const fetch = vi.fn(async (_url: string, _init: RequestInit) =>
+				Response.json({ status: "success", value: null, logLines: [] }),
+			);
+			beforeEach(() => {
+				fetch.mockClear();
+				vi.stubGlobal("fetch", fetch);
+				vi.stubEnv("VITE_CONVEX_URL", "https://test-123.convex.cloud");
+			});
+			afterEach(() => vi.unstubAllEnvs());
+
+			/** Signs in with an unsent digit and holds the account write open. */
+			async function handOver() {
+				const board = edit(last, wrong);
+				let settle = (_outcome: string) => {};
+				convex.answers["sudoku:saveProgress"] = (args) => {
+					if (args.baseUpdatedAt === 7) return { saved: true, updatedAt: 8 };
+					if (args.sessionId === "guest") return { saved: true, updatedAt: 2 };
+					return new Promise((resolve, reject) => {
+						settle = (outcome) => {
+							if (outcome === "rejected") reject(new Error("offline"));
+							else resolve({ saved: outcome === "saved", updatedAt: 9 });
+						};
+					});
+				};
+				await move();
+				await waitFor(() =>
+					expect(named("sudoku:saveProgress")).toHaveLength(3),
+				);
+				return { ...board, settle: (outcome: string) => settle(outcome) };
+			}
+			const later = (seconds: number) =>
+				vi.setSystemTime(Date.now() + seconds * 1000);
+
+			it.each(["declined", "rejected"])(
+				"pauses the kept guest board once on pagehide after a %s transfer",
+				async (outcome) => {
+					const { tab, cell, settle } = await handOver();
+					await act(async () => settle(outcome));
+					expect(named("sudoku:setPaused")).toHaveLength(0);
+					later(12);
+					await act(async () => {
+						fireEvent(window, new Event("pagehide"));
+					});
+					expect(fetch).toHaveBeenCalledTimes(1);
+					expect(
+						JSON.parse(String(fetch.mock.calls[0]?.[1].body)),
+					).toMatchObject({
+						path: "sudoku:setPaused",
+						args: [{ sessionId: "guest", paused: true, elapsedSeconds: 102 }],
+					});
+					// Back from the browser cache: time away is not play.
+					later(60);
+					fireEvent.click(tab.getByRole("button", { name: "Resume" }));
+					expect(tab.getByText("1:42")).toBeTruthy();
+					expect(cell().textContent).toBe(wrong);
+					fireEvent.click(tab.getByRole("button", { name: "Undo" }));
+					expect(cell().textContent).not.toBe(wrong);
+				},
+			);
+
+			it.each(["declined", "rejected"])(
+				"pauses the kept guest board once on navigation after a %s transfer",
+				async (outcome) => {
+					const { settle } = await handOver();
+					await act(async () => settle(outcome));
+					later(12);
+					cleanup();
+					await act(async () => {});
+					expect(named("sudoku:setPaused")).toEqual([
+						expect.objectContaining({
+							sessionId: "guest",
+							paused: true,
+							elapsedSeconds: 102,
+						}),
+					]);
+					expect(fetch).not.toHaveBeenCalled();
+				},
+			);
+
+			it("pauses nothing when the transfer succeeds", async () => {
+				const { settle } = await handOver();
+				await act(async () => settle("saved"));
+				expect(navigate).toHaveBeenCalledWith(opened);
+				fireEvent(window, new Event("pagehide"));
+				cleanup();
+				await act(async () => {});
+				expect(named("sudoku:setPaused")).toHaveLength(0);
+				expect(fetch).not.toHaveBeenCalled();
+			});
+		});
 
 		it.each(["digit", "hint"])(
 			"retries the pending guest %s only when the original account returns",

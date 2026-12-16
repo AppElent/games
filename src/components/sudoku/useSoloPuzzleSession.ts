@@ -220,6 +220,9 @@ export function useSoloPuzzleSession(
 	// Activity preserves this tab after a rejection. Guard each handover
 	// separately so the owner can return without losing local history.
 	const moved = useRef<PuzzleMove | null>(null);
+	// The handover that is pending or went through. Leaving pauses nothing
+	// then; once it is turned down, this board is the one being played again.
+	const leavingFor = useRef<PuzzleMove | null>(null);
 	const send = useCallback(
 		(progress: PuzzleProgress) => {
 			if (statusRef.current === "completed") {
@@ -274,6 +277,7 @@ export function useSoloPuzzleSession(
 		if (!move || moved.current === move || statusRef.current === "completed")
 			return;
 		moved.current = move;
+		leavingFor.current = move;
 		clearTimeout(saveTimeout.current);
 		const { copied } = move;
 		const handOver = async () => {
@@ -324,6 +328,13 @@ export function useSoloPuzzleSession(
 		const sent = handOver();
 		bestEffort(sent, "sudoku:saveProgress");
 		move.leave(sent);
+		// After `leave`, so the owner shows the board again first.
+		const keep = () => {
+			if (leavingFor.current === move) leavingFor.current = null;
+		};
+		sent.then((left) => {
+			if (!left) keep();
+		}, keep);
 	}, [move, saveProgress, send, state]);
 
 	/** Saves `progress` once input has been quiet for a moment. */
@@ -406,7 +417,7 @@ export function useSoloPuzzleSession(
 		if (
 			statusRef.current === "active" &&
 			!reloading.current &&
-			!moved.current
+			!leavingFor.current
 		) {
 			changePause(true, unloading ? pagePause : setPaused);
 		}
@@ -416,6 +427,8 @@ export function useSoloPuzzleSession(
 		window.addEventListener("pagehide", onPageHide);
 		return () => {
 			window.removeEventListener("pagehide", onPageHide);
+			// Hidden for a handover, which may be turned down within this turn.
+			if (leavingFor.current) return;
 			// StrictMode sets the same board up again in this turn.
 			queueMicrotask(() => {
 				if (!mounted.current) pauseOnLeave(false);
