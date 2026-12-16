@@ -1,7 +1,7 @@
 ---
 type: runbook
 description: Read when running the dev server, the checks, or verifying a web change in Arcade Club.
-version: 1.1.1
+version: 1.2.0
 ---
 
 # Verification
@@ -26,6 +26,24 @@ Project commands for the [verification standard](../standards/verification.md). 
 Run `pnpm verify` before pushing. Use `check`, `typecheck` or `test` alone to iterate
 on one step. `verify` runs all three and covers every workspace package. The lefthook
 pre-commit hook, installed by `pnpm install`, runs `biome check --staged`.
+
+### Compatibility comment
+
+The `Compatibility` workflow (`.github/workflows/breaking.yml`) posts one comment per
+pull request and updates it on each push: does the change break the schema, the public
+Convex functions, required environment variables or the installed phone builds? It is
+not a required check, and
+[a pass is not approval](../standards/baseline.md#compatibility-evidence).
+
+- **A new game reads `unknown` and `fail`.** It adds a value to the `gameType` union, so
+  `schema_additive` is `unknown` and `migration_present` is `fail`. Check that installed
+  phone apps cope with a session of a game they do not know; the new value itself needs
+  no migration. Any other widened union reads the same way.
+- **Not covered:** HTTP routes (`convex/http.ts`), argument types, return values, behavior
+  and auth. There is no MCP server, so that part always passes.
+- **No comment** on forks and Dependabot pull requests.
+- **All `unknown`** when a pull request changes `scripts/breaking.mjs`, the workflow or
+  `apps/mobile/scripts/fingerprint.mjs`.
 
 ## Verify
 
