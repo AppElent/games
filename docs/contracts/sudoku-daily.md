@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing the daily Sudoku (its stock, streaks, archive, share text, guest merge or exports) on web, phone or Convex.
-version: 1.3.2
+version: 1.4.0
 status: current
 ---
 
