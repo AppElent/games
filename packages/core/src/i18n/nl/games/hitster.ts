@@ -107,7 +107,8 @@ export const hitster = {
 		startGame: "Start spel",
 		djPanelKicker: "DJ-paneel · houd dit weg bij de spelers",
 		revealTrackSummary: "Toon mysterienummer voor afspelen",
-		findOnSpotify: "Zoek op Spotify",
+		openInSpotify: "Open in Spotify",
+		openInAppleMusic: "Open in Apple Music",
 		placementLocked: "Plaatsing vastgezet",
 		waitingForPlacement: "Wachten op de plaatsing",
 		stealClaims: {

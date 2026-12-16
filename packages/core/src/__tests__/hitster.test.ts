@@ -12,8 +12,10 @@ import {
 	validateHitsterPlacement,
 } from "../hitster";
 import {
+	getAppleMusicTrackUrl,
 	getHitsterCard,
 	getPlayableHitsterCards,
+	getSpotifyTrackUrl,
 	listHitsterPacks,
 } from "../hitster-packs";
 import { shuffle } from "../random";
@@ -246,6 +248,28 @@ describe("packs", () => {
 				seen.add(card.id);
 				expect(card.releaseYear).toBeGreaterThanOrEqual(1950);
 				expect(card.releaseYear).toBeLessThanOrEqual(2026);
+			}
+		}
+	});
+
+	it("gives every card an exact recording and track id, without duplicates in a pack", () => {
+		for (const pack of listHitsterPacks()) {
+			for (const card of pack.cards) {
+				expect(card.isrc, card.id).toMatch(/^[A-Z]{2}[A-Z0-9]{3}\d{7}$/);
+				expect(getSpotifyTrackUrl(card), card.id).toMatch(
+					/^https:\/\/open\.spotify\.com\/track\/[A-Za-z0-9]{22}$/,
+				);
+				expect(getAppleMusicTrackUrl(card), card.id).toMatch(
+					/^https:\/\/music\.apple\.com\/song\/\d+$/,
+				);
+			}
+			for (const key of [
+				"isrc",
+				"spotifyTrackId",
+				"appleMusicTrackId",
+			] as const) {
+				const ids = pack.cards.map((card) => card[key]);
+				expect(new Set(ids).size, `${pack.id} ${key}`).toBe(ids.length);
 			}
 		}
 	});

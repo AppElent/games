@@ -1,7 +1,4 @@
-import {
-	buildSpotifySearchUrl,
-	getHitsterCard,
-} from "@arcadeclub/core/hitster-packs";
+import { getHitsterCard } from "@arcadeclub/core/hitster-packs";
 import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
@@ -1225,10 +1222,13 @@ describe("getBundle", () => {
 		expect(asHost.state.deckRemaining).toBe(PACK_SIZE - 3);
 		expect(asHost.state.currentCardId).toBeUndefined();
 		const card = getHitsterCard(PACK, BILLIE_JEAN.id);
+		const spotifyUrl = `https://open.spotify.com/track/${card?.spotifyTrackId}`;
 		expect(asHost.hostPlayback).toEqual({
 			title: "Billie Jean",
 			artistNames: ["Michael Jackson"],
-			spotifySearchUrl: buildSpotifySearchUrl(card as NonNullable<typeof card>),
+			spotifyUrl,
+			appleMusicUrl: `https://music.apple.com/song/${card?.appleMusicTrackId}`,
+			spotifySearchUrl: spotifyUrl,
 		});
 		expect((await bundle(t, sessionId, guest)).hostPlayback).toBeNull();
 		expect((await bundle(t, sessionId)).hostPlayback).toBeNull();
