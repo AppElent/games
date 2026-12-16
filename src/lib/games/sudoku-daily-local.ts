@@ -32,7 +32,7 @@ export type AccountBoard = {
 	 * The versions at the copy: of the guest's board, and of the account's
 	 * after it. None when the account already had its own board.
 	 */
-	copied?: { from: number; to: number };
+	copied?: { from: number; to: number; hints?: number; mistakes?: number };
 };
 /** Keyed by the guest's session. */
 type AccountBoards = Record<string, AccountBoard>;

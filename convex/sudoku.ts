@@ -281,8 +281,8 @@ function sameBoard(a: BoardFields, b: BoardFields) {
  * stored board is newer and differs, nothing is written and `saved` is false:
  * the caller takes the stored board instead (`getBundle`). Installed phone
  * builds and open tabs from before the argument send none and are not
- * checked. A completed puzzle also answers `saved: false`. A versioned save of
- * the same board may advance the clock but never turn it back.
+ * checked. A completed puzzle also answers `saved: false`. A versioned save
+ * may advance the clock but never turn it back, even when the board changes.
  *
  * `mistakes` and `hints` are a daily board's counts so far; they only go up,
  * so a device that counted less never lowers them.
@@ -291,6 +291,7 @@ export const saveProgress = mutation({
 	args: {
 		...puzzleCallArgs,
 		baseUpdatedAt: v.optional(v.number()),
+		countsOnly: v.optional(v.boolean()),
 		digits: v.string(),
 		cornerNotes: v.array(v.number()),
 		centerNotes: v.array(v.number()),
@@ -316,14 +317,24 @@ export const saveProgress = mutation({
 		const changed = !sameBoard(args, state);
 		const stale =
 			args.baseUpdatedAt !== undefined && state.updatedAt > args.baseUpdatedAt;
-		if (changed && stale) {
+		if (changed && (stale || args.countsOnly)) {
 			return { saved: false, updatedAt: state.updatedAt };
+		}
+		const counts = {
+			mistakes: higherCount(state.mistakes, args.mistakes),
+			hints: higherCount(state.hints, args.hints),
+		};
+		// A reloaded guest has no clock for the account's ongoing play.
+		// Leave both elapsedSeconds and lastResumedAt exactly as they are.
+		if (args.countsOnly) {
+			await ctx.db.patch(state._id, counts);
+			return { saved: true, updatedAt: state.updatedAt };
 		}
 		// A current version can carry a slower guest tab's clock, or a phone's
 		// delayed pause. Keep time already saved, but don't count network delay
 		// as play. Only a stale version missed play on a newer board.
 		let elapsedSeconds = args.elapsedSeconds;
-		if (!changed && args.baseUpdatedAt !== undefined) {
+		if (args.baseUpdatedAt !== undefined) {
 			const stored = stale ? foldElapsed(state) : state.elapsedSeconds;
 			elapsedSeconds = Math.max(elapsedSeconds, stored);
 		}
@@ -339,8 +350,7 @@ export const saveProgress = mutation({
 			elapsedSeconds,
 			lastResumedAt: state.status === "active" ? Date.now() : undefined,
 			autoCleanup: args.autoCleanup ?? state.autoCleanup,
-			mistakes: higherCount(state.mistakes, args.mistakes),
-			hints: higherCount(state.hints, args.hints),
+			...counts,
 			updatedAt,
 		});
 		return { saved: true, updatedAt };
@@ -352,17 +362,23 @@ export const setPaused = mutation({
 	args: {
 		...puzzleCallArgs,
 		paused: v.boolean(),
+		elapsedSeconds: v.optional(v.number()),
 	},
+	returns: v.null(),
 	handler: async (ctx, args) => {
 		const { session, state } = await loadGame(ctx, "sudoku", args.sessionId);
 		await requirePuzzleHost(ctx, session, args.guestId);
 		if (state.status === "completed") {
-			return;
+			return null;
 		}
 		if (args.paused) {
+			assertCounts(args.elapsedSeconds);
 			await ctx.db.patch(state._id, {
 				status: "paused",
-				elapsedSeconds: foldElapsed(state),
+				elapsedSeconds:
+					args.elapsedSeconds === undefined
+						? foldElapsed(state)
+						: Math.max(state.elapsedSeconds, args.elapsedSeconds),
 				lastResumedAt: undefined,
 			});
 		} else {
@@ -371,29 +387,42 @@ export const setPaused = mutation({
 				lastResumedAt: Date.now(),
 			});
 		}
+		return null;
 	},
 });
 
 /**
- * Folds a running puzzle's time into `elapsedSeconds` and restarts the timer
- * base, as a pause and resume would. An open web tab sends it while the clock
- * runs, so a phone, which folds at most a few minutes of running time
- * (`saveFromBundle`), still sees the time played there. One call folds at
- * most `KEEP_CLOCK_MAX_FOLD_SECONDS`. Leaves `updatedAt` alone: the board
- * does not change.
+ * A same-board save can reset lastResumedAt between web heartbeats. The
+ * tab reports its total, so overlapping play counts once and a queued
+ * heartbeat adds no network delay. Older tabs still use the bounded fold.
+ * A phone may have paused the board meanwhile. Keep the time without
+ * restarting it or changing its version.
  */
 export const keepClock = mutation({
-	args: puzzleCallArgs,
+	args: { ...puzzleCallArgs, elapsedSeconds: v.optional(v.number()) },
+	returns: v.null(),
 	handler: async (ctx, args) => {
 		const { session, state } = await loadGame(ctx, "sudoku", args.sessionId);
 		await requirePuzzleHost(ctx, session, args.guestId);
-		if (state.status !== "active") {
-			return;
+		if (state.status === "completed") return null;
+		assertCounts(args.elapsedSeconds);
+		if (state.status === "paused") {
+			if (
+				args.elapsedSeconds !== undefined &&
+				args.elapsedSeconds > state.elapsedSeconds
+			) {
+				await ctx.db.patch(state._id, { elapsedSeconds: args.elapsedSeconds });
+			}
+			return null;
 		}
 		await ctx.db.patch(state._id, {
-			elapsedSeconds: foldElapsed(state, KEEP_CLOCK_MAX_FOLD_SECONDS),
+			elapsedSeconds:
+				args.elapsedSeconds === undefined
+					? foldElapsed(state, KEEP_CLOCK_MAX_FOLD_SECONDS)
+					: Math.max(state.elapsedSeconds, args.elapsedSeconds),
 			lastResumedAt: Date.now(),
 		});
+		return null;
 	},
 });
 

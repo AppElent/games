@@ -1,10 +1,12 @@
 ---
 type: runbook
 description: Read when deploying Arcade Club, or changing the CI, deploy, preview or mobile build workflows.
-version: 3.1.0
+version: 4.0.0
 ---
 
 # Deploy
+
+The [Deploy trigger](../../.github/workflows/deploy.yml) excludes pushes confined to designs, documentation and root Markdown. PR checks still run. See the [factory runbook](https://github.com/AppElent/developer-home/blob/main/RUNBOOK.md) for merge authority.
 
 Project facts for the [deployments](../standards/deployments.md),
 [previews](../standards/previews.md) and [releases](https://github.com/AppElent/developer-home/blob/main/standards/releases.md) standards. Values and GitHub Environments are in
@@ -22,7 +24,7 @@ Project facts for the [deployments](../standards/deployments.md),
 
 ## Workflows
 
-- `deploy.yml`: every push to `main` ships, one merge at a time. It reruns CI, then
+- `deploy.yml`: shipping changes deploy from `main`, one merge at a time. It reruns CI, then
   runs `deploy-target.yml` for staging (the staging Convex deployment and the
   `games-staging` Worker from the `staging` GitHub Environment), then for production
   (production Convex and the `games` Worker from the `production` Environment), then
@@ -30,9 +32,7 @@ Project facts for the [deployments](../standards/deployments.md),
   (`apps/mobile/scripts/ci-publish-update.mjs gate|publish preview`, repo secret
   `PREVIEW_EXPO_TOKEN`), because that app calls the production backend. Each target
   ends with a smoke check: `/version` must report the run's commit within two
-  minutes, and `/` must answer 200. Production runs only after staging passed. No
-  job waits for a person: the merge is the gate, so a change that could break
-  installed app builds, or is `high`, waits for Eric before merging. "Run workflow"
+  minutes, and `/` must answer 200. Production runs only after staging passed. "Run workflow"
   on `main` redeploys `main` through the same chain; don't dispatch it for a merge
   that is already shipping.
 - `convex-dev.yml`: CI keeps the shared dev deployment (`zany-parakeet-507`) on

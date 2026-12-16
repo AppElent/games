@@ -1,7 +1,7 @@
 ---
 type: contract
-description: Read when changing the daily Sudoku (its stock, streaks, archive, share text or guest merge), on web, phone or Convex.
-version: 1.0.0
+description: Read when changing the daily Sudoku (its stock, streaks, archive, share text, guest merge or exports) on web, phone or Convex.
+version: 1.2.0
 status: current
 ---
 
@@ -48,13 +48,30 @@ table its [data model](../../designs/sudoku/APP-1231-data-model.md).
   unless the account already played it elsewhere. In the browser that is a copy
   (`arcade-club.sudoku.daily-boards`): for that account the guest's own session, also an
   open one, leads to the account's board, because only a solve there counts. An open board
-  first hands over what was played since the copy. A tab that was open before the sign-in
+  first hands over what was played since the copy. If another tab wins the save
+  or the transfer fails, the open tab keeps its local edit and Undo/Redo history.
+  Copy any unsent digit to the account before closing or reloading that tab. A guest
+  link with only an older stored snapshot still opens the newer account board.
+  A tab that was open before the sign-in
   plays on as a guest until it reloads; a solve there is a guest day, sent with the next move.
 - **Account switches.** A Convex client resends a held mutation under whoever is signed in
   when it reconnects. `start` and `mergeGuestDays` therefore take `expectedSubject` and
   refuse another account (`accountChanged`); the device then keeps its days.
 - **Share text** holds the date, time and streak, "with hints" when one was used, and
   never a digit of the grid.
+
+## Downloads
+
+On both web and phone, **Download my data** includes only the signed-in account's
+Daily Sudoku results in `tables.sudokuDailyResults`. Guest days stay out of that
+table until they merge, including when a transfer fails. After a successful merge,
+the download includes the resulting account rows.
+
+- **Browser.** Guest days are stored per browser profile. Several people can share
+  a profile, so the local entries alone cannot establish which account they belong
+  to. The browser has no separate guest download.
+- **Phone.** The same file also lists guest days still stored on that phone under
+  `localOnly.sudokuDaily`, separate from the account rows.
 
 ## Acceptance
 

@@ -1,6 +1,6 @@
 name: Deploy
 
-# Every merge to main ships, one change at a time (developer-home
+# Shipping changes deploy from main, one change at a time (developer-home
 # standards/releases.md): the CI checks again (admins can bypass the ruleset),
 # then staging (Convex, the games-staging Worker, smoke check), then production
 # (Convex, the games Worker, smoke check), then the preview app's
@@ -12,6 +12,10 @@ name: Deploy
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'designs/**'
+      - 'docs/**'
+      - '*.md'
   workflow_dispatch:
 
 # Never cancel a deploy mid-flight; queue behind the previous one instead. A

@@ -297,6 +297,13 @@ async function moveBoard(
 		date,
 		sessionId: started.sessionId,
 		userId,
-		...(saved && { copied: { from: state.updatedAt, to: updatedAt } }),
+		...(saved && {
+			copied: {
+				from: state.updatedAt,
+				to: updatedAt,
+				hints: state.hints,
+				mistakes: state.mistakes,
+			},
+		}),
 	});
 }

@@ -4,11 +4,19 @@ import { digitsToString } from "@arcadeclub/core/puzzle";
 import type { SudokuBoardState } from "@arcadeclub/core/sudoku-board";
 import { useMutation } from "convex/react";
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+	useCallback,
+	useEffect,
+	useEffectEvent,
+	useRef,
+	useState,
+} from "react";
 import { getOrCreateGuestIdentity } from "#/lib/games/sessions";
+import type { AccountBoard } from "#/lib/games/sudoku-daily-local";
 import { reportHostOnlyRejection } from "#/lib/observability/convex";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
+import { usePagePause } from "./use-page-pause";
 
 /** The stored puzzle, minus the solution the server never sends. */
 export type PuzzleStateDoc = NonNullable<
@@ -28,9 +36,11 @@ export type PuzzleMove = {
 	 * The versions at the copy: of this board, and of the other after it. None
 	 * when the other had a board of its own, which stands.
 	 */
-	copied?: { from: number; to: number };
-	/** Runs once; `sent` settles when what was played since the copy is there. */
-	leave: (sent: Promise<unknown>) => void;
+	copied?: AccountBoard["copied"];
+	/** A rejected handover may have saved counts without advancing the guest version. */
+	retry: boolean;
+	/** Only leave on true. A declined write keeps this tab's edit playable. */
+	leave: (sent: Promise<boolean>) => void;
 };
 
 const SAVE_DEBOUNCE_MS = 1200;
@@ -40,6 +50,22 @@ const SAVE_DEBOUNCE_MS = 1200;
  * the phone never takes the clock lower than the time played here.
  */
 export const KEEP_CLOCK_MS = 60_000;
+
+type PuzzleClock = { elapsedMs: number; since: number | null };
+
+// Timers can be throttled while hidden. Count wall time since the last
+// heartbeat, bounded like the server fold so a sleeping laptop adds no hours.
+function elapsedMs(clock: PuzzleClock, now: number) {
+	if (clock.since === null) return clock.elapsedMs;
+	return (
+		clock.elapsedMs +
+		Math.min(2 * KEEP_CLOCK_MS, Math.max(0, now - clock.since))
+	);
+}
+
+function clockSeconds(clock: PuzzleClock) {
+	return Math.floor(elapsedMs(clock, Date.now()) / 1000);
+}
 
 /**
  * A solo puzzle saves, pauses and completes on a best-effort basis: a failed
@@ -131,30 +157,48 @@ export function useSoloPuzzleSession(
 		playedSeconds(state, Date.now()),
 	);
 
-	const elapsedRef = useRef(elapsed);
-	elapsedRef.current = elapsed;
+	const clock = useRef<PuzzleClock>({ elapsedMs: elapsed * 1000, since: null });
 	const statusRef = useRef(status);
 	statusRef.current = status;
 
-	useEffect(() => {
-		if (status !== "active") {
-			return;
-		}
-		const timer = setInterval(() => setElapsed((value) => value + 1), 1000);
-		const heartbeat = setInterval(
-			() => bestEffort(keepClock(puzzleWrite(sessionId)), "sudoku:keepClock"),
-			KEEP_CLOCK_MS,
+	// Keep fractional seconds across heartbeats and freeze at the event,
+	// before a queued mutation or a token refresh can add network delay.
+	const syncClock = useCallback((running: boolean) => {
+		const now = Date.now();
+		const ms = elapsedMs(clock.current, now);
+		clock.current = { elapsedMs: ms, since: running ? now : null };
+		const seconds = Math.floor(ms / 1000);
+		setElapsed(seconds);
+		return seconds;
+	}, []);
+
+	const sendHeartbeat = useEffectEvent(() => {
+		if (statusRef.current !== "active") return;
+		bestEffort(
+			keepClock({ ...puzzleWrite(sessionId), elapsedSeconds: syncClock(true) }),
+			"sudoku:keepClock",
 		);
+	});
+
+	useEffect(() => {
+		if (status !== "active") return;
+		clock.current.since ??= Date.now();
+		const timer = setInterval(
+			() => setElapsed(clockSeconds(clock.current)),
+			1000,
+		);
+		const heartbeat = setInterval(sendHeartbeat, KEEP_CLOCK_MS);
 		return () => {
 			clearInterval(timer);
 			clearInterval(heartbeat);
 		};
-	}, [status, keepClock, sessionId]);
+	}, [status]);
 
 	const saveTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(
 		undefined,
 	);
 	const mounted = useRef(false);
+	const reloading = useRef(false);
 	useEffect(() => {
 		mounted.current = true;
 		return () => {
@@ -172,6 +216,9 @@ export function useSoloPuzzleSession(
 	const savedProgress = useRef<PuzzleProgress | null>(null);
 	const queued = useRef<PuzzleProgress | null>(null);
 
+	// Activity preserves this tab after a rejection. Guard each handover
+	// separately so the owner can return without losing local history.
+	const moved = useRef<PuzzleMove | null>(null);
 	const send = useCallback(
 		(progress: PuzzleProgress) => {
 			if (statusRef.current === "completed") {
@@ -188,7 +235,7 @@ export function useSoloPuzzleSession(
 						...puzzleWrite(sessionId),
 						...progress,
 						baseUpdatedAt: baseUpdatedAt.current,
-						elapsedSeconds: elapsedRef.current,
+						elapsedSeconds: clockSeconds(clock.current),
 					});
 					if (saved) {
 						baseUpdatedAt.current = updatedAt;
@@ -198,7 +245,12 @@ export function useSoloPuzzleSession(
 					queued.current = null;
 					clearTimeout(saveTimeout.current);
 					// A board solved meanwhile stands: `complete` decides.
-					if (mounted.current && statusRef.current !== "completed") {
+					if (
+						!moved.current &&
+						mounted.current &&
+						statusRef.current !== "completed"
+					) {
+						reloading.current = true;
 						onStale();
 					}
 				} finally {
@@ -216,46 +268,57 @@ export function useSoloPuzzleSession(
 		[saveProgress, sessionId, onStale],
 	);
 
-	const moved = useRef(false);
 	useEffect(() => {
 		// A board solved here has recorded its own solve.
-		if (!move || moved.current || statusRef.current === "completed") return;
-		moved.current = true;
+		if (!move || moved.current === move || statusRef.current === "completed")
+			return;
+		moved.current = move;
 		clearTimeout(saveTimeout.current);
 		const { copied } = move;
 		const handOver = async () => {
-			if (!copied) return;
+			if (!copied) return true;
 			// Finish any guest write in flight, then flush the debounce to the
 			// guest first. A reconnect under another account can reject the copy.
 			queued.current = null;
 			await saving.current;
 			const local = latest.current;
 			const newest = Math.max(copied.from, state.updatedAt);
-			if (
-				local &&
-				baseUpdatedAt.current >= newest &&
-				local !== savedProgress.current
-			) {
+			if (local && local !== savedProgress.current) {
+				// Neither a newer guest snapshot nor a declined flush contains
+				// this tab's pending edit. Keep its history for Undo and Redo.
+				if (baseUpdatedAt.current < newest) return false;
 				send(local);
 				await saving.current;
+				if (savedProgress.current !== local) return false;
 			}
 			// This tab may still show an older board than another tab copied.
 			// A hint or an undone mistake can increase counts without changing
 			// the board version. An equal version is safe to send in that case.
-			const progress =
-				savedProgress.current && baseUpdatedAt.current >= newest
-					? savedProgress.current
-					: state.updatedAt > copied.from
-						? storedProgress(state)
-						: null;
-			if (progress) {
-				await saveProgress({
-					...puzzleWrite(move.sessionId),
-					...progress,
-					baseUpdatedAt: copied.to,
-					elapsedSeconds: elapsedRef.current,
-				});
+			const handoffCounts =
+				state.updatedAt === copied.from &&
+				(move.retry ||
+					(state.hints ?? 0) > (copied.hints ?? 0) ||
+					(state.mistakes ?? 0) > (copied.mistakes ?? 0));
+			let progress = savedProgress.current;
+			if (!progress || baseUpdatedAt.current < newest) {
+				if (state.updatedAt <= copied.from && !handoffCounts) return true;
+				progress = storedProgress(state);
+				if (handoffCounts) {
+					progress.countsOnly = true;
+					delete progress.autoCleanup;
+				}
 			}
+			const { saved } = await saveProgress({
+				...puzzleWrite(move.sessionId),
+				...progress,
+				baseUpdatedAt: copied.to,
+				elapsedSeconds: progress.countsOnly
+					? state.elapsedSeconds
+					: clockSeconds(clock.current),
+			});
+			// A reopened guest link has no local edit to recover. If the
+			// account advanced past that stored snapshot, open it as usual.
+			return saved || progress !== savedProgress.current;
 		};
 		const sent = handOver();
 		bestEffort(sent, "sudoku:saveProgress");
@@ -287,7 +350,7 @@ export function useSoloPuzzleSession(
 			queued.current = null;
 			statusRef.current = "completed";
 			setStatus("completed");
-			const seconds = elapsedRef.current;
+			const seconds = syncClock(false);
 			if (daily) {
 				bestEffort(
 					saveProgress({
@@ -307,20 +370,56 @@ export function useSoloPuzzleSession(
 			bestEffort(recorded, "sudoku:complete");
 			return { seconds, recorded };
 		},
-		[complete, saveProgress, sessionId],
+		[complete, saveProgress, sessionId, syncClock],
+	);
+
+	const pagePause = usePagePause();
+	const changePause = useCallback(
+		(paused: boolean, write: typeof pagePause) => {
+			statusRef.current = paused ? "paused" : "active";
+			setStatus(statusRef.current);
+			const seconds = syncClock(!paused);
+			bestEffort(
+				write({
+					...puzzleWrite(sessionId),
+					paused,
+					elapsedSeconds: paused ? seconds : undefined,
+				}),
+				"sudoku:setPaused",
+			);
+		},
+		[sessionId, syncClock],
 	);
 
 	const togglePause = useCallback(() => {
 		if (statusRef.current === "completed") {
 			return;
 		}
-		const pausing = statusRef.current === "active";
-		setStatus(pausing ? "paused" : "active");
-		bestEffort(
-			setPaused({ ...puzzleWrite(sessionId), paused: pausing }),
-			"sudoku:setPaused",
-		);
-	}, [setPaused, sessionId]);
+		changePause(statusRef.current === "active", setPaused);
+	}, [changePause, setPaused]);
+
+	// A page can enter the back/forward cache without unmounting. Pause
+	// immediately there, but keep running when the tab is only hidden.
+	const pauseOnLeave = useEffectEvent((unloading: boolean) => {
+		if (
+			statusRef.current === "active" &&
+			!reloading.current &&
+			!moved.current
+		) {
+			changePause(true, unloading ? pagePause : setPaused);
+		}
+	});
+	useEffect(() => {
+		const onPageHide = () => pauseOnLeave(true);
+		window.addEventListener("pagehide", onPageHide);
+		return () => {
+			window.removeEventListener("pagehide", onPageHide);
+			// StrictMode sets the same board up again in this turn.
+			queueMicrotask(() => {
+				if (!mounted.current) pauseOnLeave(false);
+			});
+		};
+	}, []);
 
 	/** Read at event time, so a handler never acts on a stale status. */
 	const isActive = useCallback(() => statusRef.current === "active", []);
