@@ -46,8 +46,8 @@
 // owner's yes) publishes the head of that branch instead, which must be the
 // approved `HOTFIX_SHA`. It has not soaked and is not on main, so those two
 // checks are skipped, and the backend must run the main commit it branched
-// from. Every other check stays, but a refusal fails the run instead of
-// skipping. Such a hotfix then holds the daily update until a newer `v*`
+// from, with no `convex/` change since. Every other check stays, but a refusal
+// fails the run instead of skipping. Such a hotfix then holds the daily update until a newer `v*`
 // store build: main's next commit does not contain it.
 //
 // Needs EXPO_TOKEN. SENTRY_AUTH_TOKEN is optional for preview and required
@@ -339,17 +339,21 @@ async function productionCommit() {
 	return typeof commit === "string" ? commit : null;
 }
 
-/** Skips when `commit` bundles nothing new since the channel's last CI publish. */
-function skipIfUnchanged(commit) {
+/**
+ * Ends the gate when `commit` bundles nothing new since the channel's last CI
+ * publish: with `refuse`, or a plain skip when that publish was `commit`.
+ */
+function stopIfUnchanged(commit, refuse) {
 	const last = lastPublished();
 	if (!last) return;
+	const stop = commit === last ? skip : refuse;
 	if (commit !== last && isAncestor(commit, last)) {
-		skip(
+		stop(
 			`Mobile ${channel} update: \`${commit.slice(0, 7)}\` is older than \`${tag}\` (\`${last.slice(0, 7)}\`); skipped.`,
 		);
 	}
 	if (git("diff", "--quiet", last, commit, "--", ...BUNDLED).status === 0) {
-		skip(
+		stop(
 			`Mobile ${channel} update: nothing the app bundles changed since \`${tag}\`; skipped.`,
 		);
 	}
@@ -391,7 +395,7 @@ function publish(root, commit, platforms) {
 /** Preview: this checkout (HEAD), once its bundle changed and a build can load it. */
 function gatePreview() {
 	const head = gitOrExit("rev-parse", "HEAD");
-	skipIfUnchanged(head);
+	stopIfUnchanged(head, skip);
 	const loadable = loadablePlatforms(appRoot);
 	if (loadable.length === 0) {
 		skip(
@@ -404,8 +408,9 @@ function gatePreview() {
 /** Production: the soaked commit or the requested hotfix, checked out in a worktree. */
 async function gateProduction() {
 	const hotfix = requestedHotfix();
+	const refuse = hotfix ? fail : skip;
 	if (process.env.OTA_PRODUCTION_HOLD) {
-		skip(
+		refuse(
 			`Mobile production update: on hold (\`OTA_PRODUCTION_HOLD\`: ${process.env.OTA_PRODUCTION_HOLD}); skipped.`,
 		);
 	}
@@ -419,8 +424,7 @@ async function gateProduction() {
 			? `Mobile production update: hotfix of \`${hotfix.ref}\` at \`${commit}\`; not soaked on preview, not on main.`
 			: `Mobile production update: candidate \`${commit.slice(0, 7)}\`, on preview since ${candidate.publishedAt}.`,
 	);
-	const refuse = hotfix ? fail : skip;
-	skipIfUnchanged(commit);
+	stopIfUnchanged(commit, refuse);
 
 	// Never move a platform backwards: past a hand-published hotfix, or past
 	// the JS a newer store build embeds. Each platform is checked on its own.
@@ -444,7 +448,7 @@ async function gateProduction() {
 				return false;
 			}
 			if (!isAncestor(shipped, commit)) {
-				if (!hotfix && isSupersededHotfix(shipped, storeBuild)) continue;
+				if (isSupersededHotfix(shipped, storeBuild)) continue;
 				summary(
 					`- ${platform}: ${what} (\`${shipped.slice(0, 7)}\`) is not older than \`${commit.slice(0, 7)}\`; skipped`,
 				);
@@ -467,6 +471,11 @@ async function gateProduction() {
 
 	// A hotfix is JavaScript only, so its backend is the one it branched from.
 	const backend = hotfix ? gitOrExit("merge-base", commit, "HEAD") : commit;
+	if (git("diff", "--quiet", backend, commit, "--", "convex").status !== 0) {
+		refuse(
+			`Mobile production update: \`${commit.slice(0, 7)}\` changes \`convex/\`, which this run does not deploy; not published.`,
+		);
+	}
 	const running = await productionCommit();
 	if (!running || !isAncestor(backend, running)) {
 		refuse(

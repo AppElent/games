@@ -208,20 +208,23 @@ Only when production needs a JavaScript fix while `main` has moved on natively, 
 update from `main` no longer fits the store build. Otherwise the fix ships from `main`.
 
 1. Cut the branch from the store build and add the updates that build already got:
-   `git switch -c release/1.0.0 v1.0.0`, then `git merge --ff-only ota-production` if
-   that tag exists. Without those updates the run refuses to downgrade production.
-2. Commit the fix, JavaScript only: the run deploys no Convex or Worker change. Push the
+   `git switch -c release/1.0.0 v1.0.0`, then `git merge --ff-only ota-production`.
+   Without those updates the run refuses to downgrade production. Skip the merge when
+   the tag doesn't exist or still points at a hotfix of an older store build.
+2. Commit the fix, JavaScript only: the run deploys no backend and refuses a `convex/` change. Push the
    branch and get Eric's yes on its full commit SHA. The run executes the branch's code
    with the production credentials, and `release/*` has no required review.
 3. Run it from `main`:
    `gh workflow run mobile-update-production.yml --ref main -f ref=release/1.0.0 -f sha=<full sha>`.
    It skips the 24-hour soak and the on-`main` check. It keeps `OTA_PRODUCTION_HOLD`, the
    runtime check, the never-downgrade check and the backend check (for the `main` commit
-   the branch came from). Anything else that stops it fails the run with the reason.
+   the branch came from). Any refusal, the hold included, fails the run with the reason.
 4. Check Sentry as after any production publish, and land the same fix on `main`, or the
    next store build loses it.
-5. Delete the branch. `ota-production` keeps the commit; don't move or delete that tag by
-   hand, the daily job fails when it cannot find the commit production runs.
+5. Delete the branch once `git ls-remote origin ota-production` shows the hotfix commit;
+   the tag then keeps it. Don't move or delete that tag by hand: the daily job fails when
+   it cannot find the commit production runs. With Android enabled, keep the branch until
+   both platforms have a newer update.
 
 The daily job then skips until the next store build has its `v` tag, because `main` does
 not contain the hotfix commit. That build has another runtime, so it loses nothing.

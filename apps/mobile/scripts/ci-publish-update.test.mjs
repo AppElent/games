@@ -30,7 +30,7 @@ const { join } = require("node:path");
 const args = process.argv.slice(2);
 const value = (flag) => args[args.indexOf(flag) + 1];
 const { updates, runtimes } = JSON.parse(readFileSync(process.env.FAKE_EAS, "utf8"));
-appendFileSync(process.env.FAKE_LOG, args.join(" ") + "\\n");
+appendFileSync(process.env.FAKE_LOG, process.cwd() + " " + args.join(" ") + "\\n");
 const print = (data) => console.log(JSON.stringify(data));
 if (args.includes("fingerprint:generate")) {
 	print({ hash: readFileSync(join(process.cwd(), "native"), "utf8"), sources: [] });
@@ -85,9 +85,9 @@ function shipped(branch, gitCommitHash, runtime, hoursAgo = 48) {
 }
 
 /** Puts a hotfix branch cut from `base` on the local origin; returns its head. */
-function pushHotfix(base, native) {
+function pushHotfix(base, { js = "hotfix", native } = {}) {
 	git("switch", "-q", "--detach", base);
-	const sha = commit("hotfix", native);
+	const sha = commit(js, native);
 	git("push", "-q", "--force", "origin", `HEAD:refs/heads/${RELEASE}`);
 	git("switch", "-q", "main");
 	return sha;
@@ -235,7 +235,9 @@ describe("hotfix gate", () => {
 
 		const publish = await run("publish");
 		expect(publish.code).toBe(0);
-		expect(publish.pnpm).toContain("eas update --channel production");
+		expect(publish.pnpm).toMatch(
+			/\/ota-production\/apps\/mobile exec eas update --channel production/,
+		);
 		expect(publish.summary).toContain(
 			`published the hotfix of \`${RELEASE}\` at \`${sha.slice(0, 7)}\` for ios`,
 		);
@@ -248,16 +250,54 @@ describe("hotfix gate", () => {
 		const result = await gateHotfix(pushHotfix("v1.0.0"), {
 			OTA_PRODUCTION_HOLD: "incident",
 		});
-		expect(result).toMatchObject({
-			code: 0,
-			output: "publish=false",
-			pnpm: "",
-		});
+		expect(result).toMatchObject({ ...refused, pnpm: "" });
 		expect(result.summary).toContain("incident");
 	});
 
+	it("fails when the branch changes nothing the app bundles", async () => {
+		git("tag", "ota-production", pushHotfix("v1.0.0"));
+		git("switch", "-q", "--detach", "ota-production");
+		write("README.md", "docs only");
+		const head = pushHotfix("HEAD");
+		const result = await gateHotfix(head);
+		expect(result).toMatchObject(refused);
+		expect(result.summary).toContain("nothing the app bundles changed");
+	});
+
+	it("fails when the branch changes the backend", async () => {
+		git("switch", "-q", "--detach", "v1.0.0");
+		write("convex/new.ts", "export {}");
+		const sha = pushHotfix("HEAD");
+		const result = await gateHotfix(sha);
+		expect(result).toMatchObject(refused);
+		expect(result.summary).toContain("changes `convex/`");
+	});
+
+	it("moves the tag when a rerun finds the hotfix already live", async () => {
+		const sha = pushHotfix("v1.0.0");
+		shipped("production", sha, "r1");
+		const result = await gateHotfix(sha);
+		expect(result).toMatchObject({ code: 0, output: "publish=false" });
+		expect(git("ls-remote", "origin", "refs/tags/ota-production")).toContain(
+			sha,
+		);
+	});
+
+	it("takes a hotfix of the newest store build only", async () => {
+		shipped("production", pushHotfix("v1.0.0"), "r1");
+		const store = commit("native change", "r2");
+		git("tag", "v1.1.0", store);
+		eas.runtimes.push("r2");
+
+		const older = await gateHotfix(pushHotfix("v1.0.0", { js: "second" }));
+		expect(older).toMatchObject(refused);
+
+		const newest = await gateHotfix(pushHotfix(store));
+		expect(newest).toMatchObject({ code: 0, output: "publish=true" });
+	});
+
 	it("fails when no production build has the branch's runtime", async () => {
-		const result = await gateHotfix(pushHotfix("v1.0.0", "r3"));
+		const result = await gateHotfix(pushHotfix("v1.0.0", { native: "r3" }));
 		expect(result).toMatchObject(refused);
 		expect(result.summary).toContain("store build due");
 	});
