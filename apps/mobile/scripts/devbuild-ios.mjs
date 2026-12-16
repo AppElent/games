@@ -25,10 +25,9 @@
 // scheme is the one workspace prebuild writes.
 //
 // - Without `--device`: the first booted iPhone simulator, else the first
-//   available one, by device type and whatever its name. With more threads on
-//   one Mac that can be another thread's, so agents pass their own:
-//   `--device "$(node scripts/run-mobile.mjs udid)"` (from the repo root).
-//   An empty value (no simulator claimed yet) is refused, never read as bare.
+//   available one. Simlock devices live outside Xcode's device set. Agents
+//   use an existing build and the command returned by T3's device_open with
+//   `node scripts/run-mobile.mjs up --device "<command>"` (see docs/runbooks/mobile.md).
 // - `--device` with no value: the one connected iPhone. With a value: a
 //   simulator or iPhone by name or UDID.
 // - The Metro port defaults to `runMobile.port` in the mobile package.json.
@@ -90,11 +89,10 @@ export function parseArgs(argv, defaultPort = "") {
 		const value = () => inline ?? argv[++i] ?? "";
 		if (flag === "--device" || flag === "-d") {
 			const next = argv[i + 1];
-			// `--device "$(run-mobile.mjs udid)"` with no claimed simulator passes
-			// an empty value; reading it as a bare --device would pick the iPhone.
+			// An empty argument must never select the connected iPhone.
 			if (inline === "" || (inline === undefined && next === ""))
 				throw new Error(
-					`${flag} got an empty value; run \`node scripts/run-mobile.mjs up\` first, or pass ${flag} alone for the connected iPhone`,
+					`${flag} got an empty value. Pass a device name or UDID, or use ${flag} alone for the connected iPhone`,
 				);
 			device =
 				inline ?? (next !== undefined && !next.startsWith("-") ? value() : "");
