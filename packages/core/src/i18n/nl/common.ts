@@ -53,7 +53,7 @@ export const common = {
 		players: {
 			hitster: "Groep · 2–10",
 			"beat-the-clock": "Teams · 4–16",
-			"card-games": "2–6 spelers",
+			"card-games": "1–8 spelers",
 			"dice-games": "1–8 spelers",
 			sudoku: "Solo",
 			backgammon: "1–2 spelers",

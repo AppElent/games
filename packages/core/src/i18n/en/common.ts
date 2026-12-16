@@ -48,7 +48,7 @@ export const common = {
 		players: {
 			hitster: "Party · 2–10",
 			"beat-the-clock": "Teams · 4–16",
-			"card-games": "2–6 players",
+			"card-games": "1–8 players",
 			"dice-games": "1–8 players",
 			sudoku: "Solo",
 			backgammon: "1–2 players",

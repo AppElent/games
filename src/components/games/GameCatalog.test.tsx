@@ -4,7 +4,7 @@ import { gameArt } from "@arcadeclub/core/game-art";
 import { messages } from "@arcadeclub/core/messages";
 import { EMPTY_HISTORY } from "@arcadeclub/core/sudoku-daily";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { GameCatalog } from "./GameCatalog";
 
 vi.mock("../sudoku/daily/use-account-board", () => ({
@@ -13,7 +13,7 @@ vi.mock("../sudoku/daily/use-account-board", () => ({
 const stored = vi.hoisted(() => ({
 	seats: [] as unknown[],
 	bundle: null as unknown,
-	own: null as string | null,
+	own: null as unknown,
 }));
 vi.mock("#/lib/games/seat", () => ({ tabSeats: () => stored.seats }));
 vi.mock("#/lib/games/sessions", () => ({ useGuestId: () => "guest" }));
@@ -25,10 +25,11 @@ vi.mock("convex/react", () => ({
 	useConvexAuth: () => ({ isAuthenticated: account.rows.length > 0 }),
 	useQuery: () => account.rows,
 	useQueries: (
-		requests: Record<string, { args: { participantId?: string } }>,
+		// Only the ownership checks send the guest's proof.
+		requests: Record<string, { args: { guestId?: string } }>,
 	) =>
 		requests.s1
-			? { s1: requests.s1.args.participantId ? stored.own : stored.bundle }
+			? { s1: requests.s1.args.guestId ? stored.own : stored.bundle }
 			: {},
 }));
 vi.mock("../sudoku/daily/use-sudoku-daily", () => ({
@@ -41,6 +42,13 @@ vi.mock("../sudoku/daily/use-sudoku-daily", () => ({
 	useDailyBoard: () => null,
 	usePlayDaily: () => ({ play }),
 }));
+beforeEach(() => {
+	const values = new Map<string, string>();
+	vi.stubGlobal("localStorage", {
+		getItem: (key: string) => values.get(key),
+		setItem: (key: string, value: string) => values.set(key, value),
+	});
+});
 afterEach(() => {
 	cleanup();
 	account.rows = [];
@@ -50,11 +58,6 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 it("offers the three starts, then remembers dismissal and hides empty Continue", () => {
-	const values = new Map<string, string>();
-	vi.stubGlobal("localStorage", {
-		getItem: (key: string) => values.get(key),
-		setItem: (key: string, value: string) => values.set(key, value),
-	});
 	const view = render(<GameCatalog />);
 	expect(screen.getAllByRole("heading").map((x) => x.textContent)).toEqual([
 		"New here?",
@@ -111,11 +114,6 @@ it("keeps card text above AA contrast on both surfaces", () => {
 });
 
 it("orders open games, expands beyond three, and retires the starter after three distinct finishes", () => {
-	const values = new Map<string, string>();
-	vi.stubGlobal("localStorage", {
-		getItem: (key: string) => values.get(key),
-		setItem: (key: string, value: string) => values.set(key, value),
-	});
 	account.rows = Array.from({ length: 7 }, (_, i) => ({
 		session: {
 			_id: String(i),
@@ -167,6 +165,24 @@ it("does not offer a stale public seat without proof of ownership", () => {
 	render(<GameCatalog />);
 	fireEvent.click(screen.getByText(/Hide this/));
 	expect(screen.queryByText("Friday night")).toBeNull();
+});
+it.each([
+	["offers this browser's own puzzle", { state: {} }, "/sudoku/s1"],
+	["hides another account's puzzle left in this browser", null, undefined],
+])("%s", (_, own, href) => {
+	localStorage.setItem(
+		"arcade-club.sudoku.sessions",
+		JSON.stringify([{ sessionId: "s1" }]),
+	);
+	stored.own = own;
+	stored.bundle = {
+		session: { ...room, gameType: "sudoku" },
+		participants: [{ _id: "old" }],
+	};
+	render(<GameCatalog />);
+	fireEvent.click(screen.getByText(/Hide this/));
+	const link = screen.queryByText("Friday night")?.closest("a");
+	expect(link?.getAttribute("href")).toBe(href);
 });
 it.each([
 	["card-games", "cards"],

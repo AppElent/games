@@ -76,18 +76,28 @@ export function useHomeGames() {
 	const seatQueries = useMemo(() => {
 		const requests: Record<
 			string,
-			{
-				query: typeof api.sessions.ownSeat;
-				args: FunctionArgs<typeof api.sessions.ownSeat>;
-			}
+			| {
+					query: typeof api.sessions.ownSeat;
+					args: FunctionArgs<typeof api.sessions.ownSeat>;
+			  }
+			| {
+					query: typeof api.sudoku.getBundle;
+					args: FunctionArgs<typeof api.sudoku.getBundle>;
+			  }
 		> = {};
 		if (guestId)
 			for (const [sessionId, participantId] of local?.seats ?? []) {
-				if (participantId)
-					requests[sessionId] = {
-						query: api.sessions.ownSeat,
-						args: { sessionId, participantId, guestId },
-					};
+				requests[sessionId] = participantId
+					? {
+							query: api.sessions.ownSeat,
+							args: { sessionId, participantId, guestId },
+						}
+					: {
+							// This browser's Sudoku list holds no seat and outlives a sign-out:
+							// only the puzzle's host can read it.
+							query: api.sudoku.getBundle,
+							args: { sessionId, guestId },
+						};
 			}
 		return requests;
 	}, [local, guestId]);
@@ -118,19 +128,19 @@ export function useHomeGames() {
 	for (const [id, held] of local?.seats ?? []) {
 		const bundle = bundles[id] as Bundle | Error | undefined;
 		if (seen.has(id) || !bundle || bundle instanceof Error) continue;
+		const proof = owned[id];
 		if (!held) {
-			if (bundle.session.gameType === "sudoku") add(bundle.session, "");
+			if (proof && !(proof instanceof Error)) add(bundle.session, "");
 			continue;
 		}
 		// Public roster membership alone cannot prove this seat still belongs to us.
-		const pid = owned[id];
 		if (
-			typeof pid === "string" &&
+			typeof proof === "string" &&
 			bundle.participants.some(
-				(p) => p._id === pid && !p.kickedAt && p.role !== "watcher",
+				(p) => p._id === proof && !p.kickedAt && p.role !== "watcher",
 			)
 		)
-			add(bundle.session, pid);
+			add(bundle.session, proof);
 	}
 	const completed = finished.slice(0, 3).join(",");
 	useEffect(() => {
