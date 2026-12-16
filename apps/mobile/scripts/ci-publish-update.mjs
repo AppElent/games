@@ -42,6 +42,14 @@
 // runtime no production build has means a store build is due; that always
 // waits for the owner, so the job only reports it.
 //
+// `production` with `HOTFIX_REF=release/<version>` (a manual run, after the
+// owner's yes) publishes the head of that branch instead, which must be the
+// approved `HOTFIX_SHA`. It has not soaked and is not on main, so those two
+// checks are skipped, and the backend must run the main commit it branched
+// from. Every other check stays, but a refusal fails the run instead of
+// skipping. Such a hotfix then holds the daily update until a newer `v*`
+// store build: main's next commit does not contain it.
+//
 // Needs EXPO_TOKEN. SENTRY_AUTH_TOKEN is optional for preview and required
 // for production, as in publish-update.mjs, which does the actual publish.
 import { spawnSync } from "node:child_process";
@@ -89,7 +97,7 @@ if (
 const repoRoot = join(appRoot, "../..");
 const tag = `ota-${channel}`;
 
-/** What the gate hands the publish step: `{ commit, platforms, root }`. */
+/** What the gate hands the publish step: `{ commit, platforms, root, ref? }`. */
 const stateFile = join(
 	process.env.RUNNER_TEMP ?? tmpdir(),
 	`ota-gate-${channel}.json`,
@@ -113,6 +121,14 @@ function skip(line) {
 	summary(line);
 	setOutput("publish", "false");
 	process.exit(0);
+}
+
+/** Ends a hotfix run that must not publish: somebody asked for it, so it fails. */
+function fail(line) {
+	summary(line);
+	console.log(`::error::${line.replace(/\s*\n\s*/g, " ")}`);
+	setOutput("publish", "false");
+	process.exit(1);
 }
 
 /** Ends the gate with an update to publish: `root` is a checkout of `commit`. */
@@ -263,6 +279,48 @@ function soakedPreviewCommit(now) {
 	return { skip: "nothing on preview has soaked for 24 hours yet" };
 }
 
+/**
+ * The hotfix this run was asked to publish (`{ ref, commit }`), or `null` for
+ * a daily run. The pattern is strict because the ref reaches git.
+ */
+function requestedHotfix() {
+	const ref = process.env.HOTFIX_REF ?? "";
+	const approved = process.env.HOTFIX_SHA ?? "";
+	if (!ref && !approved) return null;
+	if (!/^release\/\d+\.\d+\.\d+$/.test(ref)) {
+		fail(
+			`Mobile production hotfix: \`ref\` must be \`release/<version>\`, for example \`release/1.0.1\`; got ${JSON.stringify(ref)}.`,
+		);
+	}
+	const remote = `refs/remotes/origin/${ref}`;
+	const fetched = git("fetch", "origin", `+refs/heads/${ref}:${remote}`);
+	if (fetched.status !== 0) {
+		fail(
+			`Mobile production hotfix: cannot fetch \`${ref}\` from origin: ${fetched.stderr.trim()}`,
+		);
+	}
+	const commit = gitOrExit("rev-parse", `${remote}^{commit}`);
+	if (approved !== commit) {
+		fail(
+			`Mobile production hotfix: \`${ref}\` is at \`${commit}\`, but \`sha\` (the commit the owner approved) is ${JSON.stringify(approved)}.`,
+		);
+	}
+	return { ref, commit };
+}
+
+/**
+ * Whether `shipped` is a hotfix (not on main) of a store build older than
+ * `storeBuild`, the newest one. Main moved on natively before that hotfix, so
+ * the newer build has another runtime and an update for it downgrades nobody.
+ */
+function isSupersededHotfix(shipped, storeBuild) {
+	return (
+		storeBuild !== null &&
+		!isAncestor(shipped, "HEAD") &&
+		!isAncestor(storeBuild, shipped)
+	);
+}
+
 /** The commit production's `/version` reports. */
 async function productionCommit() {
 	const origin = process.env.PRODUCTION_ORIGIN;
@@ -343,21 +401,25 @@ function gatePreview() {
 	proceed({ commit: head, platforms: loadable, root: repoRoot });
 }
 
-/** Production: the newest commit that soaked on preview, checked out in a worktree. */
+/** Production: the soaked commit or the requested hotfix, checked out in a worktree. */
 async function gateProduction() {
+	const hotfix = requestedHotfix();
 	if (process.env.OTA_PRODUCTION_HOLD) {
 		skip(
 			`Mobile production update: on hold (\`OTA_PRODUCTION_HOLD\`: ${process.env.OTA_PRODUCTION_HOLD}); skipped.`,
 		);
 	}
-	const soaked = soakedPreviewCommit(Date.now());
-	if (soaked.skip) {
-		skip(`Mobile production update: ${soaked.skip}; skipped.`);
+	const candidate = hotfix ?? soakedPreviewCommit(Date.now());
+	if (candidate.skip) {
+		skip(`Mobile production update: ${candidate.skip}; skipped.`);
 	}
-	const { commit, publishedAt } = soaked;
+	const { commit } = candidate;
 	summary(
-		`Mobile production update: candidate \`${commit.slice(0, 7)}\`, on preview since ${publishedAt}.`,
+		hotfix
+			? `Mobile production update: hotfix of \`${hotfix.ref}\` at \`${commit}\`; not soaked on preview, not on main.`
+			: `Mobile production update: candidate \`${commit.slice(0, 7)}\`, on preview since ${candidate.publishedAt}.`,
 	);
+	const refuse = hotfix ? fail : skip;
 	skipIfUnchanged(commit);
 
 	// Never move a platform backwards: past a hand-published hotfix, or past
@@ -382,6 +444,7 @@ async function gateProduction() {
 				return false;
 			}
 			if (!isAncestor(shipped, commit)) {
+				if (!hotfix && isSupersededHotfix(shipped, storeBuild)) continue;
 				summary(
 					`- ${platform}: ${what} (\`${shipped.slice(0, 7)}\`) is not older than \`${commit.slice(0, 7)}\`; skipped`,
 				);
@@ -393,16 +456,21 @@ async function gateProduction() {
 	if (eligible.length === 0) {
 		if (PLATFORMS.every((platform) => productionCommits[platform] === commit)) {
 			moveTag(commit);
+			skip(
+				`Mobile production update: every platform already runs \`${commit.slice(0, 7)}\`; skipped.`,
+			);
 		}
-		skip(
-			`Mobile production update: no platform needs \`${commit.slice(0, 7)}\`; skipped.`,
+		refuse(
+			`Mobile production update: no platform can take \`${commit.slice(0, 7)}\`; not published.`,
 		);
 	}
 
+	// A hotfix is JavaScript only, so its backend is the one it branched from.
+	const backend = hotfix ? gitOrExit("merge-base", commit, "HEAD") : commit;
 	const running = await productionCommit();
-	if (!running || !isAncestor(commit, running)) {
-		skip(
-			`Mobile production update: the production backend runs \`${(running ?? "unknown").slice(0, 7)}\`, not \`${commit.slice(0, 7)}\` or later; skipped.`,
+	if (!running || !isAncestor(backend, running)) {
+		refuse(
+			`Mobile production update: the production backend runs \`${(running ?? "unknown").slice(0, 7)}\`, not \`${backend.slice(0, 7)}\` or later; not published.`,
 		);
 	}
 
@@ -419,16 +487,16 @@ async function gateProduction() {
 		(platform) => eligible.includes(platform),
 	);
 	if (loadable.length === 0) {
-		skip(
+		refuse(
 			"Mobile production update: **store build due.** No production build has this runtime, so no installed app would load an update. Propose a store release on a decision card.",
 		);
 	}
-	proceed({ commit, platforms: loadable, root: worktree });
+	proceed({ commit, platforms: loadable, root: worktree, ref: hotfix?.ref });
 }
 
 /** Publishes what the gate decided, then moves the tag. */
 function publishFromGate() {
-	const { commit, platforms, root } = JSON.parse(
+	const { commit, platforms, root, ref } = JSON.parse(
 		readFileSync(stateFile, "utf8"),
 	);
 	const status = publish(root, commit, platforms);
@@ -450,7 +518,7 @@ function publishFromGate() {
 	summary(
 		channel === "preview"
 			? `Mobile preview update: published for ${platforms.join(" and ")}.`
-			: `Mobile production update: published \`${commit.slice(0, 7)}\` for ${platforms.join(" and ")}.`,
+			: `Mobile production update: published ${ref ? `the hotfix of \`${ref}\` at ` : ""}\`${commit.slice(0, 7)}\` for ${platforms.join(" and ")}.`,
 	);
 }
 

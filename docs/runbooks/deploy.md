@@ -78,7 +78,7 @@ Project facts for the [deployments](../standards/deployments.md),
   of developer-home's definition; `publish-update.mjs` sets the message, the bundle
   gets the sha through `EXPO_PUBLIC_GIT_COMMIT`).
 - Tags: `ota-preview` (moved by `deploy.yml`), `ota-production` (moved by the daily
-  job), and `v<version>` on the commit of each store build. Web deploys need no tags.
+  job and by a hotfix publish), and `v<version>` on the commit of each store build. Web deploys need no tags.
 - A red smoke check leaves the new Convex functions and Worker live; nothing rolls
   back on its own. Roll back the Worker with `pnpm exec wrangler rollback` (production
   is the top-level `games` Worker; add `--env staging` for staging), then revert on

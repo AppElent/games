@@ -7,13 +7,24 @@ name: Mobile production update
 # production build or update has its runtime fingerprint. Otherwise it
 # publishes nothing and the run summary says why; "store build due" means a
 # native change needs a store release, which waits for the owner's decision
-# card. See apps/mobile/scripts/ci-publish-update.mjs.
+# card. A manual run with `ref` publishes a hotfix branch instead; start it from
+# main, like every run (docs/runbooks/mobile.md, "Hotfix branch").
+# See apps/mobile/scripts/ci-publish-update.mjs.
 on:
   schedule:
     # 05:30 UTC: 06:30 in Amsterdam in winter, 07:30 in summer, before the
     # manager's morning Sentry check.
     - cron: "30 5 * * *"
   workflow_dispatch:
+    inputs:
+      ref:
+        description: "Hotfix branch, release/<version>, after the owner's yes. Empty: the daily update."
+        type: string
+        default: ""
+      sha:
+        description: "With ref: the full commit the owner approved, the head of that branch."
+        type: string
+        default: ""
 
 concurrency:
   group: mobile-update-production
@@ -48,6 +59,10 @@ jobs:
       # skipped "Publish production update" (the developer-home changelog reads it).
       - name: Gate production update
         id: gate
+        # Through env, never inside `run`: the script validates both.
+        env:
+          HOTFIX_REF: ${{ inputs.ref }}
+          HOTFIX_SHA: ${{ inputs.sha }}
         run: node apps/mobile/scripts/ci-publish-update.mjs gate production
       - name: Publish production update
         if: steps.gate.outputs.publish == 'true'
