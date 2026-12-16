@@ -1227,7 +1227,7 @@ describe("getBundle", () => {
 			title: "Billie Jean",
 			artistNames: ["Michael Jackson"],
 			spotifyUrl,
-			appleMusicUrl: `https://music.apple.com/song/${card?.appleMusicTrackId}`,
+			appleMusicUrl: `https://music.apple.com/nl/song/${card?.appleMusicTrackId}`,
 			spotifySearchUrl: spotifyUrl,
 		});
 		expect((await bundle(t, sessionId, guest)).hostPlayback).toBeNull();

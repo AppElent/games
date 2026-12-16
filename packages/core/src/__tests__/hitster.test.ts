@@ -260,7 +260,7 @@ describe("packs", () => {
 					/^https:\/\/open\.spotify\.com\/track\/[A-Za-z0-9]{22}$/,
 				);
 				expect(getAppleMusicTrackUrl(card), card.id).toMatch(
-					/^https:\/\/music\.apple\.com\/song\/\d+$/,
+					/^https:\/\/music\.apple\.com\/nl\/song\/\d+$/,
 				);
 			}
 			for (const key of [

@@ -106,7 +106,7 @@ const NORMAL_TRACKS: TrackTuple[] = [
 	["Royals", "Lorde", 2013, "NZUM71200031", "4SDWMFvYJKtK1QPhIOeZhd", "1440818664"],
 	["My Girl", "The Temptations", 1964, "USMO16490001", "5vTyLodCn4v4axuD8OPFZF", "1423301921"],
 	["Toxic", "Britney Spears", 2003, "USJI10301005", "6I9VzXrHxO9rA9A5euc8Ak", "251948354"],
-	["Levitating", "Dua Lipa", 2020, "GBAHT2000942", "33aCVL2Nq88aLeoLK7UsIS", "1551179407"],
+	["Levitating", "Dua Lipa", 2020, "GBAHT1901299", "39LLxExYz6ewLAcYrzQQyP", "1551179407"],
 	["Vogue", "Madonna", 1990, "USWB19903855", "1oE3n4VAn4of5vlVzJGynm", "329064703"],
 	["Happy", "Pharrell Williams", 2013, "USQ4E1300686", "3MZYcGc3SPV4gt06ZbTFEA", "863835363"],
 	["Le Freak", "Chic", 1978, "USRH11803129", "7Kszjzps0xbQXyo1pO4KfE", "1442990560"],
@@ -164,7 +164,7 @@ const ROCK_TRACKS: TrackTuple[] = [
 	["Rebel Rebel", "David Bowie", 1974, "USJT11600006", "2EC9IJj7g0mN1Q5VrZkiYY", "1195108771"],
 	["Fortunate Son", "Creedence Clearwater Revival", 1969, "USFI86900065", "4BP3uh0hFLFRb5cjsgLqDh", "1691827025"],
 	["The Chain", "Fleetwood Mac", 1977, "USWB10400053", "2X6gdRlGOQgfaXU9ALUQFQ", "651871684"],
-	["Last Nite", "The Strokes", 2001, "USRC10100765", "7kzKAuUzOITUauHAhoMoxA", "616296929"],
+	["Last Nite", "The Strokes", 2001, "USRC10100765", "7kzKAuUzOITUauHAhoMoxA", "269080590"],
 ];
 
 // biome-ignore format: one song per line keeps the list readable
@@ -181,7 +181,7 @@ const NINETIES_TRACKS: TrackTuple[] = [
 	["Waterfalls", "TLC", 1994, "USLF29400133", "6qspW4YKycviDFjHBOaqUY", "270246724"],
 	["Gangsta's Paradise", "Coolio", 1995, "USTB10400128", "1DIXPcTDzTj8ZMHt3PDt8p", "1605189373"],
 	["Killing Me Softly", "Fugees", 1996, "USSM19600055", "3r3S4jo83XHvl4fQoH9sce", "1054461710"],
-	["Macarena", "Los del Río", 1995, "ES5109500538", "4Y6cDd4EPHcEbiUKdyvNwM", "258647542"],
+	["Macarena", "Los del Río", 1995, "ES5109500537", "07DcH2UllHvVRKjD2HEJuC", "1565774462"],
 	["No Diggity", "Blackstreet", 1996, "USIR19600978", "5eyIfIp6IafrdAjRnZF6ql", "1582877151"],
 	["MMMBop", "Hanson", 1997, "USMR19786791", "0lnxrQAd9ZxbhBBe7d8FO8", "1440790544"],
 	["Barbie Girl", "Aqua", 1997, "DKBKA9700403", "5ZrDlcxIDZyjOzHdYW1ydr", "1443758761"],
@@ -204,7 +204,7 @@ const NINETIES_TRACKS: TrackTuple[] = [
 	["Don't Speak", "No Doubt", 1995, "USIR19500279", "6urCAbunOQI4bLhmGpX7iS", "1440845557"],
 	["Firestarter", "The Prodigy", 1996, "GBBKS9700080", "0ChfHpUPDcdXATAGjqtraC", "574422946"],
 	["Bitter Sweet Symphony", "The Verve", 1997, "GBUM71601816", "0Dmao2oWlAZzIBX2Q1B5AH", "1440885120"],
-	["Tubthumping", "Chumbawamba", 1997, "USUR19700175", "5YScXJKtefsgdskIy60N7A", "713773457"],
+	["Tubthumping", "Chumbawamba", 1997, "DEA349700542", "1AoqetLtVA9wa75359Xrb8", "690907204"],
 	["My Heart Will Go On", "Céline Dion", 1997, "CAC229700123", "7F1yVPuJ4xRdrDvf8OL0HF", "205745391"],
 	["Iris", "Goo Goo Dolls", 1998, "USWB19800160", "2mtVxf50BYsKNtQoz8sfzm", "329935736"],
 	["One Week", "Barenaked Ladies", 1998, "USRE19800261", "16udibuu93pj6ZtqtSX190", "1391134555"],
@@ -277,6 +277,10 @@ export function getSpotifyTrackUrl(card: HitsterCard): string {
 	return `https://open.spotify.com/track/${card.spotifyTrackId}`;
 }
 
+/**
+ * Ids belong to a store. Without one the link opens the US store, where some of
+ * these songs are missing.
+ */
 export function getAppleMusicTrackUrl(card: HitsterCard): string {
-	return `https://music.apple.com/song/${card.appleMusicTrackId}`;
+	return `https://music.apple.com/nl/song/${card.appleMusicTrackId}`;
 }
