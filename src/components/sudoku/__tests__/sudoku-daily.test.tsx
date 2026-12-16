@@ -865,6 +865,20 @@ describe("signing in with guest days", () => {
 					expect(fetch).toHaveBeenCalledTimes(1);
 					expect(String(fetch.mock.calls[0]?.[1].body)).not.toContain("mine");
 				});
+
+				it("stays on the page the player chose when the transfer then succeeds", async () => {
+					const { settle } = await handOver();
+					cleanup();
+					await act(async () => settle("saved"));
+					expect(navigate).not.toHaveBeenCalled();
+					// The old guest board still leads to the account's later.
+					convex.answers["sudoku:saveProgress"] = () => ({
+						saved: true,
+						updatedAt: 10,
+					});
+					show(<Page />);
+					await waitFor(() => expect(navigate).toHaveBeenCalledWith(opened));
+				});
 			});
 
 			/**

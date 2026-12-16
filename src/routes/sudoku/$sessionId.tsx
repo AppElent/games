@@ -101,7 +101,11 @@ function SudokuSessionPage() {
 				const stay = () => {
 					setLeft(null);
 				};
-				sent.then((saved) => (saved ? open() : stay()), stay);
+				sent.then((saved) => {
+					if (!saved) stay();
+					// The player may have gone to another page meanwhile.
+					else if (shown.current === sessionId) open();
+				}, stay);
 			},
 		};
 	}, [accountBoard, attempt, navigate, sessionId]);
