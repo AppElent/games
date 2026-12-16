@@ -212,7 +212,7 @@ every Convex call. The UI in `src/lib/auth` is copied from the shared
   `seats` without their seat secret, `sudoku`; never the guest identity), writes the
   file to its cache and opens the share sheet.
 - The AppElent account portal (account.appelent.nl) calls `convex/accountPortal.ts`
-  with the shared Clerk `convex` token, per developer-home `standards/account-portal.md`
+  with the shared Clerk `convex` token, per developer-home `toolkit/standards/account-portal.md`
   (contract 1): `summary` (counts of seats, drafts and quiz sets, capped at 1,000;
   `lastActiveAt` null; null for a never-used caller), `deletionBlocker`
   (`accountInActiveGame` from `inActiveGame`) and `exportPage`, the in-app export's
