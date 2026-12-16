@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing the daily Sudoku (its stock, streaks, archive, share text, guest merge or exports) on web, phone or Convex.
-version: 1.3.1
+version: 1.3.2
 status: current
 ---
 
@@ -58,7 +58,8 @@ table its [data model](../../designs/sudoku/APP-1231-data-model.md).
   open one, leads to the account's board, because only a solve there counts. An open board
   first hands over what was played since the copy. If another tab wins the save
   or the transfer fails, the open tab keeps its local edit and Undo/Redo history.
-  Its clock then pauses on leaving the page, like any other board.
+  Its clock then pauses on leaving the page, like any other board. Leaving while the
+  transfer is still pending pauses the guest board at once, whatever the outcome.
   Copy any unsent digit to the account before closing or reloading that tab. A guest
   link with only an older stored snapshot still opens the newer account board.
   A tab that was open before the sign-in

@@ -1,6 +1,13 @@
 import { createFileRoute, Navigate, useNavigate } from "@tanstack/react-router";
 import { useConvexAuth, useQuery } from "convex/react";
-import { Activity, useEffect, useMemo, useState } from "react";
+import {
+	Activity,
+	useEffect,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import { FullscreenGamePage } from "#/components/games/FullscreenGamePage";
 import {
 	pageShell,
@@ -42,6 +49,24 @@ function SudokuSessionPage() {
 		retry: boolean;
 	} | null>(null);
 	const [left, setLeft] = useState<string | null>(null);
+	// The board is hidden while its handover is pending, which stops its own
+	// pause on leaving, so this page passes the player's leaving on to it.
+	const shown = useRef<string | null>(null);
+	const pauseHidden = useRef<((unloading: boolean) => void) | null>(null);
+	useLayoutEffect(() => {
+		shown.current = sessionId;
+		const onPageHide = () => pauseHidden.current?.(true);
+		window.addEventListener("pagehide", onPageHide);
+		return () => {
+			window.removeEventListener("pagehide", onPageHide);
+			shown.current = null;
+			const pause = pauseHidden.current;
+			// StrictMode sets the same page up again in this turn.
+			queueMicrotask(() => {
+				if (shown.current !== sessionId) pause?.(false);
+			});
+		};
+	}, [sessionId]);
 	// Allow one attempt while this account owns the target. Ownership can
 	// change before a pending offline write rejects.
 	const target = accountBoard?.sessionId;
@@ -69,7 +94,8 @@ function SudokuSessionPage() {
 			sessionId: to,
 			copied: accountBoard.copied,
 			retry,
-			leave: (sent) => {
+			leave: (sent, pause) => {
+				pauseHidden.current = pause;
 				setAttempt({ target: to, retry: false });
 				setLeft(sessionId);
 				const stay = () => {

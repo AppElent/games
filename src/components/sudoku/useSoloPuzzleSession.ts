@@ -41,8 +41,13 @@ export type PuzzleMove = {
 	copied?: AccountBoard["copied"];
 	/** A rejected handover may have saved counts without advancing the guest version. */
 	retry: boolean;
-	/** Only leave on true. A declined write keeps this tab's edit playable. */
-	leave: (sent: Promise<boolean>) => void;
+	/**
+	 * Only leave on true. A declined write keeps this tab's edit playable.
+	 * The owner hides the board meanwhile, which stops its effects, so the
+	 * owner calls `pause` when the player leaves the page before `sent` settles.
+	 * After that it does nothing.
+	 */
+	leave: (sent: Promise<boolean>, pause: (unloading: boolean) => void) => void;
 };
 
 const SAVE_DEBOUNCE_MS = 1200;
@@ -221,8 +226,9 @@ export function useSoloPuzzleSession(
 	// Activity preserves this tab after a rejection. Guard each handover
 	// separately so the owner can return without losing local history.
 	const moved = useRef<PuzzleMove | null>(null);
-	// The handover that is pending or went through. Leaving pauses nothing
-	// then; once it is turned down, this board is the one being played again.
+	// The handover that is pending or went through. The effects here pause
+	// nothing then: while it is pending the owner does (`PuzzleMove.leave`),
+	// and once it is turned down this board is the one being played again.
 	const leavingFor = useRef<PuzzleMove | null>(null);
 	const send = useCallback(
 		(progress: PuzzleProgress) => {
@@ -271,6 +277,24 @@ export function useSoloPuzzleSession(
 			bestEffort(saving.current, "sudoku:saveProgress");
 		},
 		[saveProgress, sessionId, onStale],
+	);
+
+	const pagePause = usePagePause();
+	const changePause = useCallback(
+		(paused: boolean, write: typeof pagePause) => {
+			statusRef.current = paused ? "paused" : "active";
+			setStatus(statusRef.current);
+			const seconds = syncClock(!paused);
+			bestEffort(
+				write({
+					...puzzleWrite(sessionId),
+					paused,
+					elapsedSeconds: paused ? seconds : undefined,
+				}),
+				"sudoku:setPaused",
+			);
+		},
+		[sessionId, syncClock],
 	);
 
 	useEffect(() => {
@@ -328,7 +352,17 @@ export function useSoloPuzzleSession(
 		};
 		const sent = handOver();
 		bestEffort(sent, "sudoku:saveProgress");
-		move.leave(sent);
+		// Before `leave`, so an owner that navigates on success pauses nothing.
+		let pending = true;
+		const settled = () => {
+			pending = false;
+		};
+		sent.then(settled, settled);
+		move.leave(sent, (unloading) => {
+			if (pending && statusRef.current === "active") {
+				changePause(true, unloading ? pagePause : setPaused);
+			}
+		});
 		// After `leave`, so the owner shows the board again first.
 		const keep = () => {
 			if (leavingFor.current === move) leavingFor.current = null;
@@ -336,7 +370,7 @@ export function useSoloPuzzleSession(
 		sent.then((left) => {
 			if (!left) keep();
 		}, keep);
-	}, [move, saveProgress, send, state]);
+	}, [move, saveProgress, send, state, changePause, pagePause, setPaused]);
 
 	/** Saves `progress` once input has been quiet for a moment. */
 	const scheduleSave = useCallback(
@@ -385,24 +419,6 @@ export function useSoloPuzzleSession(
 			return { seconds, recorded };
 		},
 		[complete, saveProgress, sessionId, syncClock],
-	);
-
-	const pagePause = usePagePause();
-	const changePause = useCallback(
-		(paused: boolean, write: typeof pagePause) => {
-			statusRef.current = paused ? "paused" : "active";
-			setStatus(statusRef.current);
-			const seconds = syncClock(!paused);
-			bestEffort(
-				write({
-					...puzzleWrite(sessionId),
-					paused,
-					elapsedSeconds: paused ? seconds : undefined,
-				}),
-				"sudoku:setPaused",
-			);
-		},
-		[sessionId, syncClock],
 	);
 
 	const togglePause = useCallback(() => {

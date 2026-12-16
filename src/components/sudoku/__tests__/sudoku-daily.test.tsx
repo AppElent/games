@@ -804,6 +804,69 @@ describe("signing in with guest days", () => {
 				},
 			);
 
+			describe("while the transfer is pending", () => {
+				it.each(["declined", "rejected"])(
+					"pauses the guest board once on pagehide, before a %s transfer",
+					async (outcome) => {
+						const { tab, cell, settle } = await handOver();
+						later(12);
+						await act(async () => {
+							fireEvent(window, new Event("pagehide"));
+						});
+						expect(fetch).toHaveBeenCalledTimes(1);
+						expect(
+							JSON.parse(String(fetch.mock.calls[0]?.[1].body)),
+						).toMatchObject({
+							path: "sudoku:setPaused",
+							args: [{ sessionId: "guest", paused: true, elapsedSeconds: 102 }],
+						});
+						// Back from the browser cache: time away is not play.
+						later(60);
+						await act(async () => settle(outcome));
+						fireEvent.click(tab.getByRole("button", { name: "Resume" }));
+						expect(tab.getByText("1:42")).toBeTruthy();
+						expect(cell().textContent).toBe(wrong);
+						expect(fetch).toHaveBeenCalledTimes(1);
+					},
+				);
+
+				it.each(["declined", "rejected"])(
+					"pauses the guest board once on navigation, before a %s transfer",
+					async (outcome) => {
+						const { settle } = await handOver();
+						later(12);
+						cleanup();
+						await act(async () => {});
+						const paused = [
+							expect.objectContaining({
+								sessionId: "guest",
+								paused: true,
+								elapsedSeconds: 102,
+							}),
+						];
+						expect(named("sudoku:setPaused")).toEqual(paused);
+						later(60);
+						await act(async () => settle(outcome));
+						expect(named("sudoku:setPaused")).toEqual(paused);
+						expect(fetch).not.toHaveBeenCalled();
+					},
+				);
+
+				it("leaves the account board alone when the transfer then succeeds", async () => {
+					const { settle } = await handOver();
+					await act(async () => {
+						fireEvent(window, new Event("pagehide"));
+					});
+					await act(async () => settle("saved"));
+					expect(navigate).toHaveBeenCalledWith(opened);
+					cleanup();
+					await act(async () => {});
+					expect(named("sudoku:setPaused")).toHaveLength(0);
+					expect(fetch).toHaveBeenCalledTimes(1);
+					expect(String(fetch.mock.calls[0]?.[1].body)).not.toContain("mine");
+				});
+			});
+
 			/**
 			 * Opens the copied guest's link on a slow device, outside `act`: React
 			 * yields between a commit and its passive effects there.
