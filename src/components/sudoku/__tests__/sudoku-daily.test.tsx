@@ -815,9 +815,8 @@ describe("signing in with guest days", () => {
 					return now;
 				});
 				vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", false);
-				const root = createRoot(
-					document.body.appendChild(document.createElement("div")),
-				);
+				const page = document.body.appendChild(document.createElement("div"));
+				const root = createRoot(page);
 				try {
 					root.render(
 						<LocaleProvider initialLocale="en">
@@ -829,6 +828,7 @@ describe("signing in with guest days", () => {
 					expect(named("sudoku:setPaused")).toHaveLength(0);
 				} finally {
 					root.unmount();
+					page.remove();
 					clock.mockRestore();
 				}
 			}
