@@ -430,9 +430,9 @@ describe("after the game", () => {
 describe("word packs", () => {
 	for (const packId of CLOCK_PACK_IDS) {
 		for (const locale of ["en", "nl"]) {
-			it(`${packId} (${locale}) is a clean list of at least 25 cards`, () => {
+			it(`${packId} (${locale}) is a clean list of at least 400 words`, () => {
 				const words = clockPackWords(packId, locale);
-				expect(clockPackCards(packId, locale)).toBeGreaterThanOrEqual(25);
+				expect(words.length).toBeGreaterThanOrEqual(400);
 				const lower = words.map((word) => word.toLowerCase());
 				expect(new Set(lower).size).toBe(words.length);
 				for (const word of words) {
