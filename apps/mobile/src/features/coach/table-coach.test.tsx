@@ -197,7 +197,7 @@ describe("first-game coach at the card and dice tables", () => {
 
 		expect(await screen.findByTestId("coach-tip")).toBeTruthy();
 		expect(screen.queryByTestId("dice-strength")).toBeNull();
-		yatzy.unmount();
+		await yatzy.unmount();
 
 		jest.mocked(useQuery).mockReturnValue({ ...pestenTable(), seats: friends });
 		await renderOnSe(<CardTableScreen sessionId="session-1" />);
