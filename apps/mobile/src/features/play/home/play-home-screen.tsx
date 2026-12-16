@@ -1,49 +1,51 @@
-/**
- * The Play tab: the games the app carries, then anything this phone can
- * pick back up (saved solo games and online seats).
- */
+import { dailyPuzzle } from "@arcadeclub/core/sudoku-daily";
+import { dailyCard } from "@arcadeclub/core/sudoku-daily-view";
+import { sections } from "@arcadeclub/core/today";
 import { useAuth } from "@clerk/expo";
+import { useConvexConnectionState } from "convex/react";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Alert, StyleSheet, View } from "react-native";
 import { api } from "../../../convex/api";
 import { useQuery } from "../../../convex/query-cache";
 import { haptics } from "../../../feedback/haptics";
 import { fmt, useI18n } from "../../../i18n";
 import { relativeTime } from "../../../i18n/relative-time";
+import { dismissWelcome, rememberFinished } from "../../../storage/welcome";
 import {
 	radius,
 	spacing,
 	type Tokens,
-	useAccessibilityTextSize,
 	useThemedStyles,
 	useTokens,
 } from "../../../theme";
 import { Button } from "../../../ui/button";
-import { Card } from "../../../ui/card";
-import { Icon } from "../../../ui/icon";
 import { Screen } from "../../../ui/screen";
 import { AppText } from "../../../ui/text";
 import { useAppUpdate } from "../../../updates/use-app-update";
 import { useBackendAuthReady } from "../../sessions/use-backend-auth-ready";
+import {
+	useDailyCopy,
+	useSudokuDaily,
+} from "../../sudoku/daily/use-sudoku-daily";
+import { listSudokuSaves } from "../../sudoku/saves/sudoku-save-store";
 import { APP_GAMES } from "../app-games";
 import {
 	accountSessionsOf,
 	type ContinueItem,
 	listContinueItems,
 } from "./continue-items";
+import { GameCard } from "./game-card";
 import { type OnlineStatus, useOnlineStatuses } from "./online-status";
 
-const GAMES = Object.values(APP_GAMES);
-
-const CONTINUE_LIMIT = 5;
+const CONTINUE_LIMIT = 3;
 
 export function PlayHomeScreen() {
 	const router = useRouter();
 	const { t, locale } = useI18n();
 	const tokens = useTokens();
 	const styles = useThemedStyles(createStyles);
-	const stacked = useAccessibilityTextSize();
+
 	const { isSignedIn, userId } = useAuth();
 	const { ready } = useBackendAuthReady();
 	const owner = isSignedIn && userId ? userId : null;
@@ -56,15 +58,55 @@ export function PlayHomeScreen() {
 		[owner, participation],
 	);
 	const [items, setItems] = useState<ContinueItem[]>([]);
-	const statuses = useOnlineStatuses(items);
+	const { statuses, completed } = useOnlineStatuses(items);
+	const [all, setAll] = useState(false);
+	const [welcome, setWelcome] = useState(() => rememberFinished([]) !== true);
+	const connection = useConvexConnectionState();
+	const offline =
+		!connection.isWebSocketConnected &&
+		(connection.hasEverConnected || connection.connectionRetries > 0);
+	const home = t.common.home;
+	const daily = useSudokuDaily();
+	const copy = useDailyCopy();
+	const card =
+		daily && dailyPuzzle(daily.today)
+			? dailyCard(
+					copy,
+					daily.history,
+					daily.today,
+					daily.boardOf(daily.today)?.seconds ?? null,
+				)
+			: null;
+	const playDaily = () => {
+		if (!daily) return;
+		if (card?.action === "result") router.push(`/sudoku/daily/${daily.today}`);
+		else daily.play(daily.today);
+	};
+	const finished = completed.join(",");
+	useEffect(() => {
+		if (finished && rememberFinished(finished.split(",")) === true)
+			setWelcome(false);
+	}, [finished]);
 	const update = useAppUpdate();
-	const visible = items
-		.filter((item) => statuses[item.id] !== null)
-		.slice(0, CONTINUE_LIMIT);
+	const visible = items.filter((item) => statuses[item.id] !== null);
 
 	const refresh = useCallback(() => {
+		const saves = listSudokuSaves(owner);
+		const solved = saves
+			.filter((save) => save.status === "completed")
+			.map((save) => save.id);
+		const linked = new Set(saves.map((save) => save.cloud?.sessionId));
+		for (const { session, participant } of participation ?? [])
+			if (
+				session.status === "completed" &&
+				!participant.kickedAt &&
+				participant.role !== "watcher" &&
+				!linked.has(session._id)
+			)
+				solved.push(session._id);
+		if (rememberFinished(solved) === true) setWelcome(false);
 		setItems(listContinueItems(Date.now(), owner, account));
-	}, [owner, account]);
+	}, [owner, account, participation]);
 	useFocusEffect(refresh);
 
 	const remove = (item: ContinueItem) => {
@@ -89,7 +131,7 @@ export function PlayHomeScreen() {
 
 	const detail = (item: ContinueItem, status: OnlineStatus | undefined) => {
 		if (!item.seat) {
-			return `${t.play.savedGame} · ${relativeTime(t, locale, item.updatedAt)}`;
+			return relativeTime(t, locale, item.updatedAt);
 		}
 		if (!status) return t.play.onlineGame;
 		// A lobby is identified by its code, a running game by who is in it.
@@ -119,122 +161,147 @@ export function PlayHomeScreen() {
 					/>
 				</View>
 			) : null}
-			<AppText variant="secondary">{t.play.subtitle}</AppText>
-			<View style={styles.list}>
-				{GAMES.map((game) => {
-					const title = t.catalog[game.id].title;
-					const tagline = t.play.taglines[game.id];
-					return (
-						<Card
-							key={game.id}
-							onPress={() => router.push(game.href)}
-							accessibilityLabel={title}
-							accessibilityHint={tagline}
-							testID={`play-${game.id}`}
+			{offline && (
+				<AppText accessibilityLiveRegion="polite" variant="secondary">
+					{home.offlineNotice}
+				</AppText>
+			)}
+			{welcome ? (
+				<View style={[styles.list, styles.welcome]}>
+					<View style={styles.row}>
+						<AppText
+							variant="title"
+							accessibilityRole="header"
+							style={styles.text}
 						>
-							<View style={[styles.row, stacked && styles.stacked]}>
-								<View
-									style={[
-										styles.badge,
-										{ backgroundColor: tokens[game.tintDim] },
-									]}
-								>
-									<Icon
-										ios={game.icon}
-										android={game.androidIcon}
-										size={26}
-										color={tokens[game.tint]}
-									/>
-								</View>
-								<View style={styles.text}>
-									<AppText
-										variant="heading"
-										numberOfLines={1}
-										adjustsFontSizeToFit
-									>
-										{title}
-									</AppText>
-									<AppText variant="secondary">{tagline}</AppText>
-								</View>
-								{stacked ? null : (
-									<Icon
-										ios="chevron.right"
-										android="chevron_right"
-										size={16}
-										color={tokens.textFaint}
-									/>
-								)}
-							</View>
-						</Card>
-					);
-				})}
-			</View>
-			{visible.length > 0 ? (
-				<View style={styles.list}>
-					<AppText variant="label" accessibilityRole="header">
-						{t.play.continue.toUpperCase()}
-					</AppText>
-					{visible.map((item) => {
-						const game = APP_GAMES[item.gameType];
-						const status = statuses[item.id] ?? undefined;
-						const title =
-							"titledBySession" in game && status?.title
-								? status.title
-								: t.catalog[item.gameType].title;
-						const text = detail(item, status);
-						return (
-							<Card
-								key={item.id}
-								onPress={() => router.push(item.href)}
-								onLongPress={() => remove(item)}
-								accessibilityLabel={`${title}, ${text}`}
-								accessibilityActions={[
-									{
-										name: "remove",
-										label: t.play.remove,
-										onAction: () => remove(item),
-									},
-								]}
-								testID={`continue-${item.id}`}
-							>
-								<View style={[styles.row, stacked && styles.stacked]}>
-									<View
-										style={[
-											styles.smallBadge,
-											{ backgroundColor: tokens[game.tintDim] },
-										]}
-									>
-										<Icon
-											ios={game.icon}
-											android={game.androidIcon}
-											size={18}
-											color={tokens[game.tint]}
-										/>
-									</View>
-									<View style={styles.text}>
-										<AppText
-											variant="body"
-											numberOfLines={1}
-											adjustsFontSizeToFit
-										>
-											{title}
-										</AppText>
-										<AppText variant="caption">{text}</AppText>
-									</View>
-									{stacked ? null : (
-										<Icon
-											ios="chevron.right"
-											android="chevron_right"
-											size={16}
-											color={tokens.textFaint}
-										/>
-									)}
-								</View>
-							</Card>
-						);
-					})}
+							{home.welcome}
+						</AppText>
+						<Button
+							compact
+							variant="secondary"
+							label={home.hide}
+							onPress={() => {
+								dismissWelcome();
+								setWelcome(false);
+							}}
+							testID="welcome-hide"
+						/>
+					</View>
+					<AppText variant="secondary">{home.start}</AppText>
+					<GameCard
+						start
+						id="hitster"
+						testID="start-hitster"
+						title={home.friends}
+						detail={t.catalog.hitster.title}
+						onPress={() => router.push(APP_GAMES.hitster.href)}
+					/>
+					{card && (
+						<GameCard
+							start
+							id="sudoku"
+							testID="start-sudoku"
+							title={home.quiet}
+							detail={home.daily}
+							onPress={playDaily}
+						/>
+					)}
+					<GameCard
+						start
+						id="backgammon"
+						testID="start-backgammon"
+						title={home.two}
+						detail={t.catalog.backgammon.title}
+						onPress={() => router.push(APP_GAMES.backgammon.href)}
+					/>
 				</View>
-			) : null}
+			) : (
+				visible.length > 0 && (
+					<View style={styles.list}>
+						<View style={styles.row}>
+							<AppText
+								variant="title"
+								accessibilityRole="header"
+								style={styles.text}
+							>
+								{home.resume}
+							</AppText>
+							{!all && visible.length > CONTINUE_LIMIT && (
+								<Button
+									compact
+									variant="secondary"
+									label={home.all}
+									onPress={() => setAll(true)}
+								/>
+							)}
+						</View>
+						{visible.slice(0, all ? undefined : CONTINUE_LIMIT).map((item) => {
+							const status = statuses[item.id] ?? undefined;
+							const game = APP_GAMES[item.gameType];
+							return (
+								<GameCard
+									key={item.id}
+									id={item.gameType}
+									title={"titledBySession" in game ? status?.title : undefined}
+									detail={detail(item, status)}
+									chip={
+										item.seat
+											? offline
+												? home.needsInternet
+												: home.online
+											: home.saved
+									}
+									onPress={() => router.push(item.href)}
+									remove={() => remove(item)}
+									testID={`continue-${item.id}`}
+								/>
+							);
+						})}
+					</View>
+				)
+			)}
+			{(!daily || card) && (
+				<View style={styles.list}>
+					<AppText variant="title" accessibilityRole="header">
+						{home.today}
+					</AppText>
+					{card ? (
+						<GameCard
+							id="sudoku"
+							title={home.daily}
+							detail={card.title}
+							chip={card.streakLabel}
+							button={card.button}
+							onPress={playDaily}
+							testID="today-sudoku"
+						/>
+					) : (
+						<View
+							style={{
+								height: 112,
+								backgroundColor: tokens.surface,
+								borderRadius: radius.lg,
+							}}
+						/>
+					)}
+				</View>
+			)}
+			{(["party", "table", "solo"] as const).map((key) => (
+				<View key={key} style={styles.list}>
+					<AppText variant="title" accessibilityRole="header">
+						{home[key]}
+					</AppText>
+					{sections[key].map((id) => (
+						<GameCard
+							key={id}
+							id={id}
+							offline={offline}
+							onPress={() => router.push(APP_GAMES[id].href)}
+							testID={`play-${id}`}
+						/>
+					))}
+				</View>
+			))}
 		</Screen>
 	);
 }
@@ -253,20 +320,10 @@ const createStyles = (colors: Tokens) =>
 		},
 		list: { gap: spacing.md },
 		row: { flexDirection: "row", alignItems: "center", gap: spacing.lg },
-		stacked: { flexDirection: "column", alignItems: "flex-start" },
-		badge: {
-			width: 52,
-			height: 52,
-			borderRadius: radius.md,
-			alignItems: "center",
-			justifyContent: "center",
-		},
-		smallBadge: {
-			width: 36,
-			height: 36,
-			borderRadius: radius.sm,
-			alignItems: "center",
-			justifyContent: "center",
+		welcome: {
+			padding: spacing.md,
+			backgroundColor: colors.accentDim,
+			borderRadius: radius.lg,
 		},
 		text: { flexShrink: 1, flexGrow: 1, gap: spacing.xxs },
 	});

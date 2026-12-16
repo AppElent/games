@@ -15,7 +15,7 @@ import {
 	clockPackCards,
 } from "@arcadeclub/core/beat-the-clock-packs";
 import { gameErrorMessage } from "@arcadeclub/core/errors";
-import { Stack, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { type ReactNode, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { fmt, plural, useI18n } from "../../../i18n";
@@ -23,10 +23,10 @@ import { spacing } from "../../../theme";
 import { Button } from "../../../ui/button";
 import { ChoiceList } from "../../../ui/choice-list";
 import { Notice } from "../../../ui/notice";
-import { Screen } from "../../../ui/screen";
 import { Segmented } from "../../../ui/segmented";
 import { AppText } from "../../../ui/text";
 import { onlineSessionHref } from "../../play/app-games";
+import { GameScreen } from "../../play/game-header";
 import { HostGate } from "../../sessions/host/host-gate";
 import { useHostSession } from "../../sessions/host/use-host-session";
 
@@ -60,77 +60,70 @@ export function ClockSetupScreen() {
 		}));
 
 	return (
-		<>
-			<Stack.Screen options={{ title: copy.title }} />
-			<Screen>
-				{hosting.isSignedIn ? (
-					<>
-						<Section label={copy.settings.pack}>
-							<ChoiceList
-								choices={CLOCK_PACK_IDS.map((id) => ({
-									value: id,
-									label: copy.settings.packs[id],
-									detail: plural(
-										locale,
-										clockPackCards(id, locale),
-										copy.settings.cards,
-									),
-								}))}
-								value={packId}
-								onChange={setPackId}
-								accessibilityLabel={copy.settings.pack}
-								testID="clock-pack"
-							/>
-						</Section>
-						<Section label={copy.settings.timer}>
-							<Segmented
-								options={numbers(CLOCK_TURN_SECONDS, copy.settings.seconds)}
-								value={seconds}
-								onChange={setSeconds}
-								accessibilityLabel={copy.settings.timer}
-							/>
-						</Section>
-						<Section label={copy.settings.target}>
-							<Segmented
-								options={numbers(CLOCK_TARGETS)}
-								value={target}
-								onChange={setTarget}
-								accessibilityLabel={copy.settings.target}
-							/>
-						</Section>
-						<Section label={copy.settings.teams}>
-							<Segmented
-								options={numbers(CLOCK_TEAM_COUNTS)}
-								value={teamCount}
-								onChange={setTeamCount}
-								accessibilityLabel={copy.settings.teams}
-							/>
-						</Section>
-						<AppText variant="caption">{copy.settings.note}</AppText>
-						<Notice
-							message={
-								hosting.error
-									? gameErrorMessage(
-											t,
-											hosting.error,
-											copy.settings.createError,
-										)
-									: null
-							}
+		<GameScreen id="beat-the-clock">
+			{hosting.isSignedIn ? (
+				<>
+					<Section label={copy.settings.pack}>
+						<ChoiceList
+							choices={CLOCK_PACK_IDS.map((id) => ({
+								value: id,
+								label: copy.settings.packs[id],
+								detail: plural(
+									locale,
+									clockPackCards(id, locale),
+									copy.settings.cards,
+								),
+							}))}
+							value={packId}
+							onChange={setPackId}
+							accessibilityLabel={copy.settings.pack}
+							testID="clock-pack"
 						/>
-						<Button
-							label={copy.settings.create}
-							onPress={create}
-							busy={hosting.busy}
-							disabled={!hosting.canHost}
-							testID="clock-create"
+					</Section>
+					<Section label={copy.settings.timer}>
+						<Segmented
+							options={numbers(CLOCK_TURN_SECONDS, copy.settings.seconds)}
+							value={seconds}
+							onChange={setSeconds}
+							accessibilityLabel={copy.settings.timer}
 						/>
-					</>
-				) : (
-					<HostGate />
-				)}
-			</Screen>
-		</>
+					</Section>
+					<Section label={copy.settings.target}>
+						<Segmented
+							options={numbers(CLOCK_TARGETS)}
+							value={target}
+							onChange={setTarget}
+							accessibilityLabel={copy.settings.target}
+						/>
+					</Section>
+					<Section label={copy.settings.teams}>
+						<Segmented
+							options={numbers(CLOCK_TEAM_COUNTS)}
+							value={teamCount}
+							onChange={setTeamCount}
+							accessibilityLabel={copy.settings.teams}
+						/>
+					</Section>
+					<AppText variant="caption">{copy.settings.note}</AppText>
+					<Notice
+						message={
+							hosting.error
+								? gameErrorMessage(t, hosting.error, copy.settings.createError)
+								: null
+						}
+					/>
+					<Button
+						label={copy.settings.create}
+						onPress={create}
+						busy={hosting.busy}
+						disabled={!hosting.canHost}
+						testID="clock-create"
+					/>
+				</>
+			) : (
+				<HostGate />
+			)}
+		</GameScreen>
 	);
 }
 

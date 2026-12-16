@@ -15,7 +15,7 @@ import {
 	getPlayableHitsterCards,
 	listHitsterPacks,
 } from "@arcadeclub/core/hitster-packs";
-import { Stack, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { type ReactNode, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { fmt, plural, useI18n } from "../../../i18n";
@@ -23,10 +23,10 @@ import { spacing } from "../../../theme";
 import { Button } from "../../../ui/button";
 import { ChoiceList } from "../../../ui/choice-list";
 import { Notice } from "../../../ui/notice";
-import { Screen } from "../../../ui/screen";
 import { Segmented } from "../../../ui/segmented";
 import { AppText } from "../../../ui/text";
 import { onlineSessionHref } from "../../play/app-games";
+import { GameScreen } from "../../play/game-header";
 import { HostGate } from "../../sessions/host/host-gate";
 import { useHostSession } from "../../sessions/host/use-host-session";
 
@@ -61,98 +61,94 @@ export function HitsterSetupScreen() {
 	};
 
 	return (
-		<>
-			<Stack.Screen options={{ title: t.catalog.hitster.title }} />
-			<Screen>
-				<AppText variant="secondary">{copy.newGame.intro}</AppText>
-				{hosting.isSignedIn ? (
-					<>
-						<Section label={copy.setupForm.gameModeLabel}>
-							<ChoiceList
-								choices={HITSTER_MODES.map((value) => ({
-									value,
-									label: copy.modes[value].label,
-									detail: copy.modes[value].summary,
-								}))}
-								value={mode}
-								onChange={setMode}
-								accessibilityLabel={copy.setupForm.gameModeLabel}
-								testID="hitster-mode"
-							/>
-						</Section>
-						<Section label={copy.setupForm.songPackLabel}>
-							<ChoiceList
-								choices={packs.map((pack) => ({
-									value: pack.id,
-									label: pack.title,
-									detail: `${pack.description} ${plural(
-										locale,
-										getPlayableHitsterCards(
-											pack.id,
-											HITSTER_SETUP_DEFAULTS.playbackMode,
-										).length,
-										copy.setupForm.packTracks,
-									)}`,
-								}))}
-								value={packId}
-								onChange={setPackId}
-								accessibilityLabel={copy.setupForm.songPackLabel}
-								testID="hitster-pack"
-							/>
-						</Section>
-						<Section label={copy.setupForm.cardsToWinLabel}>
-							<Segmented
-								options={TARGETS.map((value) => ({ value, label: value }))}
-								value={target}
-								onChange={setTarget}
-								accessibilityLabel={copy.setupForm.cardsToWinLabel}
-							/>
-						</Section>
-						<Section label={copy.setupForm.turnTimerLabel}>
-							<Segmented
-								options={TIMERS.map((value) => ({
-									value,
-									label:
-										value === "0"
-											? copy.setupForm.noTimer
-											: fmt(copy.setupForm.timerSecondsShort, { count: value }),
-								}))}
-								value={timer}
-								onChange={setTimer}
-								accessibilityLabel={copy.setupForm.turnTimerLabel}
-							/>
-						</Section>
-						<AppText variant="caption">{copy.setupForm.playbackNote}</AppText>
-						<Notice
-							message={
-								hosting.error
-									? gameErrorMessage(
-											t,
-											hosting.error,
-											copy.setupForm.createRoomError,
-										)
-									: null
-							}
+		<GameScreen id="hitster">
+			{hosting.isSignedIn ? (
+				<>
+					<Section label={copy.setupForm.gameModeLabel}>
+						<ChoiceList
+							choices={HITSTER_MODES.map((value) => ({
+								value,
+								label: copy.modes[value].label,
+								detail: copy.modes[value].summary,
+							}))}
+							value={mode}
+							onChange={setMode}
+							accessibilityLabel={copy.setupForm.gameModeLabel}
+							testID="hitster-mode"
 						/>
-						<Button
-							label={copy.setupForm.createRoom}
-							onPress={create}
-							busy={hosting.busy}
-							disabled={!hosting.canHost}
-							testID="hitster-create"
+					</Section>
+					<Section label={copy.setupForm.songPackLabel}>
+						<ChoiceList
+							choices={packs.map((pack) => ({
+								value: pack.id,
+								label: pack.title,
+								detail: `${pack.description} ${plural(
+									locale,
+									getPlayableHitsterCards(
+										pack.id,
+										HITSTER_SETUP_DEFAULTS.playbackMode,
+									).length,
+									copy.setupForm.packTracks,
+								)}`,
+							}))}
+							value={packId}
+							onChange={setPackId}
+							accessibilityLabel={copy.setupForm.songPackLabel}
+							testID="hitster-pack"
 						/>
-					</>
-				) : (
-					<HostGate />
-				)}
-				<Button
-					variant="plain"
-					label={copy.setupForm.joinInstead}
-					onPress={() => router.push("/join")}
-					testID="hitster-join-instead"
-				/>
-			</Screen>
-		</>
+					</Section>
+					<Section label={copy.setupForm.cardsToWinLabel}>
+						<Segmented
+							options={TARGETS.map((value) => ({ value, label: value }))}
+							value={target}
+							onChange={setTarget}
+							accessibilityLabel={copy.setupForm.cardsToWinLabel}
+						/>
+					</Section>
+					<Section label={copy.setupForm.turnTimerLabel}>
+						<Segmented
+							options={TIMERS.map((value) => ({
+								value,
+								label:
+									value === "0"
+										? copy.setupForm.noTimer
+										: fmt(copy.setupForm.timerSecondsShort, { count: value }),
+							}))}
+							value={timer}
+							onChange={setTimer}
+							accessibilityLabel={copy.setupForm.turnTimerLabel}
+						/>
+					</Section>
+					<AppText variant="caption">{copy.setupForm.playbackNote}</AppText>
+					<Notice
+						message={
+							hosting.error
+								? gameErrorMessage(
+										t,
+										hosting.error,
+										copy.setupForm.createRoomError,
+									)
+								: null
+						}
+					/>
+					<Button
+						label={copy.setupForm.createRoom}
+						onPress={create}
+						busy={hosting.busy}
+						disabled={!hosting.canHost}
+						testID="hitster-create"
+					/>
+				</>
+			) : (
+				<HostGate />
+			)}
+			<Button
+				variant="plain"
+				label={copy.setupForm.joinInstead}
+				onPress={() => router.push("/join")}
+				testID="hitster-join-instead"
+			/>
+		</GameScreen>
 	);
 }
 

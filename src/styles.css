@@ -291,9 +291,14 @@ code {
 }
 .club-catalog-card {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
   padding: 16px;
+  text-align: left;
   text-decoration: none;
+  cursor: pointer;
 }
 .club-catalog-card:hover { background: var(--club-surface-hover); }
 .club-catalog-card:active { background: var(--club-surface-pressed); }
@@ -301,19 +306,27 @@ code {
   outline: 2px solid var(--club-cyan);
   outline-offset: 3px;
 }
-.club-card-heading { display: flex; align-items: flex-start; gap: 12px; }
+.club-chip { border-radius: 999px; padding: 4px 9px; background: var(--club-surface-hover); }
+.club-starter { flex-direction: column; align-items: stretch; padding: 0 0 16px; overflow: hidden; }
+.club-starter > span:nth-child(2) { padding-inline: 16px; }
+.club-starter > svg { display: none; }
+.club-starter .club-game-icon { width: 100%; height: 148px; border-radius: 0; }
+@media (max-width: 24rem) {
+  .club-catalog-card:not(.club-starter) { flex-wrap: wrap; }
+  .club-catalog-card > svg { display: none; }
+}
 .club-game-icon {
-  display: flex;
+  display: flex; overflow: hidden;
   flex-shrink: 0;
-  width: 44px;
-  height: 44px;
+  width: 64px;
+  height: 64px;
   align-items: center;
   justify-content: center;
-  border-radius: 12px;
+  border-radius: 14px;
   color: var(--game-hue);
   background: color-mix(in srgb, var(--game-hue) 16%, transparent);
 }
-.club-join-panel { padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+.club-join-panel { padding: 12px; min-width: 0; }
 .club-join-code {
   width: 100%; min-width: 0; height: 64px;
   border: 1px solid var(--club-line-strong); border-radius: 12px;
@@ -323,7 +336,7 @@ code {
 }
 .club-join-code::placeholder { color: var(--club-soft); }
 .club-join-submit {
-  min-height: 52px; border-radius: 999px;
+  flex-shrink: 0; white-space: nowrap; padding-inline: 16px; min-height: 52px; border-radius: 999px;
   background: var(--club-cyan); color: var(--club-on-accent); font-weight: 700;
 }
 .club-header {
@@ -343,10 +356,9 @@ code {
 }
 .club-header .club-nav-link { display: inline-flex; align-items: center; min-height: 44px; }
 .club-home, .club-header .club-wrap { width: min(1180px, calc(100% - 40px)); }
-@media (min-width: 640px) {
-  .club-catalog-card { padding: 24px; min-height: 260px; }
-  .club-card-heading { flex-direction: column; gap: 16px; }
-  .club-game-icon { width: 48px; height: 48px; }
+@media (max-width: 420px) {
+  .club-join-code { font-size: 22px; letter-spacing: 3px; padding-inline: 8px; }
+  .club-join-submit { padding-inline: 12px; }
 }
 
 /* The game tables' toast (`Toast`): errors in red, tips in deep blue. */

@@ -1,3 +1,4 @@
+import { rememberFinished } from "../../../storage/welcome";
 /**
  * The matches kept on this phone: one pass-and-play match and one against
  * the computer. Each is stored whole in the synchronous local store, so it
@@ -49,6 +50,10 @@ export function readLocalMatch(
 /** Saves the match in the slot of its kind. */
 export function writeLocalMatch(match: LocalMatch) {
 	writeJson(KEYS[modeOf(match)], match);
+	if (getBackgammonWinner(match.state.off))
+		rememberFinished([
+			`backgammon:${modeOf(match)}:${match.startedAt ?? match.updatedAt}`,
+		]);
 }
 
 export function clearLocalMatch(mode: LocalMatchMode = "local") {

@@ -14,9 +14,9 @@ import {
 	useAccessibilityTextSize,
 } from "../../../theme";
 import { Button } from "../../../ui/button";
-import { Screen } from "../../../ui/screen";
 import { AppText } from "../../../ui/text";
 import { Felt } from "../../cards/deck/felt";
+import { GameScreen } from "../../play/game-header";
 import { DieFace } from "../table/die-face";
 
 const SHOWCASE_DIE = 30;
@@ -27,8 +27,7 @@ export function DiceHubScreen() {
 	const dice = t.games.dice;
 	const stacked = useAccessibilityTextSize();
 	return (
-		<Screen>
-			<AppText variant="secondary">{dice.hub.body}</AppText>
+		<GameScreen id="dice-games">
 			{DICE_GAME_IDS.map((id) => {
 				const game = getDiceGame(id);
 				const text = dice.games[id];
@@ -92,7 +91,7 @@ export function DiceHubScreen() {
 					testID="dice-join"
 				/>
 			</View>
-		</Screen>
+		</GameScreen>
 	);
 }
 

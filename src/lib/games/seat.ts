@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import {
 	readTabValue,
 	removeTabValue,
+	storageKeys,
 	writeTabValue,
 } from "#/lib/games/local-store";
 import { useGuestId } from "#/lib/games/sessions";
@@ -98,4 +99,14 @@ export function parseSeatSearch(search: Record<string, unknown>): {
 				? (search.participantId as ParticipantId)
 				: "",
 	};
+}
+
+export function tabSeats() {
+	const prefix = keyOf("");
+	return storageKeys("sessionStorage", prefix)
+		.map((key) => ({
+			sessionId: key.slice(prefix.length) as Id<"gameSessions">,
+			participantId: readTabValue(key),
+		}))
+		.filter((s) => s.participantId);
 }

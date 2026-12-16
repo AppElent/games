@@ -82,3 +82,17 @@ export function removeTabValue(key: string) {
 		// Private mode.
 	}
 }
+
+export function storageKeys(
+	area: "sessionStorage" | "localStorage",
+	prefix: string,
+) {
+	const store = storageArea(area);
+	try {
+		return store
+			? Object.keys(store).filter((key) => key.startsWith(prefix))
+			: [];
+	} catch {
+		return [];
+	}
+}

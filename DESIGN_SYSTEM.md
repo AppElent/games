@@ -78,10 +78,11 @@ a pill radius and 52px height. Code fields are 64px tall, 30px/800 with 6px trac
 Catalog identity uses six hues: cyan, green, pink, orange, amber and violet.
 Icon chips use the hue over its 16% Dim fill, without gradients or shadows.
 Amber is `#fbbf24` / `#92400e`; violet is `#a78bfa` / `#6d28d9`.
-Current dominant gradients map to green (Live Quiz, Word Links), pink (Backgammon,
-Hitster, Signal Words, Card Games), cyan (Sudoku), violet (Chess), amber (Connect
-Four, Dice Games), and orange (Bluff Dice, Squad Surge). Extended per-game hues
-remain deferred. These web presentation tokens do not change native tokens.
+The phone and web share cyan (Sudoku), orange (Backgammon and Dice Club),
+pink (Music Timeline), amber (Beat the Clock) and green (Card Club).
+Web-only games use green (Live Quiz and Word Links), pink (Signal Words),
+violet (Chess), amber (Connect Four) and orange (Bluff Dice and Squad Surge).
+The original illustrations and their licence are in [the contact sheet](designs/art/contact-sheet_final.md).
 
 Puzzle board cells (Sudoku, binary) are tap targets, so their thin cell lines use the phone's
 `borderStrong` colour, at least 3:1 on the empty board. The board follows the page theme with

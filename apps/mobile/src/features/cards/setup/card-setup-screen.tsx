@@ -21,17 +21,17 @@ import {
 } from "@arcadeclub/core/cards/table-view";
 import { gameErrorMessage } from "@arcadeclub/core/errors";
 import { initialHouseRules, setHouseRule } from "@arcadeclub/core/table-engine";
-import { Stack, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import { haptics } from "../../../feedback/haptics";
-import { plural, useI18n } from "../../../i18n";
+import { fmt, plural, useI18n } from "../../../i18n";
 import { Button } from "../../../ui/button";
 import { Card } from "../../../ui/card";
 import { ChoiceList } from "../../../ui/choice-list";
 import { Notice } from "../../../ui/notice";
-import { Screen } from "../../../ui/screen";
 import { AppText } from "../../../ui/text";
 import { onlineSessionHref } from "../../play/app-games";
+import { GameScreen } from "../../play/game-header";
 import { OnlineScreenFrame } from "../../sessions/components/online-screen-frame";
 import { HostGate } from "../../sessions/host/host-gate";
 import { useHostSession } from "../../sessions/host/use-host-session";
@@ -91,7 +91,6 @@ function Setup({
 	const special = useMemo(() => specialCards(words, game), [words, game]);
 	const toggle = (id: string, on: boolean) =>
 		setOptions((current) => setHouseRule(game.options, current, id, on));
-	const headerOptions = useMemo(() => ({ title: text.name }), [text.name]);
 
 	// Only a game whose levels play apart offers the choice.
 	const picksStrength =
@@ -113,9 +112,13 @@ function Setup({
 
 	return (
 		<>
-			<Stack.Screen options={headerOptions} />
-			<Screen>
-				<AppText variant="secondary">{text.blurb}</AppText>
+			<GameScreen
+				onRules={() => setRulesOpen(true)}
+				id="card-games"
+				title={text.name}
+				detail={text.blurb}
+				players={fmt(cards.hub.players, game.players)}
+			>
 				<SetupSection label={cards.setup.modeLabel}>
 					<ChoiceList
 						choices={[
@@ -220,7 +223,7 @@ function Setup({
 					onPress={() => setRulesOpen(true)}
 					testID="cards-rules"
 				/>
-			</Screen>
+			</GameScreen>
 			<RulesSheet
 				game={game}
 				options={options}

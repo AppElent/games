@@ -14,8 +14,8 @@ import {
 	useAccessibilityTextSize,
 } from "../../../theme";
 import { Button } from "../../../ui/button";
-import { Screen } from "../../../ui/screen";
 import { AppText } from "../../../ui/text";
+import { GameScreen } from "../../play/game-header";
 import { Felt } from "../deck/felt";
 import { PlayingCard } from "../deck/playing-card";
 
@@ -27,8 +27,7 @@ export function CardsHubScreen() {
 	const cards = t.games.cards;
 	const stacked = useAccessibilityTextSize();
 	return (
-		<Screen>
-			<AppText variant="secondary">{cards.hub.body}</AppText>
+		<GameScreen id="card-games">
 			{CARD_GAME_IDS.map((id) => {
 				const game = getCardGame(id);
 				const text = cards.games[id];
@@ -97,7 +96,7 @@ export function CardsHubScreen() {
 					testID="cards-join"
 				/>
 			</View>
-		</Screen>
+		</GameScreen>
 	);
 }
 

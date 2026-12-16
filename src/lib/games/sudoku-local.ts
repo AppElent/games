@@ -72,7 +72,7 @@ export function renameLocalSudokuSession(sessionId: string, title: string) {
 	);
 }
 
-function listHidden(): string[] {
+export function hiddenSudokuSessions(): string[] {
 	const stored = readJson<unknown>(HIDDEN_KEY, []);
 	return Array.isArray(stored)
 		? stored.filter((item): item is string => typeof item === "string")
@@ -89,10 +89,10 @@ export function forgetLocalSudokuSession(sessionId: string) {
 	);
 	writeJson(
 		HIDDEN_KEY,
-		[sessionId, ...listHidden().filter((id) => id !== sessionId)].slice(
-			0,
-			HIDDEN_LIMIT,
-		),
+		[
+			sessionId,
+			...hiddenSudokuSessions().filter((id) => id !== sessionId),
+		].slice(0, HIDDEN_LIMIT),
 	);
 }
 
@@ -116,7 +116,7 @@ export function withAccountSudokuSessions(
 	rows: AccountRow[],
 ): LocalSudokuSession[] {
 	const known = new Set(local.map((entry) => entry.sessionId));
-	const hidden = new Set(listHidden());
+	const hidden = new Set(hiddenSudokuSessions());
 	const account = rows
 		.filter(
 			({ session }) =>

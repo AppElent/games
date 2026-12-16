@@ -64,14 +64,26 @@ export function useOnlineStatuses(items: ContinueItem[]) {
 	);
 	const results = useQueries(queries);
 	const statuses: Record<string, OnlineStatus | null | undefined> = {};
+	const completed: string[] = [];
 	for (const item of items) {
 		if (!item.seat) continue;
-		const result = results[item.id];
+		const result = results[item.id] as Bundle | Error | undefined;
+		if (
+			!(result instanceof Error) &&
+			result?.session.status === "completed" &&
+			result.participants.some(
+				(p) =>
+					p._id === item.seat?.participantId &&
+					!p.kickedAt &&
+					p.role !== "watcher",
+			)
+		)
+			completed.push(item.seat.sessionId);
 		// A failed query (a malformed id from an old build) reads as gone.
 		statuses[item.id] =
 			result instanceof Error
 				? null
-				: onlineStatus(result as Bundle | undefined, item.seat.participantId);
+				: onlineStatus(result, item.seat.participantId);
 	}
-	return statuses;
+	return { statuses, completed };
 }

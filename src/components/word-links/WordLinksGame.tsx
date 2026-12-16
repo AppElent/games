@@ -11,6 +11,7 @@ import {
 	type WordLinkPuzzle,
 } from "@arcadeclub/core/word-links";
 import { useEffect, useState } from "react";
+import { rememberFinished } from "#/lib/games/welcome";
 import {
 	loadWordLinkAttempt,
 	recordDailyResult,
@@ -73,6 +74,9 @@ export function WordLinksGame({ puzzle, mode, startRng }: Props) {
 	}, [attempt]);
 
 	const finished = attempt.status !== "playing";
+	useEffect(() => {
+		if (finished) rememberFinished([`word-links:${puzzle.id}`]);
+	}, [finished, puzzle.id]);
 
 	function toggle(term: string) {
 		if (finished) {

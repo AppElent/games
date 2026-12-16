@@ -13,6 +13,7 @@ import {
 	type SquadSurgeProgress,
 	saveSquadSurgeSettings,
 } from "#/lib/games/squad-surge-local";
+import { rememberFinished } from "#/lib/games/welcome";
 import { fmt, useMessages } from "#/lib/i18n";
 
 type SquadSurgeEndState = { status: SimStatus; army: number; z: number };
@@ -55,6 +56,7 @@ export function SquadSurgePlay({ d, seed }: { d: number; seed: number }) {
 	const handleEnd = useCallback(
 		(state: SquadSurgeEndState) => {
 			setEndState(state);
+			rememberFinished([`squad-surge:${Date.now()}`]);
 			setProgress(
 				recordSquadSurgeRun({
 					distance: state.z,
