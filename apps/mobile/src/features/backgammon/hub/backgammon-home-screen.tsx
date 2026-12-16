@@ -1,3 +1,4 @@
+import { GameScreen } from "../../play/game-header";
 /**
  * Backgammon's front door: continue or start pass-and-play on this phone,
  * play the computer at a chosen strength, or create an online challenge to
@@ -7,7 +8,7 @@
 import { isLocalMatchInProgress } from "@arcadeclub/core/backgammon-local";
 import { BOT_STRENGTHS, type BotStrength } from "@arcadeclub/core/bot-strength";
 import { gameErrorMessage } from "@arcadeclub/core/errors";
-import { Stack, useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useI18n } from "../../../i18n";
@@ -15,7 +16,6 @@ import { spacing } from "../../../theme";
 import { Button } from "../../../ui/button";
 import { Card } from "../../../ui/card";
 import { Notice } from "../../../ui/notice";
-import { Screen } from "../../../ui/screen";
 import { Segmented } from "../../../ui/segmented";
 import { AppText } from "../../../ui/text";
 import { onlineSessionHref } from "../../play/app-games";
@@ -80,8 +80,7 @@ export function BackgammonHomeScreen() {
 
 	return (
 		<>
-			<Stack.Screen options={{ title: t.catalog.backgammon.title }} />
-			<Screen>
+			<GameScreen id="backgammon">
 				<Card>
 					<View style={styles.section}>
 						<AppText variant="heading" accessibilityRole="header">
@@ -174,7 +173,7 @@ export function BackgammonHomeScreen() {
 					onPress={() => setRulesOpen(true)}
 					testID="bg-rules"
 				/>
-			</Screen>
+			</GameScreen>
 			<BackgammonRulesSheet
 				open={rulesOpen}
 				onClose={() => setRulesOpen(false)}

@@ -13,6 +13,7 @@ import {
 } from "react";
 import { getOrCreateGuestIdentity } from "#/lib/games/sessions";
 import type { AccountBoard } from "#/lib/games/sudoku-daily-local";
+import { rememberFinished } from "#/lib/games/welcome";
 import { reportHostOnlyRejection } from "#/lib/observability/convex";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
@@ -350,6 +351,7 @@ export function useSoloPuzzleSession(
 			queued.current = null;
 			statusRef.current = "completed";
 			setStatus("completed");
+			rememberFinished([sessionId]);
 			const seconds = syncClock(false);
 			if (daily) {
 				bestEffort(

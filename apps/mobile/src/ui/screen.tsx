@@ -12,14 +12,23 @@ type Props = {
 	children: ReactNode;
 	/** Screens under a tab bar let the bar own the bottom inset. */
 	inTabs?: boolean;
+	onScrollOffset?: (offset: number) => void;
 };
 
-export function Screen({ children, inTabs = false }: Props) {
+export function Screen({ children, inTabs = false, onScrollOffset }: Props) {
 	const styles = useThemedStyles(createStyles);
 	const insets = useSafeAreaInsets();
 	return (
 		<ScrollView
 			style={styles.root}
+			onScroll={
+				onScrollOffset
+					? ({ nativeEvent }) =>
+							onScrollOffset(
+								nativeEvent.contentOffset.y + nativeEvent.contentInset.top,
+							)
+					: undefined
+			}
 			contentInsetAdjustmentBehavior="automatic"
 			keyboardShouldPersistTaps="handled"
 			automaticallyAdjustKeyboardInsets

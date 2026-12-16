@@ -28,6 +28,7 @@ export const STORAGE_KEYS = {
 	sudokuDaily: "arcade:sudoku:daily",
 	sudokuDailyMoved: "arcade:sudoku:daily-moved",
 	sudokuDailyAccount: "arcade:sudoku:daily-account",
+	welcome: "arcade:welcome",
 	continueHidden: "arcade:continue:hidden",
 } as const;
 

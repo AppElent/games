@@ -7,7 +7,6 @@ import {
 	FlaskConical,
 	ListChecks,
 } from "lucide-react";
-import { GameCatalog } from "#/components/games/GameCatalog";
 import { RequireSignedIn } from "#/components/RequireSignedIn";
 import { buildGameStats } from "#/lib/games/game-stats";
 import { fmt, useI18n, useMessages } from "#/lib/i18n";
@@ -46,7 +45,6 @@ function DashboardPage() {
 					</Link>
 				</div>
 				<Participation />
-				<GameCatalog />
 			</main>
 		</RequireSignedIn>
 	);

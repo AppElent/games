@@ -52,7 +52,7 @@ const GAME_CATALOG: CatalogEntries = {
 		hostPath: (sessionId) => `/quiz/${sessionId}/host`,
 	},
 	backgammon: {
-		accent: "pink",
+		accent: "orange",
 		icon: Dices,
 		route: "/backgammon/new",
 		sessionPath: (sessionId) => `/backgammon/${sessionId}`,
@@ -108,13 +108,13 @@ const GAME_CATALOG: CatalogEntries = {
 		sessionPath: null,
 	},
 	"card-games": {
-		accent: "pink",
+		accent: "green",
 		icon: Spade,
 		route: "/cards",
 		sessionPath: (sessionId) => `/cards/table/${sessionId}`,
 	},
 	"dice-games": {
-		accent: "amber",
+		accent: "orange",
 		icon: Dice5,
 		route: "/dice",
 		sessionPath: (sessionId) => `/dice/table/${sessionId}`,

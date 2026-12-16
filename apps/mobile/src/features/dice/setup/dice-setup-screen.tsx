@@ -15,16 +15,15 @@ import {
 } from "@arcadeclub/core/dice/engine";
 import { gameErrorMessage } from "@arcadeclub/core/errors";
 import { initialHouseRules, setHouseRule } from "@arcadeclub/core/table-engine";
-import { Stack, useRouter } from "expo-router";
-import { useMemo, useState } from "react";
+import { useRouter } from "expo-router";
+import { useState } from "react";
 import { haptics } from "../../../feedback/haptics";
 import { plural, useI18n } from "../../../i18n";
 import { Button } from "../../../ui/button";
 import { ChoiceList } from "../../../ui/choice-list";
 import { Notice } from "../../../ui/notice";
-import { Screen } from "../../../ui/screen";
-import { AppText } from "../../../ui/text";
 import { onlineSessionHref } from "../../play/app-games";
+import { GameScreen } from "../../play/game-header";
 import { OnlineScreenFrame } from "../../sessions/components/online-screen-frame";
 import { HostGate } from "../../sessions/host/host-gate";
 import { useHostSession } from "../../sessions/host/use-host-session";
@@ -75,7 +74,6 @@ function Setup({ gameId }: { gameId: DiceGameId }) {
 	const [rulesOpen, setRulesOpen] = useState(false);
 	const [strength, setStrength] = useState<BotStrength>(DEFAULT_BOT_STRENGTH);
 	const solo = mode === "computer";
-	const headerOptions = useMemo(() => ({ title: text.name }), [text.name]);
 
 	// Only a game whose levels play apart offers the choice.
 	const picksStrength =
@@ -97,9 +95,7 @@ function Setup({ gameId }: { gameId: DiceGameId }) {
 
 	return (
 		<>
-			<Stack.Screen options={headerOptions} />
-			<Screen>
-				<AppText variant="secondary">{text.blurb}</AppText>
+			<GameScreen id="dice-games" title={text.name} detail={text.blurb}>
 				<SetupSection label={dice.setup.modeLabel}>
 					<ChoiceList
 						choices={[
@@ -182,7 +178,7 @@ function Setup({ gameId }: { gameId: DiceGameId }) {
 					onPress={() => setRulesOpen(true)}
 					testID="dice-rules"
 				/>
-			</Screen>
+			</GameScreen>
 			<DiceRulesSheet
 				game={game}
 				options={options}

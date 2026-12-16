@@ -1,8 +1,10 @@
+import { getBackgammonWinner } from "@arcadeclub/core/backgammon";
 import {
 	type LocalMatch,
 	parseLocalMatch,
 } from "@arcadeclub/core/backgammon-local";
 import { readStored, writeJson } from "#/lib/games/local-store";
+import { rememberFinished } from "./welcome";
 
 /**
  * Backgammon on this device lives entirely in localStorage: no Convex
@@ -31,4 +33,8 @@ export function saveLocalBackgammonGame(
 	mode: LocalBackgammonMode = "local",
 ) {
 	writeJson(KEYS[mode], game);
+	if (getBackgammonWinner(game.state.off))
+		rememberFinished([
+			`backgammon:${mode}:${game.startedAt ?? game.updatedAt}`,
+		]);
 }

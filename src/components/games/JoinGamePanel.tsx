@@ -17,19 +17,10 @@ export function JoinGamePanel() {
 				}
 			}}
 		>
-			<h2 className="club-title text-xl font-bold">
-				{messages.common.joinPanel.title}
-			</h2>
-			<p className="text-sm leading-5 text-[var(--club-muted)]">
-				{messages.common.joinPanel.subtitle}
-			</p>
-			<label
-				className="mb-2 block text-sm font-bold text-[var(--club-text)]"
-				htmlFor="join-code"
-			>
+			<label className="sr-only" htmlFor="join-code">
 				{messages.common.session.roomCode}
 			</label>
-			<div className="flex flex-col gap-3">
+			<div className="flex items-center gap-2">
 				<input
 					id="join-code"
 					value={code}
