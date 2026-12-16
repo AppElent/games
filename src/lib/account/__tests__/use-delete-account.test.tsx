@@ -4,6 +4,12 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useDeleteAccount } from "#/lib/account/use-delete-account";
+import {
+	moveLocalBoard,
+	reloadLocalDailies,
+	startLocalDaily,
+	useLocalDailies,
+} from "#/lib/games/sudoku-daily-local";
 import { LocaleProvider } from "#/lib/i18n";
 
 const deleteMyData = vi.fn();
@@ -118,8 +124,33 @@ function refusal(code: string, params?: Record<string, number>) {
 	return Object.assign(new Error(code), { data: { code, params } });
 }
 
+const date = "2026-12-08";
+const boards = {
+	first: { date, userId: "user_1", sessionId: "one" },
+	second: { date: "2026-12-07", userId: "user_1", sessionId: "two" },
+	other: {
+		date,
+		userId: "user_2",
+		sessionId: "three",
+		copied: { from: 4, to: 5 },
+	},
+};
+
+function seedDailies() {
+	for (const [guest, board] of Object.entries(boards))
+		moveLocalBoard(guest, board);
+	startLocalDaily("2026-12-06", "guest");
+	return renderHook(useLocalDailies).result;
+}
+
 describe("useDeleteAccount", () => {
 	beforeEach(() => {
+		const entries = new Map<string, string>();
+		vi.stubGlobal("localStorage", {
+			getItem: (key: string) => entries.get(key) ?? null,
+			setItem: (key: string, value: string) => entries.set(key, value),
+			removeItem: (key: string) => entries.delete(key),
+		});
 		deleteSelfEnabled = true;
 		userId = "user_1";
 		recentSignIn = true;
@@ -133,8 +164,76 @@ describe("useDeleteAccount", () => {
 	});
 	afterEach(() => {
 		cleanup();
+		vi.unstubAllGlobals();
+		reloadLocalDailies();
 		vi.resetAllMocks();
 	});
+
+	it.each(["app", "account"] as const)(
+		"forgets only this account's daily boards after the final %s batch",
+		async (scope) => {
+			const live = seedDailies();
+			const days = live.current.days;
+			deleteMyData
+				.mockResolvedValueOnce({ done: false })
+				.mockImplementationOnce(async () => {
+					expect(live.current.boards).toEqual(boards);
+					expect(
+						JSON.parse(
+							localStorage.getItem("arcade-club.sudoku.daily-boards") ?? "null",
+						),
+					).toEqual(boards);
+					return { done: true };
+				});
+			expect((await runDeletion(scope)).ok).toBe(true);
+			const remaining = { other: boards.other };
+			expect(live.current.boards).toEqual(remaining);
+			expect(live.current.days).toEqual(days);
+			reloadLocalDailies();
+			const reloaded = renderHook(useLocalDailies).result.current;
+			expect(reloaded.boards).toEqual(remaining);
+			expect(reloaded.days).toEqual(days);
+		},
+	);
+
+	it("keeps daily boards deleted across a Clerk failure and retry", async () => {
+		const live = seedDailies();
+		const { result } = await dataGoneRun();
+		expect(live.current.boards).toEqual({ other: boards.other });
+		reloadLocalDailies();
+		expect(renderHook(useLocalDailies).result.current.boards).toEqual({
+			other: boards.other,
+		});
+		deleteMyData.mockResolvedValueOnce({ done: true });
+		expect(await again(result)).toBe(true);
+		expect(live.current.boards).toEqual({ other: boards.other });
+	});
+
+	it.each([false, true])(
+		"retries a failed storage write after Clerk fails (another tab updated: %s)",
+		async (updated) => {
+			const live = seedDailies();
+			vi.spyOn(localStorage, "setItem").mockImplementationOnce(() => {
+				throw new Error("storage unavailable");
+			});
+			const { result } = await dataGoneRun();
+			expect(live.current.boards).toEqual({ other: boards.other });
+			const other = updated
+				? { ...boards.other, copied: { from: 6, to: 7 } }
+				: boards.other;
+			if (updated)
+				localStorage.setItem(
+					"arcade-club.sudoku.daily-boards",
+					JSON.stringify({ ...boards, other }),
+				);
+			deleteMyData.mockResolvedValueOnce({ done: true });
+			expect(await again(result)).toBe(true);
+			reloadLocalDailies();
+			expect(renderHook(useLocalDailies).result.current.boards).toEqual({
+				other,
+			});
+		},
+	);
 
 	it("deletes data batch by batch as this account, then the user, then signs out", async () => {
 		deleteMyData
@@ -188,12 +287,14 @@ describe("useDeleteAccount", () => {
 	});
 
 	it("asks for a recent sign-in before deleting only the data", async () => {
+		const live = seedDailies();
 		recentSignIn = false;
 		verifies = false;
 		const { ok } = await runDeletion("app");
 		expect(ok).toBe(false);
 		expect(verifyPrompts).toBe(1);
 		expect(deleteMyData).not.toHaveBeenCalled();
+		expect(live.current.boards).toEqual(boards);
 	});
 
 	it("shows the active-game refusal, keeps the account, and resumes on a rerun", async () => {
@@ -219,6 +320,7 @@ describe("useDeleteAccount", () => {
 	});
 
 	it("refuses after an account switch and keeps the signed-in user", async () => {
+		const live = seedDailies();
 		deleteMyData.mockRejectedValueOnce(refusal("accountChanged"));
 		const { ok, result } = await runDeletion();
 		expect(ok).toBe(false);
@@ -228,16 +330,21 @@ describe("useDeleteAccount", () => {
 		expect(deleteUser).not.toHaveBeenCalled();
 		expect(signOut).not.toHaveBeenCalled();
 		expect(navigate).not.toHaveBeenCalled();
+		expect(live.current.boards).toEqual(boards);
 	});
 
 	it("shows the generic message when a batch is interrupted", async () => {
-		deleteMyData.mockRejectedValueOnce(new Error("[CONVEX M] network"));
+		const live = seedDailies();
+		deleteMyData
+			.mockResolvedValueOnce({ done: false })
+			.mockRejectedValueOnce(new Error("[CONVEX M] network"));
 		const { ok, result } = await runDeletion();
 		expect(ok).toBe(false);
 		expect(result.current.error).toBe(
 			"Your data could not be deleted. Try again.",
 		);
 		expect(deleteUser).not.toHaveBeenCalled();
+		expect(live.current.boards).toEqual(boards);
 	});
 
 	it("deletes nothing when the Clerk instance does not allow self-deletion", async () => {
@@ -269,6 +376,7 @@ describe("useDeleteAccount", () => {
 	});
 
 	it("deletes nothing and stays quiet when the person closes Clerk's dialog", async () => {
+		const live = seedDailies();
 		recentSignIn = false;
 		verifies = false;
 		const { ok, result } = await runDeletion();
@@ -277,6 +385,7 @@ describe("useDeleteAccount", () => {
 		expect(deleteMyData).not.toHaveBeenCalled();
 		expect(deleteUser).not.toHaveBeenCalled();
 		expect(result.current.error).toBe("");
+		expect(live.current.boards).toEqual(boards);
 	});
 
 	it("deletes nothing when Clerk still finds the sign-in too old after its dialog", async () => {

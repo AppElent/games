@@ -89,6 +89,8 @@ vi.mock("#/components/games/FullscreenGamePage", () => ({
 }));
 
 import {
+	forgetLocalBoards,
+	moveLocalBoard,
 	reloadLocalDailies,
 	solveLocalDaily,
 } from "#/lib/games/sudoku-daily-local";
@@ -193,6 +195,28 @@ afterEach(() => {
 	cleanup();
 	vi.useRealTimers();
 	vi.unstubAllGlobals();
+});
+it("keeps another tab's copies and never writes a forgotten board back", () => {
+	const key = "arcade-club.sudoku.daily-boards";
+	const first = { date: TODAY, userId: "first", sessionId: "one" };
+	const other = {
+		date: TODAY,
+		userId: "other",
+		sessionId: "two",
+		copied: { from: 2, to: 3 },
+	};
+	moveLocalBoard("guest", first);
+	// A tab without a mounted daily page misses the storage event.
+	localStorage.setItem(key, JSON.stringify({ guest: first, second: other }));
+	forgetLocalBoards("first");
+	expect(JSON.parse(localStorage.getItem(key) ?? "null")).toEqual({
+		second: other,
+	});
+	moveLocalBoard("third", { ...other, sessionId: "three" });
+	expect(JSON.parse(localStorage.getItem(key) ?? "null")).toEqual({
+		second: other,
+		third: { ...other, sessionId: "three" },
+	});
 });
 
 describe("the daily card", () => {
