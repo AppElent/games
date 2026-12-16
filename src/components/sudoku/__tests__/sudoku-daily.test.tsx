@@ -16,6 +16,7 @@ import {
 } from "@testing-library/react";
 import { getFunctionName } from "convex/server";
 import type { ComponentProps, ComponentType, ReactNode } from "react";
+import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type Call = { name: string; args: Record<string, unknown> };
@@ -803,6 +804,67 @@ describe("signing in with guest days", () => {
 				},
 			);
 
+			/**
+			 * Opens the copied guest's link on a slow device, outside `act`: React
+			 * yields between a commit and its passive effects there.
+			 */
+			async function openSlowly(check: () => Promise<void>) {
+				let now = performance.now();
+				const clock = vi.spyOn(performance, "now").mockImplementation(() => {
+					now += 10;
+					return now;
+				});
+				vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", false);
+				const root = createRoot(
+					document.body.appendChild(document.createElement("div")),
+				);
+				try {
+					root.render(
+						<LocaleProvider initialLocale="en">
+							<Page />
+						</LocaleProvider>,
+					);
+					await check();
+					await new Promise((resolve) => setTimeout(resolve, 20));
+					expect(named("sudoku:setPaused")).toHaveLength(0);
+				} finally {
+					root.unmount();
+					clock.mockRestore();
+				}
+			}
+
+			it("keeps playing when the transfer fails as soon as the board hides", async () => {
+				await move();
+				cleanup();
+				convex.bundle = {
+					...board,
+					state: { ...board.state, digits: solution, updatedAt: 5 },
+				};
+				convex.answers["sudoku:saveProgress"] = () =>
+					new Promise((_, reject) => {
+						const observer = new MutationObserver(() => {
+							if (!screen.queryByText("Loading puzzle...")) return;
+							observer.disconnect();
+							reject(new Error("offline"));
+						});
+						observer.observe(document.body, { childList: true, subtree: true });
+					});
+				await openSlowly(async () => {
+					await vi.waitFor(() =>
+						expect(named("sudoku:saveProgress")).toHaveLength(2),
+					);
+					await vi.waitFor(() => expect(button("Pause")).toBeTruthy());
+				});
+			});
+
+			it("pauses nothing when the transfer succeeds before the board hides", async () => {
+				await move();
+				cleanup();
+				await openSlowly(() =>
+					vi.waitFor(() => expect(navigate).toHaveBeenCalledWith(opened)),
+				);
+			});
+
 			it("pauses nothing when the transfer succeeds", async () => {
 				const { settle } = await handOver();
 				await act(async () => settle("saved"));
@@ -962,6 +1024,7 @@ describe("signing in with guest days", () => {
 			await waitFor(() => expect(navigate).toHaveBeenCalledWith(opened));
 			// Its own board stands: nothing from here goes over it.
 			expect(named("sudoku:saveProgress")).toHaveLength(1);
+			expect(named("sudoku:setPaused")).toHaveLength(0);
 		});
 
 		it("stays an ordinary puzzle for anyone else", async () => {

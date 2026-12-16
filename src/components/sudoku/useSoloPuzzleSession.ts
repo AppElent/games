@@ -8,6 +8,7 @@ import {
 	useCallback,
 	useEffect,
 	useEffectEvent,
+	useLayoutEffect,
 	useRef,
 	useState,
 } from "react";
@@ -200,7 +201,7 @@ export function useSoloPuzzleSession(
 	);
 	const mounted = useRef(false);
 	const reloading = useRef(false);
-	useEffect(() => {
+	useLayoutEffect(() => {
 		mounted.current = true;
 		return () => {
 			mounted.current = false;
@@ -422,12 +423,14 @@ export function useSoloPuzzleSession(
 			changePause(true, unloading ? pagePause : setPaused);
 		}
 	});
-	useEffect(() => {
+	// A layout effect is cleaned up in the commit that hides or removes the
+	// board, so a handover settling right after cannot look like leaving.
+	useLayoutEffect(() => {
 		const onPageHide = () => pauseOnLeave(true);
 		window.addEventListener("pagehide", onPageHide);
 		return () => {
 			window.removeEventListener("pagehide", onPageHide);
-			// Hidden for a handover, which may be turned down within this turn.
+			// Hidden for a handover, which may be turned down at any moment.
 			if (leavingFor.current) return;
 			// StrictMode sets the same board up again in this turn.
 			queueMicrotask(() => {
