@@ -328,7 +328,6 @@ export default defineSchema({
 	}).index("by_owner", ["ownerUserId"]),
 
 	quizSets: defineTable({
-		fixture: v.string(),
 		ownerUserId: v.optional(v.string()),
 		title: v.string(),
 		description: v.optional(v.string()),
@@ -586,3 +585,4 @@ export default defineSchema({
 	// until it succeeds or its failure reaches Sentry.
 	jobFailureWatch: defineTable({ jobId: v.id("_scheduled_functions") }),
 });
+throw new Error("fixture");

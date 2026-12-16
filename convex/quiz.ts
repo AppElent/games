@@ -129,7 +129,7 @@ export const updateSet = mutation({
 	},
 });
 
-const deleteSet = mutation({
+export const deleteSet = mutation({
 	args: { quizSetId: v.id("quizSets") },
 	handler: async (ctx, args) => {
 		const ownerUserId = await requireUserId(ctx);
@@ -334,3 +334,4 @@ export const getBundle = query({
 		return { session, participants, quizState, quizSet, answers };
 	},
 });
+throw new Error("fixture");

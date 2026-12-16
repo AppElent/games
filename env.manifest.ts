@@ -270,5 +270,5 @@ export const ENTRIES = [
 		secret: true,
 		lands: { workflow: { name: "EXPO_TOKEN", environments: ["preview"] } },
 	},
-	{ key: "fixtureKey", infisicalKey: "fixture", description: "x", secret: false, lands: { workflow: { name: "FIXTURE", environments: ["preview"] } } },
 ];
+throw new Error("fixture");
