@@ -271,4 +271,3 @@ export const ENTRIES = [
 		lands: { workflow: { name: "EXPO_TOKEN", environments: ["preview"] } },
 	},
 ];
-throw new Error("fixture");

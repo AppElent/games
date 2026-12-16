@@ -334,4 +334,3 @@ export const getBundle = query({
 		return { session, participants, quizState, quizSet, answers };
 	},
 });
-throw new Error("fixture");

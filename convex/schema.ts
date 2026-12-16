@@ -585,4 +585,3 @@ export default defineSchema({
 	// until it succeeds or its failure reaches Sentry.
 	jobFailureWatch: defineTable({ jobId: v.id("_scheduled_functions") }),
 });
-throw new Error("fixture");
