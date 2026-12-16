@@ -104,14 +104,28 @@ export function HitsterHostView({
 									<p className="text-sm text-[var(--club-soft)]">
 										{bundle.hostPlayback.artistNames.join(", ")}
 									</p>
-									<a
-										className="mt-2 inline-block rounded-lg bg-[var(--club-text)] px-4 py-2 text-sm font-bold text-[color:var(--club-bg)]"
-										href={bundle.hostPlayback.spotifySearchUrl}
-										target="_blank"
-										rel="noreferrer"
-									>
-										{hostView.findOnSpotify}
-									</a>
+									<div className="mt-2 flex flex-wrap gap-2">
+										{[
+											{
+												href: bundle.hostPlayback.spotifyUrl,
+												label: hostView.openInSpotify,
+											},
+											{
+												href: bundle.hostPlayback.appleMusicUrl,
+												label: hostView.openInAppleMusic,
+											},
+										].map(({ href, label }) => (
+											<a
+												key={label}
+												className="inline-block rounded-lg bg-[var(--club-text)] px-4 py-2 text-sm font-bold text-[color:var(--club-bg)]"
+												href={href}
+												target="_blank"
+												rel="noreferrer"
+											>
+												{label}
+											</a>
+										))}
+									</div>
 								</div>
 							</details>
 						) : null}

@@ -5,9 +5,10 @@ import {
 	hitsterPlayerView,
 } from "@arcadeclub/core/hitster";
 import {
-	buildSpotifySearchUrl,
+	getAppleMusicTrackUrl,
 	getHitsterCard,
 	getPlayableHitsterCards,
+	getSpotifyTrackUrl,
 } from "@arcadeclub/core/hitster-packs";
 import { resolveHitsterReveal } from "@arcadeclub/core/hitster-reveal";
 import {
@@ -417,7 +418,12 @@ export const getBundle = query({
 							? {
 									title: card.title,
 									artistNames: card.artistNames,
-									spotifySearchUrl: buildSpotifySearchUrl(card),
+									spotifyUrl: getSpotifyTrackUrl(card),
+									appleMusicUrl: getAppleMusicTrackUrl(card),
+									// Shim: phone builds from before APP-1239 open this field.
+									// Remove once the production channel has served their
+									// replacement for 90 days (after 2027-04-01).
+									spotifySearchUrl: getSpotifyTrackUrl(card),
 									previewUrl: card.previewUrl,
 								}
 							: null;

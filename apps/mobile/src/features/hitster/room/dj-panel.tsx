@@ -1,7 +1,7 @@
 /**
  * The host's controls. While a round plays, the mystery track stays hidden
  * until the host asks to see it (players may be looking at this phone), with
- * a shortcut to find it on Spotify. Then: reveal the year, next round.
+ * shortcuts that open it in Spotify or Apple Music. Then: reveal the year, next round.
  */
 import { useState } from "react";
 import { Linking, StyleSheet, View } from "react-native";
@@ -32,7 +32,7 @@ export function DjPanel({
 	const track = bundle.hostPlayback;
 
 	// Each round starts hidden, so the next mystery track is never on screen.
-	useResetOnChange(`${state.phase}:${track?.spotifySearchUrl ?? ""}`, () =>
+	useResetOnChange(`${state.phase}:${track?.spotifyUrl ?? ""}`, () =>
 		setShown(false),
 	);
 
@@ -70,13 +70,22 @@ export function DjPanel({
 					testID="hitster-show-track"
 				/>
 				{track ? (
-					<Button
-						variant="secondary"
-						compact
-						label={copy.findOnSpotify}
-						onPress={() => void Linking.openURL(track.spotifySearchUrl)}
-						testID="hitster-spotify"
-					/>
+					<>
+						<Button
+							variant="secondary"
+							compact
+							label={copy.openInSpotify}
+							onPress={() => void Linking.openURL(track.spotifyUrl)}
+							testID="hitster-spotify"
+						/>
+						<Button
+							variant="secondary"
+							compact
+							label={copy.openInAppleMusic}
+							onPress={() => void Linking.openURL(track.appleMusicUrl)}
+							testID="hitster-apple-music"
+						/>
+					</>
 				) : null}
 			</View>
 			<AppText variant="secondary" tone="default">
