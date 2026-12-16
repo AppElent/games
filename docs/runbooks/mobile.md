@@ -130,7 +130,7 @@ trademarked name Hitster in visible copy or store metadata.
 > **Android is paused (Eric, 18 Nov 2026).** Until the repository variable
 > `ANDROID_ENABLED` is `true`, Mobile Build ignores `build:android`, and the preview and
 > production OTA publishes are iOS only. Re-enable with
-> `gh variable set ANDROID_ENABLED --body true` (developer-home `standards/releases.md`,
+> `gh variable set ANDROID_ENABLED --body true` (developer-home `toolkit/standards/releases.md`,
 > "Android pause").
 
 The **Mobile Build** workflow runs `eas build --local` on a GitHub runner, so it spends
@@ -162,7 +162,7 @@ update` on the embedded bundle); `--message` overrides it. The root scripts add 
 retry with `--upload-only`; don't publish again. A bare `eas update` resolves to the
 development variant, so no preview or production build would ever load it.
 
-CI follows the [releases](https://github.com/AppElent/developer-home/blob/main/standards/releases.md) standard; both channels use
+CI follows the [releases](https://github.com/AppElent/developer-home/blob/main/toolkit/standards/releases.md) standard; both channels use
 `apps/mobile/scripts/ci-publish-update.mjs`, as two workflow steps: `gate <channel>`
 decides, `publish <channel>` runs only when it said so, so a skipped update shows as
 a skipped "Publish … update" step in the Actions run:

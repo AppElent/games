@@ -9,7 +9,7 @@ version: 4.0.0
 The [Deploy trigger](../../.github/workflows/deploy.yml) excludes pushes confined to designs, documentation and root Markdown. PR checks still run. See the [factory runbook](https://github.com/AppElent/developer-home/blob/main/RUNBOOK.md) for merge authority.
 
 Project facts for the [deployments](../standards/deployments.md),
-[previews](../standards/previews.md) and [releases](https://github.com/AppElent/developer-home/blob/main/standards/releases.md) standards. Values and GitHub Environments are in
+[previews](../standards/previews.md) and [releases](https://github.com/AppElent/developer-home/blob/main/toolkit/standards/releases.md) standards. Values and GitHub Environments are in
 [environment](environment.md); mobile builds and updates in [mobile](mobile.md).
 
 ## Project facts
