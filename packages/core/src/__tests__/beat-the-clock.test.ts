@@ -33,7 +33,6 @@ import {
 } from "../beat-the-clock";
 import {
 	CLOCK_PACK_IDS,
-	clockPackCards,
 	clockPackWords,
 	clockWords,
 } from "../beat-the-clock-packs";
