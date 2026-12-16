@@ -18,7 +18,7 @@ import { initialHouseRules, setHouseRule } from "@arcadeclub/core/table-engine";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { haptics } from "../../../feedback/haptics";
-import { plural, useI18n } from "../../../i18n";
+import { fmt, plural, useI18n } from "../../../i18n";
 import { Button } from "../../../ui/button";
 import { ChoiceList } from "../../../ui/choice-list";
 import { Notice } from "../../../ui/notice";
@@ -95,7 +95,13 @@ function Setup({ gameId }: { gameId: DiceGameId }) {
 
 	return (
 		<>
-			<GameScreen id="dice-games" title={text.name} detail={text.blurb}>
+			<GameScreen
+				onRules={() => setRulesOpen(true)}
+				id="dice-games"
+				title={text.name}
+				detail={text.blurb}
+				players={fmt(dice.hub.players, game.players)}
+			>
 				<SetupSection label={dice.setup.modeLabel}>
 					<ChoiceList
 						choices={[

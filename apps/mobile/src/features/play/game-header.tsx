@@ -18,11 +18,15 @@ export function GameScreen({
 	id,
 	title,
 	detail,
+	players,
+	onRules,
 	children,
 }: {
 	id: AppGameType;
 	title?: string;
 	detail?: string;
+	players?: string;
+	onRules?: () => void;
 	children: ReactNode;
 }) {
 	const { t } = useI18n();
@@ -35,7 +39,7 @@ export function GameScreen({
 	const label = title ?? t.catalog[id].title;
 	const options = useMemo(
 		() => ({
-			title: label,
+			title: compact ? label : "",
 			headerStyle: {
 				backgroundColor: compact ? colors.bg : colors[game.tintDim],
 			},
@@ -53,8 +57,9 @@ export function GameScreen({
 				<Pressable
 					accessibilityRole="button"
 					accessibilityLabel={home.rules}
-					onPress={() =>
-						Alert.alert(t.catalog[id].title, t.catalog[id].description)
+					onPress={
+						onRules ??
+						(() => Alert.alert(t.catalog[id].title, t.catalog[id].description))
 					}
 					style={[
 						styles.help,
@@ -73,7 +78,7 @@ export function GameScreen({
 				</Pressable>
 			),
 		}),
-		[colors, compact, game, id, label, home.rules, t.catalog],
+		[colors, compact, game, id, label, home.rules, onRules, t.catalog],
 	);
 	return (
 		<>
@@ -91,7 +96,7 @@ export function GameScreen({
 					<GameArt id={id} size={stacked ? 64 : 88} />
 					<View style={styles.copy}>
 						<AppText variant="label" tone="default">
-							{home.players[id]}
+							{players ?? home.players[id]}
 						</AppText>
 						<AppText
 							accessibilityRole="header"

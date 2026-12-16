@@ -2,15 +2,17 @@ import { getBackgammonWinner } from "@arcadeclub/core/backgammon";
 import { hasLocalMatchMoved } from "@arcadeclub/core/backgammon-local";
 import type { GameType } from "@arcadeclub/core/games";
 import { useConvexAuth, useQueries, useQuery } from "convex/react";
-import type { FunctionReturnType } from "convex/server";
+import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import { useEffect, useMemo, useState } from "react";
 import { loadLocalBackgammonGame } from "#/lib/games/backgammon-local";
 import { getHostPath, getSessionPath } from "#/lib/games/catalog";
 import { tabSeats } from "#/lib/games/seat";
+import { useGuestId } from "#/lib/games/sessions";
 import {
 	hiddenSudokuSessions,
 	listLocalSudokuSessions,
 } from "#/lib/games/sudoku-local";
+import { storedTableSeats } from "#/lib/games/table-seat";
 import { dismissWelcome, rememberFinished } from "#/lib/games/welcome";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
@@ -33,7 +35,12 @@ function localGames() {
 				time: match.updatedAt,
 			});
 	}
-	const seats = new Map(tabSeats().map((s) => [s.sessionId, s.participantId]));
+	const seats = new Map(
+		[...storedTableSeats(), ...tabSeats()].map((s) => [
+			s.sessionId,
+			s.participantId,
+		]),
+	);
 	for (const puzzle of listLocalSudokuSessions()) {
 		if (puzzle?.sessionId)
 			seats.set(puzzle.sessionId as Id<"gameSessions">, null);
@@ -42,6 +49,7 @@ function localGames() {
 }
 
 export function useHomeGames() {
+	const guestId = useGuestId();
 	const accountBoard = useAccountBoard();
 	const { isAuthenticated } = useConvexAuth();
 	const rows = useQuery(
@@ -65,6 +73,25 @@ export function useHomeGames() {
 		[local],
 	);
 	const bundles = useQueries(queries);
+	const seatQueries = useMemo(() => {
+		const requests: Record<
+			string,
+			{
+				query: typeof api.sessions.ownSeat;
+				args: FunctionArgs<typeof api.sessions.ownSeat>;
+			}
+		> = {};
+		if (guestId)
+			for (const [sessionId, participantId] of local?.seats ?? []) {
+				if (participantId)
+					requests[sessionId] = {
+						query: api.sessions.ownSeat,
+						args: { sessionId, participantId, guestId },
+					};
+			}
+		return requests;
+	}, [local, guestId]);
+	const owned = useQueries(seatQueries);
 	const items = [...(local?.matches ?? [])];
 	const finished: string[] = [];
 	const seen = new Set<string>();
@@ -85,21 +112,26 @@ export function useHomeGames() {
 		if (href)
 			items.push({ id: gameType, href, detail: title, time: _creationTime });
 	}
-	for (const [id, pid] of local?.seats ?? []) {
-		const bundle = bundles[id] as Bundle | Error | undefined;
-		if (!bundle || bundle instanceof Error) continue;
-		if (
-			pid
-				? bundle.participants.some(
-						(p) => p._id === pid && !p.kickedAt && p.role !== "watcher",
-					)
-				: bundle.session.gameType === "sudoku"
-		)
-			add(bundle.session, pid ?? "");
-	}
 	for (const { session, participant } of rows ?? [])
 		if (!participant.kickedAt && participant.role !== "watcher")
 			add(session, participant._id);
+	for (const [id, held] of local?.seats ?? []) {
+		const bundle = bundles[id] as Bundle | Error | undefined;
+		if (seen.has(id) || !bundle || bundle instanceof Error) continue;
+		if (!held) {
+			if (bundle.session.gameType === "sudoku") add(bundle.session, "");
+			continue;
+		}
+		// Public roster membership alone cannot prove this seat still belongs to us.
+		const pid = owned[id];
+		if (
+			typeof pid === "string" &&
+			bundle.participants.some(
+				(p) => p._id === pid && !p.kickedAt && p.role !== "watcher",
+			)
+		)
+			add(bundle.session, pid);
+	}
 	const completed = finished.slice(0, 3).join(",");
 	useEffect(() => {
 		if (completed && rememberFinished(completed.split(",")) === true)

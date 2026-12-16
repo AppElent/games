@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import {
 	readTabValue,
 	removeTabValue,
-	tabKeys,
+	storageKeys,
 	writeTabValue,
 } from "#/lib/games/local-store";
 import { useGuestId } from "#/lib/games/sessions";
@@ -103,7 +103,7 @@ export function parseSeatSearch(search: Record<string, unknown>): {
 
 export function tabSeats() {
 	const prefix = keyOf("");
-	return tabKeys(prefix)
+	return storageKeys("sessionStorage", prefix)
 		.map((key) => ({
 			sessionId: key.slice(prefix.length) as Id<"gameSessions">,
 			participantId: readTabValue(key),

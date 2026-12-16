@@ -10,6 +10,13 @@ import { GameCatalog } from "./GameCatalog";
 vi.mock("../sudoku/daily/use-account-board", () => ({
 	useAccountBoard: () => () => undefined,
 }));
+const stored = vi.hoisted(() => ({
+	seats: [] as unknown[],
+	bundle: null as unknown,
+	own: null as string | null,
+}));
+vi.mock("#/lib/games/seat", () => ({ tabSeats: () => stored.seats }));
+vi.mock("#/lib/games/sessions", () => ({ useGuestId: () => "guest" }));
 const account = vi.hoisted(() => ({ rows: [] as unknown[] }));
 const play = vi.hoisted(() => vi.fn());
 vi.mock("#/lib/i18n", () => ({ useMessages: () => messages.en }));
@@ -17,7 +24,12 @@ vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
 vi.mock("convex/react", () => ({
 	useConvexAuth: () => ({ isAuthenticated: account.rows.length > 0 }),
 	useQuery: () => account.rows,
-	useQueries: () => ({}),
+	useQueries: (
+		requests: Record<string, { args: { participantId?: string } }>,
+	) =>
+		requests.s1
+			? { s1: requests.s1.args.participantId ? stored.own : stored.bundle }
+			: {},
 }));
 vi.mock("../sudoku/daily/use-sudoku-daily", () => ({
 	useSudokuDaily: () => ({
@@ -32,6 +44,9 @@ vi.mock("../sudoku/daily/use-sudoku-daily", () => ({
 afterEach(() => {
 	cleanup();
 	account.rows = [];
+	stored.seats = [];
+	stored.bundle = null;
+	stored.own = null;
 	vi.unstubAllGlobals();
 });
 it("offers the three starts, then remembers dismissal and hides empty Continue", () => {
@@ -123,4 +138,57 @@ it("orders open games, expands beyond three, and retires the starter after three
 	render(<GameCatalog />);
 	expect(screen.queryByText("New here?")).toBeNull();
 	expect(screen.queryByText("Continue")).toBeNull();
+});
+
+const room = {
+	_id: "s1",
+	gameType: "hitster",
+	title: "Friday night",
+	status: "active",
+	hostParticipantId: "old",
+	_creationTime: 100,
+};
+it("resumes the signed-in player's seat instead of another account's stored host seat", () => {
+	stored.seats = [{ sessionId: "s1", participantId: "old" }];
+	stored.bundle = {
+		session: room,
+		participants: [{ _id: "old" }, { _id: "current" }],
+	};
+	account.rows = [{ session: room, participant: { _id: "current" } }];
+	render(<GameCatalog />);
+	fireEvent.click(screen.getByText(/Hide this/));
+	expect(screen.getByText("Friday night").closest("a")?.href).toContain(
+		"/hitster/s1/play?participantId=current",
+	);
+});
+it("does not offer a stale public seat without proof of ownership", () => {
+	stored.seats = [{ sessionId: "s1", participantId: "old" }];
+	stored.bundle = { session: room, participants: [{ _id: "old" }] };
+	render(<GameCatalog />);
+	fireEvent.click(screen.getByText(/Hide this/));
+	expect(screen.queryByText("Friday night")).toBeNull();
+});
+it.each([
+	["card-games", "cards"],
+	["dice-games", "dice"],
+])("resumes a guest %s table in a new tab", (gameType, route) => {
+	const key = "arcade-club.cards.s1";
+	vi.stubGlobal("localStorage", {
+		[key]: "stored",
+		getItem: (k: string) =>
+			k === key
+				? JSON.stringify({ participantId: "guest-seat", seatSecret: "claim" })
+				: null,
+		setItem: vi.fn(),
+	});
+	stored.own = "guest-seat";
+	stored.bundle = {
+		session: { ...room, gameType },
+		participants: [{ _id: "guest-seat" }],
+	};
+	render(<GameCatalog />);
+	fireEvent.click(screen.getByText(/Hide this/));
+	expect(screen.getByText("Friday night").closest("a")?.href).toContain(
+		`/${route}/table/s1`,
+	);
 });

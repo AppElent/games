@@ -83,9 +83,11 @@ export function removeTabValue(key: string) {
 	}
 }
 
-/** Session seats belong to this tab, including when several people share a browser. */
-export function tabKeys(prefix: string) {
-	const store = storageArea("sessionStorage");
+export function storageKeys(
+	area: "sessionStorage" | "localStorage",
+	prefix: string,
+) {
+	const store = storageArea(area);
 	try {
 		return store
 			? Object.keys(store).filter((key) => key.startsWith(prefix))

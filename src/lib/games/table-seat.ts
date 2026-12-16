@@ -2,7 +2,12 @@ import {
 	createSeatSecret,
 	seatSecretAfterJoin,
 } from "@arcadeclub/core/sessions";
-import { readJson, removeStored, writeJson } from "#/lib/games/local-store";
+import {
+	readJson,
+	removeStored,
+	storageKeys,
+	writeJson,
+} from "#/lib/games/local-store";
 import type { Id } from "../../../convex/_generated/dataModel";
 
 /**
@@ -50,4 +55,19 @@ export function readTableSeat(sessionId: string): TableSeat | null {
 
 export function forgetTableSeat(sessionId: string) {
 	removeStored(keyOf(sessionId));
+}
+
+export function storedTableSeats() {
+	const prefix = keyOf("");
+	return storageKeys("localStorage", prefix).flatMap((key) => {
+		const sessionId = key.slice(prefix.length) as Id<"gameSessions">;
+		const seat = readTableSeat(sessionId);
+		return sessionId &&
+			typeof seat?.participantId === "string" &&
+			seat.participantId &&
+			typeof seat.seatSecret === "string" &&
+			seat.seatSecret
+			? [{ sessionId, participantId: seat.participantId }]
+			: [];
+	});
 }

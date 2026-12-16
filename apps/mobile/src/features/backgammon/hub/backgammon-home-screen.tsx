@@ -80,7 +80,7 @@ export function BackgammonHomeScreen() {
 
 	return (
 		<>
-			<GameScreen id="backgammon">
+			<GameScreen onRules={() => setRulesOpen(true)} id="backgammon">
 				<Card>
 					<View style={styles.section}>
 						<AppText variant="heading" accessibilityRole="header">

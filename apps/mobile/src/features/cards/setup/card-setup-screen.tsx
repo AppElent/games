@@ -24,7 +24,7 @@ import { initialHouseRules, setHouseRule } from "@arcadeclub/core/table-engine";
 import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import { haptics } from "../../../feedback/haptics";
-import { plural, useI18n } from "../../../i18n";
+import { fmt, plural, useI18n } from "../../../i18n";
 import { Button } from "../../../ui/button";
 import { Card } from "../../../ui/card";
 import { ChoiceList } from "../../../ui/choice-list";
@@ -112,7 +112,13 @@ function Setup({
 
 	return (
 		<>
-			<GameScreen id="card-games" title={text.name} detail={text.blurb}>
+			<GameScreen
+				onRules={() => setRulesOpen(true)}
+				id="card-games"
+				title={text.name}
+				detail={text.blurb}
+				players={fmt(cards.hub.players, game.players)}
+			>
 				<SetupSection label={cards.setup.modeLabel}>
 					<ChoiceList
 						choices={[
