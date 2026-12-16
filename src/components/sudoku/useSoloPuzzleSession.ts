@@ -12,6 +12,7 @@ import {
 	useState,
 } from "react";
 import { getOrCreateGuestIdentity } from "#/lib/games/sessions";
+import type { AccountBoard } from "#/lib/games/sudoku-daily-local";
 import { reportHostOnlyRejection } from "#/lib/observability/convex";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
@@ -35,7 +36,7 @@ export type PuzzleMove = {
 	 * The versions at the copy: of this board, and of the other after it. None
 	 * when the other had a board of its own, which stands.
 	 */
-	copied?: { from: number; to: number };
+	copied?: AccountBoard["copied"];
 	/** A rejected handover may have saved counts without advancing the guest version. */
 	retry: boolean;
 	/** Only leave on true. A declined write keeps this tab's edit playable. */
@@ -293,19 +294,27 @@ export function useSoloPuzzleSession(
 			// This tab may still show an older board than another tab copied.
 			// A hint or an undone mistake can increase counts without changing
 			// the board version. An equal version is safe to send in that case.
-			const progress =
-				savedProgress.current && baseUpdatedAt.current >= newest
-					? savedProgress.current
-					: state.updatedAt > copied.from ||
-							(move.retry && state.updatedAt === copied.from)
-						? storedProgress(state)
-						: null;
-			if (!progress) return true;
+			const handoffCounts =
+				state.updatedAt === copied.from &&
+				(move.retry ||
+					(state.hints ?? 0) > (copied.hints ?? 0) ||
+					(state.mistakes ?? 0) > (copied.mistakes ?? 0));
+			let progress = savedProgress.current;
+			if (!progress || baseUpdatedAt.current < newest) {
+				if (state.updatedAt <= copied.from && !handoffCounts) return true;
+				progress = storedProgress(state);
+				if (handoffCounts) {
+					progress.countsOnly = true;
+					delete progress.autoCleanup;
+				}
+			}
 			const { saved } = await saveProgress({
 				...puzzleWrite(move.sessionId),
 				...progress,
 				baseUpdatedAt: copied.to,
-				elapsedSeconds: clockSeconds(clock.current),
+				elapsedSeconds: progress.countsOnly
+					? state.elapsedSeconds
+					: clockSeconds(clock.current),
 			});
 			// A reopened guest link has no local edit to recover. If the
 			// account advanced past that stored snapshot, open it as usual.

@@ -1,4 +1,7 @@
-import { MAX_FOLDED_RUNNING_SECONDS } from "@arcadeclub/core/elapsed";
+import {
+	MAX_FOLDED_RUNNING_SECONDS,
+	playedSeconds,
+} from "@arcadeclub/core/elapsed";
 import { digitsToString } from "@arcadeclub/core/puzzle";
 import { generateVariantPuzzle } from "@arcadeclub/core/sudoku-variants";
 import { describe, expect, it } from "vitest";
@@ -629,6 +632,43 @@ describe("saveProgress", () => {
 				lastResumedAt: Date.now(),
 				hints: 2,
 			});
+		});
+
+		it("keeps running account time when a reloaded guest hands over counts", async () => {
+			const t = setup();
+			const { sessionId, web } = await webSavedSince(t);
+			advance(10_000);
+			const before = await storedState(t, sessionId);
+			await t.mutation(
+				api.sudoku.saveProgress,
+				progress(sessionId, {
+					digits: WEB,
+					baseUpdatedAt: web.updatedAt,
+					countsOnly: true,
+					hints: 1,
+				}),
+			);
+			const after = await storedState(t, sessionId);
+			expect(playedSeconds(after, Date.now())).toBe(52);
+			expect(after).toEqual({ ...before, hints: 1 });
+		});
+
+		it("refuses a counts-only handoff for different digits", async () => {
+			const t = setup();
+			const { sessionId, web } = await webSavedSince(t);
+			const before = await storedState(t, sessionId);
+			await expect(
+				t.mutation(
+					api.sudoku.saveProgress,
+					progress(sessionId, {
+						digits: PHONE,
+						baseUpdatedAt: web.updatedAt,
+						countsOnly: true,
+						hints: 1,
+					}),
+				),
+			).resolves.toEqual({ saved: false, updatedAt: web.updatedAt });
+			expect(await storedState(t, sessionId)).toEqual(before);
 		});
 
 		it("never lowers the clock from a stale base with the same board", async () => {
