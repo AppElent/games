@@ -1,0 +1,199 @@
+import { messages } from "@arcadeclub/core/messages";
+import { SEAT_SILENT_AFTER_MS } from "@arcadeclub/core/presence";
+import { act, fireEvent, screen } from "@testing-library/react-native";
+import { useConvexConnectionState } from "convex/react";
+import { getFunctionName } from "convex/server";
+import { Alert } from "react-native";
+import { renderScreen } from "../../../../test/render-screen";
+import { useQuery } from "../../../convex/query-cache";
+import { findSeat, rememberSeat } from "../../sessions/session-seats";
+import { HitsterRoomScreen } from "./hitster-room-screen";
+
+const common = messages.en.common;
+const stage = messages.en.games.hitster.stage;
+
+const mockMutate = jest.fn((..._args: unknown[]) => Promise.resolve(null));
+jest.mock("convex/react", () => ({
+	...jest.requireActual("convex/react"),
+	useConvexAuth: () => ({ isLoading: false, isAuthenticated: false }),
+	useConvexConnectionState: jest.fn(() => ({ isWebSocketConnected: true })),
+	useMutation: (reference: never) => (args: unknown) =>
+		mockMutate(
+			jest.requireActual("convex/server").getFunctionName(reference),
+			args,
+		),
+}));
+// Header buttons live in the native header, so the test draws them itself.
+jest.mock("expo-router", () => ({
+	...jest.requireActual("expo-router"),
+	Stack: {
+		Screen: ({ options }: { options: { headerRight?: () => unknown } }) =>
+			options.headerRight?.() ?? null,
+	},
+	useRouter: () => ({ replace: jest.fn() }),
+}));
+
+type Row = {
+	_id: string;
+	displayName: string;
+	role: string;
+	lastSeen: number;
+	kickedAt?: number;
+};
+
+const row = (_id: string, extra: Partial<Row> = {}): Row => ({
+	_id,
+	displayName: _id,
+	role: _id === "Ann" ? "host" : "player",
+	lastSeen: Date.now(),
+	...extra,
+});
+
+function openRoom({
+	viewer,
+	host = "Ann",
+	phase = "lobby",
+	participants = [row("Ann"), row("Bob")],
+}: {
+	viewer: string;
+	host?: string;
+	phase?: string;
+	participants?: Row[];
+}) {
+	const bundle = {
+		session: {
+			_id: "session-1",
+			title: "Friday songs",
+			joinCode: "ABCDEF",
+			hostParticipantId: host,
+		},
+		participants,
+		state: {
+			mode: "original",
+			packId: "pack",
+			phase,
+			targetCards: 10,
+			turnOrder: participants.map((player) => player._id),
+			activeIndex: 0,
+			roundNumber: 1,
+			timelines: [],
+			tokens: [],
+			stealClaims: [],
+			deckRemaining: 5,
+		},
+		hostPlayback: null,
+	};
+	const kicked = participants.some((p) => p._id === viewer && p.kickedAt);
+	jest
+		.mocked(useQuery)
+		.mockImplementation(((reference: never) =>
+			getFunctionName(reference) === "sessions:ownSeat"
+				? kicked
+					? null
+					: viewer
+				: bundle) as never);
+	rememberSeat({
+		sessionId: "session-1" as never,
+		participantId: viewer as never,
+		gameType: "hitster",
+	});
+	return renderScreen(<HitsterRoomScreen sessionId="session-1" />);
+}
+
+beforeEach(() => mockMutate.mockClear());
+
+describe("HitsterRoomScreen", () => {
+	it("gives the host the room controls", async () => {
+		const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+		await openRoom({ viewer: "Ann" });
+		await fireEvent.press(screen.getByTestId("hitster-menu"));
+
+		await fireEvent(screen.getByTestId("room-lock"), "valueChange", true);
+		expect(mockMutate).toHaveBeenCalledWith(
+			"sessions:setLocked",
+			expect.objectContaining({ hostParticipantId: "Ann", locked: true }),
+		);
+
+		await fireEvent.changeText(screen.getByTestId("room-name"), " New name ");
+		await fireEvent.press(screen.getByTestId("room-rename"));
+		expect(mockMutate).toHaveBeenCalledWith(
+			"sessions:rename",
+			expect.objectContaining({ title: "New name" }),
+		);
+
+		await fireEvent.press(screen.getByTestId("room-remove-Bob"));
+		const buttons = alert.mock.lastCall?.[2];
+		await act(async () => buttons?.[1]?.onPress?.());
+		expect(mockMutate).toHaveBeenCalledWith(
+			"sessions:kickParticipant",
+			expect.objectContaining({ targetParticipantId: "Bob" }),
+		);
+
+		await fireEvent.press(screen.getByTestId("room-make-host-Bob"));
+		await act(async () => alert.mock.lastCall?.[2]?.[1]?.onPress?.());
+		expect(mockMutate).toHaveBeenCalledWith(
+			"sessions:transferHost",
+			expect.objectContaining({ targetParticipantId: "Bob" }),
+		);
+	});
+
+	it("gives another player no room menu", async () => {
+		await openRoom({ viewer: "Bob" });
+		expect(screen.queryByTestId("hitster-menu")).toBeNull();
+	});
+
+	it("tells a removed player so and drops their seat", async () => {
+		await openRoom({
+			viewer: "Bob",
+			participants: [row("Ann"), row("Bob", { kickedAt: 1 })],
+		});
+		expect(screen.getByText(common.session.removedTitle)).toBeTruthy();
+		expect(findSeat("session-1")).toBeUndefined();
+		expect(mockMutate).not.toHaveBeenCalledWith(
+			"sessions:heartbeat",
+			expect.anything(),
+		);
+	});
+
+	it("offers Play again to the host only", async () => {
+		const view = await openRoom({ viewer: "Ann", phase: "finished" });
+		await fireEvent.press(screen.getByTestId("hitster-play-again"));
+		expect(mockMutate).toHaveBeenCalledWith(
+			"hitster:playAgain",
+			expect.objectContaining({ participantId: "Ann" }),
+		);
+		await view.unmount();
+
+		await openRoom({ viewer: "Bob", phase: "finished" });
+		expect(screen.queryByTestId("hitster-play-again")).toBeNull();
+		expect(screen.getByText(stage.waitingForPlayAgain)).toBeTruthy();
+	});
+
+	it("sends a heartbeat and marks a silent player as away", async () => {
+		await openRoom({
+			viewer: "Ann",
+			phase: "reveal",
+			participants: [
+				row("Ann"),
+				row("Bob", { lastSeen: Date.now() - SEAT_SILENT_AFTER_MS - 1 }),
+			],
+		});
+		expect(mockMutate).toHaveBeenCalledWith(
+			"sessions:heartbeat",
+			expect.objectContaining({ participantId: "Ann" }),
+		);
+		expect(screen.getByTestId("room-away")).toHaveTextContent("Away: Bob");
+	});
+
+	it("says Reconnecting only once the connection has been down a moment", async () => {
+		jest.useFakeTimers();
+		jest
+			.mocked(useConvexConnectionState)
+			.mockReturnValue({ isWebSocketConnected: false } as never);
+		await openRoom({ viewer: "Ann" });
+		expect(screen.queryByTestId("reconnecting")).toBeNull();
+		await act(async () => jest.advanceTimersByTime(1_500));
+		expect(screen.getByTestId("reconnecting")).toBeTruthy();
+		jest.useRealTimers();
+	});
+});

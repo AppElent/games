@@ -11,7 +11,7 @@ import { clockTime, clockView } from "@arcadeclub/core/beat-the-clock-view";
 import { gameErrorMessage } from "@arcadeclub/core/errors";
 import { useKeepAwake } from "expo-keep-awake";
 import { Stack } from "expo-router";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { fmt, useI18n } from "../../../i18n";
 import { radius, spacing, type Tokens, useThemedStyles } from "../../../theme";
@@ -21,13 +21,15 @@ import { Notice } from "../../../ui/notice";
 import { Screen } from "../../../ui/screen";
 import { AppText } from "../../../ui/text";
 import { OnlineScreenFrame } from "../../sessions/components/online-screen-frame";
+import { AwayLine } from "../../sessions/room/away-line";
+import { RemovedScreen } from "../../sessions/room/removed-screen";
 import { type ClockScreenProps, useClockCopy, useNow } from "./clock-bits";
 import { ClockCheck } from "./clock-check";
 import { ClockLate, ClockLobby } from "./clock-lobby";
 import { ClockMenu } from "./clock-menu";
 import { ClockScore, ClockTie, ClockWinner } from "./clock-result";
 import { ClockTurn } from "./clock-turn";
-import { clockMeta } from "./room-text";
+import { clockMeta, presentParticipants } from "./room-text";
 import {
 	type ClockBundle,
 	type ClockRoom,
@@ -49,8 +51,9 @@ export function ClockRoomScreen({ sessionId }: { sessionId: string }) {
 			/>
 		);
 	}
+	if (room.removed) return <RemovedScreen title={copy.title} />;
 	return (
-		<OnlineScreenFrame title={copy.title}>
+		<OnlineScreenFrame title={room.bundle.session.title}>
 			<ClockRoomLoaded room={room} bundle={room.bundle} />
 		</OnlineScreenFrame>
 	);
@@ -92,19 +95,23 @@ function ClockRoomLoaded({
 	const hostName = view.name(session.hostParticipantId);
 	const running = state.phase === "describing" || state.phase === "timeUp";
 
+	const menuLabel = copy.menu.title;
+	const headerOptions = useMemo(
+		() => ({
+			headerRight: () => (
+				<HeaderButton
+					label={menuLabel}
+					onPress={() => setMenuOpen(true)}
+					testID="clock-menu"
+				/>
+			),
+		}),
+		[menuLabel],
+	);
+
 	return (
 		<>
-			<Stack.Screen
-				options={{
-					headerRight: () => (
-						<HeaderButton
-							label={copy.menu.title}
-							onPress={() => setMenuOpen(true)}
-							testID="clock-menu"
-						/>
-					),
-				}}
-			/>
+			<Stack.Screen options={headerOptions} />
 			<Screen>
 				<AppText variant="caption">
 					{[
@@ -116,6 +123,12 @@ function ClockRoomLoaded({
 						.filter(Boolean)
 						.join(" · ")}
 				</AppText>
+				{state.phase === "lobby" ? null : (
+					<AwayLine
+						players={presentParticipants(bundle)}
+						viewerId={bundle.viewerId}
+					/>
+				)}
 				{view.noticeActive && state.notice && state.phase === "ready" ? (
 					<AppText
 						variant="secondary"

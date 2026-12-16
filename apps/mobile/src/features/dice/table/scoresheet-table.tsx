@@ -42,6 +42,7 @@ import { Screen } from "../../../ui/screen";
 import { AppText } from "../../../ui/text";
 import { CoachTip } from "../../coach/coach-tip";
 import { useCoach } from "../../coach/use-coach";
+import { usePresenceNow } from "../../sessions/room/use-presence-now";
 import { DiceRulesSheet } from "../rules/dice-rules-sheet";
 import { DiceEndPanel } from "./dice-end-panel";
 import { DieFace } from "./die-face";
@@ -55,7 +56,6 @@ import {
 	useAnnounce,
 } from "./table-parts";
 import type { DiceTableBundle, DiceTableControls } from "./use-dice-table";
-import { useNow } from "./use-now";
 
 type Props = {
 	game: ScoresheetGame;
@@ -326,7 +326,7 @@ function ScoreSheet({ game, table, view, controls }: Props) {
 	const dice = t.games.dice;
 	const tokens = useTokens();
 	const styles = useThemedStyles(createStyles);
-	const now = useNow();
+	const now = usePresenceNow();
 	const [menuSeat, setMenuSeat] = useState<number | null>(null);
 	const rules = diceRules(game, table.options);
 	const you = table.you;

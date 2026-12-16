@@ -68,6 +68,7 @@ jest.mock("expo-haptics", () => ({
 jest.mock("convex/react", () => ({
 	...jest.requireActual("convex/react"),
 	useConvexAuth: () => ({ isLoading: false, isAuthenticated: false }),
+	useConvexConnectionState: jest.fn(() => ({ isWebSocketConnected: true })),
 	useMutation: () => jest.fn(() => Promise.resolve(null)),
 	useAction: () => jest.fn(() => Promise.resolve(null)),
 }));

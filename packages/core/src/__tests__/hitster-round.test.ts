@@ -68,8 +68,29 @@ describe("advanceHitsterRound", () => {
 		],
 	};
 
+	const everyone = ["a", "b"];
+
+	it("passes over a player the host removed, who cannot win either", () => {
+		const trio = {
+			...revealed,
+			turnOrder: ["a", "b", "c"],
+			activeIndex: 0,
+			timelines: [
+				{ participantId: "a", cardIds: ["c1"] },
+				{ participantId: "b", cardIds: ["c2", "c3"] },
+				{ participantId: "c", cardIds: ["c4"] },
+			],
+		};
+		expect(advanceHitsterRound(trio, ["a", "c"])).toMatchObject({
+			activeIndex: 2,
+		});
+		expect(
+			advanceHitsterRound({ ...trio, deck: [] }, ["a", "c"]),
+		).toMatchObject({ phase: "finished", winnerParticipantId: "a" });
+	});
+
 	it("draws the next card for the next player", () => {
-		expect(advanceHitsterRound(revealed)).toEqual({
+		expect(advanceHitsterRound(revealed, everyone)).toEqual({
 			phase: "nowPlaying",
 			deck: ["c5"],
 			roundNumber: 4,
@@ -81,7 +102,7 @@ describe("advanceHitsterRound", () => {
 	});
 
 	it("ends with the longest timeline winning once the deck is empty", () => {
-		expect(advanceHitsterRound({ ...revealed, deck: [] })).toEqual({
+		expect(advanceHitsterRound({ ...revealed, deck: [] }, everyone)).toEqual({
 			phase: "finished",
 			deck: [],
 			currentCardId: undefined,
@@ -91,24 +112,30 @@ describe("advanceHitsterRound", () => {
 	});
 
 	it("names the first of equally long timelines", () => {
-		const tied = advanceHitsterRound({
-			...revealed,
-			deck: [],
-			timelines: [
-				{ participantId: "a", cardIds: ["c1", "c4"] },
-				{ participantId: "b", cardIds: ["c2", "c3"] },
-			],
-		});
+		const tied = advanceHitsterRound(
+			{
+				...revealed,
+				deck: [],
+				timelines: [
+					{ participantId: "a", cardIds: ["c1", "c4"] },
+					{ participantId: "b", cardIds: ["c2", "c3"] },
+				],
+			},
+			everyone,
+		);
 		expect(tied.phase === "finished" && tied.winnerParticipantId).toBe("a");
 	});
 
 	it("loses a co-op game whose deck runs out", () => {
-		const after = advanceHitsterRound({
-			...revealed,
-			mode: "coop",
-			deck: [],
-			timelines: [{ cardIds: ["c1"] }],
-		});
+		const after = advanceHitsterRound(
+			{
+				...revealed,
+				mode: "coop",
+				deck: [],
+				timelines: [{ cardIds: ["c1"] }],
+			},
+			everyone,
+		);
 		expect(after).toMatchObject({
 			phase: "finished",
 			winnerParticipantId: undefined,

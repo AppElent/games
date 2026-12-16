@@ -29,6 +29,7 @@ import { Button } from "../../../ui/button";
 import { Card } from "../../../ui/card";
 import { ChoiceList } from "../../../ui/choice-list";
 import { Notice } from "../../../ui/notice";
+import { SwitchRow } from "../../../ui/switch-row";
 import { AppText } from "../../../ui/text";
 import { onlineSessionHref } from "../../play/app-games";
 import { GameScreen } from "../../play/game-header";
@@ -38,7 +39,6 @@ import { useHostSession } from "../../sessions/host/use-host-session";
 import {
 	HouseRuleSwitches,
 	OpponentStepper,
-	RuleSwitch,
 	SetupSection,
 	StrengthField,
 } from "../../table/setup-fields";
@@ -173,7 +173,7 @@ function Setup({
 								);
 								const option = card.option;
 								return (
-									<RuleSwitch
+									<SwitchRow
 										key={card.key}
 										label={card.name}
 										hint={card.effect}

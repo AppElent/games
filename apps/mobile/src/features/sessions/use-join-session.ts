@@ -27,10 +27,14 @@ export function useJoinSession() {
 
 	const { defaultName, displayName, guestId, setDisplayName } = identity;
 	const join = useCallback(
-		(invite: Invite, name: string) =>
+		(invite: Invite, name: string, asSpectator: boolean) =>
 			run(async () => {
 				const trimmed = name.trim();
-				const base = { displayName: trimmed || defaultName, guestId };
+				const base = {
+					displayName: trimmed || defaultName,
+					guestId,
+					asSpectator,
+				};
 				// Only a card table claims a seat with this; other games ignore it.
 				const seatSecret = newSeatSecret();
 				const result =

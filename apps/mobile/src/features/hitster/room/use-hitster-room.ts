@@ -6,6 +6,8 @@
 import { useMutation } from "convex/react";
 import { api } from "../../../convex/api";
 import { useQuery } from "../../../convex/query-cache";
+import { useHeartbeat } from "../../sessions/room/use-heartbeat";
+import { useRemoved } from "../../sessions/room/use-removed";
 import { useSeatedSession } from "../../sessions/use-seated-session";
 
 export type Answer = {
@@ -16,20 +18,28 @@ export type Answer = {
 };
 
 export function useHitsterRoom(sessionId: string) {
-	const { id, seat, run, busy, error } = useSeatedSession(sessionId);
+	const { id, seat, own, run, busy, error } = useSeatedSession(sessionId);
 	const bundle = useQuery(api.hitster.getBundle, {
 		sessionId: id,
 		participantId: seat?.participantId,
 		guestId: seat?.guestId,
 	});
+	useHeartbeat(own);
+	const removed = useRemoved(
+		sessionId,
+		bundle?.participants,
+		seat?.participantId,
+	);
 	const startMutation = useMutation(api.hitster.start);
 	const guessMutation = useMutation(api.hitster.submitGuess);
 	const stealMutation = useMutation(api.hitster.submitSteal);
 	const revealMutation = useMutation(api.hitster.reveal);
 	const nextMutation = useMutation(api.hitster.nextRound);
+	const playAgainMutation = useMutation(api.hitster.playAgain);
 
 	return {
-		participantId: seat?.participantId,
+		seat,
+		removed,
 		loading: bundle === undefined,
 		bundle: bundle ?? null,
 		busy,
@@ -37,6 +47,7 @@ export function useHitsterRoom(sessionId: string) {
 		start: () => run((seat) => startMutation(seat)),
 		reveal: () => run((seat) => revealMutation(seat)),
 		nextRound: () => run((seat) => nextMutation(seat)),
+		playAgain: () => run((seat) => playAgainMutation(seat)),
 		guess: (answer: Answer) =>
 			run((seat) => guessMutation({ ...seat, ...answer })),
 		steal: (answer: Answer) =>

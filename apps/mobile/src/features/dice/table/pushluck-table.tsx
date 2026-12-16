@@ -30,6 +30,7 @@ import { Card } from "../../../ui/card";
 import { Notice } from "../../../ui/notice";
 import { Screen } from "../../../ui/screen";
 import { AppText } from "../../../ui/text";
+import { usePresenceNow } from "../../sessions/room/use-presence-now";
 import { DiceRulesSheet } from "../rules/dice-rules-sheet";
 import { DiceEndPanel } from "./dice-end-panel";
 import { DieFace } from "./die-face";
@@ -43,7 +44,6 @@ import {
 	useAnnounce,
 } from "./table-parts";
 import type { DiceTableBundle, DiceTableControls } from "./use-dice-table";
-import { useNow } from "./use-now";
 
 type Props = {
 	table: DiceTableBundle;
@@ -379,7 +379,7 @@ function Scoreboard({ table, view, controls }: Props) {
 	const words = dice.pushluck.table;
 	const tokens = useTokens();
 	const styles = useThemedStyles(createStyles);
-	const now = useNow();
+	const now = usePresenceNow();
 	const [menuSeat, setMenuSeat] = useState<number | null>(null);
 	const num = (value: number) => value.toLocaleString(locale);
 	const target = view.rules.target;

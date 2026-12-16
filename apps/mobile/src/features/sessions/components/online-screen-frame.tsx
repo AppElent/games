@@ -1,11 +1,13 @@
 /**
- * An online game screen's title, with the shared loading state and the
- * centred message shown instead of the game when it can't be played here.
+ * An online game screen's title, with the shared loading state, the centred
+ * message shown instead of the game when it can't be played here, and the
+ * banner while the connection is down.
  */
 import { Stack } from "expo-router";
 import type { ReactNode } from "react";
 import { useI18n } from "../../../i18n";
 import { CenteredState } from "../../../ui/centered-state";
+import { ReconnectingBanner } from "../room/reconnecting-banner";
 
 export function OnlineScreenFrame({
 	title,
@@ -46,6 +48,7 @@ export function OnlineScreenFrame({
 			) : (
 				children
 			)}
+			{blocked && !loading ? null : <ReconnectingBanner />}
 		</>
 	);
 }

@@ -1,11 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
-import { FullscreenGamePage } from "#/components/games/FullscreenGamePage";
 import {
 	pageShell,
 	SessionBundleRoute,
 } from "#/components/games/SessionBundleRoute";
-import { HitsterHostView } from "#/components/hitster/HitsterHostView";
+import { HitsterRoom } from "#/components/hitster/HitsterRoom";
 import { useSeat } from "#/lib/games/seat";
 import { useGuestId } from "#/lib/games/sessions";
 import { useMessages } from "#/lib/i18n";
@@ -41,12 +40,7 @@ function HitsterHostPage() {
 		>
 			{(loaded) =>
 				participantId ? (
-					<FullscreenGamePage
-						title={messages.catalog.hitster.title}
-						maxWidthClassName="max-w-5xl"
-					>
-						<HitsterHostView bundle={loaded} participantId={participantId} />
-					</FullscreenGamePage>
+					<HitsterRoom bundle={loaded} participantId={participantId} />
 				) : (
 					shell(session.hostSessionExpired, "notFound")
 				)

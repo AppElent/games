@@ -1,7 +1,7 @@
 ---
 type: runbook
 description: Read when running, verifying or building the Arcade Club mobile app (apps/mobile).
-version: 2.3.0
+version: 2.3.1
 ---
 
 # Mobile app
@@ -252,7 +252,7 @@ pnpm exec convex run --identity "$ID" hitster:create \
 # then hitster:start / hitster:reveal / hitster:nextRound with the returned
 # sessionId and participantId; backgammon:create '{"title":"Test","displayName":"CLI"}'
 # opens a challenge, and a card room opens with
-# cardGames:createTable '{"title":"Pesten","displayName":"CLI","seatSecret":"cli-seat-secret-0123456789abcdef","joinMode":"room","gameId":"pesten","options":[],"bots":0,"start":false}'.
+# cardGames:createTable '{"title":"Pesten","displayName":"CLI","seatSecret":"00000000-0000-4000-8000-00000000000000000000-0000-4000-8000-000000000000","joinMode":"room","gameId":"pesten","options":[],"bots":0,"start":false}'.
 ```
 
 ## Error reporting

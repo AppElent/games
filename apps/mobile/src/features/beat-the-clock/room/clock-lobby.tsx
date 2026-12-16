@@ -12,6 +12,7 @@ import { Card } from "../../../ui/card";
 import { AppText } from "../../../ui/text";
 import { InviteQr } from "../../sessions/host/invite-qr";
 import { shareInvite } from "../../sessions/host/share-invite";
+import { useAwayIds } from "../../sessions/room/away-line";
 import { webJoinUrl } from "../../sessions/session-links";
 import { type ClockScreenProps, TeamChip, useClockCopy } from "./clock-bits";
 
@@ -167,7 +168,8 @@ export function ClockLate(props: ClockScreenProps) {
 
 function TeamCards({ bundle, view, room }: ClockScreenProps) {
 	const s = useThemedStyles(createStyles);
-	const { locale, copy, teams } = useClockCopy();
+	const away = useAwayIds(bundle.participants, bundle.viewerId);
+	const { t, locale, copy, teams } = useClockCopy();
 	const { state } = bundle;
 	const mine = view.myPendingTeam ?? view.myTeam;
 	const canPick = !view.isWatcher;
@@ -185,7 +187,9 @@ function TeamCards({ bundle, view, room }: ClockScreenProps) {
 					const names = ids.map((id) =>
 						id === bundle.viewerId
 							? fmt(copy.lobby.you, { name: view.name(id) })
-							: view.name(id),
+							: away.has(id)
+								? `${view.name(id)} · ${t.common.session.away}`
+								: view.name(id),
 					);
 					return (
 						<Pressable

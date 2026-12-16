@@ -1,5 +1,5 @@
+import { isSilent } from "@arcadeclub/core/presence";
 import {
-	SEAT_SILENT_AFTER_MS,
 	TABLE_STATUSES,
 	type TableEngine,
 } from "@arcadeclub/core/table-engine";
@@ -497,8 +497,7 @@ export function tableGameFunctions<State, Action, View>(config: {
 				const owner = target.participantId
 					? await ctx.db.get(target.participantId)
 					: null;
-				const silent =
-					!owner || Date.now() - owner.lastSeen > SEAT_SILENT_AFTER_MS;
+				const silent = !owner || isSilent(owner.lastSeen, Date.now());
 				if (!isHost && !silent) {
 					throw gameError("cardsPlayerStillActive");
 				}

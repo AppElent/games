@@ -178,9 +178,9 @@ export function ClockLate(props: ClockScreenProps) {
 }
 
 /** The team cards: tap one to join it. Two columns, one below 340px. */
-function TeamCards({ bundle, view, actions }: ClockScreenProps) {
+function TeamCards({ bundle, view, actions, awayIds }: ClockScreenProps) {
 	const copy = useClockCopy();
-	const { locale } = useI18n();
+	const { locale, messages } = useI18n();
 	const teams = useTeamNames();
 	const { state } = bundle;
 	const mine = view.myPendingTeam ?? view.myTeam;
@@ -227,6 +227,9 @@ function TeamCards({ bundle, view, actions }: ClockScreenProps) {
 										{id === bundle.viewerId
 											? fmt(copy.lobby.you, { name: view.name(id) })
 											: view.name(id)}
+										{awayIds.has(id)
+											? ` · ${messages.common.session.away}`
+											: null}
 									</span>
 								))}
 							</span>

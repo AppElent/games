@@ -18,6 +18,7 @@ import { RulesPanel } from "./rules-panel";
 
 export function LobbyPanel({
 	bundle,
+	viewerId,
 	config,
 	modeLabel,
 	target,
@@ -26,6 +27,7 @@ export function LobbyPanel({
 	onStart,
 }: {
 	bundle: HitsterBundle;
+	viewerId: string;
 	config: HitsterModeConfig;
 	modeLabel: string;
 	/** Cards on a timeline to win. */
@@ -39,7 +41,7 @@ export function LobbyPanel({
 	const enough = lobbyPlayers(bundle).length >= hitsterMinPlayers(config);
 	return (
 		<>
-			<LobbyRoster bundle={bundle} />
+			<LobbyRoster bundle={bundle} viewerId={viewerId} />
 			{isHost ? (
 				<>
 					{enough ? null : (

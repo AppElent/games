@@ -15,7 +15,7 @@ import {
 	startHitsterGame,
 } from "@arcadeclub/core/hitster-round";
 import { type ObjectType, v } from "convex/values";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 import { mutation, query } from "./_generated/server";
 import { gameError, rules } from "./lib/errors";
@@ -23,9 +23,10 @@ import {
 	findGameState,
 	findOwnParticipant,
 	finishSession,
-	listPlayersIncludingKicked,
+	listPlayers,
 	loadBundle,
 	loadSession,
+	reopenSession,
 	requireHost,
 	requireOwnParticipant,
 	seatArgs,
@@ -140,6 +141,23 @@ export const setup = mutation({
 	},
 });
 
+/** A fresh game for these players: a shuffled deck, one card each, starting tokens. */
+function dealGame(
+	state: Pick<Doc<"hitsterGameStates">, "mode" | "packId" | "playbackMode">,
+	players: readonly Doc<"sessionParticipants">[],
+	now: number,
+) {
+	const playable = getPlayableHitsterCards(state.packId, state.playbackMode);
+	const dealt = rules(() =>
+		startHitsterGame(
+			state.mode,
+			playable.map((card) => card.id),
+			players.map((player) => player._id),
+		),
+	);
+	return { ...dealt, roundStartedAt: now, updatedAt: now };
+}
+
 export const start = mutation({
 	args: seatArgs,
 	handler: async (ctx, args) => {
@@ -148,22 +166,32 @@ export const start = mutation({
 		if (state?.phase !== "lobby") {
 			throw gameError("gameNotReady");
 		}
-		const players = await listPlayersIncludingKicked(ctx, args.sessionId);
-		const playable = getPlayableHitsterCards(state.packId, state.playbackMode);
-		const dealt = rules(() =>
-			startHitsterGame(
-				state.mode,
-				playable.map((card) => card.id),
-				players.map((player) => player._id),
-			),
-		);
+		const players = await listPlayers(ctx, args.sessionId);
 		const now = Date.now();
-		await ctx.db.patch(state._id, {
-			...dealt,
-			roundStartedAt: now,
-			updatedAt: now,
-		});
+		await ctx.db.patch(state._id, dealGame(state, players, now));
 		await startSession(ctx, session, now);
+	},
+});
+
+/**
+ * Host, after a game: the same room and settings from a new deck. Everyone
+ * still in the room plays, including those who joined during the last game.
+ */
+export const playAgain = mutation({
+	args: seatArgs,
+	handler: async (ctx, args) => {
+		const { session, state } = await getSessionAndState(ctx, args.sessionId);
+		await requireHost(ctx, args);
+		if (state?.phase !== "finished") {
+			throw gameError("gameNotReady");
+		}
+		const players = await listPlayers(ctx, args.sessionId);
+		await ctx.db.patch(state._id, {
+			...dealGame(state, players, Date.now()),
+			winnerParticipantId: undefined,
+			coopResult: undefined,
+		});
+		await reopenSession(ctx, session._id);
 	},
 });
 
@@ -272,7 +300,14 @@ export const reveal = mutation({
 			throw gameError("nothingToReveal");
 		}
 		const { currentCardId } = state;
-		const revealed = rules(() => resolveHitsterReveal(state, currentCardId));
+		const players = await listPlayers(ctx, args.sessionId);
+		const revealed = rules(() =>
+			resolveHitsterReveal(
+				state,
+				currentCardId,
+				players.map((player) => player._id),
+			),
+		);
 		const now = Date.now();
 		const patch = { ...revealed, updatedAt: now };
 		if (revealed.phase === "finished") {
@@ -294,7 +329,11 @@ export const nextRound = mutation({
 		if (state?.phase !== "reveal") {
 			throw gameError("finishRevealFirst");
 		}
-		const next = advanceHitsterRound(state);
+		const players = await listPlayers(ctx, args.sessionId);
+		const next = advanceHitsterRound(
+			state,
+			players.map((player) => player._id),
+		);
 		const now = Date.now();
 		if (next.phase === "finished") {
 			await finishSession(

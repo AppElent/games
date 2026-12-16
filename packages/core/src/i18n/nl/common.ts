@@ -121,6 +121,11 @@ export const common = {
 		guestName: "Speler {number}",
 		host: "Host",
 		yourTurn: "Jij bent aan de beurt",
+		reconnecting: "Verbinding herstellen…",
+		away: "Afwezig",
+		awayPlayers: "Afwezig: {names}",
+		removedTitle: "De host heeft je verwijderd",
+		removedBody: "Je zit niet meer in deze kamer en kunt niet opnieuw meedoen.",
 	},
 	match: {
 		turn: "Beurt",
@@ -195,6 +200,16 @@ export const common = {
 		rename: "Naam wijzigen",
 		lockError: "Kon vergrendeling niet bijwerken",
 		renameError: "Kon naam niet wijzigen",
+		lock: "Kamer vergrendelen",
+		lockHint:
+			"Nieuwe spelers kunnen niet meedoen. Wie er al in zit, kan wel terugkomen.",
+		nameLabel: "Kamernaam",
+		removeTitle: "{name} verwijderen?",
+		removeBody: "{name} verlaat de kamer en kan niet opnieuw meedoen.",
+		removeConfirm: "Verwijderen",
+		makeHostTitle: "{name} host maken?",
+		makeHostBody: "{name} krijgt de kamerbediening en jij niet meer.",
+		makeHostConfirm: "Host maken",
 	},
 	joinPanel: {
 		subtitle:

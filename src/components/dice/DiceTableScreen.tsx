@@ -1,4 +1,5 @@
 import { getDiceGame } from "@arcadeclub/core/dice/engine";
+import { ReconnectingBanner } from "#/components/games/ReconnectingBanner";
 import { useMessages } from "#/lib/i18n";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { BiddingTable } from "./BiddingTable";
@@ -7,7 +8,7 @@ import { DiceLobby } from "./Lobby";
 import { MexenTable } from "./MexenTable";
 import { PushluckTable } from "./PushluckTable";
 import { ScoresheetTable } from "./ScoresheetTable";
-import { useDiceTable } from "./useDiceTable";
+import { type DiceTableControls, useDiceTable } from "./useDiceTable";
 
 /** Picks the screen for a table's state; the rule family picks the table itself. */
 export function DiceTableScreen({
@@ -15,8 +16,23 @@ export function DiceTableScreen({
 }: {
 	sessionId: Id<"gameSessions">;
 }) {
-	const dice = useMessages().games.dice;
 	const controls = useDiceTable(sessionId);
+	return (
+		<>
+			<DiceTable sessionId={sessionId} controls={controls} />
+			{controls.table ? <ReconnectingBanner /> : null}
+		</>
+	);
+}
+
+function DiceTable({
+	sessionId,
+	controls,
+}: {
+	sessionId: Id<"gameSessions">;
+	controls: DiceTableControls;
+}) {
+	const dice = useMessages().games.dice;
 	const { table, loading } = controls;
 
 	if (loading || !table) {

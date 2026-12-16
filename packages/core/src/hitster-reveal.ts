@@ -87,15 +87,26 @@ function evaluateAnswer<P extends string>(
 	};
 }
 
-/** The state after revealing `cardId`, the card being played this round. */
+/**
+ * The state after revealing `cardId`, the card being played this round. An
+ * answer from a player who is no longer in the room (`present`) wins nothing,
+ * except in co-op, where it was the team's.
+ */
 export function resolveHitsterReveal<P extends string>(
 	state: HitsterRevealState<P>,
 	cardId: string,
+	present: readonly P[],
 ) {
 	const { mode } = state;
 	const config = getHitsterModeConfig(mode);
 	const activeParticipantId = state.turnOrder[state.activeIndex];
-	const guess = state.pendingGuess;
+	const counts = (answer: HitsterAnswer<P>) =>
+		config.shared || present.includes(answer.participantId);
+	const guess =
+		state.pendingGuess && counts(state.pendingGuess)
+			? state.pendingGuess
+			: undefined;
+	const stealClaims = state.stealClaims.filter(counts);
 
 	const flags = guess ? evaluateAnswer(state, guess, cardId) : NO_ANSWER;
 	const outcome = evaluateHitsterRound(mode, flags);
@@ -151,11 +162,11 @@ export function resolveHitsterReveal<P extends string>(
 		wonCard: boolean;
 	}> = [];
 	let cardWonBy = outcome.cardWon ? activeParticipantId : undefined;
-	if (config.stealsEnabled && state.stealClaims.length > 0) {
+	if (config.stealsEnabled && stealClaims.length > 0) {
 		for (const { claim, correct, wonCard } of resolveHitsterSteals(
 			mode,
 			outcome.cardWon,
-			state.stealClaims,
+			stealClaims,
 			(claim) => evaluateAnswer(state, claim, cardId),
 		)) {
 			if (wonCard) {

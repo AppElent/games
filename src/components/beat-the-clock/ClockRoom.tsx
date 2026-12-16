@@ -15,6 +15,9 @@ import {
 } from "@arcadeclub/core/beat-the-clock-view";
 import { fmt } from "@arcadeclub/core/i18n/format";
 import { useRef, useState } from "react";
+import { AwayLine } from "#/components/games/AwayLine";
+import { ReconnectingBanner } from "#/components/games/ReconnectingBanner";
+import { useAwayPlayers } from "#/lib/games/use-room-presence";
 import { useNow } from "#/lib/use-now";
 import { Card, ClockHeader, useClockCopy, useTeamNames } from "./ClockBits";
 import { ClockCheck } from "./ClockCheck";
@@ -29,6 +32,8 @@ export type ClockScreenProps = {
 	view: ClockView;
 	actions: ClockActions;
 	now: number;
+	/** The players others see as away. */
+	awayIds: ReadonlySet<string>;
 	joinUrl: string;
 	/** Leave the confirmed check for the score now, not after 2 s. */
 	onSeeScores: () => void;
@@ -61,6 +66,10 @@ export function ClockRoom({
 		session.hostParticipantId,
 		seenCheck === state.turnNumber ? now + CLOCK_SCORE_DELAY_MS : now,
 	);
+	const away = useAwayPlayers(
+		bundle.participants.filter((p) => !state.left.includes(p._id)),
+		bundle.viewerId,
+	);
 	const [menuOpen, setMenuOpen] = useState(false);
 	const menuButton = useRef<HTMLButtonElement>(null);
 
@@ -89,6 +98,7 @@ export function ClockRoom({
 		view,
 		actions,
 		now,
+		awayIds: new Set(away.map((player) => player._id)),
 		joinUrl,
 		onSeeScores: () => setSeenCheck(state.turnNumber),
 	};
@@ -105,6 +115,9 @@ export function ClockRoom({
 				menuOpen={menuOpen}
 				menuButtonRef={menuButton}
 			/>
+			{/* A turn says what the lost connection means for each role itself. */}
+			{view.screen === "turn" ? null : <ReconnectingBanner />}
+			{state.phase === "lobby" ? null : <AwayLine players={away} />}
 			{view.noticeActive && state.notice && state.phase === "ready" ? (
 				<p
 					role="status"

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getPlayableHitsterCards } from "../hitster-packs";
-import { resolveHitsterReveal } from "../hitster-reveal";
+import { resolveHitsterReveal as resolve } from "../hitster-reveal";
 
 const cards = [...getPlayableHitsterCards("rock", "hostDevice")].sort(
 	(a, b) => a.releaseYear - b.releaseYear,
@@ -28,6 +28,12 @@ function originalGame(overrides = {}) {
 		...overrides,
 	};
 }
+
+const resolveHitsterReveal = (
+	game: Parameters<typeof resolve<string>>[0],
+	cardId: string,
+	present: readonly string[] = ["a", "b"],
+) => resolve(game, cardId, present);
 
 const rightDrop = { dropIndex: 1, submittedAt: 1 };
 const wrongDrop = { dropIndex: 0, submittedAt: 1 };
@@ -133,6 +139,54 @@ describe("resolveHitsterReveal", () => {
 		expect(after.lastRecap.placementCorrect).toBe(false);
 		expect(after.lastRecap.cardWonByParticipantId).toBeUndefined();
 		expect(after.timelines[0].cardIds).toEqual([oldest.id]);
+	});
+
+	it("gives a removed player nothing for an answer they had locked in", () => {
+		const after = resolveHitsterReveal(
+			originalGame({
+				targetCards: 2,
+				pendingGuess: { participantId: "a", ...rightDrop },
+			}),
+			newest.id,
+			["b"],
+		);
+		expect(after.phase).toBe("reveal");
+		expect(after.winnerParticipantId).toBeUndefined();
+		expect(after.timelines[0].cardIds).toEqual([oldest.id]);
+	});
+
+	it("passes a removed player's steal over for the next good one", () => {
+		const after = resolveHitsterReveal(
+			originalGame({
+				stealClaims: [
+					{ participantId: "b", dropIndex: 1, submittedAt: 5 },
+					{ participantId: "c", dropIndex: 1, submittedAt: 6 },
+				],
+				timelines: ["a", "b", "c"].map((participantId) => ({
+					participantId,
+					cardIds: [oldest.id],
+				})),
+			}),
+			newest.id,
+			["a", "c"],
+		);
+		expect(after.lastRecap.cardWonByParticipantId).toBe("c");
+		expect(after.timelines[1].cardIds).toEqual([oldest.id]);
+	});
+
+	it("keeps a removed player's answer for the team in co-op", () => {
+		const after = resolveHitsterReveal(
+			originalGame({
+				mode: "coop",
+				timelines: [{ cardIds: [oldest.id] }],
+				tokens: [],
+				coopTokens: 3,
+				pendingGuess: { participantId: "a", ...rightDrop },
+			}),
+			newest.id,
+			["b"],
+		);
+		expect(after.lastRecap.cardWonByTeam).toBe(true);
 	});
 
 	it("does not change the state it was given", () => {

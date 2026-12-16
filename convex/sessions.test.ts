@@ -1,3 +1,4 @@
+import { awayPlayers, SEAT_SILENT_AFTER_MS } from "@arcadeclub/core/presence";
 import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
 import {
@@ -789,6 +790,35 @@ describe("heartbeat", () => {
 		const row = await getDoc(t, hostId);
 		expect(row?.connected).toBe(true);
 		expect(row?.lastSeen).toBe(T0 + 1000);
+	});
+
+	it("brings an away player back to the same seat", async () => {
+		const t = setup();
+		const { sessionId, hostId, joinCode } = await room(t);
+		const guest = await joinWithCode(t, joinCode, guestIdOf("one"));
+		const away = async () => {
+			const bundle = await t.query(api.sessions.getBundle, { sessionId });
+			return awayPlayers(bundle?.participants ?? [], hostId, Date.now()).map(
+				(row) => row._id,
+			);
+		};
+		advance(SEAT_SILENT_AFTER_MS);
+		expect(await away()).toEqual([]);
+		advance(1);
+		expect(await away()).toEqual([guest.participantId]);
+
+		const again = await joinWithCode(t, joinCode, guestIdOf("one"));
+		expect(again.participantId).toBe(guest.participantId);
+		expect(await away()).toEqual([]);
+
+		advance(SEAT_SILENT_AFTER_MS + 1);
+		await t.mutation(api.sessions.heartbeat, {
+			participantId: guest.participantId,
+			guestId: guestIdOf("one"),
+		});
+		expect(await away()).toEqual([]);
+		const bundle = await t.query(api.sessions.getBundle, { sessionId });
+		expect(bundle?.participants).toHaveLength(2);
 	});
 
 	it("pins that a kicked row can mark itself connected again", async () => {

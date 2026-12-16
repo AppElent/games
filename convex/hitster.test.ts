@@ -414,9 +414,10 @@ describe("start", () => {
 		]);
 	});
 
-	it("pins that a kicked player is still dealt in", async () => {
+	it("leaves out a player the host removed", async () => {
 		const t = setup();
 		const { host, sessionId, hostId, joinCode } = await newRoom(t);
+		const stays = await joinWithCode(t, joinCode, guestIdOf("stays"));
 		const kicked = await joinWithCode(t, joinCode, guestIdOf("kicked"));
 		await host.mutation(api.sessions.kickParticipant, {
 			sessionId,
@@ -426,7 +427,7 @@ describe("start", () => {
 		await t.mutation(api.hitster.start, { sessionId, participantId: hostId });
 		expect((await storedState(t, sessionId)).turnOrder).toEqual([
 			hostId,
-			kicked.participantId,
+			stays.participantId,
 		]);
 	});
 
@@ -1042,6 +1043,152 @@ describe("nextRound", () => {
 		await expectCode(nextRound(t, sessionId, hostId), "finishRevealFirst");
 		await reveal(t, sessionId, hostId);
 		await expectCode(nextRound(t, sessionId, guest), "hostOnly");
+	});
+});
+
+describe("removing a player mid-game", () => {
+	it("gives the next round to the next player still in the room", async () => {
+		const t = setup();
+		const { host, sessionId, hostId, guests } = await startedGame(t, {
+			guests: 2,
+		});
+		await host.mutation(api.sessions.kickParticipant, {
+			sessionId,
+			hostParticipantId: hostId,
+			targetParticipantId: guests[0],
+		});
+		await submitGuess(t, sessionId, hostId, 0);
+		await reveal(t, sessionId, hostId);
+		await t.mutation(api.hitster.nextRound, {
+			sessionId,
+			participantId: hostId,
+		});
+		expect((await storedState(t, sessionId)).activeIndex).toBe(2);
+	});
+
+	it("does not let the active player win from outside the room", async () => {
+		const t = setup();
+		const { host, sessionId, hostId, guest, stateId } = await startedGame(t, {
+			targetCards: 3,
+		});
+		await arrange(t, stateId, {
+			activeIndex: 1,
+			timelines: [
+				{ participantId: hostId, cardIds: [DANCING_QUEEN.id] },
+				{
+					participantId: guest,
+					cardIds: [ROLLING_STONE.id, ROLLING_DEEP.id],
+				},
+			],
+		});
+		await submitGuess(t, sessionId, guest, 1);
+		await host.mutation(api.sessions.kickParticipant, {
+			sessionId,
+			hostParticipantId: hostId,
+			targetParticipantId: guest,
+		});
+		await reveal(t, sessionId, hostId);
+		const stored = await storedState(t, sessionId);
+		expect(stored.phase).toBe("reveal");
+		expect(stored.winnerParticipantId).toBeUndefined();
+		// The only player left keeps the turn.
+		for (let round = 0; round < 2; round += 1) {
+			await nextRound(t, sessionId, hostId);
+			expect((await storedState(t, sessionId)).activeIndex).toBe(0);
+			await reveal(t, sessionId, hostId);
+		}
+	});
+});
+
+describe("playAgain", () => {
+	/** Finished on the host's win, with a watcher and a late joiner in the room. */
+	async function finishedGame(t: T) {
+		const game = await startedGame(t, { guests: 2, targetCards: 3 });
+		await joinWithCode(t, game.joinCode, guestIdOf("watch"), {
+			asSpectator: true,
+		});
+		await arrange(t, game.stateId, {
+			timelines: [
+				{
+					participantId: game.hostId,
+					cardIds: [DANCING_QUEEN.id, ROLLING_DEEP.id],
+				},
+				...game.guests.map((participantId) => ({
+					participantId,
+					cardIds: [ROLLING_STONE.id],
+				})),
+			],
+		});
+		const late = await joinWithCode(t, game.joinCode, guestIdOf("late"));
+		await submitGuess(t, game.sessionId, game.hostId, 1);
+		await reveal(t, game.sessionId, game.hostId);
+		expect((await storedState(t, game.sessionId)).phase).toBe("finished");
+		return { ...game, late: late.participantId };
+	}
+
+	const playAgain = (
+		t: T,
+		sessionId: SessionId,
+		participantId: ParticipantId,
+	) => t.mutation(api.hitster.playAgain, { sessionId, participantId });
+
+	it("deals the same room a new game and reopens the session", async () => {
+		const t = setup();
+		const { host, sessionId, hostId, guests, late } = await finishedGame(t);
+		await host.mutation(api.sessions.kickParticipant, {
+			sessionId,
+			hostParticipantId: hostId,
+			targetParticipantId: guests[1],
+		});
+		const before = await bundle(t, sessionId);
+		advance(1000);
+		await playAgain(t, sessionId, hostId);
+
+		const players = [hostId, guests[0], late];
+		const stored = await storedState(t, sessionId);
+		expect(stored.phase).toBe("nowPlaying");
+		expect(stored.turnOrder).toEqual(players);
+		expect(stored.activeIndex).toBe(0);
+		expect(stored.roundNumber).toBe(1);
+		expect(stored.roundStartedAt).toBe(T0 + 1000);
+		expect(stored.timelines.map((row) => row.participantId)).toEqual(players);
+		expect(stored.timelines.every((row) => row.cardIds.length === 1)).toBe(
+			true,
+		);
+		expect(stored.tokens.map((row) => row.participantId)).toEqual(players);
+		expect(stored.deck).toHaveLength(PACK_SIZE - players.length - 1);
+		expect(stored.winnerParticipantId).toBeUndefined();
+		expect(stored.pendingGuess).toBeUndefined();
+		expect(stored.lastRecap).toBeUndefined();
+		expect(stored.targetCards).toBe(3);
+
+		const after = await bundle(t, sessionId);
+		expect(after.session._id).toBe(before.session._id);
+		expect(after.session.status).toBe("active");
+		expect(after.session.winnerParticipantIds).toBeUndefined();
+		expect(after.participants.map((row) => row._id)).toEqual(
+			before.participants.map((row) => row._id),
+		);
+	});
+
+	it("clears a co-op result", async () => {
+		const t = setup();
+		const { sessionId, hostId, stateId } = await startedGame(t, {
+			mode: "coop",
+		});
+		await arrange(t, stateId, { phase: "finished", coopResult: "lost" });
+		await playAgain(t, sessionId, hostId);
+		const stored = await storedState(t, sessionId);
+		expect(stored.coopResult).toBeUndefined();
+		expect(stored.timelines).toHaveLength(1);
+	});
+
+	it("answers hostOnly to a guest and gameNotReady during a game", async () => {
+		const t = setup();
+		const { sessionId, guest, hostId } = await finishedGame(t);
+		await expectCode(playAgain(t, sessionId, guest), "hostOnly");
+		await playAgain(t, sessionId, hostId);
+		await expectCode(playAgain(t, sessionId, hostId), "gameNotReady");
 	});
 });
 

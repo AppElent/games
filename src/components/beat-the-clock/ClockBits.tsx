@@ -9,6 +9,7 @@ import { formatJoinCode } from "@arcadeclub/core/sessions";
 import { AlertCircle, Loader2, Menu, Pause } from "lucide-react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
+import { useReconnecting } from "#/lib/games/use-reconnecting";
 import { useMessages } from "#/lib/i18n";
 
 export function useClockCopy() {
@@ -381,18 +382,7 @@ export function ScoreStrip({
 
 /** A "Reconnecting…" strip under the header, while the connection is down. */
 export function OfflineStrip({ text }: { text: string }) {
-	const [offline, setOffline] = useState(false);
-	useEffect(() => {
-		const update = () => setOffline(!navigator.onLine);
-		update();
-		window.addEventListener("online", update);
-		window.addEventListener("offline", update);
-		return () => {
-			window.removeEventListener("online", update);
-			window.removeEventListener("offline", update);
-		};
-	}, []);
-	if (!offline) return null;
+	if (!useReconnecting()) return null;
 	return (
 		<p
 			role="status"

@@ -162,6 +162,8 @@ export const hitster = {
 		stealButton: "Denk je dat het fout is? Steel voor 1 fiche",
 		stealFormHeading: "Stelen: plaats het op je eigen tijdlijn",
 		noTokensToSteal: "Geen fiches meer over om mee te stelen.",
+		waitingForPlayAgain:
+			"De host kan een nieuw spel starten. Blijf hier om weer mee te doen.",
 		waitingForNextRound: "Wachten tot de host de volgende ronde start.",
 		coopWon: "Tijdlijn compleet — het team wint",
 		coopLost: "Geen fiches meer — de tijdlijn wint",
@@ -194,6 +196,7 @@ export const hitster = {
 	},
 	session: {
 		roomTitle: "Muziekkamer",
+		menu: "Menu",
 		loadingRoom: "Kamer laden...",
 		roomNotFound: "Kamer niet gevonden.",
 		hostSessionExpired: "Hostsessie verlopen. Maak een nieuwe kamer aan.",

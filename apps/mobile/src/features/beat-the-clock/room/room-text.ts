@@ -17,6 +17,16 @@ type Copy = {
 	winner: { meta: string };
 };
 
+/** Everyone in the room except the players who left it. */
+export function presentParticipants<P extends { _id: string }>(bundle: {
+	participants: readonly P[];
+	state: Pick<ClockPublicState, "left">;
+}) {
+	return bundle.participants.filter(
+		(player) => !bundle.state.left.includes(player._id),
+	);
+}
+
 export function teamNames(copy: Pick<Copy, "teams" | "and">) {
 	return {
 		team: (team: number) => copy.teams[team] ?? "",

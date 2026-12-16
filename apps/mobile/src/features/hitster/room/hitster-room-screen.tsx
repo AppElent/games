@@ -18,7 +18,10 @@ import { Screen } from "../../../ui/screen";
 import { AppText } from "../../../ui/text";
 import { useResetOnChange } from "../../../ui/use-reset-on-change";
 import { OnlineScreenFrame } from "../../sessions/components/online-screen-frame";
+import { AwayLine } from "../../sessions/room/away-line";
+import { RemovedScreen } from "../../sessions/room/removed-screen";
 import { DjPanel } from "./dj-panel";
+import { HitsterMenu } from "./hitster-menu";
 import { LobbyPanel } from "./lobby-panel";
 import { LobbyRoster } from "./lobby-roster";
 import { PlacementForm } from "./placement-form";
@@ -42,7 +45,7 @@ export function HitsterRoomScreen({ sessionId }: { sessionId: string }) {
 	const room = useHitsterRoom(sessionId);
 	const title = t.games.hitster.session.roomTitle;
 
-	if (!room.bundle || !room.participantId) {
+	if (!room.bundle || !room.seat) {
 		return (
 			<OnlineScreenFrame
 				title={title}
@@ -57,15 +60,23 @@ export function HitsterRoomScreen({ sessionId }: { sessionId: string }) {
 	}
 
 	const bundle = room.bundle;
-	const view = roomView(bundle, room.participantId);
+	const seat = room.seat;
+	if (room.removed) return <RemovedScreen title={title} />;
+	const view = roomView(bundle, seat.participantId);
 	return (
-		<OnlineScreenFrame title={title}>
+		<OnlineScreenFrame title={bundle.session.title}>
+			<HitsterMenu bundle={bundle} seat={seat} isHost={view.isHost} />
 			{view.state ? (
-				<HitsterRoomLoaded room={room} bundle={bundle} view={view} />
+				<HitsterRoomLoaded
+					room={room}
+					bundle={bundle}
+					view={view}
+					viewerId={seat.participantId}
+				/>
 			) : (
 				// The host has not picked a mode yet (rooms made by older builds).
 				<Screen>
-					<LobbyRoster bundle={bundle} />
+					<LobbyRoster bundle={bundle} viewerId={seat.participantId} />
 					<AppText variant="secondary">
 						{t.games.hitster.stage.statusWaitingForHost}
 					</AppText>
@@ -79,10 +90,12 @@ function HitsterRoomLoaded({
 	room,
 	bundle,
 	view,
+	viewerId,
 }: {
 	room: HitsterRoom;
 	bundle: HitsterBundle;
 	view: LiveRoomView;
+	viewerId: string;
 }) {
 	const { t, locale } = useI18n();
 	const copy = t.games.hitster;
@@ -146,11 +159,15 @@ function HitsterRoomLoaded({
 						.filter(Boolean)
 						.join(" · ")}
 				</AppText>
+				{live.phase === "lobby" ? null : (
+					<AwayLine players={bundle.participants} viewerId={viewerId} />
+				)}
 			</View>
 
 			{live.phase === "lobby" ? (
 				<LobbyPanel
 					bundle={bundle}
+					viewerId={viewerId}
 					config={config}
 					modeLabel={modeLabel}
 					target={live.targetCards}
@@ -272,6 +289,20 @@ function HitsterRoomLoaded({
 							<AppText variant="caption">
 								{copy.stage.waitingForNextRound}
 							</AppText>
+						) : null}
+						{live.phase === "finished" ? (
+							view.isHost ? (
+								<Button
+									label={t.common.actions.playAgain}
+									busy={room.busy}
+									onPress={() => void room.playAgain()}
+									testID="hitster-play-again"
+								/>
+							) : (
+								<AppText variant="caption">
+									{copy.stage.waitingForPlayAgain}
+								</AppText>
+							)
 						) : null}
 					</View>
 				</Card>
