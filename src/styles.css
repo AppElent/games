@@ -137,6 +137,7 @@ body {
   /* Game surfaces are always dark (bg-slate-950), so pin the dark theme
      tokens here — otherwise light mode turns club-panel/club-text into
      white-on-white inside pause menus, lobbies, and setup forms. */
+  --club-bg: #080a12;
   --club-panel: rgba(18, 22, 38, 0.82);
   --club-panel-strong: rgba(25, 31, 52, 0.94);
   --club-line: rgba(148, 163, 184, 0.18);
