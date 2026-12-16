@@ -380,6 +380,58 @@ describe("history", () => {
 		).toBeNull();
 	});
 
+	it("keeps web play across a slower same-board save between heartbeats", async () => {
+		const t = setup();
+		const { sessionId, createdAt } = await start(t, TODAY);
+		const web = player(t);
+		vi.setSystemTime(Date.now() + 60_000);
+		await web.mutation(api.sudoku.keepClock, { sessionId, elapsedSeconds: 60 });
+		vi.setSystemTime(Date.now() + 40_000);
+		await save(t, sessionId, { baseUpdatedAt: createdAt, hints: 1 });
+		vi.setSystemTime(Date.now() + 20_000);
+		await web.mutation(api.sudoku.keepClock, {
+			sessionId,
+			elapsedSeconds: 120,
+		});
+		expect((await history(t)).days[0].playing?.seconds).toBe(120);
+	});
+
+	it("keeps play up to a web pause delivered offline after another save", async () => {
+		const t = setup();
+		const { sessionId, createdAt } = await start(t, TODAY);
+		vi.setSystemTime(Date.now() + 80_000);
+		await save(t, sessionId, { baseUpdatedAt: createdAt, hints: 1 });
+		vi.setSystemTime(Date.now() + 310_000);
+		await player(t).mutation(api.sudoku.setPaused, {
+			sessionId,
+			paused: true,
+			elapsedSeconds: 90,
+		});
+		expect((await history(t)).days[0].playing?.seconds).toBe(90);
+	});
+
+	it("keeps a running tab's time without restarting a board paused elsewhere", async () => {
+		const t = setup();
+		const { sessionId, createdAt } = await start(t, TODAY);
+		vi.setSystemTime(Date.now() + 40_000);
+		await player(t).mutation(api.sudoku.setPaused, { sessionId, paused: true });
+		vi.setSystemTime(Date.now() + 20_000);
+		for (const elapsedSeconds of [60, 45]) {
+			await player(t).mutation(api.sudoku.keepClock, {
+				sessionId,
+				elapsedSeconds,
+			});
+		}
+		const bundle = await player(t).query(api.sudoku.getBundle, { sessionId });
+		expect(bundle?.state).toMatchObject({
+			status: "paused",
+			updatedAt: createdAt,
+		});
+		expect(bundle?.state.lastResumedAt).toBeUndefined();
+		vi.setSystemTime(Date.now() + 3600_000);
+		expect((await history(t)).days[0].playing?.seconds).toBe(60);
+	});
+
 	it("keeps a late heartbeat and excludes time away from the daily card and solve", async () => {
 		const t = setup();
 		const { sessionId } = await start(t, TODAY);

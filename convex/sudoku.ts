@@ -362,17 +362,23 @@ export const setPaused = mutation({
 	args: {
 		...puzzleCallArgs,
 		paused: v.boolean(),
+		elapsedSeconds: v.optional(v.number()),
 	},
+	returns: v.null(),
 	handler: async (ctx, args) => {
 		const { session, state } = await loadGame(ctx, "sudoku", args.sessionId);
 		await requirePuzzleHost(ctx, session, args.guestId);
 		if (state.status === "completed") {
-			return;
+			return null;
 		}
 		if (args.paused) {
+			assertCounts(args.elapsedSeconds);
 			await ctx.db.patch(state._id, {
 				status: "paused",
-				elapsedSeconds: foldElapsed(state),
+				elapsedSeconds:
+					args.elapsedSeconds === undefined
+						? foldElapsed(state)
+						: Math.max(state.elapsedSeconds, args.elapsedSeconds),
 				lastResumedAt: undefined,
 			});
 		} else {
@@ -381,29 +387,42 @@ export const setPaused = mutation({
 				lastResumedAt: Date.now(),
 			});
 		}
+		return null;
 	},
 });
 
 /**
- * Folds a running puzzle's time into `elapsedSeconds` and restarts the timer
- * base, as a pause and resume would. An open web tab sends it while the clock
- * runs, so a phone, which folds at most a few minutes of running time
- * (`saveFromBundle`), still sees the time played there. One call folds at
- * most `KEEP_CLOCK_MAX_FOLD_SECONDS`. Leaves `updatedAt` alone: the board
- * does not change.
+ * A same-board save can reset lastResumedAt between web heartbeats. The
+ * tab reports its total, so overlapping play counts once and a queued
+ * heartbeat adds no network delay. Older tabs still use the bounded fold.
+ * A phone may have paused the board meanwhile. Keep the time without
+ * restarting it or changing its version.
  */
 export const keepClock = mutation({
-	args: puzzleCallArgs,
+	args: { ...puzzleCallArgs, elapsedSeconds: v.optional(v.number()) },
+	returns: v.null(),
 	handler: async (ctx, args) => {
 		const { session, state } = await loadGame(ctx, "sudoku", args.sessionId);
 		await requirePuzzleHost(ctx, session, args.guestId);
-		if (state.status !== "active") {
-			return;
+		if (state.status === "completed") return null;
+		assertCounts(args.elapsedSeconds);
+		if (state.status === "paused") {
+			if (
+				args.elapsedSeconds !== undefined &&
+				args.elapsedSeconds > state.elapsedSeconds
+			) {
+				await ctx.db.patch(state._id, { elapsedSeconds: args.elapsedSeconds });
+			}
+			return null;
 		}
 		await ctx.db.patch(state._id, {
-			elapsedSeconds: foldElapsed(state, KEEP_CLOCK_MAX_FOLD_SECONDS),
+			elapsedSeconds:
+				args.elapsedSeconds === undefined
+					? foldElapsed(state, KEEP_CLOCK_MAX_FOLD_SECONDS)
+					: Math.max(state.elapsedSeconds, args.elapsedSeconds),
 			lastResumedAt: Date.now(),
 		});
+		return null;
 	},
 });
 

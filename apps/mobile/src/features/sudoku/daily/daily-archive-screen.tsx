@@ -6,7 +6,7 @@ import {
 } from "@arcadeclub/core/sudoku-daily-view";
 import { Stack, useRouter } from "expo-router";
 import { useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { haptics } from "../../../feedback/haptics";
 import {
 	metrics,
@@ -30,6 +30,8 @@ import {
 } from "./use-sudoku-daily";
 
 const WEEK = 7;
+// Empty slots must take the same space as buttons in a partial week.
+const columnStyle = { flex: 1, minWidth: metrics.hitTarget };
 
 export function DailyArchiveScreen() {
 	const { daily } = useDailyCopy().sudoku;
@@ -64,6 +66,8 @@ function weeksOf(cells: DailyCell[], offset: number) {
 function Archive({ daily }: { daily: SudokuDaily }) {
 	const copy = useDailyCopy();
 	const styles = useThemedStyles(createStyles);
+	const compact = useWindowDimensions().width < 360;
+	const weekStyle = compact ? styles.compactWeek : styles.week;
 	const { daily: words } = copy.sudoku;
 	const { history, today, boardOf } = daily;
 	const calendar = dailyCalendar(
@@ -78,12 +82,12 @@ function Archive({ daily }: { daily: SudokuDaily }) {
 		calendar.cells.find((cell) => cell.date === picked)?.date ?? today;
 	return (
 		<>
-			<Card style={styles.calendar}>
+			<Card style={[styles.calendar, compact && styles.compactCalendar]}>
 				<AppText variant="control" accessibilityRole="header">
 					{calendar.range}
 				</AppText>
 				<View
-					style={styles.week}
+					style={weekStyle}
 					accessibilityElementsHidden
 					importantForAccessibility="no-hide-descendants"
 				>
@@ -101,7 +105,7 @@ function Archive({ daily }: { daily: SudokuDaily }) {
 				<View style={styles.weeks}>
 					{weeksOf(calendar.cells, calendar.offset).map((week, row) => (
 						// biome-ignore lint/suspicious/noArrayIndexKey: a week is its row.
-						<View key={row} style={styles.week}>
+						<View key={row} style={weekStyle}>
 							{week.map((cell, column) =>
 								cell ? (
 									<Day
@@ -115,7 +119,7 @@ function Archive({ daily }: { daily: SudokuDaily }) {
 									/>
 								) : (
 									// biome-ignore lint/suspicious/noArrayIndexKey: an empty slot is its column.
-									<View key={column} style={styles.empty} />
+									<View key={column} style={columnStyle} />
 								),
 							)}
 						</View>
@@ -240,21 +244,24 @@ function SelectedDay({ daily, date }: { daily: SudokuDaily; date: string }) {
 const createStyles = (colors: Tokens) =>
 	StyleSheet.create({
 		card: { gap: spacing.md },
-		// Borrow from the screen gutters so seven 44-point days and the six
-		// gaps fit even at 360 points wide.
 		calendar: {
 			gap: spacing.md,
 			paddingVertical: spacing.md,
 			paddingHorizontal: spacing.sm,
 			marginHorizontal: -spacing.md,
 		},
+		// At 320pt, seven 44pt targets leave just 12pt for both edges.
+		// Give the calendar the full screen and omit gaps in every row.
+		compactCalendar: {
+			marginHorizontal: -metrics.screenGutter,
+			paddingHorizontal: spacing.xs,
+		},
+		compactWeek: { flexDirection: "row" },
 		weeks: { gap: spacing.xxs },
 		week: { flexDirection: "row", gap: spacing.xxs },
-		letter: { flex: 1, textAlign: "center" },
-		empty: { flex: 1 },
+		letter: { ...columnStyle, textAlign: "center" },
 		day: {
-			flex: 1,
-			minWidth: metrics.hitTarget,
+			...columnStyle,
 			minHeight: metrics.hitTarget,
 			borderRadius: radius.sm,
 			alignItems: "center",
