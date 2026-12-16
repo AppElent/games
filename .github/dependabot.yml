@@ -25,7 +25,7 @@ updates:
       # Dependabot ranks a dependency-type group above a wildcard pattern
       # (@cloudflare/vite-plugin went to prod-minor-patch). APP-1075.
       cloudflare:
-        patterns: ["wrangler", "@cloudflare/*"]
+        patterns: ["wrangler", "@cloudflare/vite-plugin", "@cloudflare/*"]
         update-types: [minor, patch]
       convex:
         patterns: ["convex", "convex-test", "convex-helpers"]
@@ -33,11 +33,11 @@ updates:
       dev-minor-patch:
         dependency-type: development
         update-types: [minor, patch]
-        exclude-patterns: ["wrangler", "@cloudflare/*", "convex", "convex-test", "convex-helpers"]
+        exclude-patterns: ["wrangler", "@cloudflare/vite-plugin", "@cloudflare/*", "convex", "convex-test", "convex-helpers"]
       prod-minor-patch:
         dependency-type: production
         update-types: [minor, patch]
-        exclude-patterns: ["wrangler", "@cloudflare/*", "convex", "convex-test", "convex-helpers"]
+        exclude-patterns: ["wrangler", "@cloudflare/vite-plugin", "@cloudflare/*", "convex", "convex-test", "convex-helpers"]
     # Every ignore names update-types: a bare dependency-name ignore would also
     # block security updates.
     ignore:

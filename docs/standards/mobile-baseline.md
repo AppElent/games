@@ -2,7 +2,7 @@
 type: standard
 kind: platform
 description: Read when setting up or changing an Expo Router app, its native configuration, or its EAS build profiles.
-version: 4.3.0
+version: 4.4.0
 applies_to: [mobile]
 ---
 
@@ -83,6 +83,8 @@ Expo apps share one stack while preserving native identity and release boundarie
 - A missing provider credential or untested device path is reported as outstanding work.
 
 ## Migration
+
+From 4.3: export the existing `VARIANTS` array in the app’s [fingerprint helper](mobile-baseline/templates/fingerprint.mjs) so the compatibility workflow can check every configured runtime. Keep the app’s own variant names.
 
 From 4.2.1: `--no-bundler` installs without launching. Apps only need to copy the updated `devbuild-ios.mjs` template into `apps/mobile/scripts/`.
 

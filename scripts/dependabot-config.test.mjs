@@ -50,6 +50,7 @@ describe("dependabot npm entry", () => {
 		expect(peers).toEqual(
 			expect.arrayContaining([
 				"wrangler",
+				"@cloudflare/vite-plugin",
 				"@cloudflare/*",
 				"convex",
 				"convex-test",

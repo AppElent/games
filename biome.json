@@ -22,6 +22,7 @@
 			"!convex/_generated",
 			"scripts/**/*",
 			"!scripts/baseline*.mjs",
+			"!scripts/breaking.mjs",
 			"!scripts/check-project.mjs",
 			"!scripts/env.mjs",
 			"!scripts/workspace.mjs",
