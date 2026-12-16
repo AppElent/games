@@ -3,8 +3,10 @@ import { useQuery } from "convex/react";
 import { ClockRoom } from "#/components/beat-the-clock/ClockRoom";
 import { useClockActions } from "#/components/beat-the-clock/use-clock-room";
 import { FullscreenGamePage } from "#/components/games/FullscreenGamePage";
+import { RemovedPage } from "#/components/games/RemovedPage";
 import { SessionBundleRoute } from "#/components/games/SessionBundleRoute";
 import { sessionInviteUrl } from "#/lib/games/invite";
+import { useRoomPresence } from "#/lib/games/use-room-presence";
 import { useMessages } from "#/lib/i18n";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
@@ -29,12 +31,19 @@ function BeatTheClockRoomPage() {
 				}
 			: { sessionId },
 	);
+	const { removed } = useRoomPresence(
+		bundle?.participants ?? [],
+		actions.seat?.participantId,
+	);
 	// No floating shell menu on any state: the room draws its own header.
 	const shell = (text: string) => (
 		<FullscreenGamePage title={copy.title} menu={null}>
 			<p className="pt-10 text-center text-[var(--club-muted)]">{text}</p>
 		</FullscreenGamePage>
 	);
+	if (removed) {
+		return <RemovedPage title={copy.title} />;
+	}
 	return (
 		<SessionBundleRoute
 			bundle={bundle}

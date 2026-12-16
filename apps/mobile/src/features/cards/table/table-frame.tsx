@@ -17,6 +17,7 @@ import { useI18n } from "../../../i18n";
 import { cardColors, metrics, spacing } from "../../../theme";
 import { Icon } from "../../../ui/icon";
 import { Toast } from "../../../ui/toast";
+import { ReconnectingBanner } from "../../sessions/room/reconnecting-banner";
 import { useBotStrengthLabel } from "../../table/bot-strength-label";
 import { Felt } from "../deck/felt";
 import { RulesSheet } from "../deck/rules-sheet";
@@ -214,6 +215,7 @@ export function TableFrame({
 			</View>
 			{flightLayer}
 			{overlays}
+			<ReconnectingBanner top={insets.top + NAV_BAR_HEIGHT + spacing.sm} />
 			{error ? (
 				<Animated.View
 					entering={FadeIn.duration(150)}

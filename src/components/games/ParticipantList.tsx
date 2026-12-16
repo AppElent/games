@@ -12,14 +12,17 @@ export type ListedParticipant = {
 
 /**
  * Shared player list, without kicked players. `renderActions` adds controls
- * after a row's role, such as a host's moderation buttons.
+ * after a row's role, such as a host's moderation buttons. `awayIds` marks the
+ * players who went quiet, in a room that sends heartbeats.
  */
 export function ParticipantList({
 	participants,
 	renderActions,
+	awayIds,
 }: {
 	participants: ListedParticipant[];
 	renderActions?: (participant: ListedParticipant) => ReactNode;
+	awayIds?: ReadonlySet<string>;
 }) {
 	const messages = useMessages();
 	const roleLabel = (role: ListedParticipant["role"]): string => {
@@ -48,6 +51,9 @@ export function ParticipantList({
 						</span>
 						<span className="flex shrink-0 items-center gap-2 text-slate-400">
 							{participant.seat ?? roleLabel(participant.role)}
+							{awayIds?.has(participant._id)
+								? ` · ${messages.common.session.away}`
+								: null}
 							{renderActions?.(participant)}
 						</span>
 					</li>

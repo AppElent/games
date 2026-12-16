@@ -8,14 +8,13 @@ import type {
 } from "convex/server";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useErrorMessage } from "#/lib/games/errors";
-import { getOrCreateGuestIdentity } from "#/lib/games/sessions";
 import {
 	forgetTableSeat,
 	readTableSeat,
 	storeTableSeat,
 	type TableSeat,
 } from "#/lib/games/table-seat";
-import { api } from "../../../convex/_generated/api";
+import { useHeartbeat } from "#/lib/games/use-heartbeat";
 import type { Id } from "../../../convex/_generated/dataModel";
 
 type Creds = {
@@ -67,7 +66,6 @@ export type TableBundle<M extends TableModule> = NonNullable<
 	FunctionReturnType<M["getTable"]>
 >;
 
-const HEARTBEAT_MS = 20_000;
 const ERROR_VISIBLE_MS = 4_000;
 
 /**
@@ -144,7 +142,6 @@ export function useTableGame<M extends TableModule>(
 
 	const takeSeat = useMutation(module.takeSeat);
 	const reclaimSeat = useMutation(module.reclaimSeat);
-	const heartbeat = useMutation(api.sessions.heartbeat);
 	const actMutation = useMutation(module.act as TableModule["act"]);
 	const addBotMutation = useMutation(module.addBot);
 	const removeSeatMutation = useMutation(module.removeSeat);
@@ -246,18 +243,7 @@ export function useTableGame<M extends TableModule>(
 		};
 	}, [needsReclaim, tableExists, sessionId, reclaimSeat, showError, seatError]);
 
-	useEffect(() => {
-		if (!participantId) {
-			return;
-		}
-		const { id: guestId } = getOrCreateGuestIdentity();
-		const beat = () => {
-			void heartbeat({ participantId, guestId }).catch(() => {});
-		};
-		beat();
-		const timer = window.setInterval(beat, HEARTBEAT_MS);
-		return () => window.clearInterval(timer);
-	}, [participantId, heartbeat]);
+	useHeartbeat(participantId);
 
 	useEffect(() => () => window.clearTimeout(errorTimer.current), []);
 

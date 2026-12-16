@@ -1,4 +1,5 @@
 import { getCardGame } from "@arcadeclub/core/cards/engine";
+import { ReconnectingBanner } from "#/components/games/ReconnectingBanner";
 import { useMessages } from "#/lib/i18n";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { BankTable } from "./BankTable";
@@ -8,7 +9,7 @@ import { Lobby } from "./Lobby";
 import { RummyTable } from "./RummyTable";
 import { SheddingTable } from "./SheddingTable";
 import { TricksTable } from "./TricksTable";
-import { useCardTable } from "./useCardTable";
+import { type CardTableControls, useCardTable } from "./useCardTable";
 
 /** Picks the screen for a table's state; the rule family picks the table itself. */
 export function CardTableScreen({
@@ -16,8 +17,23 @@ export function CardTableScreen({
 }: {
 	sessionId: Id<"gameSessions">;
 }) {
-	const cards = useMessages().games.cards;
 	const controls = useCardTable(sessionId);
+	return (
+		<>
+			<CardTable sessionId={sessionId} controls={controls} />
+			{controls.table ? <ReconnectingBanner /> : null}
+		</>
+	);
+}
+
+function CardTable({
+	sessionId,
+	controls,
+}: {
+	sessionId: Id<"gameSessions">;
+	controls: CardTableControls;
+}) {
+	const cards = useMessages().games.cards;
 	const { table, loading } = controls;
 
 	if (loading || !table) {

@@ -2,8 +2,10 @@
 import { getDiceGame, isDiceGameId } from "@arcadeclub/core/dice/engine";
 import { useKeepAwake } from "expo-keep-awake";
 import { useRouter } from "expo-router";
+import { StyleSheet, View } from "react-native";
 import { useI18n } from "../../../i18n";
 import { OnlineScreenFrame } from "../../sessions/components/online-screen-frame";
+import { ReconnectingBanner } from "../../sessions/room/reconnecting-banner";
 import { BiddingTable } from "./bidding-table";
 import { DiceLobby } from "./dice-lobby";
 import { MexenTable } from "./mexen-table";
@@ -13,6 +15,15 @@ import { useDiceTable } from "./use-dice-table";
 
 export function DiceTableScreen({ sessionId }: { sessionId: string }) {
 	useKeepAwake();
+	return (
+		<View style={styles.root}>
+			<DiceTable sessionId={sessionId} />
+			<ReconnectingBanner />
+		</View>
+	);
+}
+
+function DiceTable({ sessionId }: { sessionId: string }) {
 	const router = useRouter();
 	const { t } = useI18n();
 	const dice = t.games.dice;
@@ -95,3 +106,5 @@ export function DiceTableScreen({ sessionId }: { sessionId: string }) {
 		}
 	}
 }
+
+const styles = StyleSheet.create({ root: { flex: 1 } });

@@ -140,9 +140,15 @@ async function listActivePlayers(ctx: ReadCtx, sessionId: SessionId) {
 	return participants.filter((participant) => !participant.kickedAt);
 }
 
+/** Everyone playing, oldest first: no watchers and nobody the host removed. */
+export async function listPlayers(ctx: ReadCtx, sessionId: SessionId) {
+	const participants = await listActivePlayers(ctx, sessionId);
+	return participants.filter((participant) => participant.role !== "watcher");
+}
+
 /**
  * Everyone but watchers, oldest first. A kicked player is still listed: bluff
- * dice and hitster deal them in, and their tests pin that.
+ * dice deals them in, and its tests pin that.
  */
 export async function listPlayersIncludingKicked(
 	ctx: ReadCtx,

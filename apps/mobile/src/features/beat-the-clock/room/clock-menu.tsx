@@ -6,15 +6,7 @@
 import { scoreLine } from "@arcadeclub/core/beat-the-clock-view";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import {
-	Alert,
-	Modal,
-	Pressable,
-	ScrollView,
-	StyleSheet,
-	View,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Alert, Pressable, StyleSheet, View } from "react-native";
 import { fmt } from "../../../i18n";
 import {
 	opacity,
@@ -23,11 +15,13 @@ import {
 	type Tokens,
 	useThemedStyles,
 } from "../../../theme";
-import { Button, HeaderButton } from "../../../ui/button";
+import { Button } from "../../../ui/button";
+import { Sheet } from "../../../ui/sheet";
 import { AppText } from "../../../ui/text";
+import { HostRoomControls } from "../../sessions/host/host-room-controls";
 import { forgetSeat } from "../../sessions/session-seats";
 import { type ClockScreenProps, useClockCopy } from "./clock-bits";
-import { liveTurn, teamAfterSkip } from "./room-text";
+import { liveTurn, presentParticipants, teamAfterSkip } from "./room-text";
 
 type Panel = "menu" | "howTo" | "switch";
 
@@ -36,7 +30,6 @@ export function ClockMenu(
 ) {
 	const { bundle, view, room, open, onClose } = props;
 	const s = useThemedStyles(createStyles);
-	const insets = useSafeAreaInsets();
 	const router = useRouter();
 	const { copy, teams } = useClockCopy();
 	const { state, session } = bundle;
@@ -102,112 +95,100 @@ export function ClockMenu(
 					: copy.menu.title;
 
 	return (
-		<Modal
-			visible={open}
-			presentationStyle="pageSheet"
-			animationType="slide"
-			allowSwipeDismissal
-			onRequestClose={close}
+		<Sheet
+			open={open}
+			title={title}
+			onClose={close}
+			closeLabel={copy.menu.close}
+			closeTestID="clock-menu-close"
 		>
-			<View style={s.root}>
-				<View style={s.header}>
-					<AppText variant="heading" accessibilityRole="header" style={s.flex}>
-						{title}
-					</AppText>
-					<HeaderButton
-						label={copy.menu.close}
-						onPress={close}
-						testID="clock-menu-close"
-					/>
-				</View>
-				<ScrollView
-					contentContainerStyle={[
-						s.content,
-						{ paddingBottom: insets.bottom + spacing.xxl },
-					]}
-				>
-					{panel === "howTo" ? (
-						copy.howTo.map((step, index) => (
-							<AppText key={step} variant="body">
-								{`${index + 1}. ${step}`}
-							</AppText>
-						))
-					) : panel === "switch" ? (
-						Array.from({ length: state.teamCount }, (_, team) => team)
-							.filter((team) => team !== (view.myPendingTeam ?? view.myTeam))
-							.map((team) => (
-								<Button
-									key={team}
-									variant="secondary"
-									label={fmt(copy.lobby.join, { team: teams.team(team) })}
-									busy={room.pending === `team-${team}`}
-									onPress={async () => closeIf(await room.pickTeam(team))}
-								/>
-							))
-					) : (
-						<>
-							{view.isHost && !lobby && !finished ? (
-								<Item
-									label={state.paused ? copy.menu.resume : copy.menu.pause}
-									hint={
-										state.paused ? copy.menu.resumeHint : copy.menu.pauseHint
-									}
-									onPress={async () =>
-										closeIf(await (state.paused ? room.resume() : room.pause()))
-									}
-								/>
-							) : null}
-							{view.isHost && nextAfterSkip !== undefined ? (
-								<Item
-									label={copy.menu.skip}
-									hint={fmt(copy.menu.skipHint, {
-										team: teams.team(nextAfterSkip),
-									})}
-									onPress={async () => closeIf(await room.skip())}
-								/>
-							) : null}
-							<Item
-								label={copy.menu.howToPlay}
-								onPress={() => setPanel("howTo")}
+			<View style={s.items}>
+				{panel === "howTo" ? (
+					copy.howTo.map((step, index) => (
+						<AppText key={step} variant="body">
+							{`${index + 1}. ${step}`}
+						</AppText>
+					))
+				) : panel === "switch" ? (
+					Array.from({ length: state.teamCount }, (_, team) => team)
+						.filter((team) => team !== (view.myPendingTeam ?? view.myTeam))
+						.map((team) => (
+							<Button
+								key={team}
+								variant="secondary"
+								label={fmt(copy.lobby.join, { team: teams.team(team) })}
+								busy={room.pending === `team-${team}`}
+								onPress={async () => closeIf(await room.pickTeam(team))}
 							/>
-							{!view.isHost &&
-							!view.isWatcher &&
-							!lobby &&
-							!finished &&
-							view.myTeam !== undefined &&
-							!(live && view.role === "describer") ? (
-								<Item
-									label={copy.menu.switch}
-									hint={
-										view.switchBlocked
-											? copy.menu.switchBlocked
-											: copy.menu.switchHint
-									}
-									disabled={view.switchBlocked}
-									onPress={() => setPanel("switch")}
-								/>
-							) : null}
-							{view.isHost && !lobby && !finished ? (
-								<Item
-									label={copy.menu.end}
-									hint={copy.menu.endHint}
-									danger
-									onPress={confirmEnd}
-								/>
-							) : null}
-							{!view.isHost && !finished ? (
-								<Item
-									label={copy.menu.leave}
-									hint={fmt(copy.menu.leaveHint, { code })}
-									danger
-									onPress={confirmLeave}
-								/>
-							) : null}
-						</>
-					)}
-				</ScrollView>
+						))
+				) : (
+					<>
+						{view.isHost && !lobby && !finished ? (
+							<Item
+								label={state.paused ? copy.menu.resume : copy.menu.pause}
+								hint={state.paused ? copy.menu.resumeHint : copy.menu.pauseHint}
+								onPress={async () =>
+									closeIf(await (state.paused ? room.resume() : room.pause()))
+								}
+							/>
+						) : null}
+						{view.isHost && nextAfterSkip !== undefined ? (
+							<Item
+								label={copy.menu.skip}
+								hint={fmt(copy.menu.skipHint, {
+									team: teams.team(nextAfterSkip),
+								})}
+								onPress={async () => closeIf(await room.skip())}
+							/>
+						) : null}
+						<Item
+							label={copy.menu.howToPlay}
+							onPress={() => setPanel("howTo")}
+						/>
+						{!view.isHost &&
+						!view.isWatcher &&
+						!lobby &&
+						!finished &&
+						view.myTeam !== undefined &&
+						!(live && view.role === "describer") ? (
+							<Item
+								label={copy.menu.switch}
+								hint={
+									view.switchBlocked
+										? copy.menu.switchBlocked
+										: copy.menu.switchHint
+								}
+								disabled={view.switchBlocked}
+								onPress={() => setPanel("switch")}
+							/>
+						) : null}
+						{view.isHost && !lobby && !finished ? (
+							<Item
+								label={copy.menu.end}
+								hint={copy.menu.endHint}
+								danger
+								onPress={confirmEnd}
+							/>
+						) : null}
+						{!view.isHost && !finished ? (
+							<Item
+								label={copy.menu.leave}
+								hint={fmt(copy.menu.leaveHint, { code })}
+								danger
+								onPress={confirmLeave}
+							/>
+						) : null}
+					</>
+				)}
 			</View>
-		</Modal>
+			{view.isHost && room.seat && panel === "menu" ? (
+				<HostRoomControls
+					seat={room.seat}
+					session={session}
+					participants={presentParticipants(bundle)}
+				/>
+			) : null}
+		</Sheet>
 	);
 }
 
@@ -249,16 +230,7 @@ function Item({
 
 const createStyles = (colors: Tokens) =>
 	StyleSheet.create({
-		root: { flex: 1, backgroundColor: colors.bg },
-		header: {
-			flexDirection: "row",
-			alignItems: "center",
-			paddingHorizontal: spacing.xl,
-			paddingTop: spacing.lg,
-			paddingBottom: spacing.sm,
-		},
-		flex: { flex: 1 },
-		content: { paddingHorizontal: spacing.xl, gap: spacing.sm },
+		items: { gap: spacing.sm },
 		item: {
 			minHeight: 56,
 			justifyContent: "center",

@@ -14,20 +14,27 @@ import { HitsterStage } from "./HitsterStage";
 export function HitsterHostView({
 	bundle,
 	participantId,
+	awayIds,
 }: {
 	bundle: HitsterBundle;
 	participantId: Id<"sessionParticipants">;
+	awayIds: ReadonlySet<string>;
 }) {
 	const { locale, messages } = useI18n();
 	const hostView = messages.games.hitster.hostView;
 	const start = useMutation(api.hitster.start);
 	const reveal = useMutation(api.hitster.reveal);
 	const nextRound = useMutation(api.hitster.nextRound);
+	const playAgain = useMutation(api.hitster.playAgain);
 	const { error, run } = useGameAction();
 	const guestId = useGuestId();
 	const seat = { sessionId: bundle.session._id, participantId, guestId };
 	const state = bundle.state;
 	const config = state ? getHitsterModeConfig(state.mode) : null;
+	// A player removed on their turn will never lock a card in.
+	const activeRemoved = bundle.participants.some(
+		(row) => row._id === state?.turnOrder[state.activeIndex] && row.kickedAt,
+	);
 	const pack = state ? getHitsterPack(state.packId) : undefined;
 
 	return (
@@ -120,7 +127,7 @@ export function HitsterHostView({
 							<button
 								type="button"
 								className="rounded-xl bg-[var(--club-text)] px-5 py-2.5 font-bold text-[color:var(--club-bg)] disabled:opacity-50"
-								disabled={!state.pendingGuess}
+								disabled={!state.pendingGuess && !activeRemoved}
 								onClick={() => run(() => reveal(seat), hostView.actionFailed)}
 							>
 								{hostView.revealYear}
@@ -141,10 +148,22 @@ export function HitsterHostView({
 					</div>
 				) : null}
 
+				{state?.phase === "finished" ? (
+					<div className="flex justify-end">
+						<button
+							type="button"
+							className="rounded-xl bg-blue-600 px-6 py-3 font-bold text-[#fff]"
+							onClick={() => run(() => playAgain(seat), hostView.actionFailed)}
+						>
+							{messages.common.actions.playAgain}
+						</button>
+					</div>
+				) : null}
+
 				<HitsterStage bundle={bundle} participantId={participantId} />
 			</section>
 			<aside className="space-y-4">
-				<ParticipantList participants={bundle.participants} />
+				<ParticipantList participants={bundle.participants} awayIds={awayIds} />
 			</aside>
 		</div>
 	);

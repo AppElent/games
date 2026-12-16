@@ -17,6 +17,7 @@ import { Screen } from "../../ui/screen";
 import { AppText } from "../../ui/text";
 import { InviteQr } from "../sessions/host/invite-qr";
 import { shareInvite } from "../sessions/host/share-invite";
+import { ReconnectingBanner } from "../sessions/room/reconnecting-banner";
 import { webJoinUrl } from "../sessions/session-links";
 
 /** The lobby's text: `cards.lobby` and `dice.lobby` share these keys. */
@@ -227,6 +228,7 @@ export function TableLobby({
 					testID={`${testPrefix}-lobby-rules`}
 				/>
 			</Screen>
+			<ReconnectingBanner />
 			{rulesSheet}
 		</>
 	);

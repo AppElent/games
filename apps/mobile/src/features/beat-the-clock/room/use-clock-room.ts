@@ -9,6 +9,8 @@ import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 import { api } from "../../../convex/api";
 import { useQuery } from "../../../convex/query-cache";
+import { useHeartbeat } from "../../sessions/room/use-heartbeat";
+import { useRemoved } from "../../sessions/room/use-removed";
 import {
 	type SeatArgs,
 	useSeatedSession,
@@ -19,12 +21,18 @@ export type ClockBundle = NonNullable<
 >;
 
 export function useClockRoom(sessionId: string) {
-	const { id, seat, run, error } = useSeatedSession(sessionId);
+	const { id, seat, own, run, error } = useSeatedSession(sessionId);
 	const bundle = useQuery(api.beatTheClock.getBundle, {
 		sessionId: id,
 		participantId: seat?.participantId,
 		guestId: seat?.guestId,
 	});
+	useHeartbeat(own);
+	const removed = useRemoved(
+		sessionId,
+		bundle?.participants,
+		seat?.participantId,
+	);
 	const [pending, setPending] = useState<string | null>(null);
 	const m = {
 		pickTeam: useMutation(api.beatTheClock.pickTeam),
@@ -63,7 +71,8 @@ export function useClockRoom(sessionId: string) {
 	};
 
 	return {
-		participantId: seat?.participantId ?? null,
+		seat,
+		removed,
 		loading: bundle === undefined,
 		bundle: bundle ?? null,
 		error,

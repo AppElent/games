@@ -1,7 +1,7 @@
 /** The controls every table game's setup shares: sections, opponents, strength, house rules. */
 import { BOT_STRENGTHS, type BotStrength } from "@arcadeclub/core/bot-strength";
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Switch, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { haptics } from "../../feedback/haptics";
 import {
 	metrics,
@@ -14,6 +14,7 @@ import {
 import { Card } from "../../ui/card";
 import { Icon } from "../../ui/icon";
 import { Segmented } from "../../ui/segmented";
+import { SwitchRow } from "../../ui/switch-row";
 import { AppText } from "../../ui/text";
 
 export function SetupSection({
@@ -132,55 +133,6 @@ export function CountStepper({
 	);
 }
 
-/** One switch row: a rule's name and what it does. */
-export function RuleSwitch({
-	label,
-	hint,
-	value,
-	disabled,
-	onChange,
-	leading,
-	testID,
-}: {
-	label: string;
-	hint: string;
-	value: boolean;
-	disabled?: boolean;
-	onChange: (on: boolean) => void;
-	/** A picture before the text, hidden from screen readers. */
-	leading?: ReactNode;
-	testID: string;
-}) {
-	const tokens = useTokens();
-	const styles = useThemedStyles(createStyles);
-	return (
-		<View style={styles.rule}>
-			{leading ? (
-				<View
-					accessible={false}
-					importantForAccessibility="no-hide-descendants"
-					accessibilityElementsHidden
-				>
-					{leading}
-				</View>
-			) : null}
-			<View style={styles.ruleText}>
-				<AppText variant="body">{label}</AppText>
-				<AppText variant="caption">{hint}</AppText>
-			</View>
-			<Switch
-				accessibilityLabel={label}
-				accessibilityHint={hint}
-				value={value}
-				disabled={disabled}
-				trackColor={{ true: tokens.accent }}
-				onValueChange={onChange}
-				testID={testID}
-			/>
-		</View>
-	);
-}
-
 /** A game's house rules as switches; a disabled one reads off whatever was chosen. */
 export function HouseRuleSwitches({
 	heading,
@@ -205,7 +157,7 @@ export function HouseRuleSwitches({
 		<SetupSection label={heading}>
 			<Card>
 				{rules.map((rule) => (
-					<RuleSwitch
+					<SwitchRow
 						key={rule.id}
 						label={rule.label}
 						hint={rule.hint}
@@ -241,11 +193,4 @@ const createStyles = (colors: Tokens) =>
 		},
 		stepDisabled: { opacity: 0.45 },
 		count: { flex: 1, textAlign: "center" },
-		rule: {
-			minHeight: metrics.hitTarget,
-			flexDirection: "row",
-			alignItems: "center",
-			gap: spacing.md,
-		},
-		ruleText: { flex: 1, gap: spacing.xxs },
 	});

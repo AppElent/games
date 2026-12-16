@@ -6,12 +6,13 @@
  */
 import { splitStrengthOption } from "./bot-strength";
 import { GameRuleError } from "./errors";
+import { isSilent } from "./presence";
 import type { Rng } from "./random";
 
-/** How long a player can go without a heartbeat before others may hand their seat to autopilot. */
-export const SEAT_SILENT_AFTER_MS = 60_000;
-
-/** Only a person can go quiet, and an autopilot seat keeps playing regardless. */
+/**
+ * Only a person can go quiet, and an autopilot seat keeps playing regardless.
+ * Others may hand a silent seat to autopilot.
+ */
 export function seatIsSilent(
 	seat: {
 		botIndex: number | null;
@@ -24,7 +25,7 @@ export function seatIsSilent(
 		seat.botIndex === null &&
 		!seat.autopilot &&
 		seat.lastSeen !== null &&
-		now - seat.lastSeen > SEAT_SILENT_AFTER_MS
+		isSilent(seat.lastSeen, now)
 	);
 }
 

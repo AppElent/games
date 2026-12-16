@@ -38,12 +38,12 @@ import { Notice } from "../../../ui/notice";
 import { Screen } from "../../../ui/screen";
 import { Sheet } from "../../../ui/sheet";
 import { AppText } from "../../../ui/text";
+import { usePresenceNow } from "../../sessions/room/use-presence-now";
 import { DiceRulesSheet } from "../rules/dice-rules-sheet";
 import { DiceEndPanel } from "./dice-end-panel";
 import { DieFace } from "./die-face";
 import { StrengthNote } from "./table-parts";
 import type { DiceTableBundle, DiceTableControls } from "./use-dice-table";
-import { useNow } from "./use-now";
 
 type Props = {
 	game: MexenGame;
@@ -343,7 +343,7 @@ function MexenSeats({ table, view, controls }: Omit<Props, "game">) {
 	const words = dice.mexen;
 	const tokens = useTokens();
 	const styles = useThemedStyles(createStyles);
-	const now = useNow();
+	const now = usePresenceNow();
 	const [menuSeat, setMenuSeat] = useState<number | null>(null);
 	const you = table.you;
 	const name = (seat: number) => diceSeatName(dice, table, seat);

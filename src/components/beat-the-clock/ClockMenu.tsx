@@ -306,7 +306,7 @@ function Item({
 }
 
 /** Rename, lock and kick: the existing session controls, in the lobby menu. */
-function HostModeration({ bundle }: ClockScreenProps) {
+function HostModeration({ bundle, awayIds }: ClockScreenProps) {
 	const { session } = bundle;
 	const moderation = useSessionModeration(
 		session._id,
@@ -324,6 +324,7 @@ function HostModeration({ bundle }: ClockScreenProps) {
 			/>
 			<ParticipantList
 				participants={bundle.participants as ListedParticipant[]}
+				awayIds={awayIds}
 				renderActions={(participant) => (
 					<ModerationActions
 						participant={participant}

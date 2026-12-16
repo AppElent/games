@@ -362,6 +362,11 @@ export function HitsterStage({
 					) : null}
 					{state.lastRecap ? <RecapPanel bundle={bundle} /> : null}
 					<HitsterScoreboard bundle={bundle} />
+					{bundle.session.hostParticipantId === participantId ? null : (
+						<p className="text-sm text-[var(--club-soft)]">
+							{stage.waitingForPlayAgain}
+						</p>
+					)}
 				</section>
 			) : null}
 

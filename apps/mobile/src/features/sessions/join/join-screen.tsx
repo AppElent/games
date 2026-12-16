@@ -24,6 +24,7 @@ import { Card } from "../../../ui/card";
 import { Icon } from "../../../ui/icon";
 import { Notice } from "../../../ui/notice";
 import { Screen } from "../../../ui/screen";
+import { SwitchRow } from "../../../ui/switch-row";
 import { AppText } from "../../../ui/text";
 import { TextField } from "../../../ui/text-field";
 import { isOnlineAppGame, onlineSessionHref } from "../../play/app-games";
@@ -45,6 +46,7 @@ export function JoinScreen({ shareToken, initialCode }: Props) {
 		initialCode ? formatJoinCode(initialCode) : "",
 	);
 	const [name, setName] = useState(identity.displayName);
+	const [watchOnly, setWatchOnly] = useState(false);
 	const [unsupported, setUnsupported] = useState<{
 		gameType: GameType;
 		url: string | null;
@@ -74,7 +76,7 @@ export function JoinScreen({ shareToken, initialCode }: Props) {
 			showUnsupported(gameType);
 			return;
 		}
-		const result = await join(invite, name);
+		const result = await join(invite, name, watchOnly);
 		if (!result) return;
 		if (!isOnlineAppGame(result.gameType)) {
 			showUnsupported(result.gameType);
@@ -139,6 +141,12 @@ export function JoinScreen({ shareToken, initialCode }: Props) {
 				returnKeyType="join"
 				onSubmitEditing={submit}
 				testID="join-name"
+			/>
+			<SwitchRow
+				label={copy.watchOnly}
+				value={watchOnly}
+				onChange={setWatchOnly}
+				testID="join-watch"
 			/>
 			<Notice
 				message={error ? gameErrorMessage(t, error, copy.joinError) : null}

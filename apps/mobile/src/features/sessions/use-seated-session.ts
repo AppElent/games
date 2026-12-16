@@ -5,7 +5,8 @@
  * the caller's, else the signed-in account's own (`sessions.ownSeat`), so a
  * player who signs out and back in, or another account that joined on this
  * phone, does not cost them their seat. Without a seat `run` does nothing, so
- * a game only has to ask for actions a seated player can take.
+ * a game only has to ask for actions a seated player can take. `own` is the
+ * seat only once the server agreed that it is the caller's and still in.
  */
 import { useCallback, useMemo, useState } from "react";
 import { api, type Id } from "../../convex/api";
@@ -26,7 +27,10 @@ export function useSeatedSession(sessionId: string) {
 		participantId: held,
 		guestId,
 	});
-	const participantId = own ?? held;
+	// A seat the server turned away (a kick) stays the answer to "who was I".
+	const [known, setKnown] = useState(held);
+	if (own && own !== known) setKnown(own);
+	const participantId = own ?? known;
 	const seat = useMemo<SeatArgs | null>(
 		() => (participantId ? { sessionId: id, participantId, guestId } : null),
 		[id, participantId, guestId],
@@ -40,5 +44,5 @@ export function useSeatedSession(sessionId: string) {
 		[seat, runAction],
 	);
 
-	return { id, seat, run, busy, error };
+	return { id, seat, own, run, busy, error };
 }

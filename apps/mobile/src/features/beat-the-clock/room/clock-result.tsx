@@ -134,12 +134,14 @@ export function ClockScore({ bundle, view, room }: ClockScreenProps) {
 			) : null}
 			<Scoreboard scores={state.scores} target={state.target} bars />
 			{state.roundOutcome !== "none" ? (
-				<Button
-					label={copy.score.seeWinner}
-					busy={room.pending === "seeWinner"}
-					onPress={() => void room.seeWinner()}
-					testID="clock-see-winner"
-				/>
+				view.isWatcher ? null : (
+					<Button
+						label={copy.score.seeWinner}
+						busy={room.pending === "seeWinner"}
+						onPress={() => void room.seeWinner()}
+						testID="clock-see-winner"
+					/>
+				)
 			) : upcoming && view.youreNext ? (
 				<Card>
 					<View style={s.gapSm}>
@@ -198,12 +200,14 @@ export function ClockTie({ bundle, view, room }: ClockScreenProps) {
 				bars={false}
 				players={(team) => view.teamMembers(team).map(view.name).join(", ")}
 			/>
-			<Button
-				label={copy.winner.extraRound}
-				busy={room.pending === "extraRound"}
-				onPress={() => void room.extraRound()}
-				testID="clock-extra-round"
-			/>
+			{view.isWatcher ? null : (
+				<Button
+					label={copy.winner.extraRound}
+					busy={room.pending === "extraRound"}
+					onPress={() => void room.extraRound()}
+					testID="clock-extra-round"
+				/>
+			)}
 		</>
 	);
 }

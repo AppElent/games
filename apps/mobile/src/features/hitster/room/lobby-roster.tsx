@@ -7,12 +7,20 @@ import { Card } from "../../../ui/card";
 import { AppText } from "../../../ui/text";
 import { InviteQr } from "../../sessions/host/invite-qr";
 import { shareInvite } from "../../sessions/host/share-invite";
+import { useAwayIds } from "../../sessions/room/away-line";
 import { webJoinUrl } from "../../sessions/session-links";
 import { type HitsterBundle, lobbyPlayers } from "./room-view";
 
-export function LobbyRoster({ bundle }: { bundle: HitsterBundle }) {
+export function LobbyRoster({
+	bundle,
+	viewerId,
+}: {
+	bundle: HitsterBundle;
+	viewerId: string;
+}) {
 	const { t, locale } = useI18n();
 	const players = lobbyPlayers(bundle);
+	const away = useAwayIds(players, viewerId);
 	const code = bundle.session.joinCode;
 	return (
 		<>
@@ -46,6 +54,7 @@ export function LobbyRoster({ bundle }: { bundle: HitsterBundle }) {
 						<AppText key={player._id} variant="body">
 							{player.displayName}
 							{player.role === "host" ? ` · ${t.common.session.host}` : ""}
+							{away.has(player._id) ? ` · ${t.common.session.away}` : ""}
 						</AppText>
 					))}
 				</View>

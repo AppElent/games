@@ -1,0 +1,52 @@
+import { AwayLine } from "#/components/games/AwayLine";
+import { FullscreenGamePage } from "#/components/games/FullscreenGamePage";
+import { ReconnectingBanner } from "#/components/games/ReconnectingBanner";
+import { RemovedPage } from "#/components/games/RemovedPage";
+import { useAwayPlayers, useRoomPresence } from "#/lib/games/use-room-presence";
+import { useMessages } from "#/lib/i18n";
+import type { Id } from "../../../convex/_generated/dataModel";
+import type { HitsterBundle } from "./HitsterBits";
+import { HitsterHostView } from "./HitsterHostView";
+import { HitsterStage } from "./HitsterStage";
+
+/**
+ * A Music Timeline room from this tab's seat. Hosting can move to another
+ * player mid-game, so the view follows the seat and not the route.
+ */
+export function HitsterRoom({
+	bundle,
+	participantId,
+}: {
+	bundle: HitsterBundle;
+	participantId: Id<"sessionParticipants">;
+}) {
+	const messages = useMessages();
+	const title = messages.catalog.hitster.title;
+	const { removed } = useRoomPresence(bundle.participants, participantId);
+	const away = useAwayPlayers(bundle.participants, participantId);
+	if (removed) {
+		return <RemovedPage title={title} />;
+	}
+	const isHost = bundle.session.hostParticipantId === participantId;
+	return (
+		<FullscreenGamePage
+			title={title}
+			kicker={isHost ? undefined : messages.games.hitster.musicTimelineKicker}
+			maxWidthClassName="max-w-5xl"
+		>
+			<ReconnectingBanner />
+			{isHost ? (
+				<HitsterHostView
+					bundle={bundle}
+					participantId={participantId}
+					awayIds={new Set(away.map((player) => player._id))}
+				/>
+			) : (
+				<>
+					<AwayLine players={away} />
+					<HitsterStage bundle={bundle} participantId={participantId} />
+				</>
+			)}
+		</FullscreenGamePage>
+	);
+}

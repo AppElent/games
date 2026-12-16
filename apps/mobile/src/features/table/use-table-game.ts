@@ -13,11 +13,11 @@ import type {
 	FunctionReturnType,
 } from "convex/server";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, type Id } from "../../convex/api";
+import type { Id } from "../../convex/api";
 import { useQuery } from "../../convex/query-cache";
 import { haptics } from "../../feedback/haptics";
 import { useI18n } from "../../i18n";
-import { readGuestIdentity } from "../players/identity/use-player-identity";
+import { useHeartbeat } from "../sessions/room/use-heartbeat";
 import {
 	findSeat,
 	forgetSeat,
@@ -70,7 +70,6 @@ export type TableBundle<M extends TableModule> = NonNullable<
 	FunctionReturnType<M["getTable"]>
 >;
 
-const HEARTBEAT_MS = 20_000;
 const ERROR_VISIBLE_MS = 4_000;
 
 /** This phone's seat at the table, with the secret that proves it. */
@@ -144,7 +143,6 @@ export function useTableGame<M extends TableModule>(
 
 	const takeSeat = useMutation(module.takeSeat);
 	const reclaimSeat = useMutation(module.reclaimSeat);
-	const heartbeat = useMutation(api.sessions.heartbeat);
 	const actMutation = useMutation(module.act as TableModule["act"]);
 	const addBotMutation = useMutation(module.addBot);
 	const removeSeatMutation = useMutation(module.removeSeat);
@@ -237,16 +235,7 @@ export function useTableGame<M extends TableModule>(
 		seatError,
 	]);
 
-	useEffect(() => {
-		if (!participantId) return;
-		const { id: guestId } = readGuestIdentity();
-		const beat = () => {
-			void heartbeat({ participantId, guestId }).catch(() => {});
-		};
-		beat();
-		const timer = setInterval(beat, HEARTBEAT_MS);
-		return () => clearInterval(timer);
-	}, [participantId, heartbeat]);
+	useHeartbeat(participantId);
 
 	useEffect(() => () => clearTimeout(errorTimer.current), []);
 

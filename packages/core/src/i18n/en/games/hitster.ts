@@ -159,6 +159,8 @@ export const hitster = {
 		stealButton: "Think they're wrong? Steal for 1 token",
 		stealFormHeading: "Steal: place it on your own timeline",
 		noTokensToSteal: "No tokens left to steal with.",
+		waitingForPlayAgain:
+			"The host can start a new game. Stay here to play again.",
 		waitingForNextRound: "Waiting for the host to start the next round.",
 		coopWon: "Timeline complete — the team wins",
 		coopLost: "Out of tokens — the timeline wins",
@@ -191,6 +193,7 @@ export const hitster = {
 	},
 	session: {
 		roomTitle: "Music room",
+		menu: "Menu",
 		loadingRoom: "Loading room...",
 		roomNotFound: "Room not found.",
 		hostSessionExpired: "Host session expired. Create a new room.",

@@ -161,12 +161,14 @@ export function ClockScore({ bundle, view, actions }: ClockScreenProps) {
 			<div className="mt-auto flex flex-col gap-3">
 				<ErrorNotice message={actions.error} />
 				{state.roundOutcome !== "none" ? (
-					<PrimaryButton
-						busy={actions.pending === "seeWinner"}
-						onClick={() => void actions.seeWinner()}
-					>
-						{copy.score.seeWinner}
-					</PrimaryButton>
+					view.isWatcher ? null : (
+						<PrimaryButton
+							busy={actions.pending === "seeWinner"}
+							onClick={() => void actions.seeWinner()}
+						>
+							{copy.score.seeWinner}
+						</PrimaryButton>
+					)
 				) : upcoming && view.youreNext ? (
 					<Card className="flex flex-col gap-3 p-4">
 						<p className="font-bold text-[var(--club-text)]">
@@ -224,12 +226,14 @@ export function ClockTie({ bundle, view, actions }: ClockScreenProps) {
 			/>
 			<div className="mt-auto flex flex-col gap-3">
 				<ErrorNotice message={actions.error} />
-				<PrimaryButton
-					busy={actions.pending === "extraRound"}
-					onClick={() => void actions.extraRound()}
-				>
-					{copy.winner.extraRound}
-				</PrimaryButton>
+				{view.isWatcher ? null : (
+					<PrimaryButton
+						busy={actions.pending === "extraRound"}
+						onClick={() => void actions.extraRound()}
+					>
+						{copy.winner.extraRound}
+					</PrimaryButton>
+				)}
 			</div>
 		</>
 	);

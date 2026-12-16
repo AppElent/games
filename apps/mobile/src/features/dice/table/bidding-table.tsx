@@ -36,6 +36,7 @@ import { Card } from "../../../ui/card";
 import { Notice } from "../../../ui/notice";
 import { Screen } from "../../../ui/screen";
 import { AppText } from "../../../ui/text";
+import { usePresenceNow } from "../../sessions/room/use-presence-now";
 import { CountStepper } from "../../table/setup-fields";
 import { DiceRulesSheet } from "../rules/dice-rules-sheet";
 import { DiceEndPanel } from "./dice-end-panel";
@@ -50,7 +51,6 @@ import {
 	useAnnounce,
 } from "./table-parts";
 import type { DiceTableBundle, DiceTableControls } from "./use-dice-table";
-import { useNow } from "./use-now";
 
 type Props = {
 	game: BiddingGame;
@@ -324,7 +324,7 @@ function BidBoard({ table, view, controls }: PanelProps) {
 	const bidding = dice.bidding;
 	const tokens = useTokens();
 	const styles = useThemedStyles(createStyles);
-	const now = useNow();
+	const now = usePresenceNow();
 	const [menuSeat, setMenuSeat] = useState<number | null>(null);
 	const words = { dice, locale };
 	const name = (seat: number) => diceSeatName(dice, table, seat);

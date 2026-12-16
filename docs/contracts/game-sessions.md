@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing how online games create, join, seat, start, finish or reopen a session, or how a game route renders.
-version: 1.3.0
+version: 1.4.0
 status: current
 ---
 
@@ -57,6 +57,24 @@ skill.
   and another account's seat left in the tab never stands in for it. A guest's seat
   is only ever the one its client holds. Web (`useSeat`) and mobile
   (`useSeatedSession`) both use it.
+
+### Presence and host controls
+
+- An open Beat the Clock or Music Timeline room and every card and dice table send
+  `sessions.heartbeat`, only for a seat the server confirmed. Others see a player as
+  away once `lastSeen` is older than `SEAT_SILENT_AFTER_MS`. "Away" is worked out from
+  `lastSeen` on each client and never stored; the rule and its timings are in
+  `@arcadeclub/core/presence`.
+- Those screens show "Reconnecting…" while the Convex connection is down for more than
+  a second.
+- The host can lock, rename, remove a player and hand over hosting through
+  `convex/sessions.ts`. A locked room refuses newcomers (`roomLocked`) and still lets
+  its own players back in. A removed player keeps a marked row (`kickedAt`), which is
+  how their screen knows to say so, and cannot rejoin (`removedByHost`). Music Timeline
+  gives them no more turns; bluff dice still deals them in.
+- A watcher joins with `asSpectator` and sees no game actions.
+- Play again keeps the room: the game's mutation deals anew to everyone still in it and
+  calls `reopenSession`, so the session, code and seats stay the same.
 
 ### Web client
 
