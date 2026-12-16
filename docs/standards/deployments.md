@@ -2,7 +2,7 @@
 type: standard
 kind: capability
 description: Read when adding or changing how a web app and its backend deploy to staging or production, or how main reaches the shared dev backend.
-version: 2.0.0
+version: 3.0.0
 applies_to: [web, backend]
 ---
 
@@ -12,9 +12,9 @@ Shipped environments deploy from `main` through one workflow, with the backend f
 
 ## Rules
 
-- A merge to `main` deploys the first shipped environment: staging when it exists, otherwise production. **Default:** a `production` job chains after staging (`needs` the staging job, `environment: production`, ref `main` only), so every merge reaches production once staging and its smoke check pass ([releases](releases.md)). A `workflow_dispatch` on the same workflow stays only as a manual redeploy of `main`; fail loudly on any other ref.
+- A shipping merge to `main` deploys the first shipped environment: staging when it exists, otherwise production. **Default:** a `production` job chains after staging (`needs` the staging job, `environment: production`, ref `main` only), so each shipping merge reaches production once staging and its smoke check pass ([releases](releases.md)). A `workflow_dispatch` on the same workflow stays only as a manual redeploy of `main`; fail loudly on any other ref.
 - After `wrangler deploy`, smoke-check the deployed origin with `curl` and fail the job when the URL is missing or the status is not success. Retry a few times. `SMOKE_URL` on the GitHub Environment is the custom domain; when it is empty, use the workers.dev URL wrangler printed. Until a workflow has this step, the person shipping runs the same curl.
-- The production job always sets `environment: production`. Environments restrict which branches can deploy (production: `main` only) and carry no required reviewers or wait timers: no run waits for a person in the Actions UI. When a deploy needs the owner's approval, the manager asks for it on a decision card in the Developer Home project chat before merging or dispatching (see the runbook). Do not add reviewer gates, and do not drop `environment:`.
+- The production job always sets `environment: production`. Environments restrict which branches can deploy (production: `main` only) and carry no required reviewers or wait timers: no run waits for a person in the Actions UI. Resolve approval under the factory runbook before merging or dispatching. Do not add reviewer gates, and do not drop `environment:`.
 - Deploy the backend before the Worker that calls it: `convex deploy` runs the web build through `--cmd`, then `wrangler deploy`. Run seeds and other backend steps before the Worker step.
 - An app with `convex/migrations.ts` runs its migrations on production and shared dev, right after `convex deploy` and, in the deploy workflow, before the Worker step ([Convex migrations](convex.md#migrations)). The Run migrations step of both templates starts `migrations:runAll`, then reads `migrations:status` until every listed migration is `success`. If an earlier run left a worker active, `runAll` can skip the new series. Once that worker goes idle, the step starts the remaining work once within the same deadline. Each read is compared with the read taken before `runAll`. A migration that fails or is canceled during the run fails it at once with an `::error::` that names it. A failure from before the run stays on the status until its resumed batch runs, so it fails the run only when it stays unchanged for `MIGRATION_STALE` (5 minutes by default) while no worker is active. A migration not complete after `MIGRATION_TIMEOUT` (20 minutes by default) fails the run too. A read that lists other migrations than the first read did means another deploy changed the backend, and fails the run. A rerun resumes a migration where it stopped, never from the start. The run summary lists each migration with its status and processed count, which is the proof a narrow PR links. When staging shares production data, keep the production condition and make staging tolerate unfilled rows. For a separate staging backend, run the step there too.
 - Each target is a GitHub Environment holding its own secrets and variables, written by `env:apply <environment>` from the manifest ([environments](environments.md)). The workflow names each value once and never selects values with `github.event_name` expressions.
@@ -29,6 +29,8 @@ Shipped environments deploy from `main` through one workflow, with the backend f
 - **Default:** a local `deploy:<environment>` script runs the same deploy command with values from Infisical (`env.mjs exec <environment> --only github -- …`), for when CI is unavailable.
 
 ## Implementation
+
+From 2.x, copy the [deploy trigger](deployments/templates/deploy.yml) into the app workflow. Exclude only non-shipping design studies, documentation and root Markdown from automatic deployment. Keep PR checks, mixed changes and manual redeploys enabled.
 
 1. Adapt the [workflow template](deployments/templates/deploy.yml). Add `workflow_call:` to the CI workflow and drop its `push: main` trigger, which the deploy now covers. Chain production after staging. Set `SMOKE_URL` on each GitHub Environment that serves a custom domain.
 2. In the manifest, land build values on `vite-build` and deploy credentials on `workflow` for each deployed environment; the shared routing writes both to that GitHub Environment. Mark `VITE_CONVEX_URL` `suppliedIn` those environments by `convex deploy --cmd-url-env-var-name CONVEX_URL`.

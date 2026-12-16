@@ -14,12 +14,14 @@ name: Deploy
 # already uses. Do not add the other path for the same commit.
 #
 # The production GitHub Environment restricts deploys to main and has no
-# required reviewers: approvals happen before the merge or dispatch, on a
-# decision card in the Developer Home project chat, never in the Actions UI.
-# Remove them only when the owner opts into autonomous production deploys.
+# required reviewers. Resolve required approvals before merge or dispatch.
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'designs/**'
+      - 'docs/**'
+      - '*.md'
   workflow_dispatch:
 
 # Never cancel a deploy mid-flight; queue behind the previous one instead.

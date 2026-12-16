@@ -3,8 +3,8 @@
   "repository": "AppElent/developer-home",
   "scope": "project",
   "ref": "main",
-  "commit": "4f47e8c3d57c3dd4410de31d8d8befbb09acdb7d",
-  "manifestHash": "ee2a1fd7e460062c5702b97a903940e7e66f930b8dbaa373370f00850880a59e",
+  "commit": "a120f0b05606ccdde706bb6033f3cc553f2a8492",
+  "manifestHash": "392aa7d1260456e7c5d88c818f247f285d0c7cd06dfa556673e5ba504071a545",
   "files": {
     "docs/adr/.template.md": {
       "sha256": "f28b286102fb1a00512455a06896e5da3c47d67a14b0ee6c08fa84258af24adf",
@@ -135,8 +135,8 @@
       "sha256": "2b5fc7ca3a68216d3c63124808e073c093899f5020312349ee9be43246a75b35"
     },
     "docs/standards/baseline.md": {
-      "sha256": "9f45824084295c937623452272b3ffae83fc0e113ee325b0cf4ca0a41afbd309",
-      "version": "2.5.0"
+      "sha256": "73d9aebf25a423eba98223e90c12bcbddf1a0bff398a4620bdcb60de7dec7abb",
+      "version": "2.6.0"
     },
     "docs/standards/baseline/toolkit.md": {
       "sha256": "6ae4d778fa3086cf0c3537f50c60f3ec9c303e364f273b3789feac988c5cee91",
@@ -153,11 +153,11 @@
       "sha256": "4cb3d7947e1f06f21e35fc76e011c84db45925d83d8f7664e0a5ca2d491c453b"
     },
     "docs/standards/dependency-updates.md": {
-      "sha256": "b3edd20e04b9ca6e70b1ee146125f119e104d59302fabd07912023358d1c5f3d",
-      "version": "4.0.0"
+      "sha256": "34af8f7ce8c71908d700299c7db21a8a21c3d2b004b1fabc882dc5863e356e31",
+      "version": "5.0.0"
     },
     "docs/standards/dependency-updates/templates/dependabot.yml": {
-      "sha256": "4fc270d852c23460f53d2c220ccdf6f94ae55482bf952006c285c397f4298297"
+      "sha256": "7e3038e14552072b0a9baa1fc3bd2c83152df7cd13f42edd647b9de195bda646"
     },
     "docs/standards/design-studies.md": {
       "sha256": "15ba133a766083366f2b146b891a5164675bcc0c5dc701ce9a9cefff9ecb2879",
@@ -225,8 +225,8 @@
       "version": "4.3.0"
     },
     "docs/standards/mobile-baseline.md": {
-      "sha256": "ee14e0e5d59198bc63653f6b8d31d4f479bc9dd6f52bea9355905336a128efcc",
-      "version": "4.3.0"
+      "sha256": "4cff6b9e5722362d56d7177162845bed8e78bd506976afa495500e2c4800c511",
+      "version": "4.4.0"
     },
     "docs/standards/mobile-baseline/examples/ota-guard.ts": {
       "sha256": "bbf4132ebc2c69d4830380aafe203eac9eab3afa182c9ef0f772f50a59636093"
@@ -422,17 +422,17 @@
       "sha256": "4a913d63a48fdebb952f1939d4719cc1b3096534bddcea966771440caeeca587"
     },
     "docs/standards/deployments.md": {
-      "sha256": "2d819fef87c4363dbc52122a3bffb692dba7b3bb67561a12910dd31a88e7ca90",
-      "version": "2.0.0"
+      "sha256": "9de26ebd40f63c0d4d1ce3796de0da70b924ac7f65345d47094bb7f9f25ac2f5",
+      "version": "3.0.0"
     },
     "docs/standards/deployments/templates/deploy.yml": {
-      "sha256": "65f4da6e71d5dfa20996d0c682fd5a1b67114235ccc63623b2996c7667805ef9"
+      "sha256": "6db533a69fd60a24569a98f2d74d738759e601d3a21f075c7f7fad9f0446a719"
     },
     "docs/standards/mobile-baseline/templates/fingerprint.config.js": {
       "sha256": "ae7f37909ba8958ee3a4b0d5bd966d4ecdd9044f9b6440883997961fbab76273"
     },
     "docs/standards/mobile-baseline/templates/fingerprint.mjs": {
-      "sha256": "5c7474a6f50d85bc07c81d931bbc36da03ed22f365deb06d5ef8e16c966451b5"
+      "sha256": "e7f9f046ccaffed6bc26a948d0b9b37af18158ad228517e662e9a6d96acafcd1"
     },
     "docs/standards/mobile-baseline/templates/mobile-runtime.yml": {
       "sha256": "020c8639671797312414aaf19d781774b0a5df33ad44a2e64c44228586b8d71d"
@@ -441,8 +441,8 @@
       "sha256": "8799204e2d6b21697f3639bdfe66e943de0550a56ada4321736c80fb6e7a07f5"
     },
     "docs/standards/mobile-distribution.md": {
-      "sha256": "6aa19e051ef72337f8d31f5bf6003040301ec8a481a44ef213ea5a343d710a6b",
-      "version": "3.1.1"
+      "sha256": "4f5237ad93164af43c2fc877ee9def0cac79745e437bed9a41e7c63cb3695d66",
+      "version": "4.0.0"
     },
     "docs/standards/baseline/templates/biome.fragment.json": {
       "sha256": "b9dd169a93273be50cad537983871ab1a066698002887ce803b94b165c096951"
@@ -490,12 +490,12 @@
       "sha256": "5516359f399bd1aae35268476a34d9cfaad784c10aa7667c276bb9ac36d9cca6"
     },
     "docs/standards/releases.md": {
-      "sha256": "34758b953e5329ed4ae94e48302d8cdae88b029a19e2636e4ac087fa3d166a7c",
-      "version": "2.1.0"
+      "sha256": "49d21f933ffd224cce4558f27a34a1160d2c53b1b1afbf453641023349ee11c9",
+      "version": "3.0.0"
     },
     "docs/standards/agent-permissions.md": {
-      "sha256": "b8ac84e5886c5aed143430ac1e320b3eda22d272cda6f552d87e7d87f702b590",
-      "version": "2.1.0"
+      "sha256": "7771f57858f21d983ecaac7156e2da6b85f9e40e876027b427e902d1f18038d0",
+      "version": "3.1.0"
     },
     "docs/standards/agent-permissions/irreversible-guard.mjs": {
       "sha256": "86c8477b08d66825f64354da3d81a301823dbac9c67086399b088da64686475d"
@@ -537,7 +537,7 @@
       "version": "1.1.0"
     },
     "docs/standards/agent-permissions/auto-mode.json": {
-      "sha256": "b98519d69b24998c5024aaf9a919aeca4e3bb8412292d1300d5877e20a38a34e"
+      "sha256": "98a332315b3984b30db01949543f88a93ac204776cf49f9bc6869cdaa8606d7e"
     },
     "docs/standards/dependency-updates/templates/dependabot-blast-radius.yml": {
       "sha256": "26ba338fbd512bf303bcfb7fc6b2b5894e72fe47f006ebd6ed70eaa3d7c7b511"
@@ -546,7 +546,7 @@
       "sha256": "64b6196b0fa8c8b49129e155fcf9160540618d975114dee4ea9a8bcb32d7e188"
     },
     "scripts/store-screenshots.mjs": {
-      "sha256": "f3ea8aaff2a7fc841ef1e9beeb21c5ee7b438b49ab8d1fc7cedd8ddc6578b8ff"
+      "sha256": "eed75e56f88666f9c07a32ef97129efc3ff4224510d23aeaa190322db9ed6ab4"
     },
     "docs/standards/keyboard-composer.md": {
       "sha256": "235b11f1d85f9449b66312e048494d35f5401f3295d77a8f1aa27ec6d200dcc7",
@@ -566,6 +566,12 @@
     },
     "docs/standards/mobile-baseline/templates/devbuild-ios.mjs": {
       "sha256": "d85e3877be55f391e6dc09bc2297865dbb8da6bc67f16dd396dbce1eb92cd749"
+    },
+    "docs/standards/baseline/templates/breaking.yml": {
+      "sha256": "f35c08bfa6d8b4f66daed73e46f9267353017234488f1561e87e9cae14362548"
+    },
+    "scripts/breaking.mjs": {
+      "sha256": "90a13ce0665f2d7753b6e710729cce7628bc1c29b3ac2ea3367366eb888d9ba1"
     }
   },
   "blocks": {
