@@ -242,6 +242,102 @@ describe("start", () => {
 });
 
 describe("solving", () => {
+	const onDay = { expectedSubject: HOST_USER, mistakes: 2, hints: 1 };
+
+	it("replaces an archive result once and repairs the following streak", async () => {
+		const t = setup();
+		const sessionId = await solve(t, YESTERDAY, TODAY);
+		await solve(t, TODAY);
+		const original = await rows(t);
+		await complete(t, sessionId, YESTERDAY, TODAY, 7);
+		expect(await rows(t)).toEqual(original);
+		expect(await save(t, sessionId, { mistakes: 2, hints: 1 })).toMatchObject({
+			saved: false,
+		});
+		const send = () =>
+			player(t).mutation(api.sudoku.complete, {
+				sessionId,
+				digits: solutionOf(YESTERDAY),
+				solvedOn: YESTERDAY,
+				elapsedSeconds: 243,
+				onDay,
+			});
+		await send();
+		expect(await history(t)).toMatchObject({
+			current: 2,
+			best: 2,
+			days: [
+				{
+					date: YESTERDAY,
+					counted: true,
+					seconds: 243,
+					mistakes: 2,
+					hints: 1,
+					streak: 1,
+				},
+				{ date: TODAY, streak: 2 },
+			],
+		});
+		const repaired = await rows(t);
+		goTo(addDays(TODAY, 1));
+		await send();
+		await complete(t, sessionId, YESTERDAY, TODAY, 9);
+		expect(await rows(t)).toEqual(repaired);
+	});
+
+	it.each([30, 35])(
+		"credits an ordinary upload %i days late even if the phone crossed midnight first",
+		async (age) => {
+			const t = setup();
+			const date = addDays(TODAY, -age);
+			const puzzle = dailyPuzzle(date);
+			if (!puzzle) throw new Error("Missing daily");
+			const { sessionId } = await player(t).mutation(api.sudoku.create, {
+				title: "Daily",
+				displayName: "Player",
+				source: "generated",
+				difficulty: puzzle.difficulty,
+				givens: puzzle.givens,
+			});
+			const args = {
+				sessionId,
+				digits: solutionOf(date),
+				elapsedSeconds: 250,
+				solvedOn: date,
+			};
+			await player(t).mutation(api.sudoku.complete, args);
+			expect(await rows(t)).toEqual([]);
+			await player(t).mutation(api.sudoku.complete, {
+				...args,
+				onDay,
+				solvedOn: addDays(date, -1),
+			});
+			expect(await rows(t)).toEqual([]);
+			await expectCode(
+				player(t).mutation(api.sudoku.complete, {
+					...args,
+					onDay: { ...onDay, expectedSubject: "other" },
+				}),
+				"accountChanged",
+			);
+			await player(t).mutation(api.sudoku.complete, { ...args, onDay });
+			const results = await rows(t);
+			expect(results).toMatchObject([
+				{ date, seconds: 250, mistakes: 2, hints: 1, counted: true, streak: 1 },
+			]);
+			expect(results[0].mergedAt).toBeUndefined();
+			await player(t).mutation(api.sudoku.complete, {
+				...args,
+				onDay,
+				elapsedSeconds: 1,
+			});
+			expect(await rows(t)).toEqual(results);
+			expect(await history(t)).toMatchObject({ current: 0, best: 1, days: [] });
+			if (age > DAILY_ARCHIVE_DAYS)
+				await expectCode(start(t, date), "dailyNotAvailable");
+		},
+	);
+
 	it("records the solve with the board's counts and starts a streak", async () => {
 		const t = setup();
 		const { sessionId } = await start(t, TODAY);

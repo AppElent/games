@@ -779,6 +779,36 @@ describe("dailies", () => {
 		expect(calls[2].args).toMatchObject({ solvedOn: TODAY });
 	});
 
+	it("sends the original counts when the web already completed the archive board", async () => {
+		writeSudokuSave(solvedDaily());
+		const { cloud, calls } = fakeCloud({
+			saveProgress: async () => ({ saved: false, updatedAt: 9000 }),
+		});
+		await syncSudokuSaves(account(), cloud, {
+			now: () => Date.UTC(2026, 11, 9),
+		});
+		expect(calls.at(-1)).toMatchObject({
+			name: "complete",
+			args: {
+				solvedOn: TODAY,
+				onDay: { expectedSubject: ME, mistakes: 2, hints: 1 },
+			},
+		});
+	});
+
+	it("carries an on-day result past the archive without starting an expired daily", async () => {
+		writeSudokuSave(solvedDaily());
+		const { cloud, calls, names } = fakeCloud();
+		await syncSudokuSaves(account(), cloud, {
+			now: () => Date.UTC(2027, 0, 15),
+		});
+		expect(names()).toEqual(["create", "saveProgress", "complete"]);
+		expect(calls[2].args).toMatchObject({
+			solvedOn: TODAY,
+			onDay: { expectedSubject: ME, mistakes: 2, hints: 1 },
+		});
+	});
+
 	it("keeps a board from before the archive as an ordinary puzzle", async () => {
 		writeSudokuSave(createDailySave(addDays(TODAY, -35), { replay: false }, 1));
 		const { cloud, names } = fakeCloud();
