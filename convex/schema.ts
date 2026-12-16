@@ -328,7 +328,7 @@ export default defineSchema({
 	}).index("by_owner", ["ownerUserId"]),
 
 	quizSets: defineTable({
-		fixture: v.optional(v.string()),
+		fixture: v.string(),
 		ownerUserId: v.optional(v.string()),
 		title: v.string(),
 		description: v.optional(v.string()),

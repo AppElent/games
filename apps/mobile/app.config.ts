@@ -50,7 +50,7 @@ function appVariant(value = process.env.APP_VARIANT): AppVariant {
 export default ({ config }: ConfigContext): ExpoConfig => {
 	const variant = appVariant();
 	const { suffix, name, scheme, icon } = APP_VARIANTS[variant];
-	const id = `com.appelent.arcadeclub${suffix}`;
+	const id = `com.appelent.fixture${suffix}`;
 	const claims = variant === "production" || variant === "preview";
 	return {
 		...config,

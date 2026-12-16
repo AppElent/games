@@ -129,7 +129,7 @@ export const updateSet = mutation({
 	},
 });
 
-export const deleteSet = mutation({
+const deleteSet = mutation({
 	args: { quizSetId: v.id("quizSets") },
 	handler: async (ctx, args) => {
 		const ownerUserId = await requireUserId(ctx);
