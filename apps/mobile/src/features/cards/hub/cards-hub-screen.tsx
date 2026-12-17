@@ -5,7 +5,7 @@
 import { CARD_GAME_IDS, getCardGame } from "@arcadeclub/core/cards/engine";
 import { useRouter } from "expo-router";
 import { Pressable, StyleSheet, View } from "react-native";
-import { fmt, useI18n } from "../../../i18n";
+import { playerCount, useI18n } from "../../../i18n";
 import {
 	cardColors,
 	opacity,
@@ -31,7 +31,7 @@ export function CardsHubScreen() {
 			{CARD_GAME_IDS.map((id) => {
 				const game = getCardGame(id);
 				const text = cards.games[id];
-				const players = fmt(cards.hub.players, game.players);
+				const players = playerCount(t.common.playerCount, game.players);
 				return (
 					<Pressable
 						key={id}

@@ -381,6 +381,55 @@ describe("getBundle", () => {
 	});
 });
 
+describe("ownSessions", () => {
+	it("lists only the caller's own puzzles, without their boards", async () => {
+		const t = setup();
+		const create = { displayName: "Solver", source: "generated" } as const;
+		const guests = await createPuzzle(t);
+		const owner = t.withIdentity({ subject: "user_owner" });
+		const accounts = await owner.mutation(api.sudoku.create, {
+			...create,
+			title: "Account puzzle",
+			givens: GIVENS,
+			// The browser's guest id, which must not open the account's puzzle.
+			guestId: SOLVER,
+		});
+		const sessionIds = [
+			"not-an-id",
+			await deletedSessionId(t),
+			await otherGameSession(t, "live-quiz"),
+			guests.sessionId,
+			accounts.sessionId,
+			accounts.sessionId,
+		];
+		const ids = async (caller: Pick<T, "query">, guestId?: string) =>
+			(await caller.query(api.sudoku.ownSessions, { sessionIds, guestId })).map(
+				(session) => session._id,
+			);
+
+		expect(
+			await t.query(api.sudoku.ownSessions, { sessionIds, guestId: SOLVER }),
+		).toEqual([
+			{
+				_id: guests.sessionId,
+				_creationTime: expect.any(Number),
+				gameType: "sudoku",
+				status: "active",
+				title: "Puzzle",
+			},
+		]);
+		expect(await ids(owner)).toEqual([accounts.sessionId]);
+		expect(await ids(owner, SOLVER)).toEqual([
+			guests.sessionId,
+			accounts.sessionId,
+		]);
+		const stranger = t.withIdentity({ subject: "user_stranger" });
+		expect(await ids(stranger, guestIdOf("other"))).toEqual([]);
+		expect(await ids(stranger, SOLVER)).toEqual([guests.sessionId]);
+		expect(await ids(t)).toEqual([]);
+	});
+});
+
 describe("saveProgress", () => {
 	it("stores the board and restarts the timer base", async () => {
 		const t = setup();

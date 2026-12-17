@@ -108,6 +108,7 @@ export const common = {
 		back: "Terug",
 		playAgain: "Opnieuw spelen",
 	},
+	playerCount: { fixed: "{max} spelers", range: "{min}-{max} spelers" },
 	session: {
 		unavailable: "Dit spel is niet meer beschikbaar.",
 		notSeated:

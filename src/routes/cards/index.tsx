@@ -4,7 +4,7 @@ import { ArrowRight } from "lucide-react";
 import type { CSSProperties } from "react";
 import { CardsPage } from "#/components/cards/Chrome";
 import { PlayingCard } from "#/components/cards/PlayingCard";
-import { fmt, useMessages } from "#/lib/i18n";
+import { playerCount, useMessages } from "#/lib/i18n";
 
 export const Route = createFileRoute("/cards/")({
 	component: CardsHubPage,
@@ -13,7 +13,8 @@ export const Route = createFileRoute("/cards/")({
 
 /** Lists whatever the registry holds: a new game shows up here by itself. */
 function CardsHubPage() {
-	const cards = useMessages().games.cards;
+	const { common, games } = useMessages();
+	const cards = games.cards;
 	return (
 		<CardsPage
 			title={cards.hub.kicker}
@@ -45,7 +46,7 @@ function CardsHubPage() {
 									{text.blurb}
 								</p>
 								<p className="tile-foot">
-									{fmt(cards.hub.players, game.players)}
+									{playerCount(common.playerCount, game.players)}
 									<ArrowRight className="h-4 w-4" aria-hidden="true" />
 								</p>
 								<span

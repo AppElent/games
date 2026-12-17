@@ -20,6 +20,13 @@ import { useAccountBoard } from "../sudoku/daily/use-account-board";
 
 type Item = { id: GameType; href: string; detail?: string; time: number };
 type Bundle = FunctionReturnType<typeof api.sessions.getBundle>;
+type Session = NonNullable<Bundle>["session"];
+type HomeSession = Pick<
+	Session,
+	"_id" | "_creationTime" | "gameType" | "status" | "title"
+> &
+	Partial<Pick<Session, "hostParticipantId">>;
+
 function localGames() {
 	const matches: Item[] = [];
 	for (const mode of ["computer", "local"] as const) {
@@ -41,17 +48,17 @@ function localGames() {
 			s.participantId,
 		]),
 	);
-	for (const puzzle of listLocalSudokuSessions()) {
-		if (puzzle?.sessionId)
-			seats.set(puzzle.sessionId as Id<"gameSessions">, null);
-	}
-	return { matches, seats, hidden: new Set(hiddenSudokuSessions()) };
+	// A puzzle is proven by its host's account or guest id, not by a seat that
+	// outlives a sign-out.
+	const puzzles = listLocalSudokuSessions().map((puzzle) => puzzle.sessionId);
+	for (const id of puzzles) seats.delete(id as Id<"gameSessions">);
+	return { matches, seats, puzzles, hidden: new Set(hiddenSudokuSessions()) };
 }
 
 export function useHomeGames() {
 	const guestId = useGuestId();
 	const accountBoard = useAccountBoard();
-	const { isAuthenticated } = useConvexAuth();
+	const { isAuthenticated, isLoading } = useConvexAuth();
 	const rows = useQuery(
 		api.sessions.listParticipation,
 		isAuthenticated ? {} : "skip",
@@ -76,36 +83,37 @@ export function useHomeGames() {
 	const seatQueries = useMemo(() => {
 		const requests: Record<
 			string,
-			| {
-					query: typeof api.sessions.ownSeat;
-					args: FunctionArgs<typeof api.sessions.ownSeat>;
-			  }
-			| {
-					query: typeof api.sudoku.getBundle;
-					args: FunctionArgs<typeof api.sudoku.getBundle>;
-			  }
+			{
+				query: typeof api.sessions.ownSeat;
+				args: FunctionArgs<typeof api.sessions.ownSeat>;
+			}
 		> = {};
 		if (guestId)
 			for (const [sessionId, participantId] of local?.seats ?? []) {
-				requests[sessionId] = participantId
-					? {
-							query: api.sessions.ownSeat,
-							args: { sessionId, participantId, guestId },
-						}
-					: {
-							// This browser's Sudoku list holds no seat and outlives a sign-out:
-							// only the puzzle's host can read it.
-							query: api.sudoku.getBundle,
-							args: { sessionId, guestId },
-						};
+				if (participantId)
+					requests[sessionId] = {
+						query: api.sessions.ownSeat,
+						args: { sessionId, participantId, guestId },
+					};
 			}
 		return requests;
 	}, [local, guestId]);
 	const owned = useQueries(seatQueries);
+	// Wait for the sign-in and the account's games: a puzzle listed there needs
+	// no check, and one that moved to the account must not show first.
+	const settled = !isLoading && (!isAuthenticated || rows !== undefined);
+	const listed = new Set<string>(rows?.map(({ session }) => session._id));
+	const unlisted = settled
+		? (local?.puzzles.filter((id) => !listed.has(id)) ?? [])
+		: [];
+	const puzzles = useQuery(
+		api.sudoku.ownSessions,
+		guestId && unlisted.length ? { sessionIds: unlisted, guestId } : "skip",
+	);
 	const items = [...(local?.matches ?? [])];
 	const finished: string[] = [];
 	const seen = new Set<string>();
-	function add(session: NonNullable<Bundle>["session"], participant: string) {
+	function add(session: HomeSession, participant = "") {
 		const { _id, gameType, status, title, _creationTime } = session;
 		if (seen.has(_id)) return;
 		seen.add(_id);
@@ -125,14 +133,11 @@ export function useHomeGames() {
 	for (const { session, participant } of rows ?? [])
 		if (!participant.kickedAt && participant.role !== "watcher")
 			add(session, participant._id);
-	for (const [id, held] of local?.seats ?? []) {
+	for (const session of puzzles ?? []) add(session);
+	for (const [id] of local?.seats ?? []) {
 		const bundle = bundles[id] as Bundle | Error | undefined;
 		if (seen.has(id) || !bundle || bundle instanceof Error) continue;
 		const proof = owned[id];
-		if (!held) {
-			if (proof && !(proof instanceof Error)) add(bundle.session, "");
-			continue;
-		}
 		// Public roster membership alone cannot prove this seat still belongs to us.
 		if (
 			typeof proof === "string" &&

@@ -4,7 +4,7 @@ import { ArrowRight } from "lucide-react";
 import type { CSSProperties } from "react";
 import { DicePage } from "#/components/dice/Chrome";
 import { DieFace } from "#/components/dice/Die";
-import { fmt, useMessages } from "#/lib/i18n";
+import { playerCount, useMessages } from "#/lib/i18n";
 
 export const Route = createFileRoute("/dice/")({
 	component: DiceHubPage,
@@ -13,7 +13,8 @@ export const Route = createFileRoute("/dice/")({
 
 /** Lists whatever the registry holds: a new game shows up here by itself. */
 function DiceHubPage() {
-	const dice = useMessages().games.dice;
+	const { common, games } = useMessages();
+	const dice = games.dice;
 	return (
 		<DicePage
 			title={dice.hub.kicker}
@@ -43,7 +44,7 @@ function DiceHubPage() {
 									{text.blurb}
 								</p>
 								<p className="tile-foot">
-									{fmt(dice.hub.players, game.players)}
+									{playerCount(common.playerCount, game.players)}
 									<ArrowRight className="h-4 w-4" aria-hidden="true" />
 								</p>
 								<span className="tile-dice" aria-hidden="true">

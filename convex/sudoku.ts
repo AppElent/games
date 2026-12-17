@@ -1,7 +1,11 @@
 import { MAX_FOLDED_RUNNING_SECONDS } from "@arcadeclub/core/elapsed";
 import { digitsFromString } from "@arcadeclub/core/puzzle";
 import { MAX_TITLE_LENGTH, trimToLength } from "@arcadeclub/core/sessions";
-import { FULL_MASK, type SudokuVariant } from "@arcadeclub/core/sudoku";
+import {
+	FULL_MASK,
+	MAX_LOCAL_PUZZLES,
+	type SudokuVariant,
+} from "@arcadeclub/core/sudoku";
 import { effectiveGrid } from "@arcadeclub/core/sudoku-board";
 import { isCount } from "@arcadeclub/core/sudoku-daily";
 import {
@@ -31,6 +35,7 @@ import {
 } from "./lib/hostedSession";
 import { dailyOfSession, recordDailySolve } from "./lib/sudokuDaily";
 import {
+	sessionStatusValidator,
 	sudokuCageValidator,
 	sudokuDifficultyValidator,
 	sudokuSourceValidator,
@@ -251,6 +256,48 @@ export const getBundle = query({
 			state: safeState,
 			daily: daily?.date,
 		};
+	},
+});
+
+/**
+ * Which of the puzzles a browser remembers are the caller's to resume, without
+ * their boards. Any other id is left out, as if it did not exist.
+ */
+export const ownSessions = query({
+	args: {
+		// Strings, not ids: a browser's stored list may hold anything.
+		sessionIds: v.array(v.string()),
+		guestId: v.optional(v.string()),
+	},
+	returns: v.array(
+		v.object({
+			_id: v.id("gameSessions"),
+			_creationTime: v.number(),
+			gameType: v.literal("sudoku"),
+			status: sessionStatusValidator,
+			title: v.string(),
+		}),
+	),
+	handler: async (ctx, { sessionIds, guestId }) => {
+		const own = [];
+		for (const stored of new Set(sessionIds.slice(0, MAX_LOCAL_PUZZLES))) {
+			const id = ctx.db.normalizeId("gameSessions", stored);
+			const session = id && (await ctx.db.get(id));
+			if (
+				session?.gameType === "sudoku" &&
+				(await isPuzzleHost(ctx, session, guestId))
+			) {
+				const { _id, _creationTime, status, title } = session;
+				own.push({
+					_id,
+					_creationTime,
+					gameType: "sudoku" as const,
+					status,
+					title,
+				});
+			}
+		}
+		return own;
 	},
 });
 

@@ -5,7 +5,6 @@ export const cards = {
 		kicker: "Card Club",
 		heading: "Pick a table",
 		body: "Play the computer right now, no account needed. Hosting friends takes a free account; they join with a code.",
-		players: "{min}-{max} players",
 		haveCode: "Got a room code?",
 		joinWithCode: "Join a table",
 	},

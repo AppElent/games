@@ -6,7 +6,6 @@ export const dice = {
 		kicker: "Dobbelclub",
 		heading: "Kies een spel",
 		body: "Speel meteen alleen of tegen de computer, zonder account. Vrienden uitnodigen kan met een gratis account; zij doen mee met een code.",
-		players: "{min}-{max} spelers",
 		haveCode: "Heb je een kamercode?",
 		joinWithCode: "Aanschuiven",
 	},

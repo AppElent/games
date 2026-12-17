@@ -27,7 +27,7 @@ import {
 import { setFeedbackLocale } from "../observability/init";
 import { readText, STORAGE_KEYS, writeText } from "../storage/local-store";
 
-export { fmt, plural } from "@arcadeclub/core/i18n/format";
+export { fmt, playerCount, plural } from "@arcadeclub/core/i18n/format";
 export type { Locale, Messages };
 
 function initialLocale(): Locale {

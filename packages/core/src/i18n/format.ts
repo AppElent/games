@@ -70,6 +70,14 @@ export function plural<L extends string>(
 	return fmt(template, { count });
 }
 
+/** How many can play: "2-5 players", or "4 players" when the number is fixed. */
+export function playerCount(
+	forms: { fixed: string; range: string },
+	players: { min: number; max: number },
+): string {
+	return fmt(players.min === players.max ? forms.fixed : forms.range, players);
+}
+
 /**
  * Join names as a sentence list: "Noor", "Noor and Lotte", "Noor, Lotte and
  * Sam". `and` is the language's word. Hermes has no `Intl.ListFormat`, so

@@ -102,6 +102,7 @@ export const common = {
 		back: "Back",
 		playAgain: "Play again",
 	},
+	playerCount: { fixed: "{max} players", range: "{min}-{max} players" },
 	session: {
 		unavailable: "This game is no longer available.",
 		notSeated:

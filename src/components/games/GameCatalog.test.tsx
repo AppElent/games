@@ -4,34 +4,60 @@ import { gameArt } from "@arcadeclub/core/game-art";
 import { messages } from "@arcadeclub/core/messages";
 import { EMPTY_HISTORY } from "@arcadeclub/core/sudoku-daily";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GameCatalog } from "./GameCatalog";
 
-vi.mock("../sudoku/daily/use-account-board", () => ({
-	useAccountBoard: () => () => undefined,
-}));
 const stored = vi.hoisted(() => ({
 	seats: [] as unknown[],
 	bundle: null as unknown,
 	own: null as unknown,
+	/** What `sudoku.ownSessions` proves to be the caller's. */
+	puzzles: [] as { _id: string }[],
+	/** The guest's dailies that moved to the signed-in account. */
+	moved: [] as string[],
+}));
+const account = vi.hoisted(() => ({
+	rows: [] as unknown[] | undefined,
+	signedIn: false,
+	loading: false,
+}));
+/** The ids each ownership check asked for. */
+const asked = vi.hoisted(() => ({ puzzles: [] as string[][] }));
+vi.mock("../sudoku/daily/use-account-board", () => ({
+	useAccountBoard: () => (id: string) =>
+		account.signedIn && stored.moved.includes(id) ? {} : undefined,
 }));
 vi.mock("#/lib/games/seat", () => ({ tabSeats: () => stored.seats }));
 vi.mock("#/lib/games/sessions", () => ({ useGuestId: () => "guest" }));
-const account = vi.hoisted(() => ({ rows: [] as unknown[] }));
 const play = vi.hoisted(() => vi.fn());
 vi.mock("#/lib/i18n", () => ({ useMessages: () => messages.en }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
-vi.mock("convex/react", () => ({
-	useConvexAuth: () => ({ isAuthenticated: account.rows.length > 0 }),
-	useQuery: () => account.rows,
-	useQueries: (
-		// Only the ownership checks send the guest's proof.
-		requests: Record<string, { args: { guestId?: string } }>,
-	) =>
-		requests.s1
-			? { s1: requests.s1.args.guestId ? stored.own : stored.bundle }
-			: {},
-}));
+vi.mock("convex/react", async () => {
+	const { getFunctionName } = await import("convex/server");
+	return {
+		useConvexAuth: () => ({
+			isAuthenticated: account.signedIn,
+			isLoading: account.loading,
+		}),
+		useQuery: (
+			query: Parameters<typeof getFunctionName>[0],
+			args: "skip" | { sessionIds?: string[] },
+		) => {
+			if (args === "skip") return undefined;
+			if (getFunctionName(query) !== "sudoku:ownSessions") return account.rows;
+			const ids = args.sessionIds ?? [];
+			asked.puzzles.push(ids);
+			return stored.puzzles.filter(({ _id }) => ids.includes(_id));
+		},
+		useQueries: (
+			// Only the ownership checks send the guest's proof.
+			requests: Record<string, { args: { guestId?: string } }>,
+		) =>
+			requests.s1
+				? { s1: requests.s1.args.guestId ? stored.own : stored.bundle }
+				: {},
+	};
+});
 vi.mock("../sudoku/daily/use-sudoku-daily", () => ({
 	useSudokuDaily: () => ({
 		today: "2026-12-16",
@@ -52,6 +78,11 @@ beforeEach(() => {
 afterEach(() => {
 	cleanup();
 	account.rows = [];
+	account.signedIn = false;
+	account.loading = false;
+	asked.puzzles = [];
+	stored.puzzles = [];
+	stored.moved = [];
 	stored.seats = [];
 	stored.bundle = null;
 	stored.own = null;
@@ -114,6 +145,7 @@ it("keeps card text above AA contrast on both surfaces", () => {
 });
 
 it("orders open games, expands beyond three, and retires the starter after three distinct finishes", () => {
+	account.signedIn = true;
 	account.rows = Array.from({ length: 7 }, (_, i) => ({
 		session: {
 			_id: String(i),
@@ -152,6 +184,7 @@ it("resumes the signed-in player's seat instead of another account's stored host
 		session: room,
 		participants: [{ _id: "old" }, { _id: "current" }],
 	};
+	account.signedIn = true;
 	account.rows = [{ session: room, participant: { _id: "current" } }];
 	render(<GameCatalog />);
 	fireEvent.click(screen.getByText(/Hide this/));
@@ -166,23 +199,120 @@ it("does not offer a stale public seat without proof of ownership", () => {
 	fireEvent.click(screen.getByText(/Hide this/));
 	expect(screen.queryByText("Friday night")).toBeNull();
 });
-it.each([
-	["offers this browser's own puzzle", { state: {} }, "/sudoku/s1"],
-	["hides another account's puzzle left in this browser", null, undefined],
-])("%s", (_, own, href) => {
+/** Puzzles in this browser's own list, as `ownSessions` would return them. */
+function browserPuzzles(...ids: string[]) {
 	localStorage.setItem(
 		"arcade-club.sudoku.sessions",
-		JSON.stringify([{ sessionId: "s1" }]),
+		JSON.stringify(ids.map((sessionId) => ({ sessionId }))),
 	);
-	stored.own = own;
+	return ids.map((_id) => ({
+		_id,
+		_creationTime: 100,
+		gameType: "sudoku",
+		status: "active",
+		title: `Puzzle ${_id}`,
+	}));
+}
+function listedPuzzles() {
+	const hide = screen.queryByText(/Hide this/);
+	if (hide) fireEvent.click(hide);
+	return screen
+		.queryAllByText(/^Puzzle /)
+		.map((node) => node.closest("a")?.getAttribute("href"));
+}
+it.each([
+	["signed out", false],
+	["signed in", true],
+])("offers a guest's own puzzle %s", (_, signedIn) => {
+	account.signedIn = signedIn;
+	stored.puzzles = browserPuzzles("s1");
+	// The tab that started the puzzle also remembers a seat in it.
+	stored.seats = [{ sessionId: "s1", participantId: "old" }];
+	render(<GameCatalog />);
+	expect(listedPuzzles()).toEqual(["/sudoku/s1"]);
+});
+/** One open and three finished puzzles of an account, left in this browser. */
+function accountPuzzles() {
+	return browserPuzzles("a", "b", "c", "d").map((session, i) => ({
+		session: { ...session, status: i ? "completed" : "active" },
+		participant: { _id: "p" },
+	}));
+}
+describe.each([
+	["signed out", false],
+	["on another account", true],
+])("someone else's puzzles, %s", (_, signedIn) => {
+	it("stay out of Continue and count as no finish", () => {
+		accountPuzzles();
+		account.signedIn = signedIn;
+		render(<GameCatalog />);
+		expect(asked.puzzles.at(-1)).toEqual(["a", "b", "c", "d"]);
+		expect(screen.getByText("New here?")).toBeTruthy();
+		// Before `listedPuzzles` dismisses the starter and overwrites this.
+		expect(localStorage.getItem("arcade-club.welcome")).toBeUndefined();
+		expect(listedPuzzles()).toEqual([]);
+	});
+	it("leave Continue when their owner does", () => {
+		account.rows = accountPuzzles();
+		account.signedIn = true;
+		const view = render(<GameCatalog />);
+		expect(listedPuzzles()).toEqual(["/sudoku/a"]);
+		expect(asked.puzzles).toEqual([]);
+		account.signedIn = signedIn;
+		account.rows = signedIn ? [] : undefined;
+		view.rerender(<GameCatalog />);
+		expect(listedPuzzles()).toEqual([]);
+	});
+});
+it("checks only the puzzles the account does not list", () => {
+	const [listed, guests] = browserPuzzles("a", "g");
+	account.signedIn = true;
+	account.rows = [{ session: listed, participant: { _id: "p" } }];
+	stored.puzzles = [listed, guests];
+	render(<GameCatalog />);
+	expect(listedPuzzles()).toEqual(["/sudoku/a", "/sudoku/g"]);
+	expect(new Set(asked.puzzles.flat())).toEqual(new Set(["g"]));
+});
+it("never shows a daily that moved to the account while sign-in loads", () => {
+	stored.puzzles = browserPuzzles("s1");
+	stored.moved = ["s1"];
+	stored.seats = [{ sessionId: "s1", participantId: "old" }];
+	stored.own = "old";
 	stored.bundle = {
-		session: { ...room, gameType: "sudoku" },
+		session: { ...room, gameType: "sudoku", title: "Puzzle s1" },
 		participants: [{ _id: "old" }],
 	};
+	account.loading = true;
+	const view = render(<GameCatalog />);
+	expect(listedPuzzles()).toEqual([]);
+	// Signed in, the account's games still on their way.
+	account.loading = false;
+	account.signedIn = true;
+	account.rows = undefined;
+	view.rerender(<GameCatalog />);
+	expect(listedPuzzles()).toEqual([]);
+	expect(asked.puzzles).toEqual([]);
+	account.rows = [];
+	view.rerender(<GameCatalog />);
+	expect(listedPuzzles()).toEqual([]);
+});
+it("ignores a stored puzzle without a session id", () => {
+	const [own] = browserPuzzles("s1");
+	stored.puzzles = [own];
+	localStorage.setItem(
+		"arcade-club.sudoku.sessions",
+		JSON.stringify([
+			null,
+			3,
+			{},
+			{ sessionId: 7 },
+			{ sessionId: "" },
+			{ sessionId: "s1" },
+		]),
+	);
 	render(<GameCatalog />);
-	fireEvent.click(screen.getByText(/Hide this/));
-	const link = screen.queryByText("Friday night")?.closest("a");
-	expect(link?.getAttribute("href")).toBe(href);
+	expect(listedPuzzles()).toEqual(["/sudoku/s1"]);
+	expect(asked.puzzles.at(-1)).toEqual(["s1"]);
 });
 it.each([
 	["card-games", "cards"],
