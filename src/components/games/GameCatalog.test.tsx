@@ -4,7 +4,7 @@ import { gameArt } from "@arcadeclub/core/game-art";
 import { messages } from "@arcadeclub/core/messages";
 import { EMPTY_HISTORY } from "@arcadeclub/core/sudoku-daily";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GameCatalog } from "./GameCatalog";
 
 const stored = vi.hoisted(() => ({
@@ -231,28 +231,38 @@ it.each([
 	render(<GameCatalog />);
 	expect(listedPuzzles()).toEqual(["/sudoku/s1"]);
 });
-it("drops an account's puzzles after sign-out and after an account switch", () => {
-	const rows = browserPuzzles("a", "b", "c", "d").map((session, i) => ({
+/** One open and three finished puzzles of an account, left in this browser. */
+function accountPuzzles() {
+	return browserPuzzles("a", "b", "c", "d").map((session, i) => ({
 		session: { ...session, status: i ? "completed" : "active" },
 		participant: { _id: "p" },
 	}));
-	// Signed out: the three puzzles someone else finished retire nothing.
-	const view = render(<GameCatalog />);
-	expect(asked.puzzles.at(-1)).toEqual(["a", "b", "c", "d"]);
-	expect(screen.getByText("New here?")).toBeTruthy();
-	expect(listedPuzzles()).toEqual([]);
-	expect(localStorage.getItem("arcade-club.welcome")).not.toContain("b");
-	// Their own account lists them, and asks nothing more.
-	asked.puzzles = [];
-	account.signedIn = true;
-	account.rows = rows;
-	view.rerender(<GameCatalog />);
-	expect(listedPuzzles()).toEqual(["/sudoku/a"]);
-	expect(asked.puzzles).toEqual([]);
-	// Another account.
-	account.rows = [];
-	view.rerender(<GameCatalog />);
-	expect(listedPuzzles()).toEqual([]);
+}
+describe.each([
+	["signed out", false],
+	["on another account", true],
+])("someone else's puzzles, %s", (_, signedIn) => {
+	it("stay out of Continue and count as no finish", () => {
+		accountPuzzles();
+		account.signedIn = signedIn;
+		render(<GameCatalog />);
+		expect(asked.puzzles.at(-1)).toEqual(["a", "b", "c", "d"]);
+		expect(screen.getByText("New here?")).toBeTruthy();
+		// Before `listedPuzzles` dismisses the starter and overwrites this.
+		expect(localStorage.getItem("arcade-club.welcome")).toBeUndefined();
+		expect(listedPuzzles()).toEqual([]);
+	});
+	it("leave Continue when their owner does", () => {
+		account.rows = accountPuzzles();
+		account.signedIn = true;
+		const view = render(<GameCatalog />);
+		expect(listedPuzzles()).toEqual(["/sudoku/a"]);
+		expect(asked.puzzles).toEqual([]);
+		account.signedIn = signedIn;
+		account.rows = signedIn ? [] : undefined;
+		view.rerender(<GameCatalog />);
+		expect(listedPuzzles()).toEqual([]);
+	});
 });
 it("checks only the puzzles the account does not list", () => {
 	const [listed, guests] = browserPuzzles("a", "g");
@@ -291,7 +301,14 @@ it("ignores a stored puzzle without a session id", () => {
 	stored.puzzles = [own];
 	localStorage.setItem(
 		"arcade-club.sudoku.sessions",
-		JSON.stringify([null, 3, {}, { sessionId: 7 }, { sessionId: "s1" }]),
+		JSON.stringify([
+			null,
+			3,
+			{},
+			{ sessionId: 7 },
+			{ sessionId: "" },
+			{ sessionId: "s1" },
+		]),
 	);
 	render(<GameCatalog />);
 	expect(listedPuzzles()).toEqual(["/sudoku/s1"]);

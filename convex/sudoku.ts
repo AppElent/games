@@ -280,7 +280,7 @@ export const ownSessions = query({
 	),
 	handler: async (ctx, { sessionIds, guestId }) => {
 		const own = [];
-		for (const stored of sessionIds.slice(0, MAX_LOCAL_PUZZLES)) {
+		for (const stored of new Set(sessionIds.slice(0, MAX_LOCAL_PUZZLES))) {
 			const id = ctx.db.normalizeId("gameSessions", stored);
 			const session = id && (await ctx.db.get(id));
 			if (

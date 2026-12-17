@@ -57,7 +57,7 @@ export function listLocalSudokuSessions(): LocalSudokuSession[] {
 	return Array.isArray(stored)
 		? stored.filter(
 				(entry): entry is LocalSudokuSession =>
-					typeof entry?.sessionId === "string",
+					typeof entry?.sessionId === "string" && entry.sessionId !== "",
 			)
 		: [];
 }

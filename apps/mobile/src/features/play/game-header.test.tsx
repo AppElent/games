@@ -8,6 +8,10 @@ jest.mock("../sessions/host/use-host-session", () => ({
 	useHostSession: () => ({ busy: false, error: null, canHost: false }),
 }));
 
+afterEach(() => {
+	jest.restoreAllMocks();
+});
+
 describe("game header", () => {
 	it("keeps its options when the screen renders again", async () => {
 		const header = jest.spyOn(Stack, "Screen");

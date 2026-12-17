@@ -391,12 +391,15 @@ describe("ownSessions", () => {
 			...create,
 			title: "Account puzzle",
 			givens: GIVENS,
+			// The browser's guest id, which must not open the account's puzzle.
+			guestId: SOLVER,
 		});
 		const sessionIds = [
 			"not-an-id",
 			await deletedSessionId(t),
 			await otherGameSession(t, "live-quiz"),
 			guests.sessionId,
+			accounts.sessionId,
 			accounts.sessionId,
 		];
 		const ids = async (caller: Pick<T, "query">, guestId?: string) =>
@@ -422,6 +425,7 @@ describe("ownSessions", () => {
 		]);
 		const stranger = t.withIdentity({ subject: "user_stranger" });
 		expect(await ids(stranger, guestIdOf("other"))).toEqual([]);
+		expect(await ids(stranger, SOLVER)).toEqual([guests.sessionId]);
 		expect(await ids(t)).toEqual([]);
 	});
 });
