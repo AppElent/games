@@ -1,8 +1,9 @@
 /** One switch with its name and, where the name is not enough, what it does. */
 import type { ReactNode } from "react";
-import { StyleSheet, Switch, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { metrics, spacing, useTokens } from "../theme";
 import { AppText } from "./text";
+import { Toggle } from "./toggle";
 
 export function SwitchRow({
 	label,
@@ -38,14 +39,13 @@ export function SwitchRow({
 				<AppText variant="body">{label}</AppText>
 				{hint ? <AppText variant="caption">{hint}</AppText> : null}
 			</View>
-			<Switch
+			<Toggle
 				accessibilityLabel={label}
 				accessibilityHint={hint}
 				value={value}
 				disabled={disabled}
 				trackColor={{ true: tokens.accent }}
 				onValueChange={onChange}
-				style={styles.toggle}
 				testID={testID}
 			/>
 		</View>
@@ -60,6 +60,4 @@ const styles = StyleSheet.create({
 		gap: spacing.md,
 	},
 	text: { flex: 1, gap: spacing.xxs },
-	// React Native pins the iOS switch to the top of its row.
-	toggle: { alignSelf: "center" },
 });

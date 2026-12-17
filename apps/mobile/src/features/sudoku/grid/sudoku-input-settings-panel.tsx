@@ -10,7 +10,7 @@ import {
 	type SudokuInputSettings,
 } from "@arcadeclub/core/sudoku-input";
 import { useState } from "react";
-import { Pressable, StyleSheet, Switch, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { fmt, useI18n } from "../../../i18n";
 import {
 	metrics,
@@ -25,6 +25,7 @@ import { ChoiceList } from "../../../ui/choice-list";
 import { Icon } from "../../../ui/icon";
 import { Segmented } from "../../../ui/segmented";
 import { AppText } from "../../../ui/text";
+import { Toggle } from "../../../ui/toggle";
 
 type Props = {
 	settings: SudokuInputSettings;
@@ -83,7 +84,7 @@ export function SudokuInputSettingsPanel({ settings, onChange }: Props) {
 						<AppText variant="secondary" tone="default" style={styles.grow}>
 							{copy.showHintLevel}
 						</AppText>
-						<Switch
+						<Toggle
 							value={settings.showHintLevel}
 							onValueChange={(showHintLevel) =>
 								onChange({ ...settings, showHintLevel })
@@ -107,7 +108,7 @@ export function SudokuInputSettingsPanel({ settings, onChange }: Props) {
 							<AppText variant="secondary" tone="default" style={styles.grow}>
 								{copy.modes[mode]}
 							</AppText>
-							<Switch
+							<Toggle
 								value={settings.tapCycle[mode]}
 								onValueChange={(value) =>
 									onChange({

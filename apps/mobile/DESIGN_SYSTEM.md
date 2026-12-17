@@ -27,6 +27,8 @@ lists the shared values. Fields, buttons, choice rows, keys and pressable cards 
 | `Button` | `primary` (one per view), `secondary`, `plain` text action |
 | `Segmented` | Small fixed choice sets (difficulty, target, timer) |
 | `ChoiceList` | Radio list where each option needs a detail line (Hitster mode, pack) |
+| `SwitchRow` | One on/off setting: label, optional hint, switch |
+| `Toggle` | The bare switch, centred in its row on iOS. Use it instead of React Native's `Switch` |
 | `TextField` | Labelled text entry |
 | `Notice` | Inline `info` or `error` message |
 | `Sheet` | Native page sheet with a title and close action (rules, scores, a short form) |
