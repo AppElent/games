@@ -1,6 +1,6 @@
 /**
  * What `GET /version` answers: which build runs here. The release standard
- * (developer-home standards/releases.md) reads it to tell which commit each
+ * (developer-home toolkit/standards/releases.md) reads it to tell which commit each
  * environment runs, and the deploy smoke check waits for the new commit.
  */
 export type VersionInfo = {

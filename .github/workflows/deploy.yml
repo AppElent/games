@@ -1,7 +1,7 @@
 name: Deploy
 
 # Shipping changes deploy from main, one change at a time (developer-home
-# standards/releases.md): the CI checks again (admins can bypass the ruleset),
+# toolkit/standards/releases.md): the CI checks again (admins can bypass the ruleset),
 # then staging (Convex, the games-staging Worker, smoke check), then production
 # (Convex, the games Worker, smoke check), then the preview app's
 # over-the-air update, whose builds call the production backend. No job waits
@@ -68,7 +68,7 @@ jobs:
       EXPO_TOKEN: ${{ secrets.PREVIEW_EXPO_TOKEN }}
       SENTRY_AUTH_TOKEN: ${{ secrets.PREVIEW_SENTRY_AUTH_TOKEN }}
       # Android is paused until this repository variable is `true`
-      # (developer-home standards/releases.md, "Android pause").
+      # (developer-home toolkit/standards/releases.md, "Android pause").
       ANDROID_ENABLED: ${{ vars.ANDROID_ENABLED }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0

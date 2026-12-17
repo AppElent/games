@@ -140,7 +140,7 @@ function sanitizeBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb | null {
  */
 /**
  * `arcadeclub@<version>+<short sha>`, the release web and the Worker use too
- * (developer-home standards/releases.md). Only an over-the-air update knows
+ * (developer-home toolkit/standards/releases.md). Only an over-the-air update knows
  * its commit (`publish-update.mjs` inlines it); a build's own bundle keeps the
  * SDK's native release, so this returns `undefined` for it.
  */

@@ -1,7 +1,7 @@
 /**
  * The About line: `Versie <version> (<build>) · update <label> · <channel>`,
  * or `geen update` in place of the update part on the embedded bundle
- * (developer-home standards/releases.md, "OTA label"). Pure, so a test can run
+ * (developer-home toolkit/standards/releases.md, "OTA label"). Pure, so a test can run
  * it without expo-updates.
  */
 import { formatOtaLabel } from "./ota-label.mjs";

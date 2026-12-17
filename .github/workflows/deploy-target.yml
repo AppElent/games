@@ -6,7 +6,7 @@ name: Deploy target
 # to the `staging` or `production` GitHub Environment, written there by
 # `pnpm env:apply <environment> --only github`. Neither Environment has
 # required reviewers: the merge is the gate (developer-home
-# standards/releases.md).
+# toolkit/standards/releases.md).
 on:
   workflow_call:
     inputs:

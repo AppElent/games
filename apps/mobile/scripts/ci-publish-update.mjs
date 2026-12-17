@@ -1,4 +1,4 @@
-// CI half of the release standard (developer-home standards/releases.md):
+// CI half of the release standard (developer-home toolkit/standards/releases.md):
 // publish main's JavaScript to an update channel, but only where an
 // installed app can load it.
 //
@@ -58,7 +58,7 @@ import {
 import { otaMessage } from "./ota-message.mjs";
 
 // Android is paused until the repository variable ANDROID_ENABLED is `true`;
-// the workflows pass it in (developer-home standards/releases.md, "Android pause").
+// the workflows pass it in (developer-home toolkit/standards/releases.md, "Android pause").
 const PLATFORMS = ALL_PLATFORMS.filter(
 	(platform) =>
 		platform !== "android" || process.env.ANDROID_ENABLED === "true",

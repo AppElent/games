@@ -1,5 +1,5 @@
 /**
- * The AppElent account portal contract (`standards/account-portal.md`,
+ * The AppElent account portal contract (`toolkit/standards/account-portal.md`,
  * contract 1): what account.appelent.nl calls to show, export and delete one
  * person's Arcade Club data. Each function resolves the caller from the Clerk
  * token and wraps the in-app export (`lib/accountExport.ts`) and deletion
