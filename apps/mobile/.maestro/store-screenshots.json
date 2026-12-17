@@ -1,5 +1,5 @@
 {
-  "$comment": "Labels the store-screenshots flow taps, per language (developer-home scripts/store-screenshots.mjs passes them with maestro -e). L_BACK is the system back button's accessibility label.",
+  "$comment": "Labels the store-screenshots flow taps, per language (developer-home toolkit/scripts/store-screenshots.mjs passes them with maestro -e). L_BACK is the system back button's accessibility label.",
   "languages": {
     "en": {
       "L_BACK": "Back",

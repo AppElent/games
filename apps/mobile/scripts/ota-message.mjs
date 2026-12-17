@@ -1,5 +1,5 @@
 // The EAS update message of an OTA publish is its OTA label
-// (developer-home standards/releases.md, "OTA label"):
+// (developer-home toolkit/standards/releases.md, "OTA label"):
 // `<version> · <d mmm> · <short sha>`. The format lives in
 // ../src/updates/ota-label.mjs, a copy of developer-home's definition.
 import { readFileSync } from "node:fs";

@@ -1,4 +1,4 @@
-# From developer-home docs/standards/deployments/templates/convex-dev.yml
+# From developer-home toolkit/standards/deployments/templates/convex-dev.yml
 # (deployments 1.5.0). Adapted: the paths add the second workspace package the
 # functions import (@arcadeclub/chess; both packages are source exports, so no
 # build step runs before `convex deploy`) and the shared setup action, which

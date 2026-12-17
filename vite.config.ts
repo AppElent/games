@@ -9,7 +9,7 @@ import viteReact from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 // The app version lives in one place, the phone app's app.json; web ships
-// the same number (developer-home standards/releases.md).
+// the same number (developer-home toolkit/standards/releases.md).
 const { version } = JSON.parse(
 	readFileSync(new URL("./apps/mobile/app.json", import.meta.url), "utf8"),
 ).expo;
