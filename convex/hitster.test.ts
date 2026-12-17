@@ -1,4 +1,7 @@
-import { getHitsterCard } from "@arcadeclub/core/hitster-packs";
+import {
+	getHitsterCard,
+	getPlayableHitsterCards,
+} from "@arcadeclub/core/hitster-packs";
 import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
@@ -33,7 +36,7 @@ freezeClock();
 type Mode = "instant" | "original" | "pro" | "expert" | "coop";
 
 const PACK = "normal";
-const PACK_SIZE = 48;
+const PACK_SIZE = getPlayableHitsterCards(PACK, "hostDevice").length;
 /** The start of the `normal` pack. */
 const BILLIE_JEAN = { id: "normal-1", year: 1983 };
 const ROLLING_STONE = { id: "normal-2", year: 1965 };
