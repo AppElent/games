@@ -3,7 +3,7 @@
  */
 import { describeHint } from "@arcadeclub/core/sudoku-hints";
 import { nextTapMode } from "@arcadeclub/core/sudoku-input";
-import { StyleSheet, Switch, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { fmt, useI18n } from "../../../i18n";
 import {
 	radius,
@@ -14,6 +14,7 @@ import {
 } from "../../../theme";
 import { Button } from "../../../ui/button";
 import { AppText } from "../../../ui/text";
+import { Toggle } from "../../../ui/toggle";
 import { PuzzleFrame } from "../components/puzzle-frame";
 import { PuzzleRestartButton } from "../components/puzzle-restart-button";
 import { saveTitle } from "../components/puzzle-title";
@@ -121,7 +122,7 @@ export function SudokuGameScreen({ save }: { save: GridSave }) {
 				/>
 				<View style={styles.options}>
 					<View style={styles.toggle}>
-						<Switch
+						<Toggle
 							value={game.autoCleanup}
 							onValueChange={game.setAutoCleanup}
 							trackColor={{ true: tokens.accent, false: tokens.surface2 }}

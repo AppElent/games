@@ -3,11 +3,12 @@ import type { BackgammonOptions } from "@arcadeclub/core/backgammon-local";
  * Toggles for the board helpers. Local play offers all four; online play
  * leaves out auto-roll, since a roll is a server action.
  */
-import { StyleSheet, Switch, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useI18n } from "../../../i18n";
 import { metrics, spacing, useTokens } from "../../../theme";
 import { Card } from "../../../ui/card";
 import { AppText } from "../../../ui/text";
+import { Toggle } from "../../../ui/toggle";
 
 type Key = keyof BackgammonOptions;
 
@@ -38,7 +39,7 @@ export function OptionsPanel<K extends Key>({
 					<AppText variant="secondary" tone="default" style={styles.grow}>
 						{copy[OPTION_MESSAGE[key]]}
 					</AppText>
-					<Switch
+					<Toggle
 						value={options[key]}
 						onValueChange={(value) => onChange(key, value)}
 						trackColor={{ true: tokens.accent, false: tokens.surface2 }}
