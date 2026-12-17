@@ -496,7 +496,7 @@ const NINETIES_TRACKS: TrackTuple[] = [
 	["Paranoid Android", "Radiohead", 1997, "GBAYE9701376", "6LgJvl0Xdtc73RJ1mmpotq", "1097861770"],
 	["Everybody (Backstreet's Back)", "Backstreet Boys", 1997, "USJI19710083", "1di1BEgJYzPvXUuinsYJGP", "533020725"],
 	["Men in Black", "Will Smith", 1997, "USSM19700762", "3erVSz5zNidXId7Joo4bg4", "279366591"],
-	["I'll Be Missing You", "Puff Daddy", 1997, "USBB41400049", "25tsnA5lDP4UctAQOoa8Ks", "1605144074"],
+	["Better Off Alone", "Alice DeeJay", 1999, "AUCN31710321", "4u4JMXuhg94qU88lzeiiuq", "1631125587"],
 	["Semi-Charmed Life", "Third Eye Blind", 1997, "USEE10608087", "0YMpvrCmgSNlgrZJNJ6I7J", "271978747"],
 	["Walkin' on the Sun", "Smash Mouth", 1997, "USIR19701434", "2JAf4C2jcUAGixxywJEUvm", "1391327247"],
 	["Block Rockin' Beats", "The Chemical Brothers", 1997, "GBAAA9700048", "1FNvrp5K02oThumS6gllzp", "714366406"],
