@@ -5,7 +5,6 @@ export const cards = {
 		kicker: "Kaartclub",
 		heading: "Kies een tafel",
 		body: "Speel meteen tegen de computer, zonder account. Vrienden uitnodigen kan met een gratis account; zij doen mee met een code.",
-		players: "{min}-{max} spelers",
 		haveCode: "Heb je een kamercode?",
 		joinWithCode: "Aanschuiven",
 	},

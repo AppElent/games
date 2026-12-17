@@ -16,9 +16,9 @@ import {
 import { gameErrorMessage } from "@arcadeclub/core/errors";
 import { initialHouseRules, setHouseRule } from "@arcadeclub/core/table-engine";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { haptics } from "../../../feedback/haptics";
-import { fmt, plural, useI18n } from "../../../i18n";
+import { playerCount, plural, useI18n } from "../../../i18n";
 import { Button } from "../../../ui/button";
 import { ChoiceList } from "../../../ui/choice-list";
 import { Notice } from "../../../ui/notice";
@@ -72,6 +72,7 @@ function Setup({ gameId }: { gameId: DiceGameId }) {
 		initialHouseRules(game.options),
 	);
 	const [rulesOpen, setRulesOpen] = useState(false);
+	const openRules = useCallback(() => setRulesOpen(true), []);
 	const [strength, setStrength] = useState<BotStrength>(DEFAULT_BOT_STRENGTH);
 	const solo = mode === "computer";
 
@@ -96,11 +97,11 @@ function Setup({ gameId }: { gameId: DiceGameId }) {
 	return (
 		<>
 			<GameScreen
-				onRules={() => setRulesOpen(true)}
+				onRules={openRules}
 				id="dice-games"
 				title={text.name}
 				detail={text.blurb}
-				players={fmt(dice.hub.players, game.players)}
+				players={playerCount(t.common.playerCount, game.players)}
 			>
 				<SetupSection label={dice.setup.modeLabel}>
 					<ChoiceList

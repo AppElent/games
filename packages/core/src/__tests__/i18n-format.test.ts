@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { fmt, isLocale, plural, resolveLocale } from "../i18n/format";
+import { getCardGame } from "../cards/engine";
+import {
+	fmt,
+	isLocale,
+	playerCount,
+	plural,
+	resolveLocale,
+} from "../i18n/format";
+import { messages } from "../messages";
 
 const LOCALES = ["en", "nl"] as const;
 
@@ -104,5 +112,17 @@ describe("plural", () => {
 		} finally {
 			intl.PluralRules = original;
 		}
+	});
+});
+
+describe("playerCount", () => {
+	it.each([
+		["klaverjassen", "4 players", "4 spelers"],
+		["gin-rummy", "2 players", "2 spelers"],
+		["maumau", "2-5 players", "2-5 spelers"],
+	] as const)("writes how many play %s", (id, en, nl) => {
+		const { players } = getCardGame(id);
+		expect(playerCount(messages.en.common.playerCount, players)).toBe(en);
+		expect(playerCount(messages.nl.common.playerCount, players)).toBe(nl);
 	});
 });

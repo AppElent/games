@@ -5,7 +5,7 @@
 import { DICE_GAME_IDS, getDiceGame } from "@arcadeclub/core/dice/engine";
 import { useRouter } from "expo-router";
 import { Pressable, StyleSheet, View } from "react-native";
-import { fmt, useI18n } from "../../../i18n";
+import { playerCount, useI18n } from "../../../i18n";
 import {
 	cardColors,
 	opacity,
@@ -31,7 +31,7 @@ export function DiceHubScreen() {
 			{DICE_GAME_IDS.map((id) => {
 				const game = getDiceGame(id);
 				const text = dice.games[id];
-				const players = fmt(dice.hub.players, game.players);
+				const players = playerCount(t.common.playerCount, game.players);
 				return (
 					<Pressable
 						key={id}

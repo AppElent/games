@@ -7,7 +7,6 @@ export const dice = {
 		kicker: "Dice Club",
 		heading: "Pick a game",
 		body: "Play alone or against the computer right now, no account needed. Hosting friends takes a free account; they join with a code.",
-		players: "{min}-{max} players",
 		haveCode: "Got a room code?",
 		joinWithCode: "Join a table",
 	},

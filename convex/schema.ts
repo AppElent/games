@@ -161,7 +161,7 @@ export const joinModeValidator = literals(JOIN_MODES);
 
 export const authPolicyValidator = literals(AUTH_POLICIES);
 
-const sessionStatusValidator = literals(SESSION_STATUSES);
+export const sessionStatusValidator = literals(SESSION_STATUSES);
 
 const completedReasonValidator = literals(COMPLETED_REASONS);
 

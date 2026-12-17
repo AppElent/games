@@ -46,6 +46,7 @@ export function BackgammonHomeScreen() {
 	const [computerInProgress, setComputerInProgress] = useState(false);
 	const [strength, setStrength] = useState<BotStrength>("normal");
 	const [rulesOpen, setRulesOpen] = useState(false);
+	const openRules = useCallback(() => setRulesOpen(true), []);
 
 	useFocusEffect(
 		useCallback(() => {
@@ -80,7 +81,7 @@ export function BackgammonHomeScreen() {
 
 	return (
 		<>
-			<GameScreen onRules={() => setRulesOpen(true)} id="backgammon">
+			<GameScreen onRules={openRules} id="backgammon">
 				<Card>
 					<View style={styles.section}>
 						<AppText variant="heading" accessibilityRole="header">

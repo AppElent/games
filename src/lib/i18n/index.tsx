@@ -7,7 +7,7 @@ import {
 } from "@arcadeclub/core/messages";
 import { createI18n } from "./react";
 
-export { fmt, plural } from "@arcadeclub/core/i18n/format";
+export { fmt, playerCount, plural } from "@arcadeclub/core/i18n/format";
 export type { Locale, Messages };
 
 export const SUPPORTED_LOCALES = LOCALES;

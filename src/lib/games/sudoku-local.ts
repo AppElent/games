@@ -1,4 +1,8 @@
-import type { SudokuDifficulty, SudokuVariant } from "@arcadeclub/core/sudoku";
+import {
+	MAX_LOCAL_PUZZLES,
+	type SudokuDifficulty,
+	type SudokuVariant,
+} from "@arcadeclub/core/sudoku";
 import { readJson, writeJson } from "#/lib/games/local-store";
 
 /**
@@ -49,12 +53,17 @@ export function autoSessionTitle(
 }
 
 export function listLocalSudokuSessions(): LocalSudokuSession[] {
-	const stored = readJson<LocalSudokuSession[]>(KEY, []);
-	return Array.isArray(stored) ? stored : [];
+	const stored = readJson<unknown>(KEY, []);
+	return Array.isArray(stored)
+		? stored.filter(
+				(entry): entry is LocalSudokuSession =>
+					typeof entry?.sessionId === "string",
+			)
+		: [];
 }
 
 function save(sessions: LocalSudokuSession[]) {
-	writeJson(KEY, sessions.slice(0, 30));
+	writeJson(KEY, sessions.slice(0, MAX_LOCAL_PUZZLES));
 }
 
 export function rememberLocalSudokuSession(session: LocalSudokuSession) {

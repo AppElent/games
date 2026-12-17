@@ -22,9 +22,9 @@ import {
 import { gameErrorMessage } from "@arcadeclub/core/errors";
 import { initialHouseRules, setHouseRule } from "@arcadeclub/core/table-engine";
 import { useRouter } from "expo-router";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { haptics } from "../../../feedback/haptics";
-import { fmt, plural, useI18n } from "../../../i18n";
+import { playerCount, plural, useI18n } from "../../../i18n";
 import { Button } from "../../../ui/button";
 import { Card } from "../../../ui/card";
 import { ChoiceList } from "../../../ui/choice-list";
@@ -82,6 +82,7 @@ function Setup({
 	const [opponents, setOpponents] = useState(Math.min(game.players.max - 1, 3));
 	const [options, setOptions] = useState(() => initialHouseRules(game.options));
 	const [rulesOpen, setRulesOpen] = useState(false);
+	const openRules = useCallback(() => setRulesOpen(true), []);
 	const [strength, setStrength] = useState<BotStrength>(DEFAULT_BOT_STRENGTH);
 	const words = useCardWords();
 	const solo = mode === "computer";
@@ -113,11 +114,11 @@ function Setup({
 	return (
 		<>
 			<GameScreen
-				onRules={() => setRulesOpen(true)}
+				onRules={openRules}
 				id="card-games"
 				title={text.name}
 				detail={text.blurb}
-				players={fmt(cards.hub.players, game.players)}
+				players={playerCount(t.common.playerCount, game.players)}
 			>
 				<SetupSection label={cards.setup.modeLabel}>
 					<ChoiceList
