@@ -1,7 +1,7 @@
 ---
 type: runbook
 description: Read when running, verifying or building the Arcade Club mobile app (apps/mobile).
-version: 2.3.1
+version: 2.3.2
 ---
 
 # Mobile app
@@ -51,10 +51,10 @@ dev-client build; never run plain `expo run:ios`. It runs `expo prebuild`, build
 with `APP_VARIANT=development` and a UTF-8 locale, installs the app and starts
 Metro on port 8093 (`runMobile.port`), so it needs no `--port`. Without
 `--device` it takes the first booted iPhone simulator, else the first available
-one. Agents use a leased simulator and an existing dev client as described in
-[Verify on a device](#verify-on-a-device). The app's local build script does
-not yet support the toolkit's `--build-only` option.
-With `--no-bundler`, it still opens the app on Metro’s default port 8081 (APP-1577).
+one. Agents pass `--build-only`, which builds without installing or booting a
+simulator, and install the build on a leased one
+([Verify on a device](#verify-on-a-device)). With `--no-bundler` it installs
+without opening the app or starting Metro, and prints the Metro command to run.
 
 Other local iOS commands that run `pod install`, such as `expo prebuild -p ios`,
 still need a UTF-8 locale first (`export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8`, or
@@ -220,8 +220,17 @@ to write there because the runner saves the device command there.
 node scripts/run-mobile.mjs up --device "<command from device_open>"
 ```
 
-If no build is available locally, set `RUN_MOBILE_APP` to the extracted
-`.app` from a `development-simulator` build and repeat the command.
+If `up` stops with "no dev client build", build one and run `up` again; it
+remembers the device and installs the new build
+([dev client](../standards/mobile-run.md#dev-client)):
+
+```bash
+pnpm --filter ./apps/mobile devbuild:ios --build-only
+node scripts/run-mobile.mjs up
+```
+
+Without Xcode, set `RUN_MOBILE_APP` to the extracted `.app` from a
+`development-simulator` build instead.
 Drive the app with `node scripts/run-mobile.mjs ad …`. When finished, run
 `node scripts/run-mobile.mjs down` to stop Metro, then use `device_close`
 with `shutdown: true` to return the device. For Android, use the emulator's
