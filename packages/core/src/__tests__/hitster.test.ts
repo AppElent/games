@@ -229,9 +229,9 @@ describe("cooperative outcome", () => {
 });
 
 describe("packs", () => {
-	it("ships at least 3 packs with 150+ playable cards each", () => {
+	it("ships at least 8 packs with 150+ playable cards each", () => {
 		const packs = listHitsterPacks();
-		expect(packs.length).toBeGreaterThanOrEqual(3);
+		expect(packs.length).toBeGreaterThanOrEqual(8);
 		for (const pack of packs) {
 			expect(pack.cards.length).toBeGreaterThanOrEqual(150);
 			expect(getPlayableHitsterCards(pack.id, "hostDevice").length).toBe(
@@ -275,6 +275,17 @@ describe("packs", () => {
 				normalizeHitsterAnswer(`${card.title} ${card.artistNames.join(" ")}`),
 			);
 			expect(new Set(songs).size, `${pack.id} songs`).toBe(songs.length);
+		}
+	});
+
+	it("spans at least 40 years in every pack but the nineties", () => {
+		for (const pack of listHitsterPacks()) {
+			if (pack.id === "nineties") continue;
+			const years = pack.cards.map((card) => card.releaseYear);
+			expect(
+				Math.max(...years) - Math.min(...years),
+				pack.id,
+			).toBeGreaterThanOrEqual(40);
 		}
 	});
 

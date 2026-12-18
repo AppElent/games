@@ -20,6 +20,8 @@ export const beatTheClock = {
 			screen: "Films en tv",
 			world: "De wereld rond",
 			kids: "Kinderen",
+			food: "Eten en drinken",
+			hobbies: "Sport en hobby's",
 		},
 		cards: { one: "1 kaart", other: "{count} kaarten" },
 		timer: "Tijd per beurt",
