@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	awayPlayers,
+	CLOCK_OFFSET_STEP_MS,
 	CLOCK_SAMPLE_MAX_ROUND_TRIP_MS,
 	createServerClock,
 	HEARTBEAT_MS,
@@ -70,7 +71,9 @@ describe("createServerClock", () => {
 		let calls = 0;
 		const stop = clock.subscribe(() => calls++);
 		clock.sample(NOW, NOW + SKEW, NOW);
-		clock.sample(NOW, NOW + SKEW, NOW);
+		// A few milliseconds of jitter between replies changes nothing.
+		clock.sample(NOW, NOW + SKEW + CLOCK_OFFSET_STEP_MS - 1, NOW);
+		expect(clock.now()).toBe(NOW + SKEW);
 		stop();
 		clock.sample(NOW, NOW, NOW);
 		expect(calls).toBe(1);

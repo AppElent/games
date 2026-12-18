@@ -1,7 +1,7 @@
 /** The opponents around the top of the table, in the order play reaches them. */
 import { opponentOrder, seatName } from "@arcadeclub/core/cards/table-view";
 import { seatIsSilent } from "@arcadeclub/core/table-engine";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { Alert, Pressable, StyleSheet, View } from "react-native";
 import Animated, {
 	cancelAnimation,
@@ -16,12 +16,12 @@ import Animated, {
 import { fmt, plural, useI18n } from "../../../i18n";
 import { cardColors, spacing } from "../../../theme";
 import { Icon } from "../../../ui/icon";
+import { usePresenceNow } from "../../sessions/room/use-presence-now";
 import { FeltText } from "./felt-ui";
 import type { CardZones } from "./flights";
 import type { CardTableBundle, CardTableControls } from "./use-card-table";
 
 const FAN_SLOTS = [0, 1, 2, 3, 4];
-const SILENCE_CHECK_MS = 15_000;
 
 function initialOf(name: string) {
 	return [...name.trim()][0]?.toUpperCase() ?? "?";
@@ -235,12 +235,7 @@ export function SeatRow({
 }) {
 	const { t } = useI18n();
 	const cards = t.games.cards;
-	const [now, setNow] = useState(() => Date.now());
-
-	useEffect(() => {
-		const timer = setInterval(() => setNow(Date.now()), SILENCE_CHECK_MS);
-		return () => clearInterval(timer);
-	}, []);
+	const now = usePresenceNow();
 
 	const order = opponentOrder(table);
 	const size = order.length > 4 ? 38 : 46;

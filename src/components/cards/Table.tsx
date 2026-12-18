@@ -28,8 +28,8 @@ import {
 import { FullscreenGameShell } from "#/components/games/FullscreenGameShell";
 import { Toast } from "#/components/games/Toast";
 import { useBotStrengthLabel } from "#/lib/games/bot-strength-label";
+import { usePresenceNow } from "#/lib/games/use-presence-now";
 import { fmt, plural, useI18n, useMessages } from "#/lib/i18n";
-import { useNow } from "#/lib/use-now";
 import { CardCrumbs, Sheet } from "./Chrome";
 import { CardSprite, PlayingCard, useCardName } from "./PlayingCard";
 import { RulesSheet } from "./RulesSheet";
@@ -79,7 +79,7 @@ export function SeatRow({
 	const { locale } = useI18n();
 	const cards = useMessages().games.cards;
 	const [menuSeat, setMenuSeat] = useState<number | null>(null);
-	const now = useNow(15_000);
+	const now = usePresenceNow();
 
 	const you = table.you;
 	const order = opponentOrder(table);

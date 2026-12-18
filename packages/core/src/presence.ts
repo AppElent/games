@@ -40,12 +40,16 @@ export function awayPlayers<
  */
 export const CLOCK_SAMPLE_MAX_ROUND_TRIP_MS = 5_000;
 
+/** A new guess this close to the last is noise, and redraws nothing. */
+export const CLOCK_OFFSET_STEP_MS = 250;
+
 /**
  * The server's time as this device best knows it. `lastSeen` is stamped by the
  * server, so judging silence against this device's own clock would show
  * everyone as away on a clock that runs fast, and no one on one that runs slow.
  * Each heartbeat reply carries the server's time; until the first arrives, the
- * device's own clock stands in.
+ * device's own clock stands in, and so it does for a viewer who holds no seat
+ * and so sends no heartbeat.
  */
 export function createServerClock(localNow = () => Date.now()) {
 	let offset = 0;
@@ -61,7 +65,7 @@ export function createServerClock(localNow = () => Date.now()) {
 			const roundTrip = receivedAt - sentAt;
 			if (roundTrip < 0 || roundTrip > CLOCK_SAMPLE_MAX_ROUND_TRIP_MS) return;
 			const next = serverNow - (sentAt + roundTrip / 2);
-			if (next === offset) return;
+			if (Math.abs(next - offset) < CLOCK_OFFSET_STEP_MS) return;
 			offset = next;
 			for (const listener of listeners) listener();
 		},
