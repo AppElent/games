@@ -56,6 +56,9 @@ A signed-in user can draft content at `/workbench` without a code change. The dr
 - Every song has an ISRC, a Spotify track id and an Apple Music id of the same recording. Compare the artists and the length on both services, so a remix, live version or re-recording does not slip in.
 - Look the Apple Music id up in the Dutch store (the links open `/nl/`) and check that it can be streamed there. Ids differ per store.
 - The year is the first release of that recording, not of a compilation, remaster or re-release.
+- A themed pack spans at least 40 years, so placing cards stays a real puzzle. Only a decade pack is narrower.
+- Keep titles family-safe: skip songs whose title is explicit.
+- A new pack is safe to add, but an app or web tab on an older version cannot show its cards. Say so on the merge card.
 
 ## Beat the Clock specifics
 
