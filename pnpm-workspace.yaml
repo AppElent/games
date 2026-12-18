@@ -107,6 +107,10 @@ overrides:
   # %~dp0 regression 7.1.0 introduced, so the floor is 7.1.2. All Windows-only.
   # Build/dev tooling only; remove once no parent resolves below it.
   "cross-spawn@>=7 <7.1.2": "^7.1.2"
+  # APP-1805 (2026-12-18): Dependabot alert #232, semver >=7.0.0 <7.8.6 ReDoS
+  # in range parsing (GHSA-rfgr-cjwv-66j6). eas-cli and @expo/eas-json pin older
+  # 7.x versions. Drop once nothing resolves below 7.8.6.
+  "semver@>=7 <7.8.6": "^7.8.6"
 
 patchedDependencies:
   expo-symbols@58.0.5: patches/expo-symbols@58.0.5.patch
