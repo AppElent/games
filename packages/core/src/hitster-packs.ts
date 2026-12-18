@@ -544,7 +544,6 @@ const DANCE_TRACKS: TrackTuple[] = [
 	["Don't Leave Me This Way", "Thelma Houston", 1976, "USMO17600547", "4Af8yzidDPc520TFd4TmkE", "1488848550"],
 	["Boogie Wonderland", "Earth, Wind & Fire", 1979, "USSM19922860", "6ztstiyZL6FXzh4aG46ZPD", "523223725"],
 	["September", "Earth, Wind & Fire", 1978, "USSM17800845", "5UG9OGBFBDqIyaTxujZKay", "1456446747"],
-	["Lady Marmalade", "Labelle", 1974, "USSM10026922", "3GGcwG519BTMdvMeFy7meT", "185862719"],
 	["Rock the Boat", "The Hues Corporation", 1973, "USRC17308512", "0w4s0d8Qtu0K8dyMcB2tw1", "1032798846"],
 	["Kung Fu Fighting", "Carl Douglas", 1974, "GBAJE7400014", "7K8QsHbmUpSX37oOCL4e2g", "1618248927"],
 	["That's the Way (I Like It)", "KC and the Sunshine Band", 1975, "GBAYE0400454", "3PR79C1jVvLLLmgdyHkXl3", "1039402934"],
@@ -627,7 +626,6 @@ const DANCE_TRACKS: TrackTuple[] = [
 	["The Weekend", "Michael Gray", 2004, "GBBFR0400137", "6KzkqZqhUBEsWYJJa2aBOd", "925662090"],
 	["Put Your Hands Up for Detroit", "Fedde Le Grand", 2006, "GBHAD0600321", "2tyMOrVliF1wRnumVdcEwP", "1539215862"],
 	["Dragostea Din Tei", "O-Zone", 2003, "ROMSA0600487", "5B0tUbgCTcvsZgIPjpNKtE", "1573309498"],
-	["Rock Your Body", "Justin Timberlake", 2002, "USJI10200367", "1AWQoqb9bSvzTjaLralEkT", "252606598"],
 	["Can't Get You Out of My Head", "Kylie Minogue", 2001, "GBAYE0100913", "2kY9WeY6OyvbyCC92CxQad", "697415308"],
 	["Spinning Around", "Kylie Minogue", 2000, "GBAYE0000351", "46HWx3m19FjUKHgSJUtHxl", "697335612"],
 	["Toxic", "Britney Spears", 2003, "USJI10301005", "6I9VzXrHxO9rA9A5euc8Ak", "251948354"],
@@ -682,6 +680,9 @@ const DANCE_TRACKS: TrackTuple[] = [
 	["Get Down on It", "Kool & The Gang", 1981, "USDJ20110815", "4Cv6ongCvJy9JfSkWVnb5D", "1444081381"],
 	["Love Train", "The O'Jays", 1972, "USSM10017027", "2Yhz0218J5o5DLRJo07Z4W", "282176918"],
 	["Ain't Nobody", "Chaka Khan", 1983, "USWB10808469", "4LxeYK7yxjVq0CdYajbYDd", "1268587995"],
+	["Murder on the Dancefloor", "Sophie Ellis-Bextor", 2001, "GBAKW0100229", "0PGJTD88cAYbZYCF91FDn8", "1443920952"],
+	["Groove Is in the Heart", "Deee-Lite", 1990, "USEE11200805", "1EFjbeFr7WhVhN7eoTOgR2", "72784339"],
+	["Saturday Night", "Whigfield", 1993, "IT0210711201", "5vu0SrOmfXVZfRCBl8sABH", "264291775"],
 ];
 
 // biome-ignore format: one song per line keeps the list readable
@@ -744,7 +745,6 @@ const FILM_TRACKS: TrackTuple[] = [
 	["I Don't Want to Miss a Thing", "Aerosmith", 1998, "USSM19801545", "5qlJg0Wbj3sslxfwiaRNpq", "1660108804"],
 	["Men in Black", "Will Smith", 1997, "USSM19700762", "3erVSz5zNidXId7Joo4bg4", "279366591"],
 	["Wild Wild West", "Will Smith", 1999, "USSM19901505", "5AMvBCtX2rspUdoeJ9IsPN", "170154731"],
-	["Lady Marmalade", "Christina Aguilera", 2001, "USIR10110334", "0PSZ9G584Ve27GK6ThlY6P", "1440892107"],
 	["Hero", "Chad Kroeger", 2002, "NLA320219756", "779ooI3rBd0CLqCiiJmtVo", "216661494"],
 	["Accidentally in Love", "Counting Crows", 2004, "USIR10400291", "7FQSD5JjWqGtS1BaQQiT6V", "1444195172"],
 	["I'm a Believer", "Smash Mouth", 2001, "USDW10110270", "0C9jZPUv4SuaXkuEQw6L40", "1443609011"],
