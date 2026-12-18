@@ -229,11 +229,11 @@ describe("cooperative outcome", () => {
 });
 
 describe("packs", () => {
-	it("ships at least 3 packs with 40+ playable cards each", () => {
+	it("ships at least 3 packs with 150+ playable cards each", () => {
 		const packs = listHitsterPacks();
 		expect(packs.length).toBeGreaterThanOrEqual(3);
 		for (const pack of packs) {
-			expect(pack.cards.length).toBeGreaterThanOrEqual(40);
+			expect(pack.cards.length).toBeGreaterThanOrEqual(150);
 			expect(getPlayableHitsterCards(pack.id, "hostDevice").length).toBe(
 				pack.cards.length,
 			);
@@ -271,6 +271,10 @@ describe("packs", () => {
 				const ids = pack.cards.map((card) => card[key]);
 				expect(new Set(ids).size, `${pack.id} ${key}`).toBe(ids.length);
 			}
+			const songs = pack.cards.map((card) =>
+				normalizeHitsterAnswer(`${card.title} ${card.artistNames.join(" ")}`),
+			);
+			expect(new Set(songs).size, `${pack.id} songs`).toBe(songs.length);
 		}
 	});
 

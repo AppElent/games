@@ -21,7 +21,8 @@ Content is data, not code. Generation and publication are separate steps: drafte
 | --- | --- | --- |
 | Word Links | `packages/core/src/word-links-puzzles.ts` | `validateWordLinkPuzzle` in `packages/core/src/word-links.ts` |
 | Signal Words | `packages/core/src/signal-words-packs.ts` | "word pack" tests in `packages/core/src/__tests__/signal-words.test.ts` |
-| Hitster | `packages/core/src/hitster-packs.ts` | "packs" tests in `packages/core/src/__tests__/hitster.test.ts` |
+| Music Timeline | `packages/core/src/hitster-packs.ts` | "packs" tests in `packages/core/src/__tests__/hitster.test.ts` |
+| Beat the Clock | `packages/core/src/beat-the-clock-packs.ts` | "word packs" tests in `packages/core/src/__tests__/beat-the-clock.test.ts` |
 | Quiz samples | `SAMPLE_QUESTIONS` in `convex/quiz.ts` | `quizQuestionValidator` |
 
 ## Workflow
@@ -48,3 +49,15 @@ A signed-in user can draft content at `/workbench` without a code change. The dr
 ## Signal Words specifics
 
 - Packs of ≥ 100 single words, common nouns preferred, no proper nouns of living people, 3–12 characters, no duplicates case-insensitively.
+
+## Music Timeline specifics
+
+- At least 150 songs per pack. Add songs at the end: a card's id is its position, and running rooms store it.
+- Every song has an ISRC, a Spotify track id and an Apple Music id of the same recording. Compare the artists and the length on both services, so a remix, live version or re-recording does not slip in.
+- Look the Apple Music id up in the Dutch store (the links open `/nl/`) and check that it can be streamed there. Ids differ per store.
+- The year is the first release of that recording, not of a compilation, remaster or re-release.
+
+## Beat the Clock specifics
+
+- At least 400 words per pack in English and in Dutch, without case-insensitive duplicates. Add words at the end: running rooms store a word's position.
+- Common nouns and well-known places and things, at most 24 characters. No brands and no titles of films or shows.
