@@ -1,7 +1,7 @@
 ---
 type: runbook
 description: Read when running, verifying or building the Arcade Club mobile app (apps/mobile).
-version: 2.3.2
+version: 2.4.0
 ---
 
 # Mobile app
@@ -189,7 +189,9 @@ a skipped "Publish … update" step in the Actions run:
   re-enable `Mobile production update` in the Actions tab if that happens. **Store build due**
   means a native change: propose a store release on Eric's decision card (changelog:
   merged PR titles since the last `v` tag), tag `v<version>` on the build's commit,
-  and never submit without his yes.
+  and never submit without his yes. The release PR sets `expo.version` to the next
+  `MINOR` after the newest `v` tag (after `v1.0.0`, the first store release is `1.1.0`);
+  `fingerprint.config.js` ignores the version, so the bump keeps the runtime.
 - After a production publish, check Sentry for release
   `arcadeclub@<version>+<short sha>` (JS errors from an update carry it; native
   crashes keep the build's native release). Commits published before this naming
@@ -199,6 +201,33 @@ a skipped "Publish … update" step in the Actions run:
 `pnpm mobile:update:production` stays for a hand publish (a hotfix that can't wait a
 day); move the `ota-production` tag to its commit afterwards so the daily job
 doesn't publish it again.
+
+#### Hotfix branch
+
+Only when production needs a JavaScript fix while `main` has moved on natively, so an
+update from `main` no longer fits the store build. Otherwise the fix ships from `main`.
+
+1. Cut the branch from the store build and add the updates that build already got:
+   `git switch -c release/1.0.0 v1.0.0`, then `git merge --ff-only ota-production`.
+   Without those updates the run refuses to downgrade production. Skip the merge when
+   the tag doesn't exist or still points at a hotfix of an older store build.
+2. Commit the fix, JavaScript only: the run deploys no backend and refuses a `convex/` change. Push the
+   branch and get Eric's yes on its full commit SHA. The run executes the branch's code
+   with the production credentials, and `release/*` has no required review.
+3. Run it from `main`:
+   `gh workflow run mobile-update-production.yml --ref main -f ref=release/1.0.0 -f sha=<full sha>`.
+   It skips the 24-hour soak and the on-`main` check. It keeps `OTA_PRODUCTION_HOLD`, the
+   runtime check, the never-downgrade check and the backend check (for the `main` commit
+   the branch came from). Any refusal, the hold included, fails the run with the reason.
+4. Check Sentry as after any production publish, and land the same fix on `main`, or the
+   next store build loses it.
+5. Delete the branch once `git ls-remote origin ota-production` shows the hotfix commit;
+   the tag then keeps it. Don't move or delete that tag by hand: the daily job fails when
+   it cannot find the commit production runs. With Android enabled, keep the branch until
+   both platforms have a newer update.
+
+The daily job then skips until the next store build has its `v` tag, because `main` does
+not contain the hotfix commit. That build has another runtime, so it loses nothing.
 
 Builds pick up an update on their next cold start, when the runtime fingerprint
 matches, or when the user taps **Restart** on the Play tab once one has downloaded. The
