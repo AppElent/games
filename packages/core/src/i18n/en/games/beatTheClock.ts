@@ -21,6 +21,8 @@ export const beatTheClock = {
 			screen: "Movies and TV",
 			world: "Around the world",
 			kids: "Kids",
+			food: "Food and drink",
+			hobbies: "Sports and hobbies",
 		},
 		cards: { one: "1 card", other: "{count} cards" },
 		timer: "Time per turn",
