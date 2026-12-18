@@ -159,7 +159,7 @@ update message is the OTA label (`<version> · <d mmm> · <short sha>`, the same
 Profile shows as `Versie <version> (<build>) · update <label> · <channel>`, or `geen
 update` on the embedded bundle); `--message` overrides it. The root scripts add `SENTRY_AUTH_TOKEN` from Infisical through
 `env:exec`. Production refuses to publish without it. If only the upload failed,
-retry with `--upload-only`; don't publish again. A bare `eas update` resolves to the
+retry with `--upload-only` from the same checkout; don't publish again. A bare `eas update` resolves to the
 development variant, so no preview or production build would ever load it.
 
 CI follows the [releases](https://github.com/AppElent/developer-home/blob/main/toolkit/standards/releases.md) standard; both channels use
@@ -182,6 +182,10 @@ a skipped "Publish … update" step in the Actions run:
   something newer is left out) (a hand hotfix or a store build is never downgraded), the
   production backend's `/version` reports that commit or a later one, and a
   production build or update has its runtime. Each skip is a line in the run summary.
+  If the step fails after EAS published, the run moves the tag and retries the
+  source-map upload twice from the same `dist/`. If that fails too, don't republish:
+  the update is live without maps. `--upload-only` can't help then, because `dist/`
+  went with the job. The next production publish uploads its own maps.
 - **Hold.** When a bad commit is on preview and its fix hasn't soaked yet, set the repository variable `OTA_PRODUCTION_HOLD` to the reason; delete
   it to resume. Rolling back preview (`eas update:rollback --branch preview`) also
   holds production until a newer preview update replaces the rollback.
