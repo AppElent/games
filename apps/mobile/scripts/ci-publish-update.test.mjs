@@ -24,6 +24,8 @@ const RELEASE = "release/1.0.1";
 
 // `$FAKE_EAS` holds `{ updates, runtimes }`: updates newest first, and the
 // runtimes a production build has. The fingerprint is the `native` file.
+// `$FAKE_FAILS` makes `eas update` fail (`publish`), or the first N maps
+// uploads (`maps:N`).
 const FAKE_PNPM = `#!/usr/bin/env node
 const { appendFileSync, readFileSync } = require("node:fs");
 const { join } = require("node:path");
@@ -32,6 +34,12 @@ const value = (flag) => args[args.indexOf(flag) + 1];
 const { updates, runtimes } = JSON.parse(readFileSync(process.env.FAKE_EAS, "utf8"));
 appendFileSync(process.env.FAKE_LOG, process.cwd() + " " + args.join(" ") + "\\n");
 const print = (data) => console.log(JSON.stringify(data));
+const fails = process.env.FAKE_FAILS ?? "";
+if (args.includes("update") && fails === "publish") process.exit(1);
+if (args.includes("sentry-expo-upload-sourcemaps") && fails.startsWith("maps:")) {
+	const uploads = readFileSync(process.env.FAKE_LOG, "utf8").split("sentry-expo-upload-sourcemaps").length - 1;
+	if (uploads <= Number(fails.slice(5))) process.exit(1);
+}
 if (args.includes("fingerprint:generate")) {
 	print({ hash: readFileSync(join(process.cwd(), "native"), "utf8"), sources: [] });
 } else if (args.includes("build:list")) {
@@ -351,5 +359,57 @@ describe("daily gate", () => {
 		shipped("preview", commit("after the store build"), "p2");
 		const resumed = await run("gate");
 		expect(resumed).toMatchObject({ code: 0, output: "publish=true" });
+	});
+});
+
+describe("publish failure", () => {
+	/** Gates a soaked commit; returns it. */
+	async function gated() {
+		const soaked = commit("soaked");
+		shipped("preview", soaked, "r1");
+		expect(await run("gate")).toMatchObject({ output: "publish=true" });
+		return soaked;
+	}
+	const uploads = (pnpm) =>
+		pnpm.split("\n").filter((line) => line.includes("sourcemaps"));
+
+	it("retries the maps from the same dist/ after EAS published", async () => {
+		const soaked = await gated();
+		shipped("production", soaked, "r1", 0);
+		const result = await run("publish", { FAKE_FAILS: "maps:2" });
+		expect(result.code).toBe(0);
+		expect(result.pnpm.match(/exec eas update --channel/g)).toHaveLength(1);
+		const tries = uploads(result.pnpm);
+		expect(tries).toHaveLength(3);
+		for (const line of tries) {
+			expect(line).toMatch(/\/ota-production\/apps\/mobile exec .* dist$/);
+		}
+		expect(result.summary).toContain(`published \`${soaked.slice(0, 7)}\``);
+		expect(git("ls-remote", "origin", "refs/tags/ota-production")).toContain(
+			soaked,
+		);
+	});
+
+	it("says not to republish when the maps never upload", async () => {
+		const soaked = await gated();
+		shipped("production", soaked, "r1", 0);
+		const result = await run("publish", { FAKE_FAILS: "maps:99" });
+		expect(result.code).toBe(1);
+		expect(result.pnpm.match(/exec eas update --channel/g)).toHaveLength(1);
+		expect(uploads(result.pnpm)).toHaveLength(3);
+		expect(result.summary).toContain("**Don't republish:**");
+		expect(result.summary).toContain("cannot recover them");
+		expect(git("ls-remote", "origin", "refs/tags/ota-production")).toContain(
+			soaked,
+		);
+	});
+
+	it("leaves the tag and retries nothing when EAS did not publish", async () => {
+		await gated();
+		const result = await run("publish", { FAKE_FAILS: "publish" });
+		expect(result.code).toBe(1);
+		expect(uploads(result.pnpm)).toHaveLength(0);
+		expect(result.summary).toBe("");
+		expect(git("ls-remote", "origin", "refs/tags/ota-production")).toBe("");
 	});
 });

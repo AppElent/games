@@ -392,6 +392,26 @@ function publish(root, commit, platforms) {
 	return result.status ?? 1;
 }
 
+const MAPS_RETRIES = 2;
+
+/** Uploads the maps of the `dist/` that `publish` left in `root`, with retries. */
+function retryMapsUpload(root) {
+	for (let attempt = 1; attempt <= MAPS_RETRIES; attempt++) {
+		console.log(`Retrying the source maps upload (${attempt}/${MAPS_RETRIES})`);
+		const result = spawnSync(
+			"node",
+			[
+				join(root, "apps/mobile/scripts/publish-update.mjs"),
+				channel,
+				"--upload-only",
+			],
+			{ cwd: root, stdio: "inherit" },
+		);
+		if (result.status === 0) return true;
+	}
+	return false;
+}
+
 /** Preview: this checkout (HEAD), once its bundle changed and a build can load it. */
 function gatePreview() {
 	const head = gitOrExit("rev-parse", "HEAD");
@@ -510,18 +530,21 @@ function publishFromGate() {
 	);
 	const status = publish(root, commit, platforms);
 	if (status !== 0) {
-		if (channel === "production") {
-			// The update may be live with only the maps upload failed: then keep
-			// the tag in step, and retry the maps with --upload-only by hand.
-			const after = latestProductionCommits();
-			if (platforms.some((platform) => after[platform] === commit)) {
-				moveTag(commit);
-				summary(
-					`Mobile production update: published \`${commit.slice(0, 7)}\`, but the publish step failed after it (source maps?). Retry with \`pnpm mobile:update:production --upload-only\` from that commit.`,
-				);
-			}
+		if (channel !== "production") process.exit(status);
+		const after = latestProductionCommits();
+		if (!platforms.some((platform) => after[platform] === commit)) {
+			process.exit(status);
 		}
-		process.exit(status);
+		// Live, so the step failed after EAS published (the maps upload, most
+		// likely). Keep the tag in step, then retry the maps while this job's
+		// dist/ still exists: --upload-only by hand cannot, it is gone after.
+		moveTag(commit);
+		if (!retryMapsUpload(root)) {
+			summary(
+				`Mobile production update: published \`${commit.slice(0, 7)}\` and moved \`${tag}\`, but its source maps did not upload, also after ${MAPS_RETRIES} retries. **Don't republish:** the update is live. The maps came from this job's \`dist/\`, which is gone now, so \`--upload-only\` cannot recover them; JavaScript errors from this update reach Sentry unsymbolicated. The next production publish uploads its own maps.`,
+			);
+			process.exit(status);
+		}
 	}
 	moveTag(commit);
 	summary(
