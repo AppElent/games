@@ -1,7 +1,7 @@
 ---
 type: runbook
 description: Read when running the dev server, the checks, or verifying a web change in Arcade Club.
-version: 1.2.0
+version: 1.2.1
 ---
 
 # Verification
@@ -35,8 +35,8 @@ Convex functions, required environment variables or the installed phone builds? 
 not a required check, and
 [a pass is not approval](../standards/baseline.md#compatibility-evidence).
 
-- **A new game reads `unknown` and `fail`.** It adds a value to the `gameType` union, so
-  `schema_additive` is `unknown` and `migration_present` is `fail`. Check that installed
+- **A new game reads `unknown` twice.** It adds a value to the `gameType` union, so
+  `schema_additive` and `migration_present` are both `unknown`. Check that installed
   phone apps cope with a session of a game they do not know; the new value itself needs
   no migration. Any other widened union reads the same way.
 - **Not covered:** HTTP routes (`convex/http.ts`), argument types, return values, behavior
