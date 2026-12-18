@@ -54,10 +54,11 @@ A signed-in user can draft content at `/workbench` without a code change. The dr
 
 - At least 150 songs per pack. Add songs at the end: a card's id is its position, and running rooms store it.
 - Every song has an ISRC, a Spotify track id and an Apple Music id of the same recording. Compare the artists and the length on both services, so a remix, live version or re-recording does not slip in.
+- Check the Apple Music artist name, not only the length: sound-alike and tribute bands ("Real Abba Gold", "Abba Revival Band") match a hit's length within seconds.
 - Look the Apple Music id up in the Dutch store (the links open `/nl/`) and check that it can be streamed there. Ids differ per store.
 - The year is the first release of that recording, not of a compilation, remaster or re-release.
 - A themed pack spans at least 40 years, so placing cards stays a real puzzle. Only a decade pack is narrower.
-- Keep titles family-safe: skip songs whose title is explicit.
+- Keep songs family-safe: skip songs marked explicit on either service (Apple's "cleaned" versions too) and songs whose title or best-known lyric is sexual.
 - A new pack is safe to add, but an app or web tab on an older version cannot show its cards. Say so on the merge card.
 
 ## Beat the Clock specifics
