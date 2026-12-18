@@ -786,10 +786,14 @@ describe("heartbeat", () => {
 		const { hostId } = await room(t);
 		await arrange(t, hostId, { connected: false });
 		advance(1000);
-		await t.mutation(api.sessions.heartbeat, { participantId: hostId });
+		const { serverNow } = await t.mutation(api.sessions.heartbeat, {
+			participantId: hostId,
+		});
 		const row = await getDoc(t, hostId);
 		expect(row?.connected).toBe(true);
 		expect(row?.lastSeen).toBe(T0 + 1000);
+		// The caller judges silence by this, not by its own clock.
+		expect(serverNow).toBe(T0 + 1000);
 	});
 
 	it("brings an away player back to the same seat", async () => {

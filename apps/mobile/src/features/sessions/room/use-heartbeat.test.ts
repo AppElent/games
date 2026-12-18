@@ -3,8 +3,12 @@ import { act, renderHook } from "@testing-library/react-native";
 import { AppState, type AppStateStatus } from "react-native";
 import type { Id } from "../../../convex/api";
 import { useHeartbeat } from "./use-heartbeat";
+import { serverClock } from "./use-presence-now";
 
-const mockBeat = jest.fn(() => Promise.resolve());
+const SKEW = 2 * 60_000;
+const mockBeat = jest.fn(() =>
+	Promise.resolve({ serverNow: Date.now() + SKEW }),
+);
 let mockLoading = false;
 jest.mock("convex/react", () => ({
 	useMutation: () => mockBeat,
@@ -63,4 +67,10 @@ it("waits for sign-in to settle, and for a seat", async () => {
 	expect(mockBeat).not.toHaveBeenCalled();
 	await rerender({ seat: SEAT });
 	expect(mockBeat).toHaveBeenCalledTimes(1);
+});
+
+it("sets the server clock from the reply, whatever this phone's clock says", async () => {
+	await renderHook(() => useHeartbeat(SEAT));
+	await act(async () => {});
+	expect(serverClock.now() - Date.now()).toBe(SKEW);
 });

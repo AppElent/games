@@ -195,6 +195,7 @@ export const finishedCoachGames = query({
 	},
 });
 
+/** Marks a seat as still there, and tells the caller the server's time. */
 export const heartbeat = mutation({
 	args: {
 		participantId: v.id("sessionParticipants"),
@@ -206,6 +207,8 @@ export const heartbeat = mutation({
 			throw gameError("participantNotFound");
 		}
 		await markConnected(ctx, args.participantId);
+		// The caller's clock can be off; `lastSeen` is stamped with this one.
+		return { serverNow: Date.now() };
 	},
 });
 
