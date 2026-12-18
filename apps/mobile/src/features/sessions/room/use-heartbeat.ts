@@ -9,6 +9,7 @@ import { useEffect } from "react";
 import { AppState } from "react-native";
 import { api, type Id } from "../../../convex/api";
 import { readGuestIdentity } from "../../players/identity/use-player-identity";
+import { serverClock } from "./use-presence-now";
 
 export function useHeartbeat(
 	/** The seat this phone holds; nothing is sent without one. */
@@ -21,7 +22,12 @@ export function useHeartbeat(
 		if (!participantId || isLoading) return;
 		const { id: guestId } = readGuestIdentity();
 		const beat = () => {
-			void heartbeat({ participantId, guestId }).catch(() => {});
+			const sentAt = Date.now();
+			void heartbeat({ participantId, guestId })
+				.then(({ serverNow }) =>
+					serverClock.sample(sentAt, serverNow, Date.now()),
+				)
+				.catch(() => {});
 		};
 		beat();
 		const timer = setInterval(beat, HEARTBEAT_MS);

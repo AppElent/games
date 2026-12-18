@@ -11,6 +11,11 @@ import { LocaleProvider } from "#/lib/i18n";
 import { TricksTable } from "../TricksTable";
 import type { CardTableBundle, CardTableControls } from "../useCardTable";
 
+// The table renders here without a Convex client, so presence runs on this clock.
+vi.mock("#/lib/games/use-presence-now", () => ({
+	usePresenceNow: () => Date.now(),
+}));
+
 vi.mock("@tanstack/react-router", async (original) => ({
 	...(await original<typeof import("@tanstack/react-router")>()),
 	Link: ({ children }: { children: React.ReactNode }) => (

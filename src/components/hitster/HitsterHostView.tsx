@@ -2,7 +2,10 @@ import { getHitsterModeConfig } from "@arcadeclub/core/hitster";
 import { getHitsterPack } from "@arcadeclub/core/hitster-packs";
 import { useMutation } from "convex/react";
 import { JoinCodePanel } from "#/components/games/JoinCodePanel";
+import { ModerationActions } from "#/components/games/ModerationActions";
 import { ParticipantList } from "#/components/games/ParticipantList";
+import { SessionHostControls } from "#/components/games/SessionHostControls";
+import { useSessionModeration } from "#/components/games/useSessionModeration";
 import { useGuestId } from "#/lib/games/sessions";
 import { useGameAction } from "#/lib/games/use-game-action";
 import { fmt, plural, useI18n } from "#/lib/i18n";
@@ -27,6 +30,10 @@ export function HitsterHostView({
 	const nextRound = useMutation(api.hitster.nextRound);
 	const playAgain = useMutation(api.hitster.playAgain);
 	const { error, run } = useGameAction();
+	const moderation = useSessionModeration(
+		bundle.session._id,
+		bundle.session.hostParticipantId,
+	);
 	const guestId = useGuestId();
 	const seat = { sessionId: bundle.session._id, participantId, guestId };
 	const state = bundle.state;
@@ -177,7 +184,38 @@ export function HitsterHostView({
 				<HitsterStage bundle={bundle} participantId={participantId} />
 			</section>
 			<aside className="space-y-4">
-				<ParticipantList participants={bundle.participants} awayIds={awayIds} />
+				{moderation ? (
+					<SessionHostControls
+						moderation={moderation}
+						title={bundle.session.title}
+						locked={Boolean(bundle.session.locked)}
+					/>
+				) : null}
+				<ParticipantList
+					participants={bundle.participants}
+					awayIds={awayIds}
+					renderActions={
+						moderation
+							? (participant) => (
+									<ModerationActions
+										participant={participant}
+										onTransferHost={() =>
+											run(
+												() => moderation.transferHost(participant._id),
+												hostView.actionFailed,
+											)
+										}
+										onKick={() =>
+											run(
+												() => moderation.kick(participant._id),
+												hostView.actionFailed,
+											)
+										}
+									/>
+								)
+							: undefined
+					}
+				/>
 			</aside>
 		</div>
 	);

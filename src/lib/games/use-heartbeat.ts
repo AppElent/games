@@ -2,6 +2,7 @@ import { HEARTBEAT_MS } from "@arcadeclub/core/presence";
 import { useConvexAuth, useMutation } from "convex/react";
 import { useEffect } from "react";
 import { getOrCreateGuestIdentity } from "#/lib/games/sessions";
+import { serverClock } from "#/lib/games/use-presence-now";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 
@@ -22,7 +23,12 @@ export function useHeartbeat(
 		}
 		const { id: guestId } = getOrCreateGuestIdentity();
 		const beat = () => {
-			void heartbeat({ participantId, guestId }).catch(() => {});
+			const sentAt = Date.now();
+			void heartbeat({ participantId, guestId })
+				.then(({ serverNow }) =>
+					serverClock.sample(sentAt, serverNow, Date.now()),
+				)
+				.catch(() => {});
 		};
 		const onVisible = () => {
 			if (document.visibilityState === "visible") beat();

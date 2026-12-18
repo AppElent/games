@@ -12,8 +12,8 @@ import { useState } from "react";
 import { CoachTip } from "#/components/games/CoachTip";
 import { Toast } from "#/components/games/Toast";
 import { useCoach } from "#/lib/games/coach";
+import { usePresenceNow } from "#/lib/games/use-presence-now";
 import { fmt, plural, useI18n, useMessages } from "#/lib/i18n";
-import { useNow } from "#/lib/use-now";
 import { DicePage } from "./Chrome";
 import { DieFace } from "./Die";
 import { DiceEnd } from "./End";
@@ -250,7 +250,7 @@ function DiceTray({ table, view, controls }: Omit<Props, "game">) {
 /** Every player's sheet side by side; your open boxes offer what the dice would score. */
 function ScoreSheet({ game, table, view, controls }: Props) {
 	const dice = useMessages().games.dice;
-	const now = useNow(15_000);
+	const now = usePresenceNow();
 	const [menuSeat, setMenuSeat] = useState<number | null>(null);
 	const rules = diceRules(game, table.options);
 	const you = table.you;

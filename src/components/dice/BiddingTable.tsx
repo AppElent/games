@@ -18,8 +18,8 @@ import {
 import { Bot, Minus, MoreHorizontal, Plus } from "lucide-react";
 import { useState } from "react";
 import { Toast } from "#/components/games/Toast";
+import { usePresenceNow } from "#/lib/games/use-presence-now";
 import { fmt, plural, useI18n, useMessages } from "#/lib/i18n";
-import { useNow } from "#/lib/use-now";
 import { DicePage } from "./Chrome";
 import { DieFace } from "./Die";
 import { DiceEnd } from "./End";
@@ -281,7 +281,7 @@ function BidBoard({ table, view, controls }: PanelProps) {
 	const { locale } = useI18n();
 	const dice = useMessages().games.dice;
 	const bidding = dice.bidding;
-	const now = useNow(15_000);
+	const now = usePresenceNow();
 	const [menuSeat, setMenuSeat] = useState<number | null>(null);
 	const words = { dice, locale };
 	const name = (seat: number) => diceSeatName(dice, table, seat);
