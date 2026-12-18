@@ -393,10 +393,18 @@ function publish(root, commit, platforms) {
 }
 
 const MAPS_RETRIES = 2;
+// Between retries, so a brief Sentry or network fault can pass. Tests set 0.
+const MAPS_RETRY_DELAY_MS = Number(process.env.MAPS_RETRY_DELAY_MS ?? 20_000);
 
 /** Uploads the maps of the `dist/` that `publish` left in `root`, with retries. */
 function retryMapsUpload(root) {
 	for (let attempt = 1; attempt <= MAPS_RETRIES; attempt++) {
+		Atomics.wait(
+			new Int32Array(new SharedArrayBuffer(4)),
+			0,
+			0,
+			MAPS_RETRY_DELAY_MS,
+		);
 		console.log(`Retrying the source maps upload (${attempt}/${MAPS_RETRIES})`);
 		const result = spawnSync(
 			"node",
@@ -536,17 +544,20 @@ function publishFromGate() {
 			process.exit(status);
 		}
 		// Live, so the step failed after EAS published (the maps upload, most
-		// likely). Keep the tag in step, then retry the maps while this job's
-		// dist/ still exists: --upload-only by hand cannot, it is gone after.
+		// likely). Retry the maps while this job's dist/ still exists
+		// (--upload-only by hand cannot: it goes with the job), and keep the tag
+		// in step either way.
+		const uploaded = retryMapsUpload(root);
 		moveTag(commit);
-		if (!retryMapsUpload(root)) {
+		if (!uploaded) {
 			summary(
-				`Mobile production update: published \`${commit.slice(0, 7)}\` and moved \`${tag}\`, but its source maps did not upload, also after ${MAPS_RETRIES} retries. **Don't republish:** the update is live. The maps came from this job's \`dist/\`, which is gone now, so \`--upload-only\` cannot recover them; JavaScript errors from this update reach Sentry unsymbolicated. The next production publish uploads its own maps.`,
+				`Mobile production update: published \`${commit.slice(0, 7)}\` and moved \`${tag}\`, but its source maps did not upload, also after ${MAPS_RETRIES} retries. **Don't republish:** the update is live. The maps came from this job's \`dist/\`, which goes with the job, so \`--upload-only\` cannot recover them; JavaScript errors from this update reach Sentry unsymbolicated. The next production publish uploads its own maps.`,
 			);
 			process.exit(status);
 		}
+	} else {
+		moveTag(commit);
 	}
-	moveTag(commit);
 	summary(
 		channel === "preview"
 			? `Mobile preview update: published for ${platforms.join(" and ")}.`

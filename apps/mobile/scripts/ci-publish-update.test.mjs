@@ -123,6 +123,7 @@ function run(mode, env = {}) {
 			PRODUCTION_ORIGIN: `http://127.0.0.1:${server.address().port}`,
 			PATH: `${join(dir, "bin")}${delimiter}${process.env.PATH}`,
 			RUNNER_TEMP: dir,
+			MAPS_RETRY_DELAY_MS: "0",
 			...files,
 			...env,
 		},
@@ -384,7 +385,10 @@ describe("publish failure", () => {
 		for (const line of tries) {
 			expect(line).toMatch(/\/ota-production\/apps\/mobile exec .* dist$/);
 		}
-		expect(result.summary).toContain(`published \`${soaked.slice(0, 7)}\``);
+		expect(result.summary).toContain(
+			`published \`${soaked.slice(0, 7)}\` for ios`,
+		);
+		expect(result.summary).not.toContain("Don't republish");
 		expect(git("ls-remote", "origin", "refs/tags/ota-production")).toContain(
 			soaked,
 		);
