@@ -119,7 +119,7 @@ describe("Convex dev workflow", () => {
 		expect(jobHeader).not.toMatch(/^ {4}env:/m);
 		const withKey = steps
 			.filter(({ block }) =>
-				block.includes("CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}"),
+				/CONVEX_DEPLOY_KEY: \$\{\{ secrets\.CONVEX_DEPLOY_KEY \}\}/.test(block),
 			)
 			.map(({ name }) => name);
 		expect(withKey).toEqual([
