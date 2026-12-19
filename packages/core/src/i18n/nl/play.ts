@@ -15,6 +15,8 @@ export const play = {
 		"Het spel zelf gaat door. Je kunt opnieuw meedoen met de code.",
 	removeSavedTitle: "Dit opgeslagen spel verwijderen?",
 	removeSavedBody: "Je voortgang in dit spel gaat verloren.",
+	removePuzzleTitle: "Deze puzzel verwijderen?",
+	removePuzzleBody: "Hij verdwijnt uit je puzzellijst in deze browser.",
 	removeGame: "{game} verwijderen",
 	cancelLobbyTitle: "Dit spel annuleren?",
 	cancelLobbyBody:

@@ -90,7 +90,7 @@ export function GameCatalog() {
 		catalog,
 	} = useMessages();
 	const daily = useSudokuDaily();
-	const { welcome, hide, items, hideGame } = useHomeGames();
+	const { welcome, hide, items, removeGame } = useHomeGames();
 	const [all, setAll] = useState(false);
 	const available = daily && dailyPuzzle(daily.today);
 	const link =
@@ -140,17 +140,17 @@ export function GameCatalog() {
 						)
 					}
 				>
-					{items.slice(0, all ? undefined : 3).map(({ seat, ...item }) =>
-						seat ? (
+					{items.slice(0, all ? undefined : 3).map(({ removal, ...item }) =>
+						removal ? (
 							<div
 								key={item.href}
 								className="relative grid [&>.club-catalog-card]:pr-14"
 							>
 								<GameCard {...item} chip={home.resume} />
 								<RemoveContinueGame
-									seat={seat}
+									removal={removal}
 									name={item.detail || catalog[item.id].title}
-									onRemoved={hideGame}
+									onRemoved={removeGame}
 								/>
 							</div>
 						) : (
