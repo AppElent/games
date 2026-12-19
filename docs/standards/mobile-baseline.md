@@ -2,7 +2,7 @@
 type: standard
 kind: platform
 description: Read when setting up or changing an Expo Router app, its native configuration, or its EAS build profiles.
-version: 4.4.1
+version: 4.5.0
 applies_to: [mobile]
 ---
 
@@ -83,6 +83,8 @@ Expo apps share one stack while preserving native identity and release boundarie
 - A missing provider credential or untested device path is reported as outstanding work.
 
 ## Migration
+
+From 4.4: in `eas-local-build.yml` and `mobile-runtime.yml`, replace `actions/checkout` v4.4.0, `actions/setup-node` v4.4.0, `pnpm/action-setup` v4.3.0 and `actions/github-script` v7.1.0 with the templates' Node 24 pins: `actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0`, `actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0`, `pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0` and `actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8.0.0`. Add `package-manager-cache: false` to the `setup-node` step of the job that checks production Convex drift. `actions/setup-node` v5 turns on dependency caching when `package.json` has a `packageManager` field, so a job that sets up Node without installing pnpm sets `package-manager-cache: false`, as the template does.
 
 From 4.3: export the existing `VARIANTS` array in the app’s [fingerprint helper](mobile-baseline/templates/fingerprint.mjs) so the compatibility workflow can check every configured runtime. Keep the app’s own variant names.
 
