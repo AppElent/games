@@ -16,9 +16,10 @@ jobs:
     timeout-minutes: 90
     permissions:
       contents: read
+    # EXPO_TOKEN sits on the steps that use it, never here, so checkout, the
+    # setup actions and install scripts never see it. Repository scope holds
+    # preview values as PREVIEW_<name> (env:apply preview).
     env:
-      # Repository scope holds preview values as PREVIEW_<name> (env:apply preview).
-      EXPO_TOKEN: ${{ secrets.PREVIEW_EXPO_TOKEN }}
       # Builds that need uploaded source maps stay on the EAS cloud flow.
       SENTRY_DISABLE_AUTO_UPLOAD: "true"
       ARTIFACT: arcadeclub-${{ inputs.platform }}-${{ inputs.profile }}.${{ inputs.platform == 'ios' && 'ipa' || 'apk' }}
@@ -26,6 +27,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - uses: ./.github/actions/require-expo-token
+        env:
+          EXPO_TOKEN: ${{ secrets.PREVIEW_EXPO_TOKEN }}
 
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         if: inputs.platform == 'android'
@@ -43,6 +46,8 @@ jobs:
 
       - name: eas build --local
         working-directory: apps/mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.PREVIEW_EXPO_TOKEN }}
         run: |
           pnpm exec eas build --local --non-interactive \
             --platform ${{ inputs.platform }} --profile ${{ inputs.profile }} \

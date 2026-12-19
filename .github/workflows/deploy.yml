@@ -64,9 +64,8 @@ jobs:
     runs-on: ubuntu-latest
     # Moves the ota-preview tag after publishing.
     permissions: { contents: write }
+    # Secrets sit on the steps that use them, never here.
     env:
-      EXPO_TOKEN: ${{ secrets.PREVIEW_EXPO_TOKEN }}
-      SENTRY_AUTH_TOKEN: ${{ secrets.PREVIEW_SENTRY_AUTH_TOKEN }}
       # Android is paused until this repository variable is `true`
       # (developer-home toolkit/standards/releases.md, "Android pause").
       ANDROID_ENABLED: ${{ vars.ANDROID_ENABLED }}
@@ -75,11 +74,18 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: ./.github/actions/setup
       - uses: ./.github/actions/require-expo-token
+        env:
+          EXPO_TOKEN: ${{ secrets.PREVIEW_EXPO_TOKEN }}
       # Decide and publish are separate steps, so a skipped update shows as a
       # skipped "Publish preview update" (the developer-home changelog reads it).
       - name: Gate preview update
         id: gate
+        env:
+          EXPO_TOKEN: ${{ secrets.PREVIEW_EXPO_TOKEN }}
         run: node apps/mobile/scripts/ci-publish-update.mjs gate preview
       - name: Publish preview update
         if: steps.gate.outputs.publish == 'true'
+        env:
+          EXPO_TOKEN: ${{ secrets.PREVIEW_EXPO_TOKEN }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.PREVIEW_SENTRY_AUTH_TOKEN }}
         run: node apps/mobile/scripts/ci-publish-update.mjs publish preview

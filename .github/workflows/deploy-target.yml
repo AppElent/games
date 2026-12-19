@@ -36,11 +36,10 @@ jobs:
       url: ${{ inputs.origin }}
     permissions: { contents: read }
     env:
+      # Secrets sit on the steps that use them, never here, so checkout, the
+      # setup action and its install scripts see none.
       ENVIRONMENT_NAME: ${{ inputs.environment }}
-      CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
       VITE_CLERK_PUBLISHABLE_KEY: ${{ vars.VITE_CLERK_PUBLISHABLE_KEY }}
       VITE_SENTRY_DSN: ${{ vars.VITE_SENTRY_DSN }}
       # The Cloudflare Vite plugin picks the Wrangler env at build time and
@@ -78,6 +77,10 @@ jobs:
       # repo-level one of the same name, so insist on a prod: key first. Staging
       # has its own prod: key, for its own Convex deployment.
       - name: Check environment
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
         run: |
           case "$CONVEX_DEPLOY_KEY" in
             prod:*) ;;
@@ -91,6 +94,10 @@ jobs:
       # VITE_SENTRY_ENVIRONMENT tags its browser reports. vite.config.ts names
       # the release arcadeclub@<version>+<short sha> from the checkout HEAD.
       - name: Convex deploy + build
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+          # Uploads source maps; the Vite Sentry plugin is disabled without it.
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
         run: |
           pnpm exec convex deploy \
             --cmd-url-env-var-name CONVEX_URL \
@@ -106,6 +113,8 @@ jobs:
           fi
 
       - name: Deploy Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: pnpm exec wrangler deploy
 
       # /version must report this build (commit and build stamp, so a redeploy
