@@ -1,5 +1,9 @@
+import { newLocalMatch } from "@arcadeclub/core/backgammon-local";
+import { messages } from "@arcadeclub/core/messages";
 import { act, fireEvent, screen, within } from "@testing-library/react-native";
-import { Stack } from "expo-router";
+import { Stack, useFocusEffect } from "expo-router";
+import { useEffect } from "react";
+import { Alert } from "react-native";
 import Backgammon from "../../../../app/backgammon";
 import Clock from "../../../../app/beat-the-clock";
 import Cards from "../../../../app/cards";
@@ -8,6 +12,8 @@ import Hitster from "../../../../app/hitster";
 import Sudoku from "../../../../app/sudoku";
 import { renderScreen } from "../../../../test/render-screen";
 import { remove, STORAGE_KEYS } from "../../../storage/local-store";
+import { dismissWelcome } from "../../../storage/welcome";
+import { writeLocalMatch } from "../../backgammon/local/local-match-store";
 import { CardSetupScreen } from "../../cards/setup/card-setup-screen";
 import { DiceSetupScreen } from "../../dice/setup/dice-setup-screen";
 import { APP_GAMES, type AppGameType } from "../app-games";
@@ -89,3 +95,33 @@ it.each([
 		}
 	},
 );
+
+it("removes a saved game from Continue with its visible button", async () => {
+	dismissWelcome();
+	const match = newLocalMatch(1);
+	writeLocalMatch({ ...match, history: [match.state] });
+	const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+	// The Play tab reads its list when it gains focus.
+	jest
+		.mocked(useFocusEffect)
+		.mockImplementation((effect) => useEffect(effect, [effect]));
+	try {
+		await renderScreen(<PlayHomeScreen />);
+		const button = screen.getByRole("button", {
+			name: "Remove Backgammon",
+		});
+		await fireEvent.press(button);
+		expect(alert.mock.lastCall?.[0]).toBe(messages.en.play.removeSavedTitle);
+		await act(async () => {
+			alert.mock.lastCall?.[2]
+				?.find(({ style }) => style === "destructive")
+				?.onPress?.();
+		});
+		expect(screen.queryByTestId("continue-backgammon:local")).toBeNull();
+	} finally {
+		alert.mockRestore();
+		jest.mocked(useFocusEffect).mockReset();
+		remove(STORAGE_KEYS.welcome);
+		remove(STORAGE_KEYS.backgammonLocal);
+	}
+});

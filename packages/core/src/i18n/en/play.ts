@@ -13,6 +13,8 @@ export const play = {
 	removeOnlineBody: "The game itself carries on. You can rejoin with its code.",
 	removeSavedTitle: "Delete this saved game?",
 	removeSavedBody: "Your progress in this game is lost.",
+	removePuzzleTitle: "Remove this puzzle?",
+	removePuzzleBody: "It leaves your puzzle list in this browser.",
 	removeGame: "Remove {game}",
 	cancelLobbyTitle: "Cancel this game?",
 	cancelLobbyBody:

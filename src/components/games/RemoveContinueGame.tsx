@@ -1,7 +1,8 @@
 /**
- * The visible remove button on an online game under Continue, and the
- * question before it acts. The host of a game still in its waiting room calls
- * it off for everyone; anyone else only takes it off this browser's list.
+ * The visible remove button on every Continue card, and the question before
+ * it acts. The host of an online game still in its waiting room calls it off
+ * for everyone; any other online game only leaves this browser's list. A
+ * puzzle leaves the puzzle list, and a backgammon save is deleted.
  */
 import { fmt } from "@arcadeclub/core/i18n/format";
 import { useMutation } from "convex/react";
@@ -12,17 +13,17 @@ import { useGameAction } from "#/lib/games/use-game-action";
 import { useMessages } from "#/lib/i18n";
 import { api } from "../../../convex/_generated/api";
 import { ConfirmDialog } from "./ConfirmDialog";
-import type { ContinueSeat } from "./use-home-games";
+import type { Removal } from "./use-home-games";
 
 export function RemoveContinueGame({
-	seat,
+	removal,
 	name,
 	onRemoved,
 }: {
-	seat: ContinueSeat;
+	removal: Removal;
 	/** The game as the card names it, for the button's label. */
 	name: string;
-	onRemoved: (sessionId: string) => void;
+	onRemoved: (removal: Removal) => void;
 }) {
 	const { play, common } = useMessages();
 	const guestId = useGuestId();
@@ -30,12 +31,13 @@ export function RemoveContinueGame({
 	const { error, setError, run } = useGameAction();
 	const [open, setOpen] = useState(false);
 	const [busy, setBusy] = useState(false);
+	const seat = removal.kind === "online" ? removal.seat : null;
 	const close = () => {
 		setOpen(false);
 		setError("");
 	};
 	async function confirm() {
-		if (seat.cancellable) {
+		if (seat?.cancellable) {
 			setBusy(true);
 			const ok = await run(
 				() =>
@@ -50,8 +52,24 @@ export function RemoveContinueGame({
 			if (!ok) return;
 		}
 		close();
-		onRemoved(seat.sessionId);
+		onRemoved(removal);
 	}
+	const question = seat?.cancellable
+		? {
+				title: play.cancelLobbyTitle,
+				body: play.cancelLobbyBody,
+				confirm: play.cancelLobby,
+				cancel: play.keepLobby,
+			}
+		: {
+				...(seat
+					? { title: play.removeOnlineTitle, body: play.removeOnlineBody }
+					: removal.kind === "puzzle"
+						? { title: play.removePuzzleTitle, body: play.removePuzzleBody }
+						: { title: play.removeSavedTitle, body: play.removeSavedBody }),
+				confirm: play.remove,
+				cancel: common.actions.cancel,
+			};
 	return (
 		<>
 			<button
@@ -62,30 +80,15 @@ export function RemoveContinueGame({
 			>
 				<X aria-hidden="true" className="size-4" />
 			</button>
-			{open &&
-				(seat.cancellable ? (
-					<ConfirmDialog
-						title={play.cancelLobbyTitle}
-						body={play.cancelLobbyBody}
-						confirm={play.cancelLobby}
-						cancel={play.keepLobby}
-						busy={busy}
-						error={error}
-						onConfirm={() => void confirm()}
-						onCancel={close}
-					/>
-				) : (
-					<ConfirmDialog
-						title={play.removeOnlineTitle}
-						body={play.removeOnlineBody}
-						confirm={play.remove}
-						cancel={common.actions.cancel}
-						busy={false}
-						error=""
-						onConfirm={() => void confirm()}
-						onCancel={close}
-					/>
-				))}
+			{open && (
+				<ConfirmDialog
+					{...question}
+					busy={busy}
+					error={error}
+					onConfirm={() => void confirm()}
+					onCancel={close}
+				/>
+			)}
 		</>
 	);
 }

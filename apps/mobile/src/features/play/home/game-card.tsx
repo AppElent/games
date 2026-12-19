@@ -1,6 +1,7 @@
-import { StyleSheet, View } from "react-native";
-import { useI18n } from "../../../i18n";
+import { Pressable, StyleSheet, View } from "react-native";
+import { fmt, useI18n } from "../../../i18n";
 import {
+	metrics,
 	radius,
 	spacing,
 	useAccessibilityTextSize,
@@ -21,6 +22,7 @@ type Props = {
 	start?: boolean;
 	offline?: boolean;
 	onPress: () => void;
+	/** Shows a visible remove button; long press and VoiceOver offer it too. */
 	remove?: () => void;
 	testID: string;
 };
@@ -51,7 +53,7 @@ export function GameCard({
 					? home.needsInternet
 					: home.online;
 	const chips = start ? [] : chip ? [chip] : [home.players[id], mode];
-	return (
+	const card = (
 		<Card
 			testID={testID}
 			onPress={onPress}
@@ -64,6 +66,7 @@ export function GameCard({
 					? [{ name: "remove", label: t.play.remove, onAction: remove }]
 					: undefined
 			}
+			style={remove && styles.removable}
 		>
 			<View style={[styles.row, stacked && styles.stacked]}>
 				<GameArt id={id} />
@@ -102,7 +105,8 @@ export function GameCard({
 						{button}
 					</AppText>
 				) : (
-					!stacked && (
+					!stacked &&
+					!remove && (
 						<Icon
 							ios="chevron.right"
 							android="chevron_right"
@@ -114,9 +118,39 @@ export function GameCard({
 			</View>
 		</Card>
 	);
+	if (!remove) return card;
+	return (
+		<View>
+			{card}
+			<Pressable
+				accessibilityRole="button"
+				accessibilityLabel={fmt(t.play.removeGame, { game: name })}
+				onPress={remove}
+				hitSlop={spacing.xs}
+				testID={`${testID}-remove`}
+				style={({ pressed }) => [
+					styles.remove,
+					pressed && { backgroundColor: colors.surfacePressed },
+				]}
+			>
+				<Icon ios="xmark" android="close" size={16} color={colors.textMuted} />
+			</Pressable>
+		</View>
+	);
 }
 const styles = StyleSheet.create({
 	row: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+	removable: { paddingRight: metrics.hitTarget + spacing.xs },
+	remove: {
+		position: "absolute",
+		top: spacing.xs,
+		right: spacing.xs,
+		width: metrics.hitTarget,
+		height: metrics.hitTarget,
+		borderRadius: radius.pill,
+		alignItems: "center",
+		justifyContent: "center",
+	},
 	stacked: { flexDirection: "column", alignItems: "flex-start" },
 	text: { flexGrow: 1, flexShrink: 1, gap: spacing.xxs },
 	chips: {
