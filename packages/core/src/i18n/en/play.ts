@@ -13,6 +13,12 @@ export const play = {
 	removeOnlineBody: "The game itself carries on. You can rejoin with its code.",
 	removeSavedTitle: "Delete this saved game?",
 	removeSavedBody: "Your progress in this game is lost.",
+	removeGame: "Remove {game}",
+	cancelLobbyTitle: "Cancel this game?",
+	cancelLobbyBody:
+		"Nobody can join it any more, and it leaves everyone's Continue list.",
+	cancelLobby: "Cancel game",
+	keepLobby: "Keep it",
 	updateReady: "A new version is ready. Restart to use it.",
 	restart: "Restart",
 	taglines: {

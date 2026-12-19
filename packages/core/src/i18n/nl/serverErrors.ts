@@ -127,6 +127,7 @@ export const serverErrors = {
 	titleEmpty: "De titel mag niet leeg zijn.",
 	titleLength: "De titel moet 1-80 tekens lang zijn.",
 	gameAlreadyStarted: "Het spel is al begonnen.",
+	gameCancelled: "De host heeft dit spel geannuleerd.",
 	gameAlreadyFinished: "Dit spel is al afgelopen.",
 	currentGameNotFinished: "Het huidige spel is nog niet afgelopen.",
 	gameNotReady: "Het spel is nog niet klaar om te starten.",

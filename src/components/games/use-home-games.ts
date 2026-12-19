@@ -6,6 +6,10 @@ import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import { useEffect, useMemo, useState } from "react";
 import { loadLocalBackgammonGame } from "#/lib/games/backgammon-local";
 import { getHostPath, getSessionPath } from "#/lib/games/catalog";
+import {
+	hiddenContinueGames,
+	hideContinueGame,
+} from "#/lib/games/continue-hidden";
 import { tabSeats } from "#/lib/games/seat";
 import { useGuestId } from "#/lib/games/sessions";
 import {
@@ -18,7 +22,23 @@ import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { useAccountBoard } from "../sudoku/daily/use-account-board";
 
-type Item = { id: GameType; href: string; detail?: string; time: number };
+/**
+ * An online game the player can take off the list. Its host may call off a
+ * game still in the waiting room; anyone else only hides it here.
+ */
+export type ContinueSeat = {
+	sessionId: Id<"gameSessions">;
+	participantId: Id<"sessionParticipants">;
+	cancellable: boolean;
+};
+
+type Item = {
+	id: GameType;
+	href: string;
+	detail?: string;
+	time: number;
+	seat?: ContinueSeat;
+};
 type Bundle = FunctionReturnType<typeof api.sessions.getBundle>;
 type Session = NonNullable<Bundle>["session"];
 type HomeSession = Pick<
@@ -52,7 +72,12 @@ function localGames() {
 	// outlives a sign-out.
 	const puzzles = listLocalSudokuSessions().map((puzzle) => puzzle.sessionId);
 	for (const id of puzzles) seats.delete(id as Id<"gameSessions">);
-	return { matches, seats, puzzles, hidden: new Set(hiddenSudokuSessions()) };
+	return {
+		matches,
+		seats,
+		puzzles,
+		hidden: new Set([...hiddenSudokuSessions(), ...hiddenContinueGames()]),
+	};
 }
 
 export function useHomeGames() {
@@ -120,15 +145,32 @@ export function useHomeGames() {
 		if (status === "completed") finished.push(_id);
 		if (
 			gameType === "bluff-dice" ||
-			(gameType === "sudoku" && (local?.hidden.has(_id) || accountBoard(_id)))
+			local?.hidden.has(_id) ||
+			(gameType === "sudoku" && accountBoard(_id))
 		)
 			return;
 		if (status !== "active" && status !== "lobby") return;
 		const href = (
 			session.hostParticipantId === participant ? getHostPath : getSessionPath
 		)(gameType, _id, participant);
-		if (href)
-			items.push({ id: gameType, href, detail: title, time: _creationTime });
+		if (!href) return;
+		// A puzzle is removed from the Sudoku page, which knows its saves.
+		const seat =
+			gameType !== "sudoku" && participant
+				? {
+						sessionId: _id,
+						participantId: participant as Id<"sessionParticipants">,
+						cancellable:
+							status === "lobby" && session.hostParticipantId === participant,
+					}
+				: undefined;
+		items.push({
+			id: gameType,
+			href,
+			detail: title,
+			time: _creationTime,
+			seat,
+		});
 	}
 	for (const { session, participant } of rows ?? [])
 		if (!participant.kickedAt && participant.role !== "watcher")
@@ -158,6 +200,11 @@ export function useHomeGames() {
 		hide: () => {
 			dismissWelcome();
 			setWelcome(false);
+		},
+		/** Takes a game off this browser's list; the game carries on. */
+		hideGame: (sessionId: string) => {
+			hideContinueGame(sessionId);
+			setLocal(localGames());
 		},
 	};
 }

@@ -15,6 +15,12 @@ export const play = {
 		"Het spel zelf gaat door. Je kunt opnieuw meedoen met de code.",
 	removeSavedTitle: "Dit opgeslagen spel verwijderen?",
 	removeSavedBody: "Je voortgang in dit spel gaat verloren.",
+	removeGame: "{game} verwijderen",
+	cancelLobbyTitle: "Dit spel annuleren?",
+	cancelLobbyBody:
+		"Niemand kan nog meedoen en het verdwijnt bij iedereen uit Verder spelen.",
+	cancelLobby: "Spel annuleren",
+	keepLobby: "Laten staan",
 	updateReady:
 		"Er staat een nieuwe versie klaar. Herstart om hem te gebruiken.",
 	restart: "Herstarten",

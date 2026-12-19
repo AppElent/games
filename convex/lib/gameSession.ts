@@ -270,12 +270,19 @@ export async function requireOwnParticipant(
 	return participant;
 }
 
-/** Moves a session into play. Keeps the first start time; an active one stays as it is. */
+/**
+ * Moves a session into play. Keeps the first start time; an active one stays
+ * as it is. A cancelled one never starts: its players may still sit in the
+ * waiting room.
+ */
 export async function startSession(
 	ctx: MutationCtx,
 	session: Doc<"gameSessions">,
 	now: number,
 ) {
+	if (session.status === "cancelled") {
+		throw gameError("gameCancelled");
+	}
 	if (session.status === "active") {
 		return;
 	}
@@ -304,6 +311,28 @@ export async function finishSession<T extends StateTable>(
 		completedReason: "finished",
 		participantCount: active.length,
 		winnerParticipantIds: outcome.winners.filter((id) => id !== undefined),
+	});
+}
+
+/**
+ * Calls off a game that has not started. It then refuses joins and starts and
+ * leaves every player's Continue list. Cancelling twice changes nothing.
+ */
+export async function cancelSession(
+	ctx: MutationCtx,
+	session: Doc<"gameSessions">,
+	now: number,
+) {
+	if (session.status === "cancelled") {
+		return;
+	}
+	if (session.status !== "lobby") {
+		throw gameError("gameAlreadyStarted");
+	}
+	await ctx.db.patch(session._id, {
+		status: "cancelled",
+		endedAt: now,
+		completedReason: "cancelled",
 	});
 }
 

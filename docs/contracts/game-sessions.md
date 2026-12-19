@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing how online games create, join, seat, start, finish or reopen a session, or how a game route renders.
-version: 1.4.1
+version: 1.5.0
 status: current
 ---
 
@@ -21,8 +21,8 @@ skill.
 - Each game's Convex module (`convex/<game>.ts`) owns its state table, keyed by
   `sessionId`, and creates session, host and state in one `create` mutation through
   `convex/lib/hostedSession.ts`.
-- `convex/lib/gameSession.ts` is the one owner of loading, starting, finishing and
-  reopening a session. The two-seat games (backgammon, chess, connect four) share
+- `convex/lib/gameSession.ts` is the one owner of loading, starting, finishing,
+  cancelling and reopening a session. The two-seat games (backgammon, chess, connect four) share
   seats, turns and rematches through their `Duel` descriptor in `convex/lib/duel.ts`.
 - The server stores a session title of at most `MAX_TITLE_LENGTH` (80) and a player
   name of at most `MAX_PLAYER_NAME_LENGTH` (32) characters, both in
@@ -73,6 +73,13 @@ skill.
   how their screen knows to say so, and cannot rejoin (`removedByHost`). Music Timeline
   gives them no more turns, and an answer they had locked wins nothing (in co-op it still
   counts for the team); bluff dice still deals them in.
+- The host can cancel a game still in its waiting room (`sessions.cancel`, through
+  `cancelSession`): it becomes `cancelled`, joining by code or link then fails as for
+  a finished game, `startSession` refuses it (`gameCancelled`), and it leaves every
+  player's Continue list. A game that has started cannot be cancelled
+  (`gameAlreadyStarted`). On web and the phone, removing a game from Continue cancels
+  it for the host of a waiting room; anyone else only hides it on that device, and the
+  game carries on.
 - A watcher joins with `asSpectator` and sees no game actions.
 - Play again keeps the room: the game's mutation deals anew to everyone still in it and
   calls `reopenSession`, so the session, code and seats stay the same.

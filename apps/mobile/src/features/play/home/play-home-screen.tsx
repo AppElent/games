@@ -1,8 +1,9 @@
+import { gameErrorMessage } from "@arcadeclub/core/errors";
 import { dailyPuzzle } from "@arcadeclub/core/sudoku-daily";
 import { dailyCard } from "@arcadeclub/core/sudoku-daily-view";
 import { sections } from "@arcadeclub/core/today";
 import { useAuth } from "@clerk/expo";
-import { useConvexConnectionState } from "convex/react";
+import { useConvexConnectionState, useMutation } from "convex/react";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Alert, StyleSheet, View } from "react-native";
@@ -20,10 +21,13 @@ import {
 	useTokens,
 } from "../../../theme";
 import { Button } from "../../../ui/button";
+import { Notice } from "../../../ui/notice";
 import { Screen } from "../../../ui/screen";
 import { AppText } from "../../../ui/text";
 import { useAppUpdate } from "../../../updates/use-app-update";
+import { readGuestIdentity } from "../../players/identity/use-player-identity";
 import { useBackendAuthReady } from "../../sessions/use-backend-auth-ready";
+import { useSessionAction } from "../../sessions/use-session-action";
 import {
 	useDailyCopy,
 	useSudokuDaily,
@@ -34,6 +38,7 @@ import {
 	accountSessionsOf,
 	type ContinueItem,
 	listContinueItems,
+	removalOf,
 } from "./continue-items";
 import { GameCard } from "./game-card";
 import { type OnlineStatus, useOnlineStatuses } from "./online-status";
@@ -109,9 +114,33 @@ export function PlayHomeScreen() {
 	}, [owner, account, participation]);
 	useFocusEffect(refresh);
 
-	const remove = (item: ContinueItem) => {
-		const online = Boolean(item.seat);
+	const cancelGame = useMutation(api.sessions.cancel);
+	const { run, error } = useSessionAction();
+	const remove = (item: ContinueItem, status: OnlineStatus | undefined) => {
+		const removal = removalOf(item, status);
 		haptics.selectionChanged();
+		const seat = item.seat;
+		if (removal === "cancel" && seat) {
+			Alert.alert(t.play.cancelLobbyTitle, t.play.cancelLobbyBody, [
+				{ text: t.play.keepLobby, style: "cancel" },
+				{
+					text: t.play.cancelLobby,
+					style: "destructive",
+					onPress: () =>
+						void run(async () => {
+							await cancelGame({
+								sessionId: seat.sessionId,
+								hostParticipantId: seat.participantId,
+								guestId: readGuestIdentity().id,
+							});
+							item.remove();
+							refresh();
+						}),
+				},
+			]);
+			return;
+		}
+		const online = removal === "hide";
 		Alert.alert(
 			online ? t.play.removeOnlineTitle : t.play.removeSavedTitle,
 			online ? t.play.removeOnlineBody : t.play.removeSavedBody,
@@ -235,6 +264,17 @@ export function PlayHomeScreen() {
 								/>
 							)}
 						</View>
+						<Notice
+							message={
+								error
+									? gameErrorMessage(
+											t,
+											error,
+											t.common.errors.somethingWentWrong,
+										)
+									: null
+							}
+						/>
 						{visible.slice(0, all ? undefined : CONTINUE_LIMIT).map((item) => {
 							const status = statuses[item.id] ?? undefined;
 							const game = APP_GAMES[item.gameType];
@@ -252,7 +292,7 @@ export function PlayHomeScreen() {
 											: home.saved
 									}
 									onPress={() => router.push(item.href)}
-									remove={() => remove(item)}
+									remove={() => remove(item, status)}
 									testID={`continue-${item.id}`}
 								/>
 							);

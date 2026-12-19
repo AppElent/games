@@ -11,6 +11,7 @@ import { mutation, query } from "./_generated/server";
 import { getOptionalUserId, requireUserId } from "./lib/auth";
 import { gameError } from "./lib/errors";
 import {
+	cancelSession,
 	findAccountParticipant,
 	findOwnParticipant,
 	isCaller,
@@ -294,5 +295,18 @@ export const transferHost = mutation({
 			hostParticipantId: args.targetParticipantId,
 			hostUserId: target.userId ?? session.hostUserId,
 		});
+	},
+});
+
+/** The host calls off a game still in its waiting room. */
+export const cancel = mutation({
+	args: {
+		sessionId: v.id("gameSessions"),
+		hostParticipantId: v.id("sessionParticipants"),
+		guestId: v.optional(v.string()),
+	},
+	handler: async (ctx, args) => {
+		const session = await requireHost(ctx, hostSeat(args));
+		await cancelSession(ctx, session, Date.now());
 	},
 });
