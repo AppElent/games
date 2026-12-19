@@ -35,6 +35,7 @@ function QuizPlayerPage() {
 	return (
 		<SessionBundleRoute
 			bundle={bundle}
+			title={title}
 			shell={pageShell(title)}
 			loading={messages.games.quiz.status.loading}
 			notFound={messages.games.quiz.status.notFound}

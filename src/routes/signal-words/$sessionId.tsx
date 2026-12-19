@@ -26,6 +26,7 @@ function SignalWordsSessionPage() {
 	return (
 		<SessionBundleRoute
 			bundle={bundle}
+			title={title}
 			shell={pageShell(title)}
 			loading={messages.games.signalWords.session.loading}
 			notFound={messages.games.signalWords.session.notFound}

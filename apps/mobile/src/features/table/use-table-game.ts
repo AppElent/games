@@ -5,6 +5,7 @@
  */
 import { gameErrorData, gameErrorMessage } from "@arcadeclub/core/errors";
 import type { GameType } from "@arcadeclub/core/games";
+import type { SESSION_STATUSES } from "@arcadeclub/core/sessions";
 import { useConvexAuth, useMutation } from "convex/react";
 import type {
 	DefaultFunctionArgs,
@@ -18,6 +19,7 @@ import { useQuery } from "../../convex/query-cache";
 import { haptics } from "../../feedback/haptics";
 import { useI18n } from "../../i18n";
 import { useHeartbeat } from "../sessions/room/use-heartbeat";
+import { useRoomClosed } from "../sessions/room/use-room-closed";
 import {
 	findSeat,
 	forgetSeat,
@@ -41,7 +43,8 @@ export type TableModule = {
 			sessionId: string;
 			participantId?: Id<"sessionParticipants">;
 			seatSecret?: string;
-		}
+		},
+		{ session: { status: (typeof SESSION_STATUSES)[number] } } | null
 	>;
 	takeSeat: Mutation<Creds>;
 	reclaimSeat: FunctionReference<
@@ -112,6 +115,11 @@ export function useTableGame<M extends TableModule>(
 		seatSecret: seat?.seatSecret,
 	}) as FunctionReturnType<M["getTable"]> | undefined;
 	const tableExists = Boolean(table);
+	const closed = useRoomClosed(
+		sessionId,
+		table && { status: table.session.status },
+		seat?.participantId,
+	);
 	// The secret settles a guest's seat straight away. An account-held seat waits
 	// for this, so failing before it's known costs nothing and is tried again.
 	const { isLoading: authLoading, isAuthenticated } = useConvexAuth();
@@ -267,6 +275,7 @@ export function useTableGame<M extends TableModule>(
 
 	return {
 		table,
+		closed,
 		loading:
 			table === undefined || (tableExists && (!seatSettled || needsReclaim)),
 		pending,

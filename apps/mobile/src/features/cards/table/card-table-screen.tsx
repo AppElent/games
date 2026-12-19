@@ -4,6 +4,7 @@ import { useKeepAwake } from "expo-keep-awake";
 import { useRouter } from "expo-router";
 import { useI18n } from "../../../i18n";
 import { OnlineScreenFrame } from "../../sessions/components/online-screen-frame";
+import { RoomClosedScreen } from "../../sessions/room/room-closed-screen";
 import { BankTable } from "./bank-table";
 import { GinTable } from "./gin-table";
 import { LobbyPanel } from "./lobby-panel";
@@ -31,6 +32,15 @@ export function CardTableScreen({ sessionId }: { sessionId: string }) {
 					label: cards.session.backToGames,
 					onPress: () => router.dismissTo("/cards"),
 				}}
+			/>
+		);
+	}
+
+	if (controls.closed) {
+		return (
+			<RoomClosedScreen
+				title={t.catalog["card-games"].title}
+				reason={controls.closed}
 			/>
 		);
 	}

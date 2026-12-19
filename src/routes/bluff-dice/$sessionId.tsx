@@ -26,6 +26,7 @@ function BluffDiceSessionPage() {
 	return (
 		<SessionBundleRoute
 			bundle={bundle}
+			title={title}
 			shell={pageShell(title)}
 			loading={messages.games.bluffDice.session.loadingTable}
 			notFound={messages.games.bluffDice.session.tableNotFound}

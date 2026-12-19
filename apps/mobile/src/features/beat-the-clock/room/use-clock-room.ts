@@ -10,7 +10,7 @@ import { useState } from "react";
 import { api } from "../../../convex/api";
 import { useQuery } from "../../../convex/query-cache";
 import { useHeartbeat } from "../../sessions/room/use-heartbeat";
-import { useRemoved } from "../../sessions/room/use-removed";
+import { useRoomClosed } from "../../sessions/room/use-room-closed";
 import {
 	type SeatArgs,
 	useSeatedSession,
@@ -28,9 +28,12 @@ export function useClockRoom(sessionId: string) {
 		guestId: seat?.guestId,
 	});
 	useHeartbeat(own);
-	const removed = useRemoved(
+	const closed = useRoomClosed(
 		sessionId,
-		bundle?.participants,
+		bundle && {
+			status: bundle.session.status,
+			participants: bundle.participants,
+		},
 		seat?.participantId,
 	);
 	const [pending, setPending] = useState<string | null>(null);
@@ -72,7 +75,7 @@ export function useClockRoom(sessionId: string) {
 
 	return {
 		seat,
-		removed,
+		closed,
 		loading: bundle === undefined,
 		bundle: bundle ?? null,
 		error,

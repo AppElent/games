@@ -1,5 +1,6 @@
 import { getCardGame } from "@arcadeclub/core/cards/engine";
 import { ReconnectingBanner } from "#/components/games/ReconnectingBanner";
+import { RoomClosedPage } from "#/components/games/RoomClosedPage";
 import { useMessages } from "#/lib/i18n";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { BankTable } from "./BankTable";
@@ -57,6 +58,9 @@ function CardTable({
 		);
 	}
 
+	if (table.session.status === "cancelled") {
+		return <RoomClosedPage title={cards.hub.kicker} reason="cancelled" />;
+	}
 	const game = getCardGame(table.gameId);
 	if (table.status === "lobby" || !table.view) {
 		return <Lobby game={game} table={table} controls={controls} />;

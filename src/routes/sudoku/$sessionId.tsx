@@ -121,6 +121,7 @@ function SudokuSessionPage() {
 	return (
 		<SessionBundleRoute
 			bundle={bundle}
+			title={messages.catalog.sudoku.title}
 			shell={pageShell(messages.catalog.sudoku.title)}
 			loading={messages.games.sudoku.session.loadingPuzzle}
 			notFound={messages.games.sudoku.session.puzzleNotFound}

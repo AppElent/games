@@ -28,6 +28,7 @@ import { AppText } from "../../../ui/text";
 import { OnlineScreenFrame } from "../../sessions/components/online-screen-frame";
 import { InviteQr } from "../../sessions/host/invite-qr";
 import { shareInvite } from "../../sessions/host/share-invite";
+import { RoomClosedScreen } from "../../sessions/room/room-closed-screen";
 import { webJoinUrl } from "../../sessions/session-links";
 import { BackgammonBoard } from "../board/backgammon-board";
 import { useBoardSelection } from "../board/use-board-selection";
@@ -46,6 +47,14 @@ import {
 export function OnlineMatchScreen({ sessionId }: { sessionId: string }) {
 	const { t } = useI18n();
 	const match = useOnlineMatch(sessionId);
+	if (match.closed) {
+		return (
+			<RoomClosedScreen
+				title={t.games.backgammon.waitingRoom.onlineTitle}
+				reason={match.closed}
+			/>
+		);
+	}
 	if (!match.live) {
 		return (
 			<OnlineScreenFrame

@@ -77,7 +77,11 @@ beforeEach(() => {
 	jest
 		.mocked(useConvexAuth)
 		.mockImplementation(() => ({ isRefreshing: false, ...auth }));
-	jest.mocked(useQuery).mockReturnValue({ seats: [], you: null });
+	jest.mocked(useQuery).mockReturnValue({
+		session: { status: "lobby" },
+		seats: [],
+		you: null,
+	});
 	// One function per mutation, as the real hook gives: effects depend on it.
 	jest.mocked(useMutation).mockImplementation(((ref: unknown) => {
 		const name = typeof ref === "string" ? ref : "heartbeat";

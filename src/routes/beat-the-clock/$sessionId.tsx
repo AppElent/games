@@ -3,7 +3,7 @@ import { useQuery } from "convex/react";
 import { ClockRoom } from "#/components/beat-the-clock/ClockRoom";
 import { useClockActions } from "#/components/beat-the-clock/use-clock-room";
 import { FullscreenGamePage } from "#/components/games/FullscreenGamePage";
-import { RemovedPage } from "#/components/games/RemovedPage";
+import { RoomClosedPage } from "#/components/games/RoomClosedPage";
 import { SessionBundleRoute } from "#/components/games/SessionBundleRoute";
 import { sessionInviteUrl } from "#/lib/games/invite";
 import { useRoomPresence } from "#/lib/games/use-room-presence";
@@ -42,11 +42,12 @@ function BeatTheClockRoomPage() {
 		</FullscreenGamePage>
 	);
 	if (removed) {
-		return <RemovedPage title={copy.title} />;
+		return <RoomClosedPage title={copy.title} reason="removed" />;
 	}
 	return (
 		<SessionBundleRoute
 			bundle={bundle}
+			title={copy.title}
 			shell={shell}
 			loading={copy.session.loading}
 			notFound={copy.session.notFound}

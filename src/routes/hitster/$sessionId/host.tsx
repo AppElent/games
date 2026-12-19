@@ -34,6 +34,7 @@ function HitsterHostPage() {
 	return (
 		<SessionBundleRoute
 			bundle={bundle}
+			title={messages.catalog.hitster.title}
 			shell={shell}
 			loading={session.loadingRoom}
 			notFound={session.roomNotFound}

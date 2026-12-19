@@ -8,7 +8,7 @@ import { type Validator, v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { internalMutation, mutation, query } from "../_generated/server";
-import { joinModeValidator } from "../schema";
+import { joinModeValidator, sessionStatusValidator } from "../schema";
 import { gameError, rules } from "./errors";
 import {
 	findAccountParticipant,
@@ -67,6 +67,8 @@ const tableEnvelopeValidator = v.object({
 		joinCode: v.union(v.string(), v.null()),
 		joinMode: joinModeValidator,
 		locked: v.boolean(),
+		/** `cancelled` once the host calls the game off in its lobby. */
+		status: sessionStatusValidator,
 	}),
 	gameId: v.string(),
 	options: v.array(v.string()),
@@ -579,6 +581,7 @@ export function tableGameFunctions<State, Action, View>(config: {
 					joinCode: session.joinCode ?? null,
 					joinMode: session.joinMode,
 					locked: session.locked ?? false,
+					status: session.status,
 				},
 				gameId: table.gameId,
 				options: table.options,

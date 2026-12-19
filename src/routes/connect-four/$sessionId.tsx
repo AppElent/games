@@ -24,6 +24,7 @@ function ConnectFourSessionPage() {
 	return (
 		<SessionBundleRoute
 			bundle={bundle}
+			title={messages.catalog["connect-four"].title}
 			shell={boardShell(messages.catalog["connect-four"].title)}
 			loading={messages.games.connectFour.session.loadingGame}
 			notFound={messages.games.connectFour.session.gameNotFound}

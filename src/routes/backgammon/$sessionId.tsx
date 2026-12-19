@@ -24,6 +24,7 @@ function BackgammonSessionPage() {
 	return (
 		<SessionBundleRoute
 			bundle={bundle}
+			title={messages.catalog.backgammon.title}
 			shell={boardShell(messages.catalog.backgammon.title)}
 			loading={messages.games.backgammon.session.loadingMatch}
 			notFound={messages.games.backgammon.session.matchNotFound}

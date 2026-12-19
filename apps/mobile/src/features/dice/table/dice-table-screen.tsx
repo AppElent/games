@@ -6,6 +6,7 @@ import { StyleSheet, View } from "react-native";
 import { useI18n } from "../../../i18n";
 import { OnlineScreenFrame } from "../../sessions/components/online-screen-frame";
 import { ReconnectingBanner } from "../../sessions/room/reconnecting-banner";
+import { RoomClosedScreen } from "../../sessions/room/room-closed-screen";
 import { BiddingTable } from "./bidding-table";
 import { DiceLobby } from "./dice-lobby";
 import { MexenTable } from "./mexen-table";
@@ -41,6 +42,15 @@ function DiceTable({ sessionId }: { sessionId: string }) {
 					label: dice.session.backToGames,
 					onPress: () => router.dismissTo("/dice"),
 				}}
+			/>
+		);
+	}
+
+	if (controls.closed) {
+		return (
+			<RoomClosedScreen
+				title={t.catalog["dice-games"].title}
+				reason={controls.closed}
 			/>
 		);
 	}

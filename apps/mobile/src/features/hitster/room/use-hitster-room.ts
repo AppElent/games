@@ -7,7 +7,7 @@ import { useMutation } from "convex/react";
 import { api } from "../../../convex/api";
 import { useQuery } from "../../../convex/query-cache";
 import { useHeartbeat } from "../../sessions/room/use-heartbeat";
-import { useRemoved } from "../../sessions/room/use-removed";
+import { useRoomClosed } from "../../sessions/room/use-room-closed";
 import { useSeatedSession } from "../../sessions/use-seated-session";
 
 export type Answer = {
@@ -25,9 +25,12 @@ export function useHitsterRoom(sessionId: string) {
 		guestId: seat?.guestId,
 	});
 	useHeartbeat(own);
-	const removed = useRemoved(
+	const closed = useRoomClosed(
 		sessionId,
-		bundle?.participants,
+		bundle && {
+			status: bundle.session.status,
+			participants: bundle.participants,
+		},
 		seat?.participantId,
 	);
 	const startMutation = useMutation(api.hitster.start);
@@ -39,7 +42,7 @@ export function useHitsterRoom(sessionId: string) {
 
 	return {
 		seat,
-		removed,
+		closed,
 		loading: bundle === undefined,
 		bundle: bundle ?? null,
 		busy,

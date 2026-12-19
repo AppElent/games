@@ -20,6 +20,7 @@ import type { FunctionReturnType } from "convex/server";
 import { useCallback, useMemo } from "react";
 import { api, type Id } from "../../../convex/api";
 import { useQuery } from "../../../convex/query-cache";
+import { useRoomClosed } from "../../sessions/room/use-room-closed";
 import { useSeatedSession } from "../../sessions/use-seated-session";
 
 type Bundle = NonNullable<FunctionReturnType<typeof api.backgammon.getBundle>>;
@@ -35,6 +36,11 @@ export function useOnlineMatch(sessionId: string) {
 	const session = useSeatedSession(sessionId);
 	const { seat, run } = session;
 	const bundle = useQuery(api.backgammon.getBundle, { sessionId: session.id });
+	const closed = useRoomClosed(
+		sessionId,
+		bundle && { status: bundle.session.status },
+		seat?.participantId,
+	);
 	const rollDice = useMutation(api.backgammon.rollDice);
 	const applyMove = useMutation(api.backgammon.applyMove);
 	const endTurnMutation = useMutation(api.backgammon.endTurn);
@@ -77,6 +83,7 @@ export function useOnlineMatch(sessionId: string) {
 	};
 
 	return {
+		closed,
 		loading: bundle === undefined,
 		live,
 		myColor,

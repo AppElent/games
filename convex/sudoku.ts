@@ -252,7 +252,11 @@ export const getBundle = query({
 		const { solution: _solution, ...safeState } = state;
 		const daily = await dailyOfSession(ctx, session._id);
 		return {
-			session: { _id: session._id, title: session.title },
+			session: {
+				_id: session._id,
+				title: session.title,
+				status: session.status,
+			},
 			state: safeState,
 			daily: daily?.date,
 		};

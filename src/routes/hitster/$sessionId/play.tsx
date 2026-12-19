@@ -36,6 +36,7 @@ function HitsterPlayerPage() {
 	return (
 		<SessionBundleRoute
 			bundle={bundle}
+			title={messages.catalog.hitster.title}
 			shell={shell}
 			loading={hitster.session.loadingGame}
 			notFound={hitster.session.gameNotFound}
