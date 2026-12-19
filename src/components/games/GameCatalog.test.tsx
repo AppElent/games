@@ -387,6 +387,31 @@ describe("removing an online game from Continue", () => {
 		expect(screen.getByText("Friday night")).toBeTruthy();
 	});
 
+	it("closes on Escape and hands focus back to the remove button", () => {
+		showRoom("lobby", "old");
+		fireEvent.click(screen.getByText("Keep it"));
+		const opener = screen.getByRole("button", { name: "Remove Friday night" });
+		opener.focus();
+		fireEvent.click(opener);
+		fireEvent.keyDown(screen.getByRole("alertdialog"), { key: "Escape" });
+		expect(screen.queryByRole("alertdialog")).toBeNull();
+		expect(document.activeElement).toBe(opener);
+		expect(cancelGame).not.toHaveBeenCalled();
+	});
+
+	it("keeps Tab inside the dialog", () => {
+		showRoom("lobby", "old");
+		const dialog = screen.getByRole("alertdialog");
+		const keep = screen.getByRole("button", { name: "Keep it" });
+		keep.focus();
+		fireEvent.keyDown(dialog, { key: "Tab" });
+		expect(document.activeElement).toBe(
+			screen.getByRole("button", { name: "Cancel game" }),
+		);
+		fireEvent.keyDown(dialog, { key: "Tab", shiftKey: true });
+		expect(document.activeElement).toBe(keep);
+	});
+
 	it.each([
 		["a player in the waiting room", "lobby", "current"],
 		["the host of a running game", "active", "old"],

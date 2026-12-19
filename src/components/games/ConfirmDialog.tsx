@@ -1,6 +1,7 @@
 /**
  * A centred yes/no question before something that can't be taken back, with
  * the destructive choice focused first and the error of a failed try under it.
+ * Tab stays inside it, and closing hands focus back to what opened it.
  */
 import { type ReactNode, useEffect, useId, useRef } from "react";
 import { ErrorNotice, SecondaryButton } from "../beat-the-clock/ClockBits";
@@ -26,7 +27,14 @@ export function ConfirmDialog({
 }) {
 	const id = useId();
 	const first = useRef<HTMLButtonElement>(null);
-	useEffect(() => first.current?.focus(), []);
+	useEffect(() => {
+		const opener =
+			document.activeElement instanceof HTMLElement
+				? document.activeElement
+				: null;
+		first.current?.focus();
+		return () => opener?.focus();
+	}, []);
 	return (
 		<div className="fixed inset-0 z-40 flex items-center justify-center bg-[rgba(2,6,23,0.7)] p-4 backdrop-blur-sm">
 			<div
@@ -36,6 +44,16 @@ export function ConfirmDialog({
 				aria-describedby={`${id}-body`}
 				onKeyDown={(event) => {
 					if (event.key === "Escape" && !busy) onCancel();
+					if (event.key !== "Tab") return;
+					const buttons = [
+						...event.currentTarget.querySelectorAll<HTMLButtonElement>(
+							"button:not(:disabled)",
+						),
+					];
+					const edge = event.shiftKey ? buttons[0] : buttons.at(-1);
+					if (!edge || document.activeElement !== edge) return;
+					event.preventDefault();
+					(event.shiftKey ? buttons.at(-1) : buttons[0])?.focus();
 				}}
 				className="w-full max-w-sm rounded-3xl border border-[var(--club-line)] bg-[var(--club-surface)] p-5"
 			>

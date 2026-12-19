@@ -142,7 +142,10 @@ export function GameCatalog() {
 				>
 					{items.slice(0, all ? undefined : 3).map(({ seat, ...item }) =>
 						seat ? (
-							<div key={item.href} className="relative grid">
+							<div
+								key={item.href}
+								className="relative grid [&>.club-catalog-card]:pr-14"
+							>
 								<GameCard {...item} chip={home.resume} />
 								<RemoveContinueGame
 									seat={seat}

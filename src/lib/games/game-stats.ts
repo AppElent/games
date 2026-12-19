@@ -9,7 +9,8 @@ type GameStatsRow = {
 
 /**
  * Aggregates a user's participation rows into per-game stats. `won` counts
- * sessions whose winnerParticipantIds include the user's participant row.
+ * sessions whose winnerParticipantIds include the user's participant row. A
+ * game its host cancelled in the waiting room was never played and is skipped.
  */
 export function buildGameStats(
 	rows: {
@@ -23,6 +24,7 @@ export function buildGameStats(
 ): GameStatsRow[] {
 	const byGame = new Map<GameType, GameStatsRow>();
 	for (const row of rows) {
+		if (row.session.status === "cancelled") continue;
 		const entry = byGame.get(row.session.gameType) ?? {
 			gameType: row.session.gameType,
 			played: 0,
