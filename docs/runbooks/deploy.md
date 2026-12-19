@@ -89,7 +89,7 @@ Project facts for the [deployments](../standards/deployments.md),
   `main` has its own push run of `deploy.yml`, because it would put older code back on
   staging or production. Re-run that newer run, or use "Run workflow" on `main`. A
   failed deploy can still be retried after commits that only touch `paths-ignore`
-  (docs, designs, Markdown), since those start no run. Both callers in `deploy.yml`
+  (`docs/`, `designs/`, root Markdown), since those start no run. Both callers in `deploy.yml`
   must grant `actions: read`, or GitHub rejects the whole Deploy run; if the guard
   cannot list the runs, it blocks the re-run. Never re-run a Deploy run from before
   APP-1854: it re-runs the old, stricter guard, which fails whenever `main` has moved.
