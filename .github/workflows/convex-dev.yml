@@ -1,8 +1,9 @@
 # From developer-home toolkit/standards/deployments/templates/convex-dev.yml
-# (deployments 3.5.0; the 3.4.0 action pins are APP-1906). Adapted: the paths add the second workspace package the
-# functions import (@arcadeclub/chess; both packages are source exports, so no
-# build step runs before `convex deploy`) and the shared setup action, which
-# replaces the template's pnpm and Node steps. There is no convex/migrations.ts,
+# (deployments 3.5.0; the 3.4.0 action pins are APP-1906). Adapted: the paths
+# add the second workspace package the functions import (@arcadeclub/chess;
+# both packages are source exports, so no build step runs before
+# `convex deploy`) and the shared setup action, which replaces the template's
+# pnpm and Node steps. There is no convex/migrations.ts,
 # so the Run migrations step is left out and the job timeout is 15 minutes.
 # The `dev` GitHub Environment holds a Convex dev deploy key as
 # CONVEX_DEPLOY_KEY, written by `pnpm env:apply dev --only github`.
