@@ -3,7 +3,7 @@ import {
 	type LocalMatch,
 	parseLocalMatch,
 } from "@arcadeclub/core/backgammon-local";
-import { readStored, writeJson } from "#/lib/games/local-store";
+import { readStored, removeStored, writeJson } from "#/lib/games/local-store";
 import { rememberFinished } from "./welcome";
 
 /**
@@ -37,4 +37,9 @@ export function saveLocalBackgammonGame(
 		rememberFinished([
 			`backgammon:${mode}:${game.startedAt ?? game.updatedAt}`,
 		]);
+}
+
+/** Deletes the save, so the next visit starts a fresh match. */
+export function clearLocalBackgammonGame(mode: LocalBackgammonMode) {
+	removeStored(KEYS[mode]);
 }

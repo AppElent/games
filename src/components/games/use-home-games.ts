@@ -4,7 +4,11 @@ import type { GameType } from "@arcadeclub/core/games";
 import { useConvexAuth, useQueries, useQuery } from "convex/react";
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import { useEffect, useMemo, useState } from "react";
-import { loadLocalBackgammonGame } from "#/lib/games/backgammon-local";
+import {
+	clearLocalBackgammonGame,
+	type LocalBackgammonMode,
+	loadLocalBackgammonGame,
+} from "#/lib/games/backgammon-local";
 import { getHostPath, getSessionPath } from "#/lib/games/catalog";
 import {
 	hiddenContinueGames,
@@ -13,6 +17,7 @@ import {
 import { tabSeats } from "#/lib/games/seat";
 import { useGuestId } from "#/lib/games/sessions";
 import {
+	forgetLocalSudokuSession,
 	hiddenSudokuSessions,
 	listLocalSudokuSessions,
 } from "#/lib/games/sudoku-local";
@@ -32,12 +37,22 @@ export type ContinueSeat = {
 	cancellable: boolean;
 };
 
+/**
+ * What the remove button on a Continue card does: an online game is hidden
+ * here (or called off by its host), a puzzle leaves this browser's puzzle
+ * list, and a backgammon save on this device is deleted.
+ */
+export type Removal =
+	| { kind: "online"; seat: ContinueSeat }
+	| { kind: "puzzle"; sessionId: string }
+	| { kind: "saved"; mode: LocalBackgammonMode };
+
 type Item = {
 	id: GameType;
 	href: string;
 	detail?: string;
 	time: number;
-	seat?: ContinueSeat;
+	removal?: Removal;
 };
 type Bundle = FunctionReturnType<typeof api.sessions.getBundle>;
 type Session = NonNullable<Bundle>["session"];
@@ -60,6 +75,7 @@ function localGames() {
 				id: "backgammon",
 				href: `/backgammon/${mode}`,
 				time: match.updatedAt,
+				removal: { kind: "saved", mode },
 			});
 	}
 	const seats = new Map(
@@ -154,22 +170,28 @@ export function useHomeGames() {
 			session.hostParticipantId === participant ? getHostPath : getSessionPath
 		)(gameType, _id, participant);
 		if (!href) return;
-		// A puzzle is removed from the Sudoku page, which knows its saves.
-		const seat =
-			gameType !== "sudoku" && participant
-				? {
-						sessionId: _id,
-						participantId: participant as Id<"sessionParticipants">,
-						cancellable:
-							status === "lobby" && session.hostParticipantId === participant,
-					}
-				: undefined;
+		// A puzzle leaves the list the Sudoku page keeps, as its own remove does.
+		const removal: Removal | undefined =
+			gameType === "sudoku"
+				? { kind: "puzzle", sessionId: _id }
+				: participant
+					? {
+							kind: "online",
+							seat: {
+								sessionId: _id,
+								participantId: participant as Id<"sessionParticipants">,
+								cancellable:
+									status === "lobby" &&
+									session.hostParticipantId === participant,
+							},
+						}
+					: undefined;
 		items.push({
 			id: gameType,
 			href,
 			detail: title,
 			time: _creationTime,
-			seat,
+			removal,
 		});
 	}
 	for (const { session, participant } of rows ?? [])
@@ -201,9 +223,12 @@ export function useHomeGames() {
 			dismissWelcome();
 			setWelcome(false);
 		},
-		/** Takes a game off this browser's list; the game carries on. */
-		hideGame: (sessionId: string) => {
-			hideContinueGame(sessionId);
+		/** Takes a game off this browser's list once its question is answered. */
+		removeGame: (removal: Removal) => {
+			if (removal.kind === "online") hideContinueGame(removal.seat.sessionId);
+			else if (removal.kind === "puzzle")
+				forgetLocalSudokuSession(removal.sessionId);
+			else clearLocalBackgammonGame(removal.mode);
 			setLocal(localGames());
 		},
 	};

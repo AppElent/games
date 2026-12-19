@@ -1,5 +1,9 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
+import {
+	COMPUTER_COLOR,
+	newLocalMatch,
+} from "@arcadeclub/core/backgammon-local";
 import { gameArt } from "@arcadeclub/core/game-art";
 import { messages } from "@arcadeclub/core/messages";
 import { EMPTY_HISTORY } from "@arcadeclub/core/sudoku-daily";
@@ -81,6 +85,7 @@ beforeEach(() => {
 	vi.stubGlobal("localStorage", {
 		getItem: (key: string) => values.get(key),
 		setItem: (key: string, value: string) => values.set(key, value),
+		removeItem: (key: string) => values.delete(key),
 	});
 });
 afterEach(() => {
@@ -427,4 +432,75 @@ describe("removing an online game from Continue", () => {
 		render(<GameCatalog />);
 		expect(screen.queryByText("Friday night")).toBeNull();
 	});
+});
+
+describe("removing a game saved in this browser from Continue", () => {
+	function remove(name: string, title: string) {
+		fireEvent.click(screen.getByRole("button", { name }));
+		expect(screen.getByRole("alertdialog").textContent).toContain(title);
+		fireEvent.click(screen.getByText("Remove"));
+	}
+
+	it("takes a puzzle off the puzzle list", () => {
+		stored.puzzles = browserPuzzles("s1");
+		const view = render(<GameCatalog />);
+		expect(listedPuzzles()).toEqual(["/sudoku/s1"]);
+		remove("Remove Puzzle s1", "Remove this puzzle?");
+		expect(listedPuzzles()).toEqual([]);
+		expect(localStorage.getItem("arcade-club.sudoku.sessions")).toBe("[]");
+		view.unmount();
+		render(<GameCatalog />);
+		expect(listedPuzzles()).toEqual([]);
+	});
+
+	it("hides an account puzzle in this browser", () => {
+		const [puzzle] = browserPuzzles("a");
+		localStorage.setItem("arcade-club.sudoku.sessions", "[]");
+		account.signedIn = true;
+		account.rows = [{ session: puzzle, participant: { _id: "p" } }];
+		render(<GameCatalog />);
+		expect(listedPuzzles()).toEqual(["/sudoku/a"]);
+		remove("Remove Puzzle a", "Remove this puzzle?");
+		expect(listedPuzzles()).toEqual([]);
+		expect(localStorage.getItem("arcade-club.sudoku.hidden")).toBe('["a"]');
+	});
+
+	it.each(["local", "computer"] as const)(
+		"deletes the %s backgammon save and keeps the other",
+		(mode) => {
+			const saves = {
+				local: newLocalMatch(1),
+				computer: newLocalMatch(2, undefined, {
+					color: COMPUTER_COLOR,
+					strength: "normal",
+				}),
+			};
+			for (const [key, match] of Object.entries(saves))
+				localStorage.setItem(
+					`arcade-club.backgammon.${key}`,
+					JSON.stringify({ ...match, history: [match.state] }),
+				);
+			render(<GameCatalog />);
+			fireEvent.click(screen.getByText(/Hide this/));
+			// Newest first: the computer match was saved last.
+			const buttons = screen.getAllByRole("button", {
+				name: "Remove Backgammon",
+			});
+			fireEvent.click(buttons[mode === "computer" ? 0 : 1]);
+			expect(screen.getByRole("alertdialog").textContent).toContain(
+				"Delete this saved game?",
+			);
+			fireEvent.click(screen.getByText("Remove"));
+			expect(
+				screen.getAllByRole("button", { name: "Remove Backgammon" }),
+			).toHaveLength(1);
+			const other = mode === "local" ? "computer" : "local";
+			expect(
+				localStorage.getItem(`arcade-club.backgammon.${mode}`),
+			).toBeUndefined();
+			expect(
+				localStorage.getItem(`arcade-club.backgammon.${other}`),
+			).toBeTruthy();
+		},
+	);
 });
