@@ -1,5 +1,5 @@
 # From developer-home toolkit/standards/deployments/templates/convex-dev.yml
-# (deployments 3.5.0). Adapted: the paths add the second workspace package the
+# (deployments 3.5.0; the 3.4.0 action pins are APP-1906). Adapted: the paths add the second workspace package the
 # functions import (@arcadeclub/chess; both packages are source exports, so no
 # build step runs before `convex deploy`) and the shared setup action, which
 # replaces the template's pnpm and Node steps. There is no convex/migrations.ts,
@@ -64,7 +64,6 @@ jobs:
           esac
 
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: ./.github/actions/setup
 
       # "Re-run jobs" on an older run keeps its older commit, which would put
       # older functions back on dev. Dispatch a new run on main instead.
@@ -77,6 +76,8 @@ jobs:
             echo "::error::This run pushes $GITHUB_SHA but main is at $head. Re-running it would roll dev back; run Convex dev on main instead."
             exit 1
           fi
+
+      - uses: ./.github/actions/setup
 
       # With a dev: key, `convex deploy` pushes to that dev deployment, never
       # production. No --cmd: nothing builds or ships besides the functions.

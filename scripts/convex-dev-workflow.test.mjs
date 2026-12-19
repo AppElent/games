@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -19,7 +19,7 @@ const devDeployment = read("env.manifest.ts").match(
 const jobHeader = workflow.split("\n    steps:\n")[0];
 const steps = workflow
 	.split("\n    steps:\n")[1]
-	.split(/\n(?= {6}- )/)
+	.split(/\n(?=(?: {6}#.*\n)* {6}- )/)
 	.map((block) => ({
 		name: block.match(/^ {6}- (?:name|uses): (.+)$/m)?.[1],
 		block,
@@ -133,6 +133,7 @@ describe("Convex dev workflow", () => {
 	it("cannot hold deploy-dev for hours", () => {
 		// 15 minutes: the app has no convex/migrations.ts, so no Run migrations step.
 		expect(jobHeader).toMatch(/\n {4}timeout-minutes: 15\n/);
+		expect(existsSync(join(root, "convex/migrations.ts"))).toBe(false);
 		expect(workflow).not.toContain("migrations:");
 		expect(step("Push functions to dev")).toMatch(
 			/\n {8}timeout-minutes: 10\n/,
