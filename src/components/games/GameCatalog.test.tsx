@@ -3,7 +3,13 @@ import { readFileSync } from "node:fs";
 import { gameArt } from "@arcadeclub/core/game-art";
 import { messages } from "@arcadeclub/core/messages";
 import { EMPTY_HISTORY } from "@arcadeclub/core/sudoku-daily";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GameCatalog } from "./GameCatalog";
 
@@ -30,11 +36,13 @@ vi.mock("../sudoku/daily/use-account-board", () => ({
 vi.mock("#/lib/games/seat", () => ({ tabSeats: () => stored.seats }));
 vi.mock("#/lib/games/sessions", () => ({ useGuestId: () => "guest" }));
 const play = vi.hoisted(() => vi.fn());
+const cancelGame = vi.hoisted(() => vi.fn());
 vi.mock("#/lib/i18n", () => ({ useMessages: () => messages.en }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
 vi.mock("convex/react", async () => {
 	const { getFunctionName } = await import("convex/server");
 	return {
+		useMutation: () => cancelGame,
 		useConvexAuth: () => ({
 			isAuthenticated: account.signedIn,
 			isLoading: account.loading,
@@ -86,6 +94,7 @@ afterEach(() => {
 	stored.seats = [];
 	stored.bundle = null;
 	stored.own = null;
+	cancelGame.mockReset();
 	vi.unstubAllGlobals();
 });
 it("offers the three starts, then remembers dismissal and hides empty Continue", () => {
@@ -337,4 +346,85 @@ it.each([
 	expect(screen.getByText("Friday night").closest("a")?.href).toContain(
 		`/${route}/table/s1`,
 	);
+});
+
+describe("removing an online game from Continue", () => {
+	function showRoom(status: "lobby" | "active", participant: string) {
+		account.signedIn = true;
+		account.rows = [
+			{ session: { ...room, status }, participant: { _id: participant } },
+		];
+		const view = render(<GameCatalog />);
+		fireEvent.click(screen.getByText(/Hide this/));
+		fireEvent.click(
+			screen.getByRole("button", { name: "Remove Friday night" }),
+		);
+		return view;
+	}
+
+	it("lets the host call off a game in its waiting room", async () => {
+		cancelGame.mockResolvedValue(null);
+		showRoom("lobby", "old");
+		expect(screen.getByRole("alertdialog").textContent).toContain(
+			"Cancel this game?",
+		);
+		fireEvent.click(screen.getByText("Cancel game"));
+		await waitFor(() => expect(screen.queryByText("Friday night")).toBeNull());
+		expect(cancelGame).toHaveBeenCalledWith({
+			sessionId: "s1",
+			hostParticipantId: "old",
+			guestId: "guest",
+		});
+	});
+
+	it("keeps the game and says why when calling it off fails", async () => {
+		cancelGame.mockRejectedValue(new Error("offline"));
+		showRoom("lobby", "old");
+		fireEvent.click(screen.getByText("Cancel game"));
+		expect((await screen.findByRole("alert")).textContent).toBe(
+			messages.en.common.errors.somethingWentWrong,
+		);
+		expect(screen.getByText("Friday night")).toBeTruthy();
+	});
+
+	it("closes on Escape and hands focus back to the remove button", () => {
+		showRoom("lobby", "old");
+		fireEvent.click(screen.getByText("Keep it"));
+		const opener = screen.getByRole("button", { name: "Remove Friday night" });
+		opener.focus();
+		fireEvent.click(opener);
+		fireEvent.keyDown(screen.getByRole("alertdialog"), { key: "Escape" });
+		expect(screen.queryByRole("alertdialog")).toBeNull();
+		expect(document.activeElement).toBe(opener);
+		expect(cancelGame).not.toHaveBeenCalled();
+	});
+
+	it("keeps Tab inside the dialog", () => {
+		showRoom("lobby", "old");
+		const dialog = screen.getByRole("alertdialog");
+		const keep = screen.getByRole("button", { name: "Keep it" });
+		keep.focus();
+		fireEvent.keyDown(dialog, { key: "Tab" });
+		expect(document.activeElement).toBe(
+			screen.getByRole("button", { name: "Cancel game" }),
+		);
+		fireEvent.keyDown(dialog, { key: "Tab", shiftKey: true });
+		expect(document.activeElement).toBe(keep);
+	});
+
+	it.each([
+		["a player in the waiting room", "lobby", "current"],
+		["the host of a running game", "active", "old"],
+	] as const)("only hides it for %s", (_, status, participant) => {
+		const view = showRoom(status, participant);
+		expect(screen.getByRole("alertdialog").textContent).toContain(
+			"Remove from Continue?",
+		);
+		fireEvent.click(screen.getByText("Remove"));
+		expect(screen.queryByText("Friday night")).toBeNull();
+		expect(cancelGame).not.toHaveBeenCalled();
+		view.unmount();
+		render(<GameCatalog />);
+		expect(screen.queryByText("Friday night")).toBeNull();
+	});
 });

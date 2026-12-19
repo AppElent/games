@@ -123,6 +123,7 @@ export const serverErrors = {
 	titleEmpty: "Title cannot be empty.",
 	titleLength: "Title must be 1-80 characters.",
 	gameAlreadyStarted: "The game has already started.",
+	gameCancelled: "The host cancelled this game.",
 	gameAlreadyFinished: "This game is already finished.",
 	currentGameNotFinished: "The current game is not finished.",
 	gameNotReady: "The game is not ready to start.",

@@ -1,6 +1,7 @@
 import { awayPlayers, SEAT_SILENT_AFTER_MS } from "@arcadeclub/core/presence";
 import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
+import { startSession } from "./lib/gameSession";
 import {
 	advance,
 	afterCommits,
@@ -1243,6 +1244,108 @@ describe("host controls", () => {
 				"participantNotFound",
 			);
 		}
+	});
+});
+
+describe("cancel", () => {
+	function cancel(
+		caller: Pick<T, "mutation">,
+		sessionId: SessionId,
+		hostParticipantId: ParticipantId,
+		guestId?: string,
+	) {
+		return caller.mutation(api.sessions.cancel, {
+			sessionId,
+			hostParticipantId,
+			guestId,
+		});
+	}
+
+	it("lets the host call off a lobby", async () => {
+		const t = setup();
+		const { host, sessionId, hostId } = await room(t);
+		advance(1000);
+		await cancel(host, sessionId, hostId);
+		expect(fields(await getDoc(t, sessionId))).toMatchObject({
+			status: "cancelled",
+			endedAt: T0 + 1000,
+			completedReason: "cancelled",
+		});
+	});
+
+	it("closes the room to its code and its share link", async () => {
+		const t = setup();
+		const byCode = await room(t);
+		const byLink = await challenge(t);
+		await cancel(byCode.host, byCode.sessionId, byCode.hostId);
+		await cancel(byLink.host, byLink.sessionId, byLink.hostId);
+		await expectCode(
+			joinWithCode(t, byCode.joinCode, guestIdOf("late")),
+			"roomNotFound",
+		);
+		await expectCode(
+			joinWithToken(t, byLink.shareToken, guestIdOf("late")),
+			"gameUnavailable",
+		);
+		expect(
+			await t.query(api.sessions.inviteGameType, {
+				joinCode: byCode.joinCode,
+			}),
+		).toBeNull();
+	});
+
+	it("refuses a player who is not the host", async () => {
+		const t = setup();
+		const { sessionId, joinCode } = await room(t);
+		const guestId = guestIdOf("one");
+		const { participantId } = await joinWithCode(t, joinCode, guestId);
+		await expectCode(cancel(t, sessionId, participantId, guestId), "hostOnly");
+		expect((await getDoc(t, sessionId))?.status).toBe("lobby");
+	});
+
+	it("refuses someone naming the host's seat", async () => {
+		const t = setup();
+		const { sessionId, hostId } = await room(t);
+		await expectCode(cancel(asUser(t), sessionId, hostId), "hostOnly");
+		await expectCode(
+			cancel(t, sessionId, hostId, guestIdOf("stranger")),
+			"hostOnly",
+		);
+		expect((await getDoc(t, sessionId))?.status).toBe("lobby");
+	});
+
+	it.each(["active", "completed"] as const)(
+		"refuses a game that is %s",
+		async (status) => {
+			const t = setup();
+			const { host, sessionId, hostId } = await room(t);
+			await arrange(t, sessionId, { status });
+			await expectCode(cancel(host, sessionId, hostId), "gameAlreadyStarted");
+			expect((await getDoc(t, sessionId))?.status).toBe(status);
+		},
+	);
+
+	it("changes nothing when cancelled twice", async () => {
+		const t = setup();
+		const { host, sessionId, hostId } = await room(t);
+		await cancel(host, sessionId, hostId);
+		advance(1000);
+		await cancel(host, sessionId, hostId);
+		expect((await getDoc(t, sessionId))?.endedAt).toBe(T0);
+	});
+
+	it("never lets a cancelled game start", async () => {
+		const t = setup();
+		const { host, sessionId, hostId } = await room(t);
+		await cancel(host, sessionId, hostId);
+		await expectCode(
+			t.run(async (ctx) => {
+				const session = await ctx.db.get(sessionId);
+				if (session) await startSession(ctx, session, T0);
+			}),
+			"gameCancelled",
+		);
+		expect((await getDoc(t, sessionId))?.status).toBe("cancelled");
 	});
 });
 

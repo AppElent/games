@@ -2,9 +2,12 @@ import { onlineStatus } from "./online-status";
 
 type Bundle = NonNullable<Parameters<typeof onlineStatus>[0]>;
 
-function bundle(status: Bundle["session"]["status"]): Bundle {
+function bundle(
+	status: Bundle["session"]["status"],
+	hostParticipantId = "anna",
+): Bundle {
 	return {
-		session: { status, joinCode: "ABCDEF" },
+		session: { status, joinCode: "ABCDEF", hostParticipantId },
 		participants: [
 			{ _id: "me", displayName: "Me" },
 			{ _id: "anna", displayName: "Anna" },
@@ -29,6 +32,14 @@ describe("onlineStatus", () => {
 			phase: "active",
 			others: ["Anna"],
 			joinCode: "ABCDEF",
+			host: false,
+		});
+	});
+
+	it("knows when this seat hosts the game", () => {
+		expect(onlineStatus(bundle("lobby", "me"), "me")).toMatchObject({
+			phase: "lobby",
+			host: true,
 		});
 	});
 });

@@ -108,7 +108,10 @@ function PlayerStats({ rows }: { rows: ParticipationRow[] }) {
 
 function RecentGames({ rows }: { rows: ParticipationRow[] }) {
 	const { messages, locale } = useI18n();
-	const recent = rows.slice(0, 8);
+	// A game called off in its waiting room was never played.
+	const recent = rows
+		.filter(({ session }) => session.status !== "cancelled")
+		.slice(0, 8);
 	return (
 		<section className="mb-8">
 			<h2 className="mb-3 text-sm font-bold uppercase tracking-wide text-[var(--club-muted)]">

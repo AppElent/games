@@ -8,7 +8,8 @@ import { fmt } from "@arcadeclub/core/i18n/format";
 import { formatJoinCode } from "@arcadeclub/core/sessions";
 import { Link } from "@tanstack/react-router";
 import { X } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { ConfirmDialog } from "#/components/games/ConfirmDialog";
 import { ModerationActions } from "#/components/games/ModerationActions";
 import {
 	type ListedParticipant,
@@ -92,7 +93,7 @@ export function ClockMenu(props: ClockScreenProps & { onClose: () => void }) {
 
 	if (panel === "end") {
 		return (
-			<Confirm
+			<ConfirmDialog
 				title={copy.end.title}
 				body={fmt(
 					liveTurn && state.phase !== "ready"
@@ -113,7 +114,7 @@ export function ClockMenu(props: ClockScreenProps & { onClose: () => void }) {
 	}
 	if (panel === "leave") {
 		return (
-			<Confirm
+			<ConfirmDialog
 				title={copy.leave.title}
 				body={fmt(copy.leave.body, { code })}
 				confirm={copy.leave.confirm}
@@ -345,62 +346,5 @@ function HostModeration({ bundle, awayIds }: ClockScreenProps) {
 			/>
 			<ErrorNotice message={error} />
 		</>
-	);
-}
-
-function Confirm({
-	title,
-	body,
-	confirm,
-	cancel,
-	busy,
-	error,
-	onConfirm,
-	onCancel,
-}: {
-	title: string;
-	body: ReactNode;
-	confirm: string;
-	cancel: string;
-	busy: boolean;
-	error: string;
-	onConfirm: () => void;
-	onCancel: () => void;
-}) {
-	const first = useRef<HTMLButtonElement>(null);
-	useEffect(() => first.current?.focus(), []);
-	return (
-		<div className="fixed inset-0 z-40 flex items-center justify-center bg-[rgba(2,6,23,0.7)] p-4 backdrop-blur-sm">
-			<div
-				role="alertdialog"
-				aria-modal="true"
-				aria-labelledby="clock-confirm-title"
-				aria-describedby="clock-confirm-body"
-				className="w-full max-w-sm rounded-3xl border border-[var(--club-line)] bg-[var(--club-surface)] p-5"
-			>
-				<h2
-					id="clock-confirm-title"
-					className="club-title text-xl font-bold text-[var(--club-text)]"
-				>
-					{title}
-				</h2>
-				<p id="clock-confirm-body" className="mt-2 text-[var(--club-muted)]">
-					{body}
-				</p>
-				<div className="mt-5 flex flex-col gap-2">
-					<ErrorNotice message={error} />
-					<button
-						ref={first}
-						type="button"
-						disabled={busy}
-						onClick={onConfirm}
-						className="inline-flex min-h-[52px] items-center justify-center rounded-full bg-[var(--club-danger)] font-extrabold text-[var(--club-on-danger)] disabled:opacity-45"
-					>
-						{confirm}
-					</button>
-					<SecondaryButton onClick={onCancel}>{cancel}</SecondaryButton>
-				</div>
-			</div>
-		</div>
 	);
 }

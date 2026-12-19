@@ -19,6 +19,7 @@ import {
 	type AccountSession,
 	accountSessionsOf,
 	listContinueItems,
+	removalOf,
 } from "./continue-items";
 
 const DAY = 24 * 60 * 60_000;
@@ -216,5 +217,28 @@ describe("continue items", () => {
 				]).map((item) => item.sessionId),
 			).toEqual(["hitster-lobby", "hitster-active"]);
 		});
+	});
+});
+
+describe("removalOf", () => {
+	const seat = {
+		sessionId: "s" as Id<"gameSessions">,
+		participantId: "p" as Id<"sessionParticipants">,
+	};
+
+	it("deletes a saved game", () => {
+		expect(removalOf({}, undefined)).toBe("saved");
+	});
+
+	it("lets the host call off a game in its waiting room", () => {
+		expect(removalOf({ seat }, { phase: "lobby", host: true })).toBe("cancel");
+	});
+
+	it.each([
+		["a player in the waiting room", { phase: "lobby", host: false }],
+		["the host of a running game", { phase: "active", host: true }],
+		["a game still loading", undefined],
+	] as const)("only hides it for %s", (_, status) => {
+		expect(removalOf({ seat }, status)).toBe("hide");
 	});
 });

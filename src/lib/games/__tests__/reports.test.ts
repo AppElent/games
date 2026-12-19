@@ -92,6 +92,17 @@ describe("results helpers", () => {
 		expect(stats[1]).toMatchObject({ answered: 1, correct: 1, accuracy: 100 });
 	});
 
+	it("leaves out a game its host cancelled in the waiting room", () => {
+		expect(
+			buildGameStats([
+				{
+					session: { gameType: "chess", status: "cancelled" },
+					participant: { _id: "me1" },
+				},
+			]),
+		).toEqual([]);
+	});
+
 	it("aggregates per-game stats with wins", () => {
 		const stats = buildGameStats([
 			{

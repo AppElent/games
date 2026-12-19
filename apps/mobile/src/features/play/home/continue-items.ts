@@ -32,6 +32,19 @@ export type ContinueItem = {
 	seat?: Seat;
 };
 
+/**
+ * What removing an item does: a saved game is deleted, the host of a game
+ * still in its waiting room calls it off for everyone, and any other online
+ * game is only hidden on this phone while it carries on.
+ */
+export function removalOf(
+	item: Pick<ContinueItem, "seat">,
+	status: { phase: "lobby" | "active"; host: boolean } | null | undefined,
+): "saved" | "cancel" | "hide" {
+	if (!item.seat) return "saved";
+	return status?.phase === "lobby" && status.host ? "cancel" : "hide";
+}
+
 /** An open game of the signed-in account, as `sessions.listParticipation` has it. */
 export type AccountSession = Seat & {
 	gameType: GameType;

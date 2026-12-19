@@ -17,6 +17,8 @@ export type OnlineStatus = {
 	joinCode?: string;
 	/** Which game the session is, where the game type alone doesn't say. */
 	title?: string;
+	/** Whether this phone's seat hosts the game. */
+	host: boolean;
 };
 
 /**
@@ -38,6 +40,7 @@ export function onlineStatus(
 			.map((p) => p.displayName),
 		joinCode: session.joinCode,
 		title: session.title,
+		host: session.hostParticipantId === participantId,
 	};
 }
 
