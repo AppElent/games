@@ -27,10 +27,12 @@ export function RecapPanel({
 	const result = (correct: boolean) =>
 		correct ? copy.correctWord : copy.wrongWord;
 	const lines = [
-		fmt(copy.placementLine, {
-			name: name(recap.activeParticipantId),
-			result: result(recap.placementCorrect),
-		}),
+		recap.activeRemoved
+			? fmt(copy.activeRemovedLine, { name: name(recap.activeParticipantId) })
+			: fmt(copy.placementLine, {
+					name: name(recap.activeParticipantId),
+					result: result(recap.placementCorrect),
+				}),
 		recap.artistCorrect !== undefined
 			? fmt(copy.artistLine, { result: result(recap.artistCorrect) })
 			: null,

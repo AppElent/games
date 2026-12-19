@@ -1,5 +1,6 @@
 /** Standings by cards on each timeline, or the team's progress in co-op. */
 import { getHitsterModeConfig } from "@arcadeclub/core/hitster";
+import { isRemovedParticipant } from "@arcadeclub/core/sessions";
 import { StyleSheet, View } from "react-native";
 import { fmt, plural, useI18n } from "../../../i18n";
 import { spacing, useTokens } from "../../../theme";
@@ -33,9 +34,11 @@ export function Scoreboard({
 			</View>
 		);
 	}
-	const rows = [...state.timelines].sort(
-		(a, b) => b.cardIds.length - a.cardIds.length,
-	);
+	const rows = state.timelines
+		.filter(
+			(row) => !isRemovedParticipant(bundle.participants, row.participantId),
+		)
+		.sort((a, b) => b.cardIds.length - a.cardIds.length);
 	return (
 		<View style={styles.list}>
 			<AppText variant="label">

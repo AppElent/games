@@ -153,6 +153,17 @@ describe("resolveHitsterReveal", () => {
 		expect(after.phase).toBe("reveal");
 		expect(after.winnerParticipantId).toBeUndefined();
 		expect(after.timelines[0].cardIds).toEqual([oldest.id]);
+		expect(after.lastRecap.activeRemoved).toBe(true);
+		expect(after.lastRecap.cardWonByParticipantId).toBeUndefined();
+	});
+
+	it("marks only a removed active player in the recap", () => {
+		const after = resolveHitsterReveal(
+			originalGame({ pendingGuess: { participantId: "a", ...rightDrop } }),
+			newest.id,
+			["a"],
+		);
+		expect(after.lastRecap.activeRemoved).toBeUndefined();
 	});
 
 	it("passes a removed player's steal over for the next good one", () => {
@@ -187,6 +198,7 @@ describe("resolveHitsterReveal", () => {
 			["b"],
 		);
 		expect(after.lastRecap.cardWonByTeam).toBe(true);
+		expect(after.lastRecap.activeRemoved).toBeUndefined();
 	});
 
 	it("does not change the state it was given", () => {

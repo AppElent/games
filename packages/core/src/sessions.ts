@@ -64,6 +64,16 @@ const VISIBLE_CHARACTER = new RegExp(
  * character. Half an emoji is not valid text, and Convex refuses to store it;
  * a letter without its vowel sign reads as another syllable.
  */
+/** Whether the host removed this participant from the room. */
+export function isRemovedParticipant(
+	participants: ReadonlyArray<{ _id: string; kickedAt?: number }>,
+	participantId: string | undefined,
+) {
+	return Boolean(
+		participants.find((entry) => entry._id === participantId)?.kickedAt,
+	);
+}
+
 export function trimToLength(value: string, maxLength: number) {
 	const text = value.trim();
 	if (text.length <= maxLength) {

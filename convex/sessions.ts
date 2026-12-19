@@ -286,11 +286,25 @@ export const transferHost = mutation({
 	handler: async (ctx, args) => {
 		const session = await requireHost(ctx, hostSeat(args));
 		const target = await ctx.db.get(args.targetParticipantId);
-		if (!target || target.sessionId !== args.sessionId || target.kickedAt) {
+		if (
+			!target ||
+			target.sessionId !== args.sessionId ||
+			target.kickedAt ||
+			target._id === args.hostParticipantId
+		) {
 			throw gameError("participantNotFound");
 		}
-		await ctx.db.patch(args.targetParticipantId, { role: "host" });
-		await ctx.db.patch(args.hostParticipantId, { role: "player" });
+		const former = await ctx.db.get(args.hostParticipantId);
+		// The "host" seat moves with the role; a game seat (a team) stays put.
+		const movesSeat = former?.seat === "host";
+		await ctx.db.patch(args.targetParticipantId, {
+			role: "host",
+			...(movesSeat && target.seat === undefined ? { seat: "host" } : {}),
+		});
+		await ctx.db.patch(args.hostParticipantId, {
+			role: "player",
+			...(movesSeat ? { seat: undefined } : {}),
+		});
 		await ctx.db.patch(session._id, {
 			hostParticipantId: args.targetParticipantId,
 			hostUserId: target.userId ?? session.hostUserId,

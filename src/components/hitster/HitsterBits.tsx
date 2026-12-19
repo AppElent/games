@@ -3,6 +3,7 @@ import {
 	getHitsterCard,
 	type HitsterCard,
 } from "@arcadeclub/core/hitster-packs";
+import { isRemovedParticipant } from "@arcadeclub/core/sessions";
 import type { FunctionReturnType } from "convex/server";
 import { fmt, plural, useI18n, useMessages } from "#/lib/i18n";
 import type { api } from "../../../convex/_generated/api";
@@ -158,6 +159,10 @@ export function HitsterScoreboard({ bundle }: { bundle: HitsterBundle }) {
 		);
 	}
 	const rows = state.timelines
+		.filter(
+			(timeline) =>
+				!isRemovedParticipant(bundle.participants, timeline.participantId),
+		)
 		.map((timeline) => ({
 			participantId: timeline.participantId,
 			name: participantName(
@@ -332,10 +337,12 @@ export function RecapPanel({ bundle }: { bundle: HitsterBundle }) {
 							: "bg-[var(--club-line)] text-[var(--club-muted)]"
 					}`}
 				>
-					{fmt(recapText.placementLine, {
-						name: activeName,
-						result: resultWord(recap.placementCorrect),
-					})}
+					{recap.activeRemoved
+						? fmt(recapText.activeRemovedLine, { name: activeName })
+						: fmt(recapText.placementLine, {
+								name: activeName,
+								result: resultWord(recap.placementCorrect),
+							})}
 				</span>
 				{recap.artistCorrect !== undefined ? (
 					<span className="rounded-full bg-[var(--club-line)] px-3 py-1 text-[var(--club-muted)]">

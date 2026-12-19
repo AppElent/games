@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing how online games create, join, seat, start, finish or reopen a session, or how a game route renders.
-version: 1.6.0
+version: 1.7.0
 status: current
 ---
 
@@ -71,8 +71,13 @@ skill.
   `convex/sessions.ts`. A locked room refuses newcomers (`roomLocked`) and still lets
   its own players back in. A removed player keeps a marked row (`kickedAt`), which is
   how their screen knows to say so, and cannot rejoin (`removedByHost`). Music Timeline
-  gives them no more turns, and an answer they had locked wins nothing (in co-op it still
-  counts for the team); bluff dice still deals them in.
+  gives them no more turns, leaves them out of the standings, and an answer they had
+  locked wins nothing (in co-op it still counts for the team); its recap then says the
+  active player was removed (`activeRemoved`). Bluff dice still deals them in.
+- Handing over hosting moves `role`, and moves the creator's `seat: "host"` with it; a
+  game seat such as a team stays where it is. Handing it to yourself is refused
+  (`participantNotFound`). Player lists label a `"host"` seat by
+  role, so an older room whose former host still holds that seat reads right.
 - The host can cancel a game still in its waiting room (`sessions.cancel`, through
   `cancelSession`): it becomes `cancelled`, joining by code or link then fails as for
   a finished game, `startSession` refuses it (`gameCancelled`), and it leaves every
