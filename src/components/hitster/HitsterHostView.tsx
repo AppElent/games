@@ -1,5 +1,6 @@
 import { getHitsterModeConfig } from "@arcadeclub/core/hitster";
 import { getHitsterPack } from "@arcadeclub/core/hitster-packs";
+import { isRemovedParticipant } from "@arcadeclub/core/sessions";
 import { useMutation } from "convex/react";
 import { JoinCodePanel } from "#/components/games/JoinCodePanel";
 import { ModerationActions } from "#/components/games/ModerationActions";
@@ -39,8 +40,9 @@ export function HitsterHostView({
 	const state = bundle.state;
 	const config = state ? getHitsterModeConfig(state.mode) : null;
 	// A player removed on their turn will never lock a card in.
-	const activeRemoved = bundle.participants.some(
-		(row) => row._id === state?.turnOrder[state.activeIndex] && row.kickedAt,
+	const activeRemoved = isRemovedParticipant(
+		bundle.participants,
+		state?.turnOrder[state.activeIndex],
 	);
 	const pack = state ? getHitsterPack(state.packId) : undefined;
 

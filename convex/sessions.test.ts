@@ -1188,6 +1188,22 @@ describe("host controls", () => {
 		expect((await getDoc(t, guest))?.seat).toBe("host");
 	});
 
+	it("refuses to hand hosting to the host themself", async () => {
+		const t = setup();
+		const { host, sessionId, hostId } = await roomWithGuest(t);
+		await expectCode(
+			host.mutation(api.sessions.transferHost, {
+				sessionId,
+				hostParticipantId: hostId,
+				targetParticipantId: hostId,
+			}),
+			"participantNotFound",
+		);
+		const row = await getDoc(t, hostId);
+		expect(row?.role).toBe("host");
+		expect(row?.seat).toBe("host");
+	});
+
 	it("leaves a game seat in place when the host hands over", async () => {
 		const t = setup();
 		const { host, sessionId, hostId, guest } = await roomWithGuest(t);
@@ -1222,18 +1238,6 @@ describe("host controls", () => {
 			locked: true,
 		});
 		expect((await getDoc(t, sessionId))?.locked).toBe(true);
-	});
-
-	it("pins that a transfer to yourself leaves the host with role player", async () => {
-		const t = setup();
-		const { host, sessionId, hostId } = await room(t);
-		await host.mutation(api.sessions.transferHost, {
-			sessionId,
-			hostParticipantId: hostId,
-			targetParticipantId: hostId,
-		});
-		expect((await getDoc(t, hostId))?.role).toBe("player");
-		expect((await getDoc(t, sessionId))?.hostParticipantId).toBe(hostId);
 	});
 
 	it("answers participantNotFound for a transfer target that is kicked, gone, or elsewhere", async () => {

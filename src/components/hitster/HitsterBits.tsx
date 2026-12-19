@@ -3,6 +3,7 @@ import {
 	getHitsterCard,
 	type HitsterCard,
 } from "@arcadeclub/core/hitster-packs";
+import { isRemovedParticipant } from "@arcadeclub/core/sessions";
 import type { FunctionReturnType } from "convex/server";
 import { fmt, plural, useI18n, useMessages } from "#/lib/i18n";
 import type { api } from "../../../convex/_generated/api";
@@ -11,13 +12,6 @@ export type HitsterBundle = NonNullable<
 	FunctionReturnType<typeof api.hitster.getBundle>
 >;
 export type HitsterState = NonNullable<HitsterBundle["state"]>;
-
-/** Whether the host removed this player from the room. */
-function isRemoved(bundle: HitsterBundle, participantId: string | undefined) {
-	return Boolean(
-		bundle.participants.find((entry) => entry._id === participantId)?.kickedAt,
-	);
-}
 
 export function participantName(
 	bundle: HitsterBundle,
@@ -165,7 +159,10 @@ export function HitsterScoreboard({ bundle }: { bundle: HitsterBundle }) {
 		);
 	}
 	const rows = state.timelines
-		.filter((timeline) => !isRemoved(bundle, timeline.participantId))
+		.filter(
+			(timeline) =>
+				!isRemovedParticipant(bundle.participants, timeline.participantId),
+		)
 		.map((timeline) => ({
 			participantId: timeline.participantId,
 			name: participantName(

@@ -7,6 +7,7 @@ import {
 	formatJoinCode,
 	getGuestDisplayName,
 	isJoinCodeLike,
+	isRemovedParticipant,
 	isSeatSecret,
 	isUnguessableGuestId,
 	MAX_PLAYER_NAME_LENGTH,
@@ -290,5 +291,16 @@ describe("seatSecretAfterJoin", () => {
 				"new",
 			),
 		).toBe("new");
+	});
+});
+
+describe("isRemovedParticipant", () => {
+	const rows = [{ _id: "in" }, { _id: "gone", kickedAt: 1 }];
+
+	it("is true only for a participant the host removed", () => {
+		expect(isRemovedParticipant(rows, "gone")).toBe(true);
+		expect(isRemovedParticipant(rows, "in")).toBe(false);
+		expect(isRemovedParticipant(rows, "stranger")).toBe(false);
+		expect(isRemovedParticipant(rows, undefined)).toBe(false);
 	});
 });

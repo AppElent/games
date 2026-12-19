@@ -75,7 +75,8 @@ skill.
   locked wins nothing (in co-op it still counts for the team); its recap then says the
   active player was removed (`activeRemoved`). Bluff dice still deals them in.
 - Handing over hosting moves `role`, and moves the creator's `seat: "host"` with it; a
-  game seat such as a team stays where it is. Player lists label a `"host"` seat by
+  game seat such as a team stays where it is. Handing it to yourself is refused
+  (`participantNotFound`). Player lists label a `"host"` seat by
   role, so an older room whose former host still holds that seat reads right.
 - The host can cancel a game still in its waiting room (`sessions.cancel`, through
   `cancelSession`): it becomes `cancelled`, joining by code or link then fails as for

@@ -30,16 +30,6 @@ export function participantName(
 	);
 }
 
-/** Whether the host removed this player from the room. */
-export function isRemoved(
-	bundle: Pick<HitsterBundle, "participants">,
-	participantId: string | undefined,
-) {
-	return Boolean(
-		bundle.participants.find((entry) => entry._id === participantId)?.kickedAt,
-	);
-}
-
 /** Who counts as joined in the lobby: not watchers, not kicked players. */
 export function lobbyPlayers(bundle: Pick<HitsterBundle, "participants">) {
 	return bundle.participants.filter(

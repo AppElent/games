@@ -286,7 +286,12 @@ export const transferHost = mutation({
 	handler: async (ctx, args) => {
 		const session = await requireHost(ctx, hostSeat(args));
 		const target = await ctx.db.get(args.targetParticipantId);
-		if (!target || target.sessionId !== args.sessionId || target.kickedAt) {
+		if (
+			!target ||
+			target.sessionId !== args.sessionId ||
+			target.kickedAt ||
+			target._id === args.hostParticipantId
+		) {
 			throw gameError("participantNotFound");
 		}
 		const former = await ctx.db.get(args.hostParticipantId);
