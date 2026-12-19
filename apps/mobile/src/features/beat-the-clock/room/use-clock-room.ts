@@ -27,7 +27,6 @@ export function useClockRoom(sessionId: string) {
 		participantId: seat?.participantId,
 		guestId: seat?.guestId,
 	});
-	useHeartbeat(own);
 	const closed = useRoomClosed(
 		sessionId,
 		bundle && {
@@ -36,6 +35,8 @@ export function useClockRoom(sessionId: string) {
 		},
 		seat?.participantId,
 	);
+	// A closed room is no seat to keep warm.
+	useHeartbeat(closed ? undefined : own);
 	const [pending, setPending] = useState<string | null>(null);
 	const m = {
 		pickTeam: useMutation(api.beatTheClock.pickTeam),

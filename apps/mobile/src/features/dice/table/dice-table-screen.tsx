@@ -31,6 +31,15 @@ function DiceTable({ sessionId }: { sessionId: string }) {
 	const controls = useDiceTable(sessionId);
 	const { table, loading } = controls;
 
+	if (controls.closed) {
+		return (
+			<RoomClosedScreen
+				title={t.catalog["dice-games"].title}
+				reason={controls.closed}
+			/>
+		);
+	}
+
 	if (loading || !table) {
 		return (
 			<OnlineScreenFrame
@@ -42,15 +51,6 @@ function DiceTable({ sessionId }: { sessionId: string }) {
 					label: dice.session.backToGames,
 					onPress: () => router.dismissTo("/dice"),
 				}}
-			/>
-		);
-	}
-
-	if (controls.closed) {
-		return (
-			<RoomClosedScreen
-				title={t.catalog["dice-games"].title}
-				reason={controls.closed}
 			/>
 		);
 	}

@@ -21,6 +21,15 @@ export function CardTableScreen({ sessionId }: { sessionId: string }) {
 	const controls = useCardTable(sessionId);
 	const { table, loading } = controls;
 
+	if (controls.closed) {
+		return (
+			<RoomClosedScreen
+				title={t.catalog["card-games"].title}
+				reason={controls.closed}
+			/>
+		);
+	}
+
 	if (loading || !table) {
 		return (
 			<OnlineScreenFrame
@@ -32,15 +41,6 @@ export function CardTableScreen({ sessionId }: { sessionId: string }) {
 					label: cards.session.backToGames,
 					onPress: () => router.dismissTo("/cards"),
 				}}
-			/>
-		);
-	}
-
-	if (controls.closed) {
-		return (
-			<RoomClosedScreen
-				title={t.catalog["card-games"].title}
-				reason={controls.closed}
 			/>
 		);
 	}

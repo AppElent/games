@@ -1,9 +1,7 @@
+import type { RoomClosedReason } from "@arcadeclub/core/sessions";
 import { Link } from "@tanstack/react-router";
 import { FullscreenGamePage } from "#/components/games/FullscreenGamePage";
 import { useMessages } from "#/lib/i18n";
-
-/** Why a player can no longer be in a room: the host removed them, or called the game off. */
-export type RoomClosedReason = "removed" | "cancelled";
 
 /** What a player sees instead of the room once it is closed to them. */
 export function RoomClosedPage({

@@ -13,6 +13,9 @@ export const COMPLETED_REASONS = [
 	"abandoned",
 ] as const;
 
+/** Why a waiting room shows its closed screen instead of the game. */
+export type RoomClosedReason = "removed" | "cancelled";
+
 export const PARTICIPANT_ROLES = ["host", "player", "watcher"] as const;
 
 /** The longest session title the server stores. */

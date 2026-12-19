@@ -3,11 +3,12 @@
  * them (their row stays in the bundle, marked), or called the game off while it
  * waited. The phone then drops the seat, so the game leaves Continue.
  */
-import type { SESSION_STATUSES } from "@arcadeclub/core/sessions";
+import type {
+	RoomClosedReason,
+	SESSION_STATUSES,
+} from "@arcadeclub/core/sessions";
 import { useEffect } from "react";
 import { forgetSeat } from "../session-seats";
-
-export type RoomClosedReason = "removed" | "cancelled";
 
 type Room = {
 	status: (typeof SESSION_STATUSES)[number];

@@ -1,8 +1,9 @@
 /** What a player sees instead of the room once it is closed to them. */
+
+import type { RoomClosedReason } from "@arcadeclub/core/sessions";
 import { useRouter } from "expo-router";
 import { useI18n } from "../../../i18n";
 import { OnlineScreenFrame } from "../components/online-screen-frame";
-import type { RoomClosedReason } from "./use-room-closed";
 
 export function RoomClosedScreen({
 	title,

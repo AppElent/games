@@ -24,7 +24,6 @@ export function useHitsterRoom(sessionId: string) {
 		participantId: seat?.participantId,
 		guestId: seat?.guestId,
 	});
-	useHeartbeat(own);
 	const closed = useRoomClosed(
 		sessionId,
 		bundle && {
@@ -33,6 +32,8 @@ export function useHitsterRoom(sessionId: string) {
 		},
 		seat?.participantId,
 	);
+	// A closed room is no seat to keep warm.
+	useHeartbeat(closed ? undefined : own);
 	const startMutation = useMutation(api.hitster.start);
 	const guessMutation = useMutation(api.hitster.submitGuess);
 	const stealMutation = useMutation(api.hitster.submitSteal);

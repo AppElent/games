@@ -243,7 +243,8 @@ export function useTableGame<M extends TableModule>(
 		seatError,
 	]);
 
-	useHeartbeat(participantId);
+	// A closed room is no seat to keep warm.
+	useHeartbeat(closed ? undefined : participantId);
 
 	useEffect(() => () => clearTimeout(errorTimer.current), []);
 
