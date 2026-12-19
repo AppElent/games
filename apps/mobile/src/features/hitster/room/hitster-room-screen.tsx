@@ -19,7 +19,7 @@ import { AppText } from "../../../ui/text";
 import { useResetOnChange } from "../../../ui/use-reset-on-change";
 import { OnlineScreenFrame } from "../../sessions/components/online-screen-frame";
 import { AwayLine } from "../../sessions/room/away-line";
-import { RemovedScreen } from "../../sessions/room/removed-screen";
+import { RoomClosedScreen } from "../../sessions/room/room-closed-screen";
 import { DjPanel } from "./dj-panel";
 import { HitsterMenu } from "./hitster-menu";
 import { LobbyPanel } from "./lobby-panel";
@@ -45,6 +45,9 @@ export function HitsterRoomScreen({ sessionId }: { sessionId: string }) {
 	const room = useHitsterRoom(sessionId);
 	const title = t.games.hitster.session.roomTitle;
 
+	// A cancelled room is closed to everyone, seated or not.
+	if (room.closed)
+		return <RoomClosedScreen title={title} reason={room.closed} />;
 	if (!room.bundle || !room.seat) {
 		return (
 			<OnlineScreenFrame
@@ -61,7 +64,6 @@ export function HitsterRoomScreen({ sessionId }: { sessionId: string }) {
 
 	const bundle = room.bundle;
 	const seat = room.seat;
-	if (room.removed) return <RemovedScreen title={title} />;
 	const view = roomView(bundle, seat.participantId);
 	return (
 		<OnlineScreenFrame title={bundle.session.title}>

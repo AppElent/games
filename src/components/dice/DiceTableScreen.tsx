@@ -1,5 +1,6 @@
 import { getDiceGame } from "@arcadeclub/core/dice/engine";
 import { ReconnectingBanner } from "#/components/games/ReconnectingBanner";
+import { RoomClosedPage } from "#/components/games/RoomClosedPage";
 import { useMessages } from "#/lib/i18n";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { BiddingTable } from "./BiddingTable";
@@ -56,6 +57,9 @@ function DiceTable({
 		);
 	}
 
+	if (table.session.status === "cancelled") {
+		return <RoomClosedPage title={dice.hub.kicker} reason="cancelled" />;
+	}
 	const game = getDiceGame(table.gameId);
 	const view = table.view;
 	if (table.status === "lobby" || !view) {

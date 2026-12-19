@@ -22,7 +22,7 @@ import { Screen } from "../../../ui/screen";
 import { AppText } from "../../../ui/text";
 import { OnlineScreenFrame } from "../../sessions/components/online-screen-frame";
 import { AwayLine } from "../../sessions/room/away-line";
-import { RemovedScreen } from "../../sessions/room/removed-screen";
+import { RoomClosedScreen } from "../../sessions/room/room-closed-screen";
 import { type ClockScreenProps, useClockCopy, useNow } from "./clock-bits";
 import { ClockCheck } from "./clock-check";
 import { ClockLate, ClockLobby } from "./clock-lobby";
@@ -51,7 +51,9 @@ export function ClockRoomScreen({ sessionId }: { sessionId: string }) {
 			/>
 		);
 	}
-	if (room.removed) return <RemovedScreen title={copy.title} />;
+	if (room.closed) {
+		return <RoomClosedScreen title={copy.title} reason={room.closed} />;
+	}
 	return (
 		<OnlineScreenFrame title={room.bundle.session.title}>
 			<ClockRoomLoaded room={room} bundle={room.bundle} />

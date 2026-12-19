@@ -120,6 +120,8 @@ export const common = {
 		awayPlayers: "Away: {names}",
 		removedTitle: "The host removed you",
 		removedBody: "You are no longer in this room and can't join it again.",
+		cancelledTitle: "The host cancelled this game",
+		cancelledBody: "It never started. Go back to the games to start a new one.",
 	},
 	match: {
 		turn: "Turn",

@@ -7,13 +7,14 @@ import { DiceTableScreen } from "./dice-table-screen";
 const words = messages.en.games.dice.session;
 
 /** The shape `getTable` returns, with no seats filled. */
-function tableOf(gameId: string) {
+function tableOf(gameId: string, status = "lobby") {
 	return {
 		session: {
 			title: "Table",
 			joinCode: "ABCD",
 			joinMode: "open",
 			locked: false,
+			status,
 		},
 		gameId,
 		options: [],
@@ -25,8 +26,8 @@ function tableOf(gameId: string) {
 	};
 }
 
-function renderTable(gameId: string) {
-	jest.mocked(useQuery).mockReturnValue(tableOf(gameId));
+function renderTable(gameId: string, status?: string) {
+	jest.mocked(useQuery).mockReturnValue(tableOf(gameId, status));
 	return renderScreen(<DiceTableScreen sessionId="session-1" />);
 }
 
@@ -44,5 +45,17 @@ describe("DiceTableScreen", () => {
 
 		expect(screen.getByText("ABCD")).toBeTruthy(); // the lobby's join code
 		expect(screen.queryByText(words.updateToPlay)).toBeNull();
+	});
+
+	it("tells a waiting player the host cancelled, instead of the lobby", async () => {
+		await renderTable("yatzy", "cancelled");
+
+		const session = messages.en.common.session;
+		expect(screen.getByText(session.cancelledTitle)).toBeTruthy();
+		expect(screen.getByText(session.cancelledBody)).toBeTruthy();
+		expect(
+			screen.getByText(messages.en.common.gameShell.returnToGames),
+		).toBeTruthy();
+		expect(screen.queryByText("ABCD")).toBeNull();
 	});
 });

@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing how online games create, join, seat, start, finish or reopen a session, or how a game route renders.
-version: 1.5.0
+version: 1.6.0
 status: current
 ---
 
@@ -77,13 +77,16 @@ skill.
   `cancelSession`): it becomes `cancelled`, joining by code or link then fails as for
   a finished game, `startSession` refuses it (`gameCancelled`), and it leaves every
   player's Continue list. A game that has started cannot be cancelled
-  (`gameAlreadyStarted`). On web and the phone, removing a game from Continue cancels
-  it for the host of a waiting room; anyone else only hides it on that device, and the
-  game carries on. Every Continue card on both platforms has a visible remove button
-  (✕) that asks first; on the phone, long press and the screen reader's actions offer
-  the same. On web, removing a puzzle takes it off the browser's puzzle list (as the
-  Sudoku page's remove does) and removing a backgammon save deletes it. On the phone,
-  removing a saved puzzle or match deletes the save.
+  (`gameAlreadyStarted`). Every bundle and table names its session's `status`, so an
+  open room on web (`SessionBundleRoute`, the card and dice tables) and on the phone
+  (`useRoomClosed`) turns into a "host cancelled this game" screen with a way back to
+  the games, as a removed player's does. On web and the phone, removing a game from
+  Continue cancels it for the host of a waiting room; anyone else only hides it on that
+  device, and the game carries on. Every Continue card on both platforms has a visible
+  remove button (✕) that asks first; on the phone, long press and the screen reader's
+  actions offer the same. On web, removing a puzzle takes it off the browser's puzzle
+  list (as the Sudoku page's remove does) and removing a backgammon save deletes it.
+  On the phone, removing a saved puzzle or match deletes the save.
 - A watcher joins with `asSpectator` and sees no game actions.
 - Play again keeps the room: the game's mutation deals anew to everyone still in it and
   calls `reopenSession`, so the session, code and seats stay the same.

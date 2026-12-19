@@ -24,6 +24,7 @@ function ChessSessionPage() {
 	return (
 		<SessionBundleRoute
 			bundle={bundle}
+			title={messages.catalog.chess.title}
 			shell={boardShell(messages.catalog.chess.title)}
 			loading={messages.games.chess.session.loadingMatch}
 			notFound={messages.games.chess.session.matchNotFound}

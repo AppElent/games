@@ -1334,6 +1334,15 @@ describe("cancel", () => {
 		expect((await getDoc(t, sessionId))?.endedAt).toBe(T0);
 	});
 
+	it("shows an open waiting room the cancellation", async () => {
+		const t = setup();
+		const { host, sessionId, hostId, joinCode } = await room(t);
+		await joinWithCode(t, joinCode, guestIdOf("waiting"));
+		await cancel(host, sessionId, hostId);
+		const bundle = await t.query(api.quiz.getBundle, { sessionId });
+		expect(bundle?.session.status).toBe("cancelled");
+	});
+
 	it("never lets a cancelled game start", async () => {
 		const t = setup();
 		const { host, sessionId, hostId } = await room(t);

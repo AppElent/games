@@ -1169,6 +1169,22 @@ describe("getTable", () => {
 			t.query(api.cardGames.getTable, { sessionId: "not-a-table" }),
 		).resolves.toBeNull();
 	});
+
+	it("tells a seated guest when the host cancels the lobby", async () => {
+		const t = setup();
+		const { host, sessionId, participantId, guestId } = await roomTable(t);
+		const guestView = {
+			sessionId,
+			participantId: guestId,
+			seatSecret: SECRET_B,
+		};
+		expect((await read(t, guestView)).session.status).toBe("lobby");
+		await host.mutation(api.sessions.cancel, {
+			sessionId,
+			hostParticipantId: participantId,
+		});
+		expect((await read(t, guestView)).session.status).toBe("cancelled");
+	});
 });
 
 describe("autopilot permissions", () => {

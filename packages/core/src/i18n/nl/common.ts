@@ -127,6 +127,9 @@ export const common = {
 		awayPlayers: "Afwezig: {names}",
 		removedTitle: "De host heeft je verwijderd",
 		removedBody: "Je zit niet meer in deze kamer en kunt niet opnieuw meedoen.",
+		cancelledTitle: "De host heeft dit spel geannuleerd",
+		cancelledBody:
+			"Het is niet begonnen. Ga terug naar de spellen om een nieuw spel te starten.",
 	},
 	match: {
 		turn: "Beurt",

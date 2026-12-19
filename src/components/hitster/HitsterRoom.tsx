@@ -1,7 +1,7 @@
 import { AwayLine } from "#/components/games/AwayLine";
 import { FullscreenGamePage } from "#/components/games/FullscreenGamePage";
 import { ReconnectingBanner } from "#/components/games/ReconnectingBanner";
-import { RemovedPage } from "#/components/games/RemovedPage";
+import { RoomClosedPage } from "#/components/games/RoomClosedPage";
 import { useAwayPlayers, useRoomPresence } from "#/lib/games/use-room-presence";
 import { useMessages } from "#/lib/i18n";
 import type { Id } from "../../../convex/_generated/dataModel";
@@ -25,7 +25,7 @@ export function HitsterRoom({
 	const { removed } = useRoomPresence(bundle.participants, participantId);
 	const away = useAwayPlayers(bundle.participants, participantId);
 	if (removed) {
-		return <RemovedPage title={title} />;
+		return <RoomClosedPage title={title} reason="removed" />;
 	}
 	const isHost = bundle.session.hostParticipantId === participantId;
 	return (

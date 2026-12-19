@@ -981,7 +981,11 @@ describe("only the host reads", () => {
 		const result = await read(t.withIdentity({ subject: OWNER }), sessionId);
 		expect(result?.state.givens).toBe(GIVENS);
 		expect(result?.state).not.toHaveProperty("solution");
-		expect(result?.session).toEqual({ _id: sessionId, title: "Puzzle" });
+		expect(result?.session).toEqual({
+			_id: sessionId,
+			title: "Puzzle",
+			status: "active",
+		});
 		expect(result?.session).not.toHaveProperty("hostUserId");
 	});
 
@@ -1008,7 +1012,11 @@ describe("only the host reads", () => {
 		for (const caller of [t, t.withIdentity({ subject: "user_later" })]) {
 			const result = await read(caller, sessionId, SOLVER);
 			expect(result?.state.givens).toBe(GIVENS);
-			expect(result?.session).toEqual({ _id: sessionId, title: "Puzzle" });
+			expect(result?.session).toEqual({
+				_id: sessionId,
+				title: "Puzzle",
+				status: "active",
+			});
 			expect(result?.session).not.toHaveProperty("hostUserId");
 		}
 	});
