@@ -15,8 +15,12 @@ on:
     types: [opened, synchronize, reopened, labeled, unlabeled, closed]
 jobs:
   deploy:
+    # Skips Dependabot PRs, whoever adds the label: runs that Dependabot starts,
+    # such as its pushes, get no repository secrets, so their deploy would fail
+    # (dependency-updates.md).
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
       contains(github.event.pull_request.labels.*.name, 'preview:web') &&
       github.event.action != 'closed' && github.event.action != 'unlabeled' &&
       (github.event.action != 'labeled' || github.event.label.name == 'preview:web')
@@ -38,9 +42,9 @@ jobs:
       # clears the production routes, so a preview never claims the domain.
       CLOUDFLARE_ENV: pr
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 22.15.0
           cache: pnpm
@@ -206,11 +210,11 @@ jobs:
           echo "::error::Convex previews still listed after delete: $LEFT"
           exit 1
       # The Worker is deleted even when the Convex step failed.
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         if: ${{ !cancelled() }}
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
         if: ${{ !cancelled() }}
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         if: ${{ !cancelled() }}
         with:
           node-version: 22.15.0
