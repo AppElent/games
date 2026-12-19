@@ -122,5 +122,6 @@ it("removes a saved game from Continue with its visible button", async () => {
 		alert.mockRestore();
 		jest.mocked(useFocusEffect).mockReset();
 		remove(STORAGE_KEYS.welcome);
+		remove(STORAGE_KEYS.backgammonLocal);
 	}
 });

@@ -40,6 +40,6 @@ export function saveLocalBackgammonGame(
 }
 
 /** Deletes the save, so the next visit starts a fresh match. */
-export function clearLocalBackgammonGame(mode: LocalBackgammonMode = "local") {
+export function clearLocalBackgammonGame(mode: LocalBackgammonMode) {
 	removeStored(KEYS[mode]);
 }

@@ -82,7 +82,8 @@ skill.
   game carries on. Every Continue card on both platforms has a visible remove button
   (✕) that asks first; on the phone, long press and the screen reader's actions offer
   the same. On web, removing a puzzle takes it off the browser's puzzle list (as the
-  Sudoku page's remove does) and removing a backgammon save deletes it.
+  Sudoku page's remove does) and removing a backgammon save deletes it. On the phone,
+  removing a saved puzzle or match deletes the save.
 - A watcher joins with `asSpectator` and sees no game actions.
 - Play again keeps the room: the game's mutation deals anew to everyone still in it and
   calls `reopenSession`, so the session, code and seats stay the same.
