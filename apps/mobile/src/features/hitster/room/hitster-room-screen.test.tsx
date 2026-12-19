@@ -54,11 +54,13 @@ function openRoom({
 	host = "Ann",
 	phase = "lobby",
 	participants = [row("Ann"), row("Bob")],
+	state = {},
 }: {
 	viewer: string;
 	host?: string;
 	phase?: string;
 	participants?: Row[];
+	state?: Record<string, unknown>;
 }) {
 	const bundle = {
 		session: {
@@ -80,6 +82,7 @@ function openRoom({
 			tokens: [],
 			stealClaims: [],
 			deckRemaining: 5,
+			...state,
 		},
 		hostPlayback: null,
 	};
@@ -153,6 +156,38 @@ describe("HitsterRoomScreen", () => {
 			"sessions:heartbeat",
 			expect.anything(),
 		);
+	});
+
+	it("leaves a removed player out of the standings and says why they won nothing", async () => {
+		const recap = messages.en.games.hitster.bits.recap;
+		await openRoom({
+			viewer: "Ann",
+			phase: "reveal",
+			participants: [row("Ann"), row("Bob", { kickedAt: 1 })],
+			state: {
+				activeIndex: 1,
+				timelines: [
+					{ participantId: "Ann", cardIds: ["a"] },
+					{ participantId: "Bob", cardIds: ["b"] },
+				],
+				lastRecap: {
+					roundNumber: 1,
+					cardId: "c",
+					activeParticipantId: "Bob",
+					activeRemoved: true,
+					placementCorrect: false,
+					tokenChanges: [],
+					stealResults: [],
+				},
+			},
+		});
+		expect(
+			screen.getByText(recap.activeRemovedLine.replace("{name}", "Bob")),
+		).toBeTruthy();
+		expect(screen.getByText(recap.nobodyWins)).toBeTruthy();
+		expect(screen.queryByText(/placement/)).toBeNull();
+		expect(screen.queryByText("Bob")).toBeNull();
+		expect(screen.getByText("Ann")).toBeTruthy();
 	});
 
 	it("offers Play again to the host only", async () => {

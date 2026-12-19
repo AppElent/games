@@ -77,6 +77,7 @@ export const hitster = {
 			correctWord: "juist",
 			wrongWord: "onjuist",
 			placementLine: "{name}: plaatsing {result}",
+			activeRemovedLine: "{name} is uit de kamer verwijderd.",
 			artistLine: "Artiest {result}",
 			titleLine: "Titel {result}",
 			yearLine: "Jaar {result}",

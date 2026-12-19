@@ -7,6 +7,7 @@ import { AppText } from "../../../ui/text";
 import {
 	type HitsterBundle,
 	type HitsterState,
+	isRemoved,
 	participantName,
 } from "./room-view";
 
@@ -33,9 +34,9 @@ export function Scoreboard({
 			</View>
 		);
 	}
-	const rows = [...state.timelines].sort(
-		(a, b) => b.cardIds.length - a.cardIds.length,
-	);
+	const rows = state.timelines
+		.filter((row) => !isRemoved(bundle, row.participantId))
+		.sort((a, b) => b.cardIds.length - a.cardIds.length);
 	return (
 		<View style={styles.list}>
 			<AppText variant="label">

@@ -243,6 +243,8 @@ const hitsterRecapValidator = v.object({
 	roundNumber: v.number(),
 	cardId: v.string(),
 	activeParticipantId: v.id("sessionParticipants"),
+	/** The host removed the active player before the reveal. */
+	activeRemoved: v.optional(v.boolean()),
 	placementCorrect: v.boolean(),
 	artistCorrect: v.optional(v.boolean()),
 	titleCorrect: v.optional(v.boolean()),

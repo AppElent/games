@@ -1176,7 +1176,7 @@ describe("host controls", () => {
 		);
 	});
 
-	it("pins that the old host keeps the seat named host after a transfer", async () => {
+	it("moves the seat named host to the new host", async () => {
 		const t = setup();
 		const { host, sessionId, hostId, guest } = await roomWithGuest(t);
 		await host.mutation(api.sessions.transferHost, {
@@ -1184,8 +1184,23 @@ describe("host controls", () => {
 			hostParticipantId: hostId,
 			targetParticipantId: guest,
 		});
-		expect((await getDoc(t, hostId))?.seat).toBe("host");
-		expect((await getDoc(t, guest))?.seat).toBeUndefined();
+		expect((await getDoc(t, hostId))?.seat).toBeUndefined();
+		expect((await getDoc(t, guest))?.seat).toBe("host");
+	});
+
+	it("leaves a game seat in place when the host hands over", async () => {
+		const t = setup();
+		const { host, sessionId, hostId, guest } = await roomWithGuest(t);
+		await t.run(async (ctx) => {
+			await ctx.db.patch(guest, { seat: "red" });
+		});
+		await host.mutation(api.sessions.transferHost, {
+			sessionId,
+			hostParticipantId: hostId,
+			targetParticipantId: guest,
+		});
+		expect((await getDoc(t, hostId))?.seat).toBeUndefined();
+		expect((await getDoc(t, guest))?.seat).toBe("red");
 	});
 
 	it("moves the session's user id to a signed-in target", async () => {

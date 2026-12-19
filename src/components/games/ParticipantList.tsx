@@ -34,6 +34,8 @@ export function ParticipantList({
 		}
 		return messages.common.participants.player;
 	};
+	// The host's "host" seat names a role, and an older room's former host may
+	// still hold it, so the role decides that label.
 	const visible = participants.filter((participant) => !participant.kickedAt);
 	return (
 		<div className="club-panel rounded-lg p-4">
@@ -50,7 +52,9 @@ export function ParticipantList({
 							{participant.displayName}
 						</span>
 						<span className="flex shrink-0 items-center gap-2 text-slate-400">
-							{participant.seat ?? roleLabel(participant.role)}
+							{participant.seat && participant.seat !== "host"
+								? participant.seat
+								: roleLabel(participant.role)}
 							{awayIds?.has(participant._id)
 								? ` · ${messages.common.session.away}`
 								: null}

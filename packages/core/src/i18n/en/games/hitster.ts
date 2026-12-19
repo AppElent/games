@@ -77,6 +77,7 @@ export const hitster = {
 			heading: "Round {round} recap",
 			correctWord: "correct",
 			wrongWord: "wrong",
+			activeRemovedLine: "{name} was removed from the room.",
 			placementLine: "{name}: placement {result}",
 			artistLine: "Artist {result}",
 			titleLine: "Title {result}",

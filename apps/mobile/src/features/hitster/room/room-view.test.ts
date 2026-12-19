@@ -1,6 +1,7 @@
 import { listHitsterPacks } from "@arcadeclub/core/hitster-packs";
 import {
 	type HitsterBundle,
+	isRemoved,
 	type LiveRoomView,
 	lobbyPlayers,
 	roomView,
@@ -84,6 +85,18 @@ describe("hitster room view", () => {
 			"host",
 			"guest",
 		]);
+	});
+
+	it("tells a removed player from one still in the room", () => {
+		const room = {
+			participants: [
+				{ _id: "guest", role: "player" },
+				{ _id: "gone", role: "player", kickedAt: 1 },
+			],
+		} as unknown as HitsterBundle;
+		expect(isRemoved(room, "gone")).toBe(true);
+		expect(isRemoved(room, "guest")).toBe(false);
+		expect(isRemoved(room, undefined)).toBe(false);
 	});
 
 	describe("own timeline", () => {

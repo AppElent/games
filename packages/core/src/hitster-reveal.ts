@@ -188,6 +188,10 @@ export function resolveHitsterReveal<P extends string>(
 		roundNumber: state.roundNumber,
 		cardId,
 		activeParticipantId,
+		activeRemoved:
+			!config.shared && !present.includes(activeParticipantId)
+				? true
+				: undefined,
 		placementCorrect: flags.placementCorrect,
 		artistCorrect:
 			guess?.artistGuess !== undefined ? flags.artistCorrect : undefined,

@@ -12,6 +12,13 @@ export type HitsterBundle = NonNullable<
 >;
 export type HitsterState = NonNullable<HitsterBundle["state"]>;
 
+/** Whether the host removed this player from the room. */
+function isRemoved(bundle: HitsterBundle, participantId: string | undefined) {
+	return Boolean(
+		bundle.participants.find((entry) => entry._id === participantId)?.kickedAt,
+	);
+}
+
 export function participantName(
 	bundle: HitsterBundle,
 	participantId: string | undefined,
@@ -158,6 +165,7 @@ export function HitsterScoreboard({ bundle }: { bundle: HitsterBundle }) {
 		);
 	}
 	const rows = state.timelines
+		.filter((timeline) => !isRemoved(bundle, timeline.participantId))
 		.map((timeline) => ({
 			participantId: timeline.participantId,
 			name: participantName(
@@ -332,10 +340,12 @@ export function RecapPanel({ bundle }: { bundle: HitsterBundle }) {
 							: "bg-[var(--club-line)] text-[var(--club-muted)]"
 					}`}
 				>
-					{fmt(recapText.placementLine, {
-						name: activeName,
-						result: resultWord(recap.placementCorrect),
-					})}
+					{recap.activeRemoved
+						? fmt(recapText.activeRemovedLine, { name: activeName })
+						: fmt(recapText.placementLine, {
+								name: activeName,
+								result: resultWord(recap.placementCorrect),
+							})}
 				</span>
 				{recap.artistCorrect !== undefined ? (
 					<span className="rounded-full bg-[var(--club-line)] px-3 py-1 text-[var(--club-muted)]">
