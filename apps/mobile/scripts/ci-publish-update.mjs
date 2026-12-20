@@ -5,14 +5,30 @@
 //   node apps/mobile/scripts/ci-publish-update.mjs gate preview         # deploy.yml, every merge
 //   node apps/mobile/scripts/ci-publish-update.mjs publish preview
 //   node apps/mobile/scripts/ci-publish-update.mjs gate production      # daily, mobile-update-production.yml
+//   node apps/mobile/scripts/ci-publish-update.mjs install production
+//   node apps/mobile/scripts/ci-publish-update.mjs check production
 //   node apps/mobile/scripts/ci-publish-update.mjs publish production
+//   node apps/mobile/scripts/ci-publish-update.mjs tag production
 //
-// The decision and the publish are two steps, so a skipped update shows as a
-// skipped "Publish … update" step in the Actions run (the developer-home
-// changelog reads that): `gate` decides and sets the step output
-// `publish=true|false`, with what to publish in `$RUNNER_TEMP`; `publish`
-// (run only when the gate said so) publishes, then moves the tag. A gate
-// that fails (an EAS error, an unknown commit) fails the run.
+// The decision and the publish are separate steps, so a skipped update shows
+// as a skipped "Publish … update" step in the Actions run (the developer-home
+// changelog reads that). A step that fails (an EAS error, an unknown commit)
+// fails the run. Steps hand state over in `$RUNNER_TEMP`.
+//
+// Preview: `gate` decides and sets the step output `publish=true|false`;
+// `publish` (run only when the gate said so) publishes, then moves the tag.
+//
+// Production runs the commit's own install scripts, so it splits the gate
+// around them and keeps every secret out of that step (APP-1936):
+// - `gate` (EXPO_TOKEN) picks the commit, checks it out in a worktree and sets
+//   `install=true|false`;
+// - `install` (no secrets) runs `pnpm install` in the worktree;
+// - `check` (EXPO_TOKEN) checks the worktree's runtimes and sets
+//   `publish=true|false`;
+// - `publish` (EXPO_TOKEN, SENTRY_AUTH_TOKEN) publishes and sets `tag=<commit>`;
+// - `tag` (GITHUB_TOKEN only) moves `ota-production` to `$TAG_COMMIT`. The
+//   checkout persists no credential, so this is the only step that can push.
+// `gate` also sets `tag` when every platform already runs the commit.
 //
 // Both channels:
 // - Skip when nothing the app bundles changed since the last CI publish,
@@ -50,7 +66,8 @@
 // fails the run instead of skipping. Such a hotfix then holds the daily update until a newer `v*`
 // store build: main's next commit does not contain it.
 //
-// Needs EXPO_TOKEN. SENTRY_AUTH_TOKEN is optional for preview and required
+// `gate`, `check` and `publish` need EXPO_TOKEN; `install` needs nothing and
+// `tag` only GITHUB_TOKEN. SENTRY_AUTH_TOKEN is optional for preview and required
 // for production, as in publish-update.mjs, which does the actual publish.
 import { spawnSync } from "node:child_process";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
@@ -85,20 +102,24 @@ const SOAK_MS = 24 * 60 * 60 * 1000;
 /** Preview update groups looked at for a soaked commit, newest first (EAS max). */
 const SOAK_LOOKBACK = 50;
 
+const MODES = {
+	preview: ["gate", "publish"],
+	production: ["gate", "install", "check", "publish", "tag"],
+};
 const [mode, channel] = process.argv.slice(2);
-if (
-	(mode !== "gate" && mode !== "publish") ||
-	(channel !== "preview" && channel !== "production")
-) {
+if (!MODES[channel]?.includes(mode)) {
 	console.error(
-		"Usage: ci-publish-update.mjs <gate|publish> <preview|production>",
+		"Usage: ci-publish-update.mjs <gate|publish> preview, or <gate|install|check|publish|tag> production",
 	);
 	process.exit(1);
 }
 const repoRoot = join(appRoot, "../..");
 const tag = `ota-${channel}`;
 
-/** What the gate hands the publish step: `{ commit, platforms, root, ref? }`. */
+/**
+ * What one step hands the next: `{ commit, root, ref?, eligible?, platforms? }`.
+ * Production's gate writes `eligible`; its check adds `platforms`.
+ */
 const stateFile = join(
 	process.env.RUNNER_TEMP ?? tmpdir(),
 	`ota-gate-${channel}.json`,
@@ -132,11 +153,15 @@ function fail(line) {
 	process.exit(1);
 }
 
-/** Ends the gate with an update to publish: `root` is a checkout of `commit`. */
-function proceed(state) {
+/** Ends the step with `output=true` and `state` for the next: `root` is a checkout of `commit`. */
+function proceed(state, output = "publish") {
 	writeFileSync(stateFile, JSON.stringify(state));
-	setOutput("publish", "true");
+	setOutput(output, "true");
 	process.exit(0);
+}
+
+function readState() {
+	return JSON.parse(readFileSync(stateFile, "utf8"));
 }
 
 function git(...args) {
@@ -372,9 +397,47 @@ function loadablePlatforms(root) {
 	});
 }
 
+/**
+ * Moves the channel's tag to `commit`. Production only asks for it: the `tag`
+ * step, the one that holds a push token, does it.
+ */
 function moveTag(commit) {
+	if (channel === "production") {
+		setOutput("tag", commit);
+		return;
+	}
+	pushTag(commit);
+}
+
+function pushTag(commit) {
 	gitOrExit("tag", "-f", tag, commit);
 	gitOrExit("push", "-f", "origin", `refs/tags/${tag}`);
+}
+
+/**
+ * Production's `tag` step: moves the tag to `$TAG_COMMIT`, pushing with
+ * `$GITHUB_TOKEN` as the header actions/checkout would have persisted. Git
+ * reads it from the environment, so it never reaches `.git/config`.
+ */
+function tagFromGate() {
+	const commit = process.env.TAG_COMMIT ?? "";
+	if (!/^[0-9a-f]{40}$/.test(commit)) {
+		console.error(
+			`TAG_COMMIT must be a full commit; got ${JSON.stringify(commit)}.`,
+		);
+		process.exit(1);
+	}
+	const token = process.env.GITHUB_TOKEN;
+	if (token) {
+		const basic = Buffer.from(`x-access-token:${token}`).toString("base64");
+		process.env.GIT_CONFIG_COUNT = "1";
+		process.env.GIT_CONFIG_KEY_0 = "http.https://github.com/.extraheader";
+		process.env.GIT_CONFIG_VALUE_0 = `AUTHORIZATION: basic ${basic}`;
+	}
+	pushTag(commit);
+	summary(
+		`Mobile production update: moved \`${tag}\` to \`${commit.slice(0, 7)}\`.`,
+	);
 }
 
 /** Runs `publish-update.mjs` from `root` (a checkout of the commit). */
@@ -515,30 +578,41 @@ async function gateProduction() {
 	const worktree = join(process.env.RUNNER_TEMP ?? "/tmp", "ota-production");
 	git("worktree", "remove", "--force", worktree);
 	gitOrExit("worktree", "add", "--detach", worktree, commit);
-	// Without the step's secrets: the commit's install scripts run here.
+	proceed({ commit, eligible, root: worktree, ref: hotfix?.ref }, "install");
+}
+
+/**
+ * Production: installs the gated worktree. The commit's install scripts run
+ * here, so the workflow gives this step no secrets; `installEnv` drops any
+ * credential-named variable that reaches it anyway.
+ */
+function installFromGate() {
+	const { root } = readState();
 	const install = spawnSync("pnpm", ["install", "--frozen-lockfile"], {
-		cwd: worktree,
+		cwd: root,
 		env: installEnv(process.env),
 		stdio: "inherit",
 	});
-	if (install.status !== 0) process.exit(install.status || 1);
+	process.exit(install.status ?? 1);
+}
 
-	const loadable = loadablePlatforms(join(worktree, "apps/mobile")).filter(
-		(platform) => eligible.includes(platform),
+/** Production: the gated platforms an installed build can load the worktree on. */
+function checkFromGate() {
+	const state = readState();
+	const loadable = loadablePlatforms(join(state.root, "apps/mobile")).filter(
+		(platform) => state.eligible.includes(platform),
 	);
 	if (loadable.length === 0) {
-		refuse(
+		(state.ref ? fail : skip)(
 			"Mobile production update: **store build due.** No production build has this runtime, so no installed app would load an update. Propose a store release on a decision card.",
 		);
 	}
-	proceed({ commit, platforms: loadable, root: worktree, ref: hotfix?.ref });
+	proceed({ ...state, platforms: loadable });
 }
 
 /** Publishes what the gate decided, then moves the tag. */
 function publishFromGate() {
-	const { commit, platforms, root, ref } = JSON.parse(
-		readFileSync(stateFile, "utf8"),
-	);
+	const { commit, platforms, root, ref } = readState();
 	const status = publish(root, commit, platforms);
 	if (status !== 0) {
 		if (channel !== "production") process.exit(status);
@@ -554,7 +628,7 @@ function publishFromGate() {
 		moveTag(commit);
 		if (!uploaded) {
 			summary(
-				`Mobile production update: published \`${commit.slice(0, 7)}\` and moved \`${tag}\`, but its source maps did not upload, also after ${MAPS_RETRIES} retries. **Don't republish:** the update is live. The maps came from this job's \`dist/\`, which goes with the job, so \`--upload-only\` cannot recover them; JavaScript errors from this update reach Sentry unsymbolicated. The next production publish uploads its own maps.`,
+				`Mobile production update: published \`${commit.slice(0, 7)}\` and the tag step moves \`${tag}\`, but its source maps did not upload, also after ${MAPS_RETRIES} retries. **Don't republish:** the update is live. The maps came from this job's \`dist/\`, which goes with the job, so \`--upload-only\` cannot recover them; JavaScript errors from this update reach Sentry unsymbolicated. The next production publish uploads its own maps.`,
 			);
 			process.exit(status);
 		}
@@ -569,5 +643,8 @@ function publishFromGate() {
 }
 
 if (mode === "publish") publishFromGate();
+else if (mode === "install") installFromGate();
+else if (mode === "check") checkFromGate();
+else if (mode === "tag") tagFromGate();
 else if (channel === "preview") gatePreview();
 else await gateProduction();

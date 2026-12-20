@@ -182,6 +182,9 @@ a skipped "Publish … update" step in the Actions run:
   something newer is left out) (a hand hotfix or a store build is never downgraded), the
   production backend's `/version` reports that commit or a later one, and a
   production build or update has its runtime. Each skip is a line in the run summary.
+  The commit's `pnpm install` runs in its own step, "Install production candidate",
+  which gets no secrets; the checkout persists no git credential, and only the last
+  step, "Move ota-production tag", gets the token that pushes the tag.
   If the step fails after EAS published, the run moves the tag and retries the
   source-map upload twice from the same `dist/`. If that fails too, don't republish:
   the update is live without maps. `--upload-only` can't help then, because `dist/`

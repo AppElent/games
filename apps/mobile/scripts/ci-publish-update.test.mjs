@@ -103,7 +103,7 @@ function pushHotfix(base, { js = "hotfix", native } = {}) {
 	return sha;
 }
 
-/** Runs `gate` or `publish`; resolves with the exit code and what it wrote. */
+/** Runs one step; resolves with the exit code and what it wrote. */
 function run(mode, env = {}) {
 	const files = {
 		FAKE_EAS: join(dir, "eas.json"),
@@ -143,8 +143,46 @@ function run(mode, env = {}) {
 	});
 }
 
+/** Joins step results: the first failing code, the last decision's output. */
+function joined(results) {
+	const decision = results.filter((result) => !result.tagStep).at(-1);
+	return {
+		code: results.find((result) => result.code !== 0)?.code ?? 0,
+		output: decision.output
+			.split("\n")
+			.filter((line) => !line.startsWith("tag="))
+			.join("\n"),
+		summary: results.map((result) => result.summary).join(""),
+		pnpm: results.map((result) => result.pnpm).join(""),
+	};
+}
+
+/** The tag step, when `result` asked for it (like the workflow, also after a failure). */
+async function tagStep(result) {
+	const commit = result.output.match(/^tag=(\w+)$/m)?.[1];
+	if (!commit) return [];
+	return [{ ...(await run("tag", { TAG_COMMIT: commit })), tagStep: true }];
+}
+
+/** The workflow's gate, install and check steps, each until one stops. */
+async function gateSteps(env = {}) {
+	const results = [await run("gate", env)];
+	if (results[0].output.includes("install=true")) {
+		results.push(await run("install", env));
+		if (results[1].code === 0) results.push(await run("check", env));
+	}
+	results.push(...(await tagStep(results[0])));
+	return joined(results);
+}
+
+/** The workflow's publish step, then its tag step. */
+async function publishSteps(env = {}) {
+	const result = await run("publish", env);
+	return joined([result, ...(await tagStep(result))]);
+}
+
 const gateHotfix = (sha, env) =>
-	run("gate", { HOTFIX_REF: RELEASE, HOTFIX_SHA: sha, ...env });
+	gateSteps({ HOTFIX_REF: RELEASE, HOTFIX_SHA: sha, ...env });
 
 beforeEach(async () => {
 	dir = mkdtempSync(join(tmpdir(), "ci-publish-update-"));
@@ -207,7 +245,7 @@ describe("hotfix ref", () => {
 		"release/1.0.1 --upload-pack=x",
 		"release/1.0.1\nmain",
 	])("refuses %j before any EAS call", async (ref) => {
-		const result = await run("gate", { HOTFIX_REF: ref });
+		const result = await gateSteps({ HOTFIX_REF: ref });
 		expect(result).toMatchObject({ ...refused, pnpm: "" });
 		expect(result.summary).toContain("must be `release/<version>`");
 	});
@@ -228,7 +266,7 @@ describe("hotfix ref", () => {
 	});
 
 	it("refuses a sha without a ref instead of running the daily update", async () => {
-		const result = await run("gate", { HOTFIX_SHA: "a".repeat(40) });
+		const result = await gateSteps({ HOTFIX_SHA: "a".repeat(40) });
 		expect(result).toMatchObject({ ...refused, pnpm: "" });
 	});
 });
@@ -246,7 +284,7 @@ describe("hotfix gate", () => {
 			readFileSync(join(dir, "ota-production/apps/mobile/js"), "utf8"),
 		).toBe("hotfix");
 
-		const publish = await run("publish");
+		const publish = await publishSteps();
 		expect(publish.code).toBe(0);
 		expect(publish.pnpm).toMatch(
 			/\/ota-production\/apps\/mobile exec eas update --channel production/,
@@ -341,29 +379,57 @@ describe("daily gate", () => {
 		const soaked = commit("soaked");
 		shipped("preview", soaked, "p1");
 		shipped("preview", commit("fresh"), "p1", 1);
-		const result = await run("gate");
+		const result = await gateSteps();
 		expect(result).toMatchObject({ code: 0, output: "publish=true" });
 		expect(result.summary).toContain(`candidate \`${soaked.slice(0, 7)}\``);
 	});
 
-	it("installs the worktree without the step's secrets", async () => {
+	it("installs the worktree in its own step, after the gate exited", async () => {
 		shipped("preview", commit("soaked"), "p1");
-		const result = await run("gate", { EXPO_TOKEN: "fake" });
-		expect(result).toMatchObject({ code: 0, output: "publish=true" });
-		const calls = readFileSync(join(dir, "pnpm.log.env"), "utf8")
-			.trim()
-			.split("\n");
-		expect(calls).toContain("install ");
-		// The EAS queries keep the token.
-		const others = calls.filter((call) => !call.startsWith("install "));
-		expect(others.length).toBeGreaterThan(0);
-		for (const call of others) {
-			expect(call).toMatch(/ EXPO_TOKEN,SENTRY_AUTH_TOKEN$/);
-		}
+		const gate = await run("gate", { EXPO_TOKEN: "fake" });
+		expect(gate).toMatchObject({ code: 0, output: "install=true" });
+		expect(gate.pnpm).not.toContain(" install");
+
+		// A secret that reaches the step anyway is dropped too.
+		const install = await run("install", { EXPO_TOKEN: "fake" });
+		expect(install.code).toBe(0);
+		expect(install.pnpm).toMatch(/\/ota-production install --frozen-lockfile/);
+		expect(readFileSync(join(dir, "pnpm.log.env"), "utf8")).toBe("install \n");
+
+		const check = await run("check", { EXPO_TOKEN: "fake" });
+		expect(check).toMatchObject({ code: 0, output: "publish=true" });
+		expect(check.pnpm).not.toContain(" install");
 	});
 
+	it("leaves the push to the tag step", async () => {
+		const soaked = commit("soaked");
+		shipped("preview", soaked, "r1");
+		await gateSteps();
+		const result = await run("publish");
+		expect(result).toMatchObject({ code: 0, output: `tag=${soaked}` });
+		expect(git("ls-remote", "origin", "refs/tags/ota-production")).toBe("");
+
+		const tag = await run("tag", { TAG_COMMIT: soaked, GITHUB_TOKEN: "fake" });
+		expect(tag.code).toBe(0);
+		expect(git("ls-remote", "origin", "refs/tags/ota-production")).toContain(
+			soaked,
+		);
+		expect(readFileSync(join(repo, ".git/config"), "utf8")).not.toContain(
+			"extraheader",
+		);
+	});
+
+	it.each(["", "main", "abc1234", `${"a".repeat(40)} --force`])(
+		"refuses to tag %j",
+		async (commit) => {
+			const result = await run("tag", { TAG_COMMIT: commit });
+			expect(result.code).toBe(1);
+			expect(git("ls-remote", "origin", "refs/tags/ota-production")).toBe("");
+		},
+	);
+
 	it("skips when nothing soaked", async () => {
-		const result = await run("gate");
+		const result = await gateSteps();
 		expect(result).toMatchObject({ code: 0, output: "publish=false" });
 	});
 
@@ -372,13 +438,13 @@ describe("daily gate", () => {
 		const native = commit("native change", "r2");
 		shipped("preview", native, "p2");
 		eas.runtimes.push("r2");
-		const blocked = await run("gate");
+		const blocked = await gateSteps();
 		expect(blocked).toMatchObject({ code: 0, output: "publish=false" });
 		expect(blocked.summary).toContain("is not older than");
 
 		git("tag", "v1.1.0", native);
 		shipped("preview", commit("after the store build"), "p2");
-		const resumed = await run("gate");
+		const resumed = await gateSteps();
 		expect(resumed).toMatchObject({ code: 0, output: "publish=true" });
 	});
 });
@@ -388,7 +454,7 @@ describe("publish failure", () => {
 	async function gated() {
 		const soaked = commit("soaked");
 		shipped("preview", soaked, "r1");
-		expect(await run("gate")).toMatchObject({ output: "publish=true" });
+		expect(await gateSteps()).toMatchObject({ output: "publish=true" });
 		return soaked;
 	}
 	const uploads = (pnpm) =>
@@ -397,7 +463,7 @@ describe("publish failure", () => {
 	it("retries the maps from the same dist/ after EAS published", async () => {
 		const soaked = await gated();
 		shipped("production", soaked, "r1", 0);
-		const result = await run("publish", { FAKE_FAILS: "maps:2" });
+		const result = await publishSteps({ FAKE_FAILS: "maps:2" });
 		expect(result.code).toBe(0);
 		expect(result.pnpm.match(/exec eas update --channel/g)).toHaveLength(1);
 		const tries = uploads(result.pnpm);
@@ -417,7 +483,7 @@ describe("publish failure", () => {
 	it("says not to republish when the maps never upload", async () => {
 		const soaked = await gated();
 		shipped("production", soaked, "r1", 0);
-		const result = await run("publish", { FAKE_FAILS: "maps:99" });
+		const result = await publishSteps({ FAKE_FAILS: "maps:99" });
 		expect(result.code).toBe(1);
 		expect(result.pnpm.match(/exec eas update --channel/g)).toHaveLength(1);
 		expect(uploads(result.pnpm)).toHaveLength(3);
@@ -430,7 +496,7 @@ describe("publish failure", () => {
 
 	it("leaves the tag and retries nothing when EAS did not publish", async () => {
 		await gated();
-		const result = await run("publish", { FAKE_FAILS: "publish" });
+		const result = await publishSteps({ FAKE_FAILS: "publish" });
 		expect(result.code).toBe(1);
 		expect(uploads(result.pnpm)).toHaveLength(0);
 		expect(result.summary).toBe("");
