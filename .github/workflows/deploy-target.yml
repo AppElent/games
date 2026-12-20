@@ -76,6 +76,8 @@ jobs:
       # An Environment without its own CONVEX_DEPLOY_KEY silently inherits a
       # repo-level one of the same name, so insist on a prod: key first. Staging
       # has its own prod: key, for its own Convex deployment.
+      # env.mjs check reads every manifest name from this step's env, so it
+      # carries all three secrets even though it only inspects their presence.
       - name: Check environment
         env:
           CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
