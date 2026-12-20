@@ -34,7 +34,8 @@ jobs:
   staging:
     needs: checks
     uses: ./.github/workflows/deploy-target.yml
-    permissions: { contents: read }
+    # actions: read for the stale re-run guard in deploy-target.yml.
+    permissions: { contents: read, actions: read }
     secrets: inherit
     with:
       environment: staging
@@ -46,7 +47,8 @@ jobs:
   production:
     needs: staging
     uses: ./.github/workflows/deploy-target.yml
-    permissions: { contents: read }
+    # actions: read for the stale re-run guard in deploy-target.yml.
+    permissions: { contents: read, actions: read }
     secrets: inherit
     with:
       environment: production
