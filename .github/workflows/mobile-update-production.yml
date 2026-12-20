@@ -72,6 +72,10 @@ jobs:
           EXPO_TOKEN: ${{ secrets.PREVIEW_EXPO_TOKEN }}
           HOTFIX_REF: ${{ inputs.ref }}
           HOTFIX_SHA: ${{ inputs.sha }}
+          # Read only, and only for a hotfix: fetches the release branch, also
+          # when the repository is private. The gate runs before any of the
+          # commit's code.
+          HOTFIX_FETCH_TOKEN: ${{ inputs.ref != '' && github.token || '' }}
         run: node apps/mobile/scripts/ci-publish-update.mjs gate production
       # No secrets here: the candidate commit's install scripts run in this step.
       - name: Install production candidate
@@ -95,7 +99,9 @@ jobs:
   # install scripts or dependencies left behind (a git hook, $GITHUB_ENV, a
   # changed script) runs with the write token. Also after a failed publish
   # that still went live (the source maps upload failed), so the tag stays in
-  # step with production.
+  # step with production. The publish job's `tag` output is the commit's code
+  # talking, so this job only moves the tag to a commit on main or, for a
+  # hotfix, to the commit the owner approved (APP-1937).
   tag:
     needs: publish
     if: ${{ !cancelled() && needs.publish.outputs.tag != '' }}
@@ -107,14 +113,33 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           TAG_COMMIT: ${{ needs.publish.outputs.tag }}
+          HOTFIX_REF: ${{ inputs.ref }}
+          HOTFIX_SHA: ${{ inputs.sha }}
         run: |
           if ! [[ "$TAG_COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
             echo "::error::The publish job asked for tag \"$TAG_COMMIT\", not a full commit."
             exit 1
           fi
-          if gh api "repos/$REPO/git/ref/tags/ota-production" > /dev/null 2>&1; then
-            gh api -X PATCH "repos/$REPO/git/refs/tags/ota-production" -f sha="$TAG_COMMIT" -F force=true > /dev/null
+          if [[ -n "$HOTFIX_REF" ]]; then
+            if [[ "$TAG_COMMIT" != "$HOTFIX_SHA" ]]; then
+              echo "::error::The publish job asked for tag $TAG_COMMIT, not the approved hotfix commit \"$HOTFIX_SHA\"."
+              exit 1
+            fi
           else
+            status=$(gh api "repos/$REPO/compare/main...$TAG_COMMIT?per_page=1" --jq .status)
+            if [[ "$status" != behind && "$status" != identical ]]; then
+              echo "::error::The publish job asked for tag $TAG_COMMIT, which is not on main (compare: $status)."
+              exit 1
+            fi
+          fi
+          # PATCH when the tag exists, POST only when it is missing: any other
+          # lookup failure stops here instead of trying to create it.
+          if found=$(gh api "repos/$REPO/git/ref/tags/ota-production" 2>&1); then
+            gh api -X PATCH "repos/$REPO/git/refs/tags/ota-production" -f sha="$TAG_COMMIT" -F force=true > /dev/null
+          elif [[ "$found" == *"(HTTP 404)"* ]]; then
             gh api -X POST "repos/$REPO/git/refs" -f ref=refs/tags/ota-production -f sha="$TAG_COMMIT" > /dev/null
+          else
+            echo "::error::Cannot look up the ota-production tag: $found"
+            exit 1
           fi
           echo "Mobile production update: moved \`ota-production\` to \`${TAG_COMMIT:0:7}\`." >> "$GITHUB_STEP_SUMMARY"

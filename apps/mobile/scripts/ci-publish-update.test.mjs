@@ -281,6 +281,18 @@ describe("hotfix gate", () => {
 		expect(publish.tag).toBe(sha);
 	});
 
+	it("fetches with the hotfix token without leaking it", async () => {
+		const sha = pushHotfix("v1.0.0");
+		const token = "ghs_hotfix-fetch-token";
+		// The header goes to github.com only, so the local origin still answers.
+		const gate = await gateHotfix(sha, { HOTFIX_FETCH_TOKEN: token });
+		expect(gate).toMatchObject({ code: 0, output: "publish=true" });
+		expect(gate.summary + gate.pnpm).not.toContain(token);
+		expect(readFileSync(join(repo, ".git/config"), "utf8")).not.toContain(
+			"extraheader",
+		);
+	});
+
 	it("stays behind the OTA_PRODUCTION_HOLD stop switch", async () => {
 		const result = await gateHotfix(pushHotfix("v1.0.0"), {
 			OTA_PRODUCTION_HOLD: "incident",
