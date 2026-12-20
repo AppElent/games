@@ -158,9 +158,11 @@ describe("same-game Continue cards", () => {
 			.map((button) => button.props.accessibilityLabel as string);
 
 	it("names each backgammon save's mode on its card and remove button", async () => {
+		// Continue lists newest first: pass-and-play is the newer save.
+		const now = Date.now();
 		for (const match of [
-			newLocalMatch(Date.now()),
-			newLocalMatch(Date.now(), undefined, {
+			newLocalMatch(now),
+			newLocalMatch(now - 60_000, undefined, {
 				color: COMPUTER_COLOR,
 				strength: "normal",
 			}),
