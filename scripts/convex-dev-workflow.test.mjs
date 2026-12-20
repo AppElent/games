@@ -15,13 +15,17 @@ const devDeployment = read("env.manifest.ts").match(
 	/deployments: \{[^}]*\bdev: "([\w-]+)"/,
 )?.[1];
 
-// The job's steps, each as its own block of text, keyed by name (or `uses`).
+// The job's steps, each as its own block of text, keyed by name (or `uses`
+// without its pinned ref, so a pin bump leaves the step list alone).
 const jobHeader = workflow.split("\n    steps:\n")[0];
 const steps = workflow
 	.split("\n    steps:\n")[1]
 	.split(/(?<!^ {6}#.*)\n(?=(?: {6}#.*\n)* {6}- )/m)
 	.map((block) => ({
-		name: block.match(/^ {6}- (?:name|uses): (.+)$/m)?.[1],
+		name: block
+			.match(/^ {6}- (?:name: (.+)|uses: ([^@\s]+))/m)
+			?.slice(1)
+			.find(Boolean),
 		block,
 	}));
 const step = (name) => steps.find((s) => s.name === name)?.block ?? "";
@@ -125,7 +129,7 @@ describe("Convex dev workflow", () => {
 		expect(steps.map(({ name }) => name)).toEqual([
 			"Guard ref",
 			"Check dev key",
-			"actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0",
+			"actions/checkout",
 			"Guard stale re-run",
 			"./.github/actions/setup",
 			"Push functions to dev",
