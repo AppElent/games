@@ -54,6 +54,10 @@ describe("publish job", () => {
 		// Secrets only on steps, never on the job.
 		const header = jobs.publish.split("\n    steps:\n")[0];
 		expect(secretsOf(header)).toEqual([]);
+		expect(header).not.toContain("github.token");
+		expect(workflow.split("\njobs:\n")[0]).not.toMatch(
+			/secrets\.|github\.token/,
+		);
 	});
 
 	it("installs the commit in a step with no secrets and no token", () => {
