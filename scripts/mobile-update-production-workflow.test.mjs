@@ -150,17 +150,18 @@ beforeEach(() => {
 		`#!/usr/bin/env bash
 echo "$*" >> "$FAKE_LOG"
 case "$*" in
-  *compare/*)
+  "api repos/o/r/compare/main...$TAG_COMMIT?per_page=1 --jq .status")
     [[ "$FAKE_COMPARE" == 404 ]] && { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
     echo "$FAKE_COMPARE" ;;
-  "api repos/o/r/git/ref/tags/ota-production")
+  *compare/*) echo "unexpected compare: $*" >&2; exit 1 ;;
+  "api --include --silent repos/o/r/git/ref/tags/ota-production")
     case "$FAKE_LOOKUP" in
-      found) echo '{"ref":"refs/tags/ota-production"}' ;;
-      404) echo '{"message":"Not Found"}'; echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
-      *) echo "gh: Server Error (HTTP 502)" >&2; exit 1 ;;
+      found) echo "HTTP/2.0 200 OK" ;;
+      404) echo "HTTP/2.0 404 Not Found"; echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
+      # A gateway error whose text mentions a 404 is still not a 404.
+      *) echo "HTTP/2.0 502 Bad Gateway"; echo "upstream said (HTTP 404)"; echo "gh: Server Error (HTTP 502)" >&2; exit 1 ;;
     esac ;;
-esac
-`,
+esac`,
 	);
 	chmodSync(join(dir, "gh"), 0o755);
 });
@@ -271,7 +272,9 @@ describe("tag job script", () => {
 	it("stops on any other lookup failure instead of creating the tag", () => {
 		const result = tagJob({ TAG_COMMIT: MAIN, FAKE_LOOKUP: "502" });
 		expect(result.code).toBe(1);
-		expect(result.out).toContain("Cannot look up the ota-production tag");
+		expect(result.out).toContain(
+			"Cannot look up the ota-production tag: HTTP/2.0 502 Bad Gateway",
+		);
 		expect(result.writes).toEqual([]);
 	});
 });

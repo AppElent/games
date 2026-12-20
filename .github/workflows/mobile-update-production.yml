@@ -142,12 +142,13 @@ jobs:
           fi
           # PATCH when the tag exists, POST only when it is missing: any other
           # lookup failure stops here instead of trying to create it.
-          if found=$(gh api "repos/$REPO/git/ref/tags/ota-production" 2>&1); then
+          # --include puts the status line first, also on an error.
+          if lookup=$(gh api --include --silent "repos/$REPO/git/ref/tags/ota-production" 2>&1); then
             gh api -X PATCH "repos/$REPO/git/refs/tags/ota-production" -f sha="$TAG_COMMIT" -F force=true > /dev/null
-          elif [[ "$found" == *"(HTTP 404)"* ]]; then
+          elif [[ "${lookup%%$'\n'*}" =~ ^HTTP/[0-9.]+\ 404 ]]; then
             gh api -X POST "repos/$REPO/git/refs" -f ref=refs/tags/ota-production -f sha="$TAG_COMMIT" > /dev/null
           else
-            echo "::error::Cannot look up the ota-production tag: ${found//$'\n'/ }"
+            echo "::error::Cannot look up the ota-production tag: ${lookup%%$'\n'*}"
             exit 1
           fi
           echo "Mobile production update: moved \`ota-production\` to \`${TAG_COMMIT:0:7}\`." >> "$GITHUB_STEP_SUMMARY"
