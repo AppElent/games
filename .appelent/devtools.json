@@ -3,8 +3,8 @@
   "repository": "AppElent/developer-home",
   "scope": "project",
   "ref": "main",
-  "commit": "0aa6fc5d40afc085ae24187998bfc3631b67b5b1",
-  "manifestHash": "859506bb86d721c0ff6b3209ab789866df0773385f90ca82778f55ce911b1fd4",
+  "commit": "be42739b2244096a79f6cbed360eb013278379a9",
+  "manifestHash": "7aab6f87fae45830cf6486f79126c66459e4641834993b2d3b20fdb8ae29fddb",
   "files": {
     "docs/adr/.template.md": {
       "sha256": "f28b286102fb1a00512455a06896e5da3c47d67a14b0ee6c08fa84258af24adf",
@@ -225,14 +225,14 @@
       "version": "4.5.1"
     },
     "docs/standards/mobile-baseline.md": {
-      "sha256": "948285689acbad1828ce8dfbf25ff677a8c79bfe5fb64d7c8f2fc86d6bd4c0fc",
-      "version": "4.5.0"
+      "sha256": "f9e8e7189878dc1098f795c2a623b561e5d3d51d60917476d1e934768c61d071",
+      "version": "4.6.0"
     },
     "docs/standards/mobile-baseline/examples/ota-guard.ts": {
       "sha256": "bbf4132ebc2c69d4830380aafe203eac9eab3afa182c9ef0f772f50a59636093"
     },
     "docs/standards/mobile-baseline/templates/eas-local-build.yml": {
-      "sha256": "0128fc4eea3e229081ef8da5a5c7187940dc999e8ec4d730a117681e4fb94a70"
+      "sha256": "5977d3cf667b63abf3620f03217e0e5d4fbe2f069284abe29bad453281b37b97"
     },
     "docs/standards/mobile-baseline/templates/mobile-build.yml": {
       "sha256": "073f0816b4eacf761abb859898e73e0dc490539cdd6377e7a15d7f9c834e83b3"
@@ -257,11 +257,11 @@
       "version": "1.0.3"
     },
     "docs/standards/previews.md": {
-      "sha256": "8014ffa90069bd68875f03b8f3f5e1db501faaf08290976297831e22e79c7d75",
-      "version": "5.2.0"
+      "sha256": "69e8256a70c09684a791ffa438cbbcc042d267f46a2a4a7c8ff554798294de30",
+      "version": "5.3.0"
     },
     "docs/standards/previews/templates/preview.yml": {
-      "sha256": "a6139286ce195be65467c717def84e1d1a8bfe1eb0aeba3ec57b3bd1e80fe8d2"
+      "sha256": "daff1cd08729125bbb8b0db8681c5f216ef84a715f4fb468dc84457c1f9ea254"
     },
     "docs/standards/pwa.md": {
       "sha256": "847f3533259814cdac4afec4fe04622f96b04891cf04a52de89a1c040b289764",
@@ -422,11 +422,11 @@
       "sha256": "4a913d63a48fdebb952f1939d4719cc1b3096534bddcea966771440caeeca587"
     },
     "docs/standards/deployments.md": {
-      "sha256": "5cef24393e6a4bc968cb6313405f19a9b0383be1e7013793fd7ee13eb163a676",
-      "version": "3.5.0"
+      "sha256": "6ba04cea25c7115d93da922b9946fe583cf0f9cdc2bab7e4aa49efb079068603",
+      "version": "3.6.0"
     },
     "docs/standards/deployments/templates/deploy.yml": {
-      "sha256": "daed34ffd5bcd961119321c6e55cc149de06adc480eeb7010742c1e430e7abb8"
+      "sha256": "100d03a966cf09d1c36d7e662d0907a07bc1cbb1a50b106a269c6b4cb4786e17"
     },
     "docs/standards/mobile-baseline/templates/fingerprint.config.js": {
       "sha256": "ae7f37909ba8958ee3a4b0d5bd966d4ecdd9044f9b6440883997961fbab76273"
@@ -572,6 +572,9 @@
     },
     "scripts/breaking.mjs": {
       "sha256": "ccaa8e4876752d035a0bcf672bdfe66a6a23b94782d8f8a68043dad5a767529e"
+    },
+    "docs/standards/deployments/templates/deploy-web.yml": {
+      "sha256": "20eff4459bd5d6a1bef9ff5bfb72dec1c2499a57981f06d68d1f9d5e457871b2"
     }
   },
   "blocks": {

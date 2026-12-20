@@ -59,13 +59,16 @@ jobs:
     timeout-minutes: 90
     permissions:
       contents: read
+    # EXPO_TOKEN sits only on the steps that use it, so checkout, setup actions
+    # and install scripts never see it.
     env:
-      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
       # Builds that need uploaded source maps stay on the EAS cloud flow.
       SENTRY_DISABLE_AUTO_UPLOAD: "true"
       ARTIFACT: APP_NAME-${{ inputs.platform }}-${{ inputs.profile }}.${{ inputs.platform == 'ios' && 'ipa' || 'apk' }}
     steps:
       - name: Check Expo token
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
           if [ -z "$EXPO_TOKEN" ]; then
             echo "::error::Add an EXPO_TOKEN repository secret (expo.dev → Access tokens)."
@@ -96,6 +99,8 @@ jobs:
 
       - name: eas build --local
         working-directory: MOBILE_DIR
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
           pnpm exec eas build --local --non-interactive \
             --platform ${{ inputs.platform }} --profile ${{ inputs.profile }} \
