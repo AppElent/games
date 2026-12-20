@@ -118,6 +118,14 @@ describe("tag job", () => {
 	});
 
 	it("is the only job that can write", () => {
+		// Every job names its permissions: a job without them gets the
+		// repository's default token.
+		for (const [name, block] of Object.entries(jobs)) {
+			expect(block, name).toMatch(
+				/\n {4}permissions: \{ contents: (?:read|write) \}\n/,
+			);
+		}
+		expect(workflow).not.toMatch(/write-all/);
 		const writers = Object.entries(jobs)
 			.filter(([, block]) => /: write\b/.test(block))
 			.map(([name]) => name);

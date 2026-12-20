@@ -190,8 +190,10 @@ a skipped "Publish … update" step in the Actions run:
   them, and the runtime check and the publish run the commit's dependencies with them.
   A separate install job would not change that, since the publish has to run the
   commit's code with `EXPO_TOKEN` (APP-1937). The `tag` job moves the tag only to the
-  commit the gate picked before any of the commit's code ran, and only when that
-  commit is on `main` or, for a hotfix, is the approved `sha`;
+  commit the gate picked before any of the commit's code ran (that job output
+  still leaves the same runner, so it is not tamper-proof), and only when that
+  commit is on `main` or, for a hotfix, is the approved `sha`. A refused tag fails
+  the run and leaves `ota-production` where it was;
   `scripts/mobile-update-production-workflow.test.mjs` pins this wiring.
   If the step fails after EAS published, the run moves the tag and retries the
   source-map upload twice from the same `dist/`. If that fails too, don't republish:
