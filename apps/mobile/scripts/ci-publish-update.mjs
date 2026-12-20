@@ -33,8 +33,9 @@
 //
 // Both channels:
 // - Skip when nothing the app bundles changed since the last CI publish,
-//   which the `ota-<channel>` tag marks. The job moves the tag after
-//   publishing, so it needs `contents: write` and a full-history checkout.
+//   which the `ota-<channel>` tag marks, so the job needs a full-history
+//   checkout. The tag moves after publishing: preview's job pushes it (so it
+//   needs `contents: write`); production's separate tag job does.
 // - Publish only for the platforms where a finished EAS build or an earlier
 //   update on the channel has the runtime fingerprint. Otherwise publish
 //   nothing and say in the run summary that a build is due. Never fail for
