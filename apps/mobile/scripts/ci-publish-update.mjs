@@ -63,6 +63,7 @@ import {
 	fingerprint,
 	hasFinishedBuild,
 } from "./fingerprint.mjs";
+import { installEnv } from "./install-env.mjs";
 import { otaMessage } from "./ota-message.mjs";
 
 // Android is paused until the repository variable ANDROID_ENABLED is `true`;
@@ -514,8 +515,10 @@ async function gateProduction() {
 	const worktree = join(process.env.RUNNER_TEMP ?? "/tmp", "ota-production");
 	git("worktree", "remove", "--force", worktree);
 	gitOrExit("worktree", "add", "--detach", worktree, commit);
+	// Without the step's secrets: the commit's install scripts run here.
 	const install = spawnSync("pnpm", ["install", "--frozen-lockfile"], {
 		cwd: worktree,
+		env: installEnv(process.env),
 		stdio: "inherit",
 	});
 	if (install.status !== 0) process.exit(install.status || 1);
