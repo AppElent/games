@@ -115,10 +115,19 @@ describe("tag job", () => {
 
 	it("is the only job that can write", () => {
 		const writers = Object.entries(jobs)
-			.filter(([, block]) => /contents: write/.test(block))
+			.filter(([, block]) => /: write\b/.test(block))
 			.map(([name]) => name);
 		expect(writers).toEqual(["tag"]);
 		expect(workflow.split("\njobs:\n")[0]).not.toMatch(/permissions:/);
+	});
+
+	it("gets the gated commit from the gate, which runs before the commit's code", () => {
+		expect(jobs.publish).toContain(
+			"commit: $" + "{{ steps.gate.outputs.commit }}",
+		);
+		expect(jobs.tag).toContain(
+			"GATED_COMMIT: $" + "{{ needs.publish.outputs.commit }}",
+		);
 	});
 });
 
@@ -175,6 +184,7 @@ function tagJob(env) {
 			FAKE_COMPARE: "behind",
 			FAKE_LOOKUP: "found",
 			...files,
+			GATED_COMMIT: env.TAG_COMMIT,
 			...env,
 		},
 	});
@@ -221,6 +231,13 @@ describe("tag job script", () => {
 		});
 		expect(result.code).toBe(0);
 		expect(result.writes).toHaveLength(1);
+	});
+
+	it("refuses a tag other than the commit the gate picked", () => {
+		const result = tagJob({ TAG_COMMIT: MAIN, GATED_COMMIT: HOTFIX });
+		expect(result.code).not.toBe(0);
+		expect(result.out).toContain("not the commit the gate picked");
+		expect(readFileSync(join(dir, "log"), "utf8")).toBe("");
 	});
 
 	it("refuses a hotfix tag other than the approved commit", () => {

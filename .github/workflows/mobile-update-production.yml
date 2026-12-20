@@ -41,6 +41,8 @@ jobs:
     permissions: { contents: read }
     outputs:
       tag: ${{ steps.publish.outputs.tag || steps.gate.outputs.tag }}
+      # The gate sets it before the commit's code runs; `tag` comes later.
+      commit: ${{ steps.gate.outputs.commit }}
     # Secrets sit on the steps that use them, never here. One Expo account
     # token serves both channels (Infisical expo-token).
     env:
@@ -100,8 +102,9 @@ jobs:
   # changed script) runs with the write token. Also after a failed publish
   # that still went live (the source maps upload failed), so the tag stays in
   # step with production. The publish job's `tag` output is the commit's code
-  # talking, so this job only moves the tag to a commit on main or, for a
-  # hotfix, to the commit the owner approved (APP-1937).
+  # talking, so this job only moves the tag to the commit the gate picked, and
+  # only when that is on main or, for a hotfix, the commit the owner approved
+  # (APP-1937).
   tag:
     needs: publish
     if: ${{ !cancelled() && needs.publish.outputs.tag != '' }}
@@ -113,11 +116,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           TAG_COMMIT: ${{ needs.publish.outputs.tag }}
+          GATED_COMMIT: ${{ needs.publish.outputs.commit }}
           HOTFIX_REF: ${{ inputs.ref }}
           HOTFIX_SHA: ${{ inputs.sha }}
         run: |
           if ! [[ "$TAG_COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
             echo "::error::The publish job asked for tag \"$TAG_COMMIT\", not a full commit."
+            exit 1
+          fi
+          if [[ "$TAG_COMMIT" != "$GATED_COMMIT" ]]; then
+            echo "::error::The publish job asked for tag $TAG_COMMIT, not the commit the gate picked (\"$GATED_COMMIT\")."
             exit 1
           fi
           if [[ -n "$HOTFIX_REF" ]]; then
@@ -139,7 +147,7 @@ jobs:
           elif [[ "$found" == *"(HTTP 404)"* ]]; then
             gh api -X POST "repos/$REPO/git/refs" -f ref=refs/tags/ota-production -f sha="$TAG_COMMIT" > /dev/null
           else
-            echo "::error::Cannot look up the ota-production tag: $found"
+            echo "::error::Cannot look up the ota-production tag: ${found//$'\n'/ }"
             exit 1
           fi
           echo "Mobile production update: moved \`ota-production\` to \`${TAG_COMMIT:0:7}\`." >> "$GITHUB_STEP_SUMMARY"

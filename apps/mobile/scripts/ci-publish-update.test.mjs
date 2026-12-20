@@ -153,8 +153,9 @@ async function gateSteps(env = {}) {
 	const last = results.at(-1);
 	return {
 		code: results.find((result) => result.code !== 0)?.code ?? 0,
-		output: last.output.replace(/^tag=\w+\n/m, ""),
+		output: last.output.replace(/^(?:tag|commit)=\w+\n/gm, ""),
 		tag: results[0].output.match(/^tag=(\w+)$/m)?.[1],
+		commit: results[0].output.match(/^commit=(\w+)$/m)?.[1],
 		summary: results.map((result) => result.summary).join(""),
 		pnpm: results.map((result) => result.pnpm).join(""),
 	};
@@ -281,12 +282,28 @@ describe("hotfix gate", () => {
 		expect(publish.tag).toBe(sha);
 	});
 
-	it("fetches with the hotfix token without leaking it", async () => {
+	it("fetches with the hotfix token through git's environment only", async () => {
 		const sha = pushHotfix("v1.0.0");
 		const token = "ghs_hotfix-fetch-token";
-		// The header goes to github.com only, so the local origin still answers.
+		// A `git` first on PATH logs the config it gets from its environment,
+		// then runs the real one. The header goes to github.com only, so the
+		// local origin still answers.
+		const realGit = execFileSync("which", ["git"], { encoding: "utf8" }).trim();
+		writeFileSync(
+			join(dir, "bin/git"),
+			`#!/bin/sh\n[ -n "$GIT_CONFIG_KEY_0" ] && echo "$1|$GIT_CONFIG_COUNT|$GIT_CONFIG_KEY_0|$GIT_CONFIG_VALUE_0|$HOTFIX_FETCH_TOKEN" >> "${join(dir, "git.log")}"\nexec "${realGit}" "$@"\n`,
+		);
+		chmodSync(join(dir, "bin/git"), 0o755);
 		const gate = await gateHotfix(sha, { HOTFIX_FETCH_TOKEN: token });
-		expect(gate).toMatchObject({ code: 0, output: "publish=true" });
+		expect(gate).toMatchObject({
+			code: 0,
+			output: "publish=true",
+			commit: sha,
+		});
+		const basic = Buffer.from(`x-access-token:${token}`).toString("base64");
+		expect(readFileSync(join(dir, "git.log"), "utf8")).toBe(
+			`fetch|1|http.https://github.com/.extraheader|AUTHORIZATION: basic ${basic}|\n`,
+		);
 		expect(gate.summary + gate.pnpm).not.toContain(token);
 		expect(readFileSync(join(repo, ".git/config"), "utf8")).not.toContain(
 			"extraheader",
@@ -374,14 +391,19 @@ describe("daily gate", () => {
 		shipped("preview", soaked, "p1");
 		shipped("preview", commit("fresh"), "p1", 1);
 		const result = await gateSteps();
-		expect(result).toMatchObject({ code: 0, output: "publish=true" });
+		expect(result).toMatchObject({
+			code: 0,
+			output: "publish=true",
+			commit: soaked,
+		});
 		expect(result.summary).toContain(`candidate \`${soaked.slice(0, 7)}\``);
 	});
 
 	it("installs the worktree in its own step, after the gate exited", async () => {
 		shipped("preview", commit("soaked"), "p1");
 		const gate = await run("gate", { EXPO_TOKEN: "fake" });
-		expect(gate).toMatchObject({ code: 0, output: "install=true" });
+		expect(gate.code).toBe(0);
+		expect(gate.output).toMatch(/^commit=\w{40}\ninstall=true$/);
 		expect(gate.pnpm).not.toContain(" install");
 
 		// A secret that reaches the step anyway is dropped too.

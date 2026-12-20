@@ -328,6 +328,7 @@ function requestedHotfix() {
 	// The checkout keeps no credentials, so the workflow hands the gate a read
 	// token for this fetch alone: through git's environment, never argv.
 	const token = process.env.HOTFIX_FETCH_TOKEN;
+	delete process.env.HOTFIX_FETCH_TOKEN;
 	const fetched = spawnSync(
 		"git",
 		["fetch", "origin", `+refs/heads/${ref}:${remote}`],
@@ -505,6 +506,9 @@ async function gateProduction() {
 		skip(`Mobile production update: ${candidate.skip}; skipped.`);
 	}
 	const { commit } = candidate;
+	// Set before any of the commit's code runs: the tag job moves the tag only
+	// to this commit, whatever the later steps ask for.
+	setOutput("commit", commit);
 	summary(
 		hotfix
 			? `Mobile production update: hotfix of \`${hotfix.ref}\` at \`${commit}\`; not soaked on preview, not on main.`
