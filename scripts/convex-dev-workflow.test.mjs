@@ -125,7 +125,7 @@ describe("Convex dev workflow", () => {
 		expect(steps.map(({ name }) => name)).toEqual([
 			"Guard ref",
 			"Check dev key",
-			"actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0",
+			"actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0",
 			"Guard stale re-run",
 			"./.github/actions/setup",
 			"Push functions to dev",
