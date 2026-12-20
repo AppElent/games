@@ -1,9 +1,10 @@
 # From developer-home toolkit/standards/deployments/templates/convex-dev.yml
-# (deployments 1.5.0). Adapted: the paths add the second workspace package the
-# functions import (@arcadeclub/chess; both packages are source exports, so no
-# build step runs before `convex deploy`) and the shared setup action, which
-# replaces the template's pnpm and Node steps; a stale re-run guard (as in
-# deploy-target.yml) keeps a re-run of an older run from rolling dev back.
+# (deployments 3.5.0; the 3.4.0 action pins are APP-1906). Adapted: the paths
+# add the second workspace package the functions import (@arcadeclub/chess;
+# both packages are source exports, so no build step runs before
+# `convex deploy`) and the shared setup action, which replaces the template's
+# pnpm and Node steps. There is no convex/migrations.ts,
+# so the Run migrations step is left out and the job timeout is 15 minutes.
 # The `dev` GitHub Environment holds a Convex dev deploy key as
 # CONVEX_DEPLOY_KEY, written by `pnpm env:apply dev --only github`.
 #
@@ -37,10 +38,12 @@ concurrency:
 jobs:
   push-dev:
     runs-on: ubuntu-latest
+    # A hung run would hold deploy-dev, and every later merge, for up to 6 hours.
+    timeout-minutes: 15
     environment: dev
     permissions: { contents: read }
-    env:
-      CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
+    # CONVEX_DEPLOY_KEY is set on each step that uses it, never on the job, so
+    # install scripts and third-party actions do not see it.
     steps:
       - name: Guard ref
         if: github.ref != 'refs/heads/main'
@@ -49,16 +52,19 @@ jobs:
           exit 1
 
       # The deploy key alone picks the deployment, and an Environment without
-      # its own key silently inherits a repository one, so check the prefix.
+      # its own key silently inherits a repository one, so check that the key
+      # names the shared dev deployment (ENV_CONFIG.convex.deployments.dev in
+      # env.manifest.ts): a personal dev key must not receive main.
       - name: Check dev key
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
         run: |
           case "$CONVEX_DEPLOY_KEY" in
-            dev:*) ;;
-            *) echo "::error::CONVEX_DEPLOY_KEY in the dev Environment is missing or not a dev: key."; exit 1 ;;
+            "dev:zany-parakeet-507|"*) ;;
+            *) echo "::error::CONVEX_DEPLOY_KEY in the dev Environment is missing or not a dev: key for zany-parakeet-507."; exit 1 ;;
           esac
 
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: ./.github/actions/setup
 
       # "Re-run jobs" on an older run keeps its older commit, which would put
       # older functions back on dev. Dispatch a new run on main instead.
@@ -72,20 +78,33 @@ jobs:
             exit 1
           fi
 
+      - uses: ./.github/actions/setup
+
       # With a dev: key, `convex deploy` pushes to that dev deployment, never
       # production. No --cmd: nothing builds or ships besides the functions.
       - name: Push functions to dev
+        timeout-minutes: 10
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
         run: pnpm exec convex deploy
 
       # Lists the functions now on dev in the run summary, so the run shows that
       # dev matches main without anyone reading the deployment by hand.
+      # `shell: bash` adds pipefail, and each value is computed on its own line,
+      # so bad function-spec output fails the step instead of leaving an empty
+      # summary. An HTTP action has no identifier, so its route is listed.
       - name: Function spec
+        shell: bash
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
         run: |
           spec="$RUNNER_TEMP/function-spec.json"
           pnpm exec convex function-spec > "$spec"
+          count=$(jq -e '.functions | length' "$spec")
+          names=$(jq -er '.functions[] | .identifier // if .method and .path then "\(.method) \(.path)" else error("function without a name") end' "$spec" | sort)
           {
-            echo "### Functions on dev: $(jq '.functions | length' "$spec")"
+            echo "### Functions on dev: $count"
             echo '```'
-            jq -r '.functions[].identifier' "$spec" | sort
+            echo "$names"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"

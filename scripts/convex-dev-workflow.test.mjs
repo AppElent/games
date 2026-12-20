@@ -1,16 +1,30 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-// Guards .github/workflows/convex-dev.yml (APP-1128, deployments 1.5.0): main's
-// backend reaches the shared dev deployment without touching the staging or
-// production deploy. The repo has no YAML parser, so this reads the
-// block-style keys the file uses.
+// Guards .github/workflows/convex-dev.yml (APP-1128, APP-1823, deployments
+// 3.5.0): main's backend reaches the shared dev deployment without touching the
+// staging or production deploy, and only the steps that need the key see it.
+// The repo has no YAML parser, so this reads the block-style keys the file uses.
 const root = fileURLToPath(new URL("..", import.meta.url));
 const read = (path) => readFileSync(join(root, path), "utf8");
 const workflow = read(".github/workflows/convex-dev.yml");
 const deploy = read(".github/workflows/deploy.yml");
+const devDeployment = read("env.manifest.ts").match(
+	/deployments: \{[^}]*\bdev: "([\w-]+)"/,
+)?.[1];
+
+// The job's steps, each as its own block of text, keyed by name (or `uses`).
+const jobHeader = workflow.split("\n    steps:\n")[0];
+const steps = workflow
+	.split("\n    steps:\n")[1]
+	.split(/(?<!^ {6}#.*)\n(?=(?: {6}#.*\n)* {6}- )/m)
+	.map((block) => ({
+		name: block.match(/^ {6}- (?:name|uses): (.+)$/m)?.[1],
+		block,
+	}));
+const step = (name) => steps.find((s) => s.name === name)?.block ?? "";
 
 const pathsFilter = () =>
 	[
@@ -82,23 +96,73 @@ describe("Convex dev workflow", () => {
 		expect(deploy).not.toMatch(/convex-dev|push-dev/);
 	});
 
-	it("pushes from the dev Environment with a dev: key, checked before anything installs, never from a stale re-run", () => {
+	it("pushes from the dev Environment with the shared dev key, checked before anything installs, never from a stale re-run", () => {
 		expect(workflow).toMatch(/\n {4}environment: dev\n/);
-		expect(workflow).toMatch(
-			/CONVEX_DEPLOY_KEY: \$\{\{ secrets\.CONVEX_DEPLOY_KEY \}\}/,
-		);
+		expect(devDeployment).toBeTruthy();
 		const guard = workflow.indexOf("github.ref != 'refs/heads/main'");
-		const keyCheck = workflow.indexOf("dev:*) ;;");
+		const keyCheck = workflow.indexOf(`"dev:${devDeployment}|"*) ;;`);
+		const keyStep = step("Check dev key");
+		expect(keyStep).toContain(`"dev:${devDeployment}|"*) ;;`);
+		expect(keyStep.match(/^ {12}\S.*\) /gm)).toHaveLength(2);
 		const checkout = workflow.indexOf("actions/checkout@");
 		expect(guard).toBeGreaterThan(0);
 		expect(keyCheck).toBeGreaterThan(guard);
 		expect(checkout).toBeGreaterThan(keyCheck);
+		expect(workflow).not.toContain("dev:*)");
 		const staleGuard = workflow.indexOf("github.run_attempt != '1'");
 		expect(staleGuard).toBeGreaterThan(checkout);
+		expect(workflow.indexOf("uses: ./.github/actions/setup")).toBeGreaterThan(
+			staleGuard,
+		);
 		expect(workflow.indexOf("pnpm exec convex deploy")).toBeGreaterThan(
 			staleGuard,
 		);
 		expect(workflow).toContain("run: pnpm exec convex deploy\n");
 		expect(workflow).not.toMatch(/convex deploy --cmd|wrangler/);
+	});
+
+	it("splits the job into its named steps", () => {
+		expect(steps.map(({ name }) => name)).toEqual([
+			"Guard ref",
+			"Check dev key",
+			"actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0",
+			"Guard stale re-run",
+			"./.github/actions/setup",
+			"Push functions to dev",
+			"Function spec",
+		]);
+	});
+
+	it("gives the deploy key only to the steps that use it", () => {
+		expect(jobHeader).not.toMatch(/^ {4}env:/m);
+		const withKey = steps
+			.filter(({ block }) =>
+				/CONVEX_DEPLOY_KEY: \$\{\{ secrets\.CONVEX_DEPLOY_KEY \}\}/.test(block),
+			)
+			.map(({ name }) => name);
+		expect(withKey).toEqual([
+			"Check dev key",
+			"Push functions to dev",
+			"Function spec",
+		]);
+		expect(workflow.match(/secrets\./g)).toHaveLength(3);
+	});
+
+	it("cannot hold deploy-dev for hours", () => {
+		// 15 minutes: the app has no convex/migrations.ts, so no Run migrations step.
+		expect(jobHeader).toMatch(/\n {4}timeout-minutes: 15\n/);
+		expect(existsSync(join(root, "convex/migrations.ts"))).toBe(false);
+		expect(workflow).not.toContain("migrations:");
+		expect(step("Push functions to dev")).toMatch(
+			/\n {8}timeout-minutes: 10\n/,
+		);
+	});
+
+	it("fails the function list on missing or bad function-spec output", () => {
+		const spec = step("Function spec");
+		expect(spec).toMatch(/\n {8}shell: bash\n/);
+		expect(spec).toContain(`count=$(jq -e '.functions | length' "$spec")`);
+		expect(spec).toMatch(/names=\$\(jq -er /);
+		expect(spec).not.toMatch(/echo "[^"]*\$\(jq/);
 	});
 });
