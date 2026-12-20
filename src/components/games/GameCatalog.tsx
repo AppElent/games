@@ -88,6 +88,7 @@ export function GameCatalog() {
 	const {
 		common: { home },
 		catalog,
+		play,
 	} = useMessages();
 	const daily = useSudokuDaily();
 	const { welcome, hide, items, removeGame } = useHomeGames();
@@ -140,23 +141,31 @@ export function GameCatalog() {
 						)
 					}
 				>
-					{items.slice(0, all ? undefined : 3).map(({ removal, ...item }) =>
-						removal ? (
+					{items.slice(0, all ? undefined : 3).map(({ removal, ...item }) => {
+						// Both backgammon saves are the same game: their mode tells them apart.
+						const detail =
+							removal?.kind === "saved"
+								? removal.mode === "computer"
+									? play.againstComputer
+									: play.passAndPlay
+								: item.detail;
+						return removal ? (
 							<div
 								key={item.href}
 								className="relative grid [&>.club-catalog-card]:pr-14"
 							>
-								<GameCard {...item} chip={home.resume} />
+								<GameCard {...item} detail={detail} chip={home.resume} />
 								<RemoveContinueGame
 									removal={removal}
-									name={item.detail || catalog[item.id].title}
+									game={catalog[item.id].title}
+									detail={detail}
 									onRemoved={removeGame}
 								/>
 							</div>
 						) : (
 							<GameCard key={item.href} {...item} chip={home.resume} />
-						),
-					)}
+						);
+					})}
 				</Section>
 			) : null}
 			<Section title={home.today}>

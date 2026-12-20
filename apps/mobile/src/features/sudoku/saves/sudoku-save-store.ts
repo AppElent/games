@@ -37,12 +37,14 @@ import type { SerializedSudokuBoard } from "@arcadeclub/core/sudoku-board";
 import { isDailyDate } from "@arcadeclub/core/sudoku-daily";
 import type { KillerCage } from "@arcadeclub/core/sudoku-killer";
 import type { Href } from "expo-router";
+import type { Messages } from "../../../i18n";
 import {
 	readJson,
 	remove,
 	STORAGE_KEYS,
 	writeJson,
 } from "../../../storage/local-store";
+import { saveTitle } from "../components/puzzle-title";
 
 /** Where a signed-in player's puzzle stands with their account. */
 export type CloudLink = {
@@ -491,5 +493,6 @@ export function resumableItems(owner: string | null = null) {
 			href: sudokuSaveHref(save.id),
 			updatedAt: save.updatedAt,
 			remove: () => removeSudokuSave(save.id),
+			label: (t: Messages) => saveTitle(t.games.sudoku, save),
 		}));
 }

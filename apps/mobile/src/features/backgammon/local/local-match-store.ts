@@ -15,6 +15,7 @@ import {
 } from "@arcadeclub/core/backgammon-local";
 import type { BotStrength } from "@arcadeclub/core/bot-strength";
 import type { Href } from "expo-router";
+import type { Messages } from "../../../i18n";
 import {
 	readText,
 	remove,
@@ -91,6 +92,8 @@ export function resumableItems() {
 				href: MATCH_HREF[mode],
 				updatedAt: match.updatedAt,
 				remove: () => clearLocalMatch(mode),
+				label: (t: Messages) =>
+					mode === "computer" ? t.play.againstComputer : t.play.passAndPlay,
 			},
 		];
 	});

@@ -362,7 +362,9 @@ describe("removing an online game from Continue", () => {
 		const view = render(<GameCatalog />);
 		fireEvent.click(screen.getByText(/Hide this/));
 		fireEvent.click(
-			screen.getByRole("button", { name: "Remove Friday night" }),
+			screen.getByRole("button", {
+				name: "Remove Music Timeline, Friday night",
+			}),
 		);
 		return view;
 	}
@@ -395,7 +397,9 @@ describe("removing an online game from Continue", () => {
 	it("closes on Escape and hands focus back to the remove button", () => {
 		showRoom("lobby", "old");
 		fireEvent.click(screen.getByText("Keep it"));
-		const opener = screen.getByRole("button", { name: "Remove Friday night" });
+		const opener = screen.getByRole("button", {
+			name: "Remove Music Timeline, Friday night",
+		});
 		opener.focus();
 		fireEvent.click(opener);
 		fireEvent.keyDown(screen.getByRole("alertdialog"), { key: "Escape" });
@@ -445,7 +449,7 @@ describe("removing a game saved in this browser from Continue", () => {
 		stored.puzzles = browserPuzzles("s1");
 		const view = render(<GameCatalog />);
 		expect(listedPuzzles()).toEqual(["/sudoku/s1"]);
-		remove("Remove Puzzle s1", "Remove this puzzle?");
+		remove("Remove Sudoku, Puzzle s1", "Remove this puzzle?");
 		expect(listedPuzzles()).toEqual([]);
 		expect(localStorage.getItem("arcade-club.sudoku.sessions")).toBe("[]");
 		view.unmount();
@@ -460,7 +464,7 @@ describe("removing a game saved in this browser from Continue", () => {
 		account.rows = [{ session: puzzle, participant: { _id: "p" } }];
 		render(<GameCatalog />);
 		expect(listedPuzzles()).toEqual(["/sudoku/a"]);
-		remove("Remove Puzzle a", "Remove this puzzle?");
+		remove("Remove Sudoku, Puzzle a", "Remove this puzzle?");
 		expect(listedPuzzles()).toEqual([]);
 		expect(localStorage.getItem("arcade-club.sudoku.hidden")).toBe('["a"]');
 	});
@@ -482,19 +486,20 @@ describe("removing a game saved in this browser from Continue", () => {
 				);
 			render(<GameCatalog />);
 			fireEvent.click(screen.getByText(/Hide this/));
-			// Newest first: the computer match was saved last.
-			const buttons = screen.getAllByRole("button", {
-				name: "Remove Backgammon",
-			});
-			fireEvent.click(buttons[mode === "computer" ? 0 : 1]);
+			const names = {
+				computer: "Remove Backgammon, Against the computer",
+				local: "Remove Backgammon, Pass-and-play",
+			};
+			const other = mode === "local" ? "computer" : "local";
+			expect(screen.getByText(messages.en.play.againstComputer)).toBeTruthy();
+			expect(screen.getByText(messages.en.play.passAndPlay)).toBeTruthy();
+			fireEvent.click(screen.getByRole("button", { name: names[mode] }));
 			expect(screen.getByRole("alertdialog").textContent).toContain(
 				"Delete this saved game?",
 			);
 			fireEvent.click(screen.getByText("Remove"));
-			expect(
-				screen.getAllByRole("button", { name: "Remove Backgammon" }),
-			).toHaveLength(1);
-			const other = mode === "local" ? "computer" : "local";
+			expect(screen.queryByRole("button", { name: names[mode] })).toBeNull();
+			expect(screen.getByRole("button", { name: names[other] })).toBeTruthy();
 			expect(
 				localStorage.getItem(`arcade-club.backgammon.${mode}`),
 			).toBeUndefined();

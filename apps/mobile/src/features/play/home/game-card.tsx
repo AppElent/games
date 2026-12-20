@@ -124,7 +124,10 @@ export function GameCard({
 			{card}
 			<Pressable
 				accessibilityRole="button"
-				accessibilityLabel={fmt(t.play.removeGame, { game: name })}
+				accessibilityLabel={fmt(t.play.removeGameDetail, {
+					game: name,
+					detail: caption,
+				})}
 				onPress={remove}
 				hitSlop={spacing.xs}
 				testID={`${testID}-remove`}
