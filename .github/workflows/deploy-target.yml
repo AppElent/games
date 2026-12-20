@@ -34,7 +34,8 @@ jobs:
     environment:
       name: ${{ inputs.environment }}
       url: ${{ inputs.origin }}
-    permissions: { contents: read }
+    # actions: read lets the stale re-run guard list deploy.yml's runs.
+    permissions: { contents: read, actions: read }
     env:
       ENVIRONMENT_NAME: ${{ inputs.environment }}
       CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}
@@ -55,21 +56,38 @@ jobs:
           echo "::error::Deploys run from main only (got ${GITHUB_REF})."
           exit 1
 
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: ./.github/actions/setup
-
-      # Re-running an old Deploy run would put that run's older commit back on
-      # production. A first attempt may trail main by a queued merge, which
-      # deploys next anyway.
+      # "Re-run jobs" on an older run keeps its older commit, which would put an
+      # older backend and Worker back. Fail a re-run when a newer commit on main
+      # has its own push run of deploy.yml. GitHub starts no run for a push
+      # that only touches paths-ignore, so a failed deploy can still be retried
+      # after such commits. A first attempt is never blocked. "Re-run failed
+      # jobs" can re-run the production job alone, so it guards itself too.
+      # In this called workflow, GITHUB_WORKFLOW_REF, GITHUB_RUN_NUMBER and
+      # run_attempt are deploy.yml's, so the guard lists deploy.yml's runs.
       - name: Guard stale re-run
         if: github.run_attempt != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          git fetch -q origin main
-          head=$(git rev-parse FETCH_HEAD)
-          if [ "$head" != "$GITHUB_SHA" ]; then
-            echo "::error::This run deploys $GITHUB_SHA but main is at $head. Re-running it would roll production back; run Deploy on main instead."
+          workflow=${GITHUB_WORKFLOW_REF%@*}
+          workflow=${workflow##*/}
+          if ! runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?branch=main&event=push&per_page=100"); then
+            echo "::error::Could not list the runs of $workflow to check for a newer commit. Check that the job has actions: read, then re-run."
             exit 1
           fi
+          if ! newer=$(jq -er --argjson n "$GITHUB_RUN_NUMBER" --arg sha "$GITHUB_SHA" \
+            '[.workflow_runs[] | select(.run_number > $n and .head_sha != $sha)] | max_by(.run_number) // {} | "\(.head_sha // "") \(.run_number // "")"' <<< "$runs"); then
+            echo "::error::Could not read the runs of $workflow to check for a newer commit."
+            exit 1
+          fi
+          read -r sha number <<< "$newer" || true
+          if [ -n "$sha" ]; then
+            echo "::error::This run deploys $GITHUB_SHA, but main has the newer commit $sha with its own run #$number. Re-running this one would roll $ENVIRONMENT_NAME back; re-run run #$number instead, or run this workflow on main. To roll back, revert on main."
+            exit 1
+          fi
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/setup
 
       - name: Stamp build
         run: echo "BUILT_AT=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)" >> "$GITHUB_ENV"
@@ -116,7 +134,7 @@ jobs:
       - name: Smoke check
         run: |
           ok=
-          for attempt in $(seq 1 12); do
+          for _ in $(seq 1 12); do
             body=$(curl -fsS --max-time 10 "$ORIGIN/version" || true)
             seen=$(printf '%s' "$body" | jq -r '"\(.commit) \(.deployedAt)"' 2>/dev/null || true)
             if [ "$seen" = "$GITHUB_SHA $BUILT_AT" ]; then ok=1; break; fi
@@ -127,7 +145,7 @@ jobs:
             exit 1
           fi
           status=
-          for attempt in 1 2 3 4 5; do
+          for _ in 1 2 3 4 5; do
             status=$(curl -sSL -o /dev/null -w '%{http_code}' --max-time 20 "$ORIGIN/" || true)
             [ "$status" = "200" ] && break
             sleep 5

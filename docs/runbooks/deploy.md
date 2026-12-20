@@ -88,9 +88,15 @@ Project facts for the [deployments](../standards/deployments.md),
   `main` so the fix ships like any merge. Convex has no rollback: fix forward, which
   the backward-compatibility rule keeps safe for installed apps. Roll back an app
   update with `eas update:rollback` on the channel, then fix forward.
-- Don't re-run an old Deploy run: a re-run whose commit is no longer the head of
-  `main` fails on purpose, because it would put older code on production. Use "Run
-  workflow" on `main`.
+- Don't re-run an old Deploy run: a re-run fails on purpose when a newer commit on
+  `main` has its own push run of `deploy.yml`, because it would put older code back on
+  staging or production. Re-run that newer run, or use "Run workflow" on `main`. A
+  failed deploy can still be retried after commits that only touch `paths-ignore`
+  (`docs/`, `designs/`, root Markdown), since those start no run. Both callers in `deploy.yml`
+  must grant `actions: read`, or GitHub rejects the whole Deploy run; if the guard
+  cannot list the runs, it blocks the re-run. Never re-run a Deploy run from before
+  APP-1854: it re-runs the old, stricter guard, which fails whenever `main` has moved.
+  To roll back, revert on `main`.
 
 ## Verify
 
