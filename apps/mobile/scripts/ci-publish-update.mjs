@@ -18,7 +18,9 @@
 // `publish` (run only when the gate said so) publishes, then moves the tag.
 //
 // Production runs the commit's own install scripts, so it splits the gate
-// around them and keeps the secrets out of that step's environment (APP-1936):
+// around them and keeps the secrets out of that step's environment (APP-1936;
+// the runner still holds them, and `check` and `publish` run the commit's
+// dependencies with EXPO_TOKEN, so only the write token is out of reach):
 // - `gate` (EXPO_TOKEN) picks the commit, checks it out in a worktree and sets
 //   `install=true|false`;
 // - `install` (no secrets) runs `pnpm install` in the worktree;

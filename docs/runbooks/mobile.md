@@ -185,8 +185,9 @@ a skipped "Publish … update" step in the Actions run:
   The commit's `pnpm install` runs in its own step, "Install production candidate",
   with no secrets in its environment. The job that runs the commit's code can only
   read the repository and persists no git credential; a separate `tag` job, on its
-  own runner, moves `ota-production`. `EXPO_TOKEN` still reaches the commit's
-  dependencies in the runtime check and the publish, which need both.
+  own runner, moves `ota-production`, so the commit's code never reaches the write
+  token. It can still reach `EXPO_TOKEN` and `SENTRY_AUTH_TOKEN`: the runner holds
+  them, and the runtime check and the publish run the commit's dependencies with them.
   If the step fails after EAS published, the run moves the tag and retries the
   source-map upload twice from the same `dist/`. If that fails too, don't republish:
   the update is live without maps. `--upload-only` can't help then, because `dist/`

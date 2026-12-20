@@ -219,11 +219,8 @@ afterEach(async () => {
 	rmSync(dir, { recursive: true, force: true });
 });
 
-// Stopped by the gate (\`install=false\`) or by the check (\`publish=false\`).
-const refused = {
-	code: 1,
-	output: expect.stringMatching(/^(install|publish)=false$/),
-};
+/** A hotfix run the gate refused, before any install. */
+const refused = { code: 1, output: "install=false" };
 
 describe("hotfix ref", () => {
 	it.each([
@@ -334,7 +331,7 @@ describe("hotfix gate", () => {
 
 	it("fails when no production build has the branch's runtime", async () => {
 		const result = await gateHotfix(pushHotfix("v1.0.0", { native: "r3" }));
-		expect(result).toMatchObject(refused);
+		expect(result).toMatchObject({ code: 1, output: "publish=false" });
 		expect(result.summary).toContain("store build due");
 	});
 
@@ -393,6 +390,14 @@ describe("daily gate", () => {
 		const result = await run("publish");
 		expect(result).toMatchObject({ code: 0, output: `tag=${soaked}` });
 		expect(git("ls-remote", "origin", "refs/tags/ota-production")).toBe("");
+	});
+
+	it("skips when no production build has the commit's runtime", async () => {
+		shipped("preview", commit("native change", "r3"), "p3");
+		const result = await gateSteps();
+		expect(result).toMatchObject({ code: 0, output: "publish=false" });
+		expect(result.summary).toContain("store build due");
+		expect(result.pnpm).toContain(" install --frozen-lockfile");
 	});
 
 	it("skips when nothing soaked", async () => {

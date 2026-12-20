@@ -60,8 +60,11 @@ jobs:
           EXPO_TOKEN: ${{ secrets.PREVIEW_EXPO_TOKEN }}
       # Separate steps, so a skipped update shows as a skipped "Publish
       # production update" (the developer-home changelog reads it), and the
-      # commit's install scripts run in a step with no secret in its
-      # environment, after the gate process that held EXPO_TOKEN exited (APP-1936).
+      # commit's install scripts run with no secret in their environment, after
+      # the gate process that held EXPO_TOKEN exited (APP-1936). That is not
+      # isolation: the runner holds this job's secrets, and the check and
+      # publish steps run the commit's dependencies with EXPO_TOKEN anyway.
+      # What the commit's code cannot reach is the write token (the tag job).
       - name: Gate production update
         id: gate
         # Through env, never inside `run`: the script validates both.
@@ -109,6 +112,9 @@ jobs:
             echo "::error::The publish job asked for tag \"$TAG_COMMIT\", not a full commit."
             exit 1
           fi
-          gh api -X PATCH "repos/$REPO/git/refs/tags/ota-production" -f sha="$TAG_COMMIT" -F force=true \
-            || gh api -X POST "repos/$REPO/git/refs" -f ref=refs/tags/ota-production -f sha="$TAG_COMMIT"
+          if gh api "repos/$REPO/git/ref/tags/ota-production" > /dev/null 2>&1; then
+            gh api -X PATCH "repos/$REPO/git/refs/tags/ota-production" -f sha="$TAG_COMMIT" -F force=true > /dev/null
+          else
+            gh api -X POST "repos/$REPO/git/refs" -f ref=refs/tags/ota-production -f sha="$TAG_COMMIT" > /dev/null
+          fi
           echo "Mobile production update: moved \`ota-production\` to \`${TAG_COMMIT:0:7}\`." >> "$GITHUB_STEP_SUMMARY"
