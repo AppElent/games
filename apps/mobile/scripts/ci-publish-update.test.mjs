@@ -33,6 +33,8 @@ const args = process.argv.slice(2);
 const value = (flag) => args[args.indexOf(flag) + 1];
 const { updates, runtimes } = JSON.parse(readFileSync(process.env.FAKE_EAS, "utf8"));
 appendFileSync(process.env.FAKE_LOG, process.cwd() + " " + args.join(" ") + "\\n");
+const secrets = ["EXPO_TOKEN", "SENTRY_AUTH_TOKEN"].filter((name) => process.env[name]);
+appendFileSync(process.env.FAKE_LOG + ".env", args[0] + " " + secrets.join(",") + "\\n");
 const print = (data) => console.log(JSON.stringify(data));
 const fails = process.env.FAKE_FAILS ?? "";
 if (args.includes("update") && fails === "publish") process.exit(1);
@@ -110,6 +112,7 @@ function run(mode, env = {}) {
 		GITHUB_STEP_SUMMARY: join(dir, "summary"),
 	};
 	for (const file of Object.values(files)) writeFileSync(file, "");
+	writeFileSync(`${files.FAKE_LOG}.env`, "");
 	writeFileSync(files.FAKE_EAS, JSON.stringify(eas));
 	const options = {
 		cwd: repo,
@@ -160,6 +163,7 @@ beforeEach(async () => {
 	for (const file of [
 		"scripts/ci-publish-update.mjs",
 		"scripts/fingerprint.mjs",
+		"scripts/install-env.mjs",
 		"scripts/ota-message.mjs",
 		"scripts/publish-update.mjs",
 		"src/updates/ota-label.mjs",
@@ -340,6 +344,22 @@ describe("daily gate", () => {
 		const result = await run("gate");
 		expect(result).toMatchObject({ code: 0, output: "publish=true" });
 		expect(result.summary).toContain(`candidate \`${soaked.slice(0, 7)}\``);
+	});
+
+	it("installs the worktree without the step's secrets", async () => {
+		shipped("preview", commit("soaked"), "p1");
+		const result = await run("gate", { EXPO_TOKEN: "fake" });
+		expect(result).toMatchObject({ code: 0, output: "publish=true" });
+		const calls = readFileSync(join(dir, "pnpm.log.env"), "utf8")
+			.trim()
+			.split("\n");
+		expect(calls).toContain("install ");
+		// The EAS queries keep the token.
+		const others = calls.filter((call) => !call.startsWith("install "));
+		expect(others.length).toBeGreaterThan(0);
+		for (const call of others) {
+			expect(call).toMatch(/ EXPO_TOKEN,SENTRY_AUTH_TOKEN$/);
+		}
 	});
 
 	it("skips when nothing soaked", async () => {
