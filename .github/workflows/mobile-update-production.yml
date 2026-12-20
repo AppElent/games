@@ -37,9 +37,10 @@ jobs:
     # The production Environment holds the Sentry token the publish needs for
     # source maps; it has no required reviewers.
     environment: production
-    # Only the "Move ota-production tag" step uses it: the checkout persists no
-    # credential, so the steps that run the commit's code cannot push.
-    permissions: { contents: write }
+    # Read only: this job runs the commit's code. The tag job pushes.
+    permissions: { contents: read }
+    outputs:
+      tag: ${{ steps.publish.outputs.tag || steps.gate.outputs.tag }}
     # Secrets sit on the steps that use them, never here. One Expo account
     # token serves both channels (Infisical expo-token).
     env:
@@ -59,8 +60,8 @@ jobs:
           EXPO_TOKEN: ${{ secrets.PREVIEW_EXPO_TOKEN }}
       # Separate steps, so a skipped update shows as a skipped "Publish
       # production update" (the developer-home changelog reads it), and the
-      # commit's install scripts run in a step with no secret, under no process
-      # that holds one (APP-1936).
+      # commit's install scripts run in a step with no secret in its
+      # environment, after the gate process that held EXPO_TOKEN exited (APP-1936).
       - name: Gate production update
         id: gate
         # Through env, never inside `run`: the script validates both.
@@ -86,11 +87,28 @@ jobs:
           EXPO_TOKEN: ${{ secrets.PREVIEW_EXPO_TOKEN }}
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
         run: node apps/mobile/scripts/ci-publish-update.mjs publish production
-      # Also after a failed publish that still went live (the source maps upload
-      # failed), so the tag stays in step with production.
+
+  # Its own job, so its runner never ran the commit's code: nothing the commit's
+  # install scripts or dependencies left behind (a git hook, $GITHUB_ENV, a
+  # changed script) runs with the write token. Also after a failed publish
+  # that still went live (the source maps upload failed), so the tag stays in
+  # step with production.
+  tag:
+    needs: publish
+    if: ${{ !cancelled() && needs.publish.outputs.tag != '' }}
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
       - name: Move ota-production tag
-        if: ${{ !cancelled() && (steps.publish.outputs.tag != '' || steps.gate.outputs.tag != '') }}
         env:
-          GITHUB_TOKEN: ${{ github.token }}
-          TAG_COMMIT: ${{ steps.publish.outputs.tag || steps.gate.outputs.tag }}
-        run: node apps/mobile/scripts/ci-publish-update.mjs tag production
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG_COMMIT: ${{ needs.publish.outputs.tag }}
+        run: |
+          if ! [[ "$TAG_COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::The publish job asked for tag \"$TAG_COMMIT\", not a full commit."
+            exit 1
+          fi
+          gh api -X PATCH "repos/$REPO/git/refs/tags/ota-production" -f sha="$TAG_COMMIT" -F force=true \
+            || gh api -X POST "repos/$REPO/git/refs" -f ref=refs/tags/ota-production -f sha="$TAG_COMMIT"
+          echo "Mobile production update: moved \`ota-production\` to \`${TAG_COMMIT:0:7}\`." >> "$GITHUB_STEP_SUMMARY"

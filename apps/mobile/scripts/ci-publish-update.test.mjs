@@ -143,27 +143,6 @@ function run(mode, env = {}) {
 	});
 }
 
-/** Joins step results: the first failing code, the last decision's output. */
-function joined(results) {
-	const decision = results.filter((result) => !result.tagStep).at(-1);
-	return {
-		code: results.find((result) => result.code !== 0)?.code ?? 0,
-		output: decision.output
-			.split("\n")
-			.filter((line) => !line.startsWith("tag="))
-			.join("\n"),
-		summary: results.map((result) => result.summary).join(""),
-		pnpm: results.map((result) => result.pnpm).join(""),
-	};
-}
-
-/** The tag step, when `result` asked for it (like the workflow, also after a failure). */
-async function tagStep(result) {
-	const commit = result.output.match(/^tag=(\w+)$/m)?.[1];
-	if (!commit) return [];
-	return [{ ...(await run("tag", { TAG_COMMIT: commit })), tagStep: true }];
-}
-
 /** The workflow's gate, install and check steps, each until one stops. */
 async function gateSteps(env = {}) {
 	const results = [await run("gate", env)];
@@ -171,14 +150,20 @@ async function gateSteps(env = {}) {
 		results.push(await run("install", env));
 		if (results[1].code === 0) results.push(await run("check", env));
 	}
-	results.push(...(await tagStep(results[0])));
-	return joined(results);
+	const last = results.at(-1);
+	return {
+		code: results.find((result) => result.code !== 0)?.code ?? 0,
+		output: last.output.replace(/^tag=\w+\n/m, ""),
+		tag: results[0].output.match(/^tag=(\w+)$/m)?.[1],
+		summary: results.map((result) => result.summary).join(""),
+		pnpm: results.map((result) => result.pnpm).join(""),
+	};
 }
 
-/** The workflow's publish step, then its tag step. */
+/** The publish step; `tag` is the commit it asks the tag job for. */
 async function publishSteps(env = {}) {
 	const result = await run("publish", env);
-	return joined([result, ...(await tagStep(result))]);
+	return { ...result, tag: result.output.match(/^tag=(\w+)$/m)?.[1] };
 }
 
 const gateHotfix = (sha, env) =>
@@ -234,7 +219,11 @@ afterEach(async () => {
 	rmSync(dir, { recursive: true, force: true });
 });
 
-const refused = { code: 1, output: "publish=false" };
+// Stopped by the gate (\`install=false\`) or by the check (\`publish=false\`).
+const refused = {
+	code: 1,
+	output: expect.stringMatching(/^(install|publish)=false$/),
+};
 
 describe("hotfix ref", () => {
 	it.each([
@@ -292,9 +281,7 @@ describe("hotfix gate", () => {
 		expect(publish.summary).toContain(
 			`published the hotfix of \`${RELEASE}\` at \`${sha.slice(0, 7)}\` for ios`,
 		);
-		expect(git("ls-remote", "origin", "refs/tags/ota-production")).toContain(
-			sha,
-		);
+		expect(publish.tag).toBe(sha);
 	});
 
 	it("stays behind the OTA_PRODUCTION_HOLD stop switch", async () => {
@@ -328,10 +315,8 @@ describe("hotfix gate", () => {
 		const sha = pushHotfix("v1.0.0");
 		shipped("production", sha, "r1");
 		const result = await gateHotfix(sha);
-		expect(result).toMatchObject({ code: 0, output: "publish=false" });
-		expect(git("ls-remote", "origin", "refs/tags/ota-production")).toContain(
-			sha,
-		);
+		expect(result).toMatchObject({ code: 0, output: "install=false" });
+		expect(result.tag).toBe(sha);
 	});
 
 	it("takes a hotfix of the newest store build only", async () => {
@@ -401,36 +386,18 @@ describe("daily gate", () => {
 		expect(check.pnpm).not.toContain(" install");
 	});
 
-	it("leaves the push to the tag step", async () => {
+	it("asks the tag job to push, and pushes nothing itself", async () => {
 		const soaked = commit("soaked");
 		shipped("preview", soaked, "r1");
 		await gateSteps();
 		const result = await run("publish");
 		expect(result).toMatchObject({ code: 0, output: `tag=${soaked}` });
 		expect(git("ls-remote", "origin", "refs/tags/ota-production")).toBe("");
-
-		const tag = await run("tag", { TAG_COMMIT: soaked, GITHUB_TOKEN: "fake" });
-		expect(tag.code).toBe(0);
-		expect(git("ls-remote", "origin", "refs/tags/ota-production")).toContain(
-			soaked,
-		);
-		expect(readFileSync(join(repo, ".git/config"), "utf8")).not.toContain(
-			"extraheader",
-		);
 	});
-
-	it.each(["", "main", "abc1234", `${"a".repeat(40)} --force`])(
-		"refuses to tag %j",
-		async (commit) => {
-			const result = await run("tag", { TAG_COMMIT: commit });
-			expect(result.code).toBe(1);
-			expect(git("ls-remote", "origin", "refs/tags/ota-production")).toBe("");
-		},
-	);
 
 	it("skips when nothing soaked", async () => {
 		const result = await gateSteps();
-		expect(result).toMatchObject({ code: 0, output: "publish=false" });
+		expect(result).toMatchObject({ code: 0, output: "install=false" });
 	});
 
 	it("waits for the next store build after a hotfix, then resumes", async () => {
@@ -439,7 +406,7 @@ describe("daily gate", () => {
 		shipped("preview", native, "p2");
 		eas.runtimes.push("r2");
 		const blocked = await gateSteps();
-		expect(blocked).toMatchObject({ code: 0, output: "publish=false" });
+		expect(blocked).toMatchObject({ code: 0, output: "install=false" });
 		expect(blocked.summary).toContain("is not older than");
 
 		git("tag", "v1.1.0", native);
@@ -475,9 +442,7 @@ describe("publish failure", () => {
 			`published \`${soaked.slice(0, 7)}\` for ios`,
 		);
 		expect(result.summary).not.toContain("Don't republish");
-		expect(git("ls-remote", "origin", "refs/tags/ota-production")).toContain(
-			soaked,
-		);
+		expect(result.tag).toBe(soaked);
 	});
 
 	it("says not to republish when the maps never upload", async () => {
@@ -489,9 +454,7 @@ describe("publish failure", () => {
 		expect(uploads(result.pnpm)).toHaveLength(3);
 		expect(result.summary).toContain("**Don't republish:**");
 		expect(result.summary).toContain("cannot recover them");
-		expect(git("ls-remote", "origin", "refs/tags/ota-production")).toContain(
-			soaked,
-		);
+		expect(result.tag).toBe(soaked);
 	});
 
 	it("leaves the tag and retries nothing when EAS did not publish", async () => {
@@ -500,6 +463,6 @@ describe("publish failure", () => {
 		expect(result.code).toBe(1);
 		expect(uploads(result.pnpm)).toHaveLength(0);
 		expect(result.summary).toBe("");
-		expect(git("ls-remote", "origin", "refs/tags/ota-production")).toBe("");
+		expect(result.tag).toBeUndefined();
 	});
 });

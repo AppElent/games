@@ -183,8 +183,10 @@ a skipped "Publish … update" step in the Actions run:
   production backend's `/version` reports that commit or a later one, and a
   production build or update has its runtime. Each skip is a line in the run summary.
   The commit's `pnpm install` runs in its own step, "Install production candidate",
-  which gets no secrets; the checkout persists no git credential, and only the last
-  step, "Move ota-production tag", gets the token that pushes the tag.
+  with no secrets in its environment. The job that runs the commit's code can only
+  read the repository and persists no git credential; a separate `tag` job, on its
+  own runner, moves `ota-production`. `EXPO_TOKEN` still reaches the commit's
+  dependencies in the runtime check and the publish, which need both.
   If the step fails after EAS published, the run moves the tag and retries the
   source-map upload twice from the same `dist/`. If that fails too, don't republish:
   the update is live without maps. `--upload-only` can't help then, because `dist/`
