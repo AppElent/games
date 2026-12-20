@@ -4,6 +4,7 @@
  */
 import type { GameType } from "@arcadeclub/core/games";
 import type { Href } from "expo-router";
+import type { Messages } from "../../../i18n";
 import {
 	readJson,
 	STORAGE_KEYS,
@@ -30,6 +31,8 @@ export type ContinueItem = {
 	remove: () => void;
 	/** This phone's seat when the game is online; saved games have none. */
 	seat?: Seat;
+	/** What tells a saved game apart from another of its game, such as its mode. */
+	label?: (t: Messages) => string;
 };
 
 /**

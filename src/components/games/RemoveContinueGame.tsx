@@ -17,12 +17,15 @@ import type { Removal } from "./use-home-games";
 
 export function RemoveContinueGame({
 	removal,
-	name,
+	game,
+	detail,
 	onRemoved,
 }: {
 	removal: Removal;
-	/** The game as the card names it, for the button's label. */
-	name: string;
+	/** The game, for the button's label. */
+	game: string;
+	/** What sets this card apart from another of the same game, as it shows it. */
+	detail?: string;
 	onRemoved: (removal: Removal) => void;
 }) {
 	const { play, common } = useMessages();
@@ -74,7 +77,11 @@ export function RemoveContinueGame({
 		<>
 			<button
 				type="button"
-				aria-label={fmt(play.removeGame, { game: name })}
+				aria-label={
+					detail && detail !== game
+						? fmt(play.removeGameDetail, { game, detail })
+						: fmt(play.removeGame, { game })
+				}
 				onClick={() => setOpen(true)}
 				className="absolute top-1 right-1 inline-flex size-11 cursor-pointer items-center justify-center rounded-full text-[var(--club-muted)] hover:bg-[var(--club-surface-hover)] hover:text-[var(--club-text)] focus-visible:outline-2 focus-visible:outline-[var(--club-cyan)]"
 			>

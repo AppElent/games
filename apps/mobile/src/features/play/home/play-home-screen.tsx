@@ -160,7 +160,9 @@ export function PlayHomeScreen() {
 
 	const detail = (item: ContinueItem, status: OnlineStatus | undefined) => {
 		if (!item.seat) {
-			return relativeTime(t, locale, item.updatedAt);
+			const when = relativeTime(t, locale, item.updatedAt);
+			// Two saves of one game, such as both backgammon modes, differ here.
+			return item.label ? `${item.label(t)} · ${when}` : when;
 		}
 		if (!status) return t.play.onlineGame;
 		// A lobby is identified by its code, a running game by who is in it.

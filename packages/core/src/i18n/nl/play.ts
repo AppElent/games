@@ -18,6 +18,9 @@ export const play = {
 	removePuzzleTitle: "Deze puzzel verwijderen?",
 	removePuzzleBody: "Hij verdwijnt uit je puzzellijst in deze browser.",
 	removeGame: "{game} verwijderen",
+	removeGameDetail: "{game} verwijderen, {detail}",
+	againstComputer: "Tegen de computer",
+	passAndPlay: "Samen op dit apparaat",
 	cancelLobbyTitle: "Dit spel annuleren?",
 	cancelLobbyBody:
 		"Niemand kan nog meedoen en het verdwijnt bij iedereen uit Verder spelen.",

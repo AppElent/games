@@ -1,4 +1,7 @@
-import { newLocalMatch } from "@arcadeclub/core/backgammon-local";
+import {
+	COMPUTER_COLOR,
+	newLocalMatch,
+} from "@arcadeclub/core/backgammon-local";
 import { messages } from "@arcadeclub/core/messages";
 import { act, fireEvent, screen, within } from "@testing-library/react-native";
 import { Stack, useFocusEffect } from "expo-router";
@@ -13,9 +16,18 @@ import Sudoku from "../../../../app/sudoku";
 import { renderScreen } from "../../../../test/render-screen";
 import { remove, STORAGE_KEYS } from "../../../storage/local-store";
 import { dismissWelcome } from "../../../storage/welcome";
-import { writeLocalMatch } from "../../backgammon/local/local-match-store";
+import {
+	clearLocalMatch,
+	writeLocalMatch,
+} from "../../backgammon/local/local-match-store";
 import { CardSetupScreen } from "../../cards/setup/card-setup-screen";
 import { DiceSetupScreen } from "../../dice/setup/dice-setup-screen";
+import {
+	deleteSudokuSave,
+	type GridSave,
+	listSudokuSaves,
+	writeSudokuSave,
+} from "../../sudoku/saves/sudoku-save-store";
 import { APP_GAMES, type AppGameType } from "../app-games";
 import { PlayHomeScreen } from "./play-home-screen";
 
@@ -108,7 +120,7 @@ it("removes a saved game from Continue with its visible button", async () => {
 	try {
 		await renderScreen(<PlayHomeScreen />);
 		const button = screen.getByRole("button", {
-			name: "Remove Backgammon",
+			name: /^Remove Backgammon, Pass-and-play · /,
 		});
 		await fireEvent.press(button);
 		expect(alert.mock.lastCall?.[0]).toBe(messages.en.play.removeSavedTitle);
@@ -124,4 +136,68 @@ it("removes a saved game from Continue with its visible button", async () => {
 		remove(STORAGE_KEYS.welcome);
 		remove(STORAGE_KEYS.backgammonLocal);
 	}
+});
+
+describe("same-game Continue cards", () => {
+	beforeEach(() => {
+		dismissWelcome();
+		jest
+			.mocked(useFocusEffect)
+			.mockImplementation((effect) => useEffect(effect, [effect]));
+	});
+	afterEach(() => {
+		jest.mocked(useFocusEffect).mockReset();
+		remove(STORAGE_KEYS.welcome);
+		clearLocalMatch("local");
+		clearLocalMatch("computer");
+		for (const save of listSudokuSaves()) deleteSudokuSave(save.id);
+	});
+	const names = () =>
+		screen
+			.getAllByRole("button", { name: /^Remove / })
+			.map((button) => button.props.accessibilityLabel as string);
+
+	it("names each backgammon save's mode on its card and remove button", async () => {
+		for (const match of [
+			newLocalMatch(Date.now()),
+			newLocalMatch(Date.now(), undefined, {
+				color: COMPUTER_COLOR,
+				strength: "normal",
+			}),
+		])
+			writeLocalMatch({ ...match, history: [match.state] });
+		await renderScreen(<PlayHomeScreen />);
+		expect(names()).toEqual([
+			expect.stringMatching(/^Remove Backgammon, Pass-and-play · /),
+			expect.stringMatching(/^Remove Backgammon, Against the computer · /),
+		]);
+		expect(screen.getByText(/^Against the computer · /)).toBeTruthy();
+	});
+
+	it("names each Sudoku save by its puzzle", async () => {
+		const save = (id: string, variant: "classic" | "killer"): GridSave => ({
+			id,
+			variant,
+			difficulty: "hard",
+			updatedAt: Date.now(),
+			elapsedSeconds: 0,
+			status: "active",
+			board: {
+				givens: "0".repeat(81),
+				digits: "0".repeat(81),
+				corner: new Array(81).fill(0),
+				center: new Array(81).fill(0),
+				colors: new Array(81).fill(0),
+			},
+			solution: "1".repeat(81),
+			autoCleanup: true,
+		});
+		writeSudokuSave(save("a", "classic"));
+		writeSudokuSave(save("b", "killer"));
+		await renderScreen(<PlayHomeScreen />);
+		expect(names().sort()).toEqual([
+			expect.stringMatching(/^Remove Sudoku, Classic · Hard · /),
+			expect.stringMatching(/^Remove Sudoku, Killer · Hard · /),
+		]);
+	});
 });

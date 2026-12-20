@@ -16,6 +16,10 @@ export const play = {
 	removePuzzleTitle: "Remove this puzzle?",
 	removePuzzleBody: "It leaves your puzzle list in this browser.",
 	removeGame: "Remove {game}",
+	/** For a Continue card that shares its game with another, such as two saves. */
+	removeGameDetail: "Remove {game}, {detail}",
+	againstComputer: "Against the computer",
+	passAndPlay: "Pass-and-play",
 	cancelLobbyTitle: "Cancel this game?",
 	cancelLobbyBody:
 		"Nobody can join it any more, and it leaves everyone's Continue list.",
