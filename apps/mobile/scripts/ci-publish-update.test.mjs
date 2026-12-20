@@ -354,7 +354,7 @@ describe("daily gate", () => {
 			.trim()
 			.split("\n");
 		expect(calls).toContain("install ");
-		// The EAS queries before and after the install keep the token.
+		// The EAS queries keep the token.
 		const others = calls.filter((call) => !call.startsWith("install "));
 		expect(others.length).toBeGreaterThan(0);
 		for (const call of others) {

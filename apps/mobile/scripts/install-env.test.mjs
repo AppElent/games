@@ -16,6 +16,7 @@ describe("installEnv", () => {
 			CLERK_SECRET_KEY: "x",
 			npm_config__auth: "x",
 			GOOGLE_APPLICATION_CREDENTIALS: "x",
+			SSH_AUTH_SOCK: "/agent.sock",
 		});
 		expect(env).toEqual({});
 	});
@@ -31,6 +32,8 @@ describe("installEnv", () => {
 			RUNNER_TEMP: "/tmp",
 			KEYCHAIN_PATH: "/k",
 			MONKEY: "x",
+			HTTPS_PROXY: "http://proxy:3128",
+			NO_PROXY: "localhost",
 		};
 		expect(installEnv({ ...kept, EXPO_TOKEN: "x" })).toEqual(kept);
 	});
