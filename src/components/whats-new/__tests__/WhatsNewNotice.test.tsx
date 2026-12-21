@@ -120,3 +120,47 @@ it("shows nothing offline or on a feed it cannot read", async () => {
 	expect(screen.queryByText("New in Arcade Club")).toBeNull();
 	expect(seen()).toBeNull();
 });
+
+it("links each update to its release on appelent.nl", async () => {
+	renderNotice("en");
+	await screen.findByRole("button", { name: "Got it" });
+	const link = screen.getByRole("link", { name: "11 December 2026" });
+	expect(link.getAttribute("href")).toBe(feed.releases[0].page.en);
+});
+
+it("closes from the button at the top", async () => {
+	renderNotice("en");
+	const close = await screen.findByRole("button", { name: "Close" });
+	act(() => close.click());
+	expect(screen.queryByText("New in Arcade Club")).toBeNull();
+});
+
+it("waits while someone joins or signs in", async () => {
+	for (const path of ["/join", "/sign-in", "/sign-up"]) {
+		mockPath = path;
+		renderNotice();
+		await flush();
+		expect(screen.queryByText("New in Arcade Club")).toBeNull();
+		cleanup();
+	}
+	expect(fetchFeed).not.toHaveBeenCalled();
+});
+
+it("steps aside when a game fills the screen, and comes back after", async () => {
+	const view = renderNotice("en");
+	await screen.findByRole("button", { name: "Got it" });
+	mockFullscreen = true;
+	view.rerender(
+		<LocaleProvider initialLocale="en">
+			<WhatsNewNotice />
+		</LocaleProvider>,
+	);
+	expect(screen.queryByText("New in Arcade Club")).toBeNull();
+	mockFullscreen = false;
+	view.rerender(
+		<LocaleProvider initialLocale="en">
+			<WhatsNewNotice />
+		</LocaleProvider>,
+	);
+	expect(await screen.findByText("New in Arcade Club")).toBeTruthy();
+});

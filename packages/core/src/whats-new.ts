@@ -132,13 +132,15 @@ function release(v: unknown): WhatsNewRelease | null {
 	if (stage !== null && !(typeof stage === "string" && STAGES.has(stage)))
 		return null;
 	if (typeof date !== "string" || !DATE.test(date)) return null;
+	// A release that does not say whether it is out must never be announced.
+	if (typeof unreleased !== "boolean") return null;
 	const updates = each(v.updates, update);
 	if (updates.length === 0) return null;
 	return {
 		id,
 		version,
 		stage: stage as WhatsNewStage | null,
-		unreleased: unreleased === true,
+		unreleased,
 		date,
 		page,
 		updates,

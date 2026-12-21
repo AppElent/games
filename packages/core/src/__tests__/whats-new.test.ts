@@ -114,6 +114,10 @@ describe("parseWhatsNewFeed", () => {
 				],
 			}),
 			rawRelease("1.0.0", { updates: [] }),
+			// Never announced on a guess: unreleased must say true or false.
+			rawRelease("0.9.0", { unreleased: undefined }),
+			rawRelease("0.8.0", { unreleased: null }),
+			rawRelease("0.7.0", { unreleased: "true" }),
 			"not a release",
 		);
 		expect(feed.releases.map((r) => r.id)).toEqual(["1.1.0"]);

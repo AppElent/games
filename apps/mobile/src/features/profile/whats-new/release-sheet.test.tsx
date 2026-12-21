@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { useIsFocused } from "expo-router";
+import { useState } from "react";
 import feed from "../../../../../../packages/core/src/__tests__/fixtures/whats-new-feed.json";
 import { renderScreen } from "../../../../test/render-screen";
 import {
@@ -89,4 +90,23 @@ it("checks once per launch", async () => {
 	await renderScreen(<ReleaseSheet />);
 	await flush();
 	expect(screen.queryByText("Nieuw in Arcade Club")).toBeNull();
+});
+
+// Focus comes from the mocked router; a state change re-renders the sheet.
+let render = () => {};
+function Host() {
+	const [, setTick] = useState(0);
+	render = () => setTick((n) => n + 1);
+	return <ReleaseSheet />;
+}
+
+it("steps aside when Play loses focus, and comes back after", async () => {
+	await renderScreen(<Host />);
+	expect(await screen.findByText("Nieuw in Arcade Club")).toBeTruthy();
+	jest.mocked(useIsFocused).mockReturnValue(false);
+	await act(async () => render());
+	expect(screen.queryByText("Nieuw in Arcade Club")).toBeNull();
+	jest.mocked(useIsFocused).mockReturnValue(true);
+	await act(async () => render());
+	expect(await screen.findByText("Nieuw in Arcade Club")).toBeTruthy();
 });

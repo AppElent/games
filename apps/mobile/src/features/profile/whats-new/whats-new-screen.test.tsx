@@ -82,3 +82,13 @@ it("says so, and links to appelent.nl, when the feed will not load", async () =>
 	expect(await screen.findByText("Can't load what's new")).toBeTruthy();
 	expect(screen.getByRole("button", { name: "Open appelent.nl" })).toBeTruthy();
 });
+
+it("links each update to its release on appelent.nl", async () => {
+	await renderIn("en");
+	await fireEvent.press(
+		await screen.findByTestId("whats-new-update-link-1.0.0-0"),
+	);
+	expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(
+		feed.releases[1]?.page.en,
+	);
+});

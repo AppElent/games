@@ -29,7 +29,12 @@ export function ReleaseUpdates({ release }: { release: WhatsNewRelease }) {
 					className="space-y-4 py-5 first:pt-0 last:pb-0"
 				>
 					<h3 className="text-sm font-bold text-[var(--club-muted)]">
-						{formatWhatsNewDate(update.date, locale)}
+						<a
+							href={release.page[locale]}
+							className="text-inherit underline decoration-[var(--club-line)] underline-offset-4 hover:text-[var(--club-text)]"
+						>
+							{formatWhatsNewDate(update.date, locale)}
+						</a>
 					</h3>
 					{update.new.map((item, j) => (
 						// biome-ignore lint/suspicious/noArrayIndexKey: feed entries are positional and never reorder; text may repeat

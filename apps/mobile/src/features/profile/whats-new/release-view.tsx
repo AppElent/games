@@ -4,6 +4,7 @@ import {
 	type WhatsNewRelease,
 	type WhatsNewScreenshot,
 } from "@arcadeclub/core/whats-new";
+import * as WebBrowser from "expo-web-browser";
 import { Image, StyleSheet, View } from "react-native";
 import { fmt, type Locale, type Messages, useI18n } from "../../../i18n";
 import { radius, spacing, type Tokens, useThemedStyles } from "../../../theme";
@@ -31,7 +32,19 @@ export function ReleaseBody({ release }: { release: WhatsNewRelease }) {
 					key={i}
 					style={[styles.update, i > 0 && styles.divided]}
 				>
-					<AppText variant="label" accessibilityRole="header">
+					<AppText
+						variant="label"
+						accessibilityRole="link"
+						accessibilityHint={t.profile.opensInBrowser}
+						onPress={() => {
+							// A browser that will not open leaves the release as it is.
+							WebBrowser.openBrowserAsync(release.page[locale]).catch(
+								() => undefined,
+							);
+						}}
+						style={styles.dateLink}
+						testID={`whats-new-update-link-${release.id}-${i}`}
+					>
 						{formatWhatsNewDate(update.date, locale)}
 					</AppText>
 					{update.new.map((item, j) => (
@@ -107,6 +120,7 @@ const createStyles = (colors: Tokens) =>
 			borderTopWidth: StyleSheet.hairlineWidth,
 			borderTopColor: colors.border,
 		},
+		dateLink: { textDecorationLine: "underline" },
 		item: { gap: spacing.xs },
 		shots: {
 			flexDirection: "row",

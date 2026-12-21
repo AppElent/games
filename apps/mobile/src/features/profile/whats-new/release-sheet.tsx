@@ -1,8 +1,9 @@
 /**
  * The release this phone runs, shown once after an update (APP-1957).
  *
- * Mounted on Play: it opens only while Play is on screen, so it never covers
- * a game, a join or sign-in. The release is marked seen before the sheet
+ * Mounted on Play: it opens only while Play is on screen, and steps aside
+ * when a deep link or a tap moves away from Play, so it never covers a game,
+ * a join or sign-in. The release is marked seen before the sheet
  * opens, so a sheet swiped away does not come back. Offline, a feed without
  * this version, or a version not in the App Store yet shows nothing.
  */
@@ -63,7 +64,7 @@ export function ReleaseSheet() {
 	const close = () => setRelease(null);
 	return (
 		<Sheet
-			open={release !== null}
+			open={release !== null && focused}
 			title={copy.noticeTitle}
 			closeTestID="whats-new-sheet-close"
 			onClose={close}
