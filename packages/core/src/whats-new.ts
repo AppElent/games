@@ -228,7 +228,9 @@ export function seenReleaseKey(release: WhatsNewRelease): string {
 /**
  * The release to show once after an update, or null. `lastSeen` is the
  * stored `seenReleaseKey`, null when nothing was stored. On the phone a
- * version that is not in the App Store yet is never announced.
+ * version that is not in the App Store yet is never announced. On the web a
+ * release older than the one last seen is not either: a tab with a cached
+ * feed must not announce yesterday's update after another tab showed today's.
  */
 export function releaseToAnnounce(
 	feed: WhatsNewFeed,
@@ -238,6 +240,10 @@ export function releaseToAnnounce(
 	const running = runningRelease(feed, reader);
 	if (!running) return null;
 	if (reader.platform === "mobile" && running.unreleased) return null;
+	if (reader.platform === "web" && lastSeen) {
+		const seenDate = lastSeen.slice(lastSeen.lastIndexOf("@") + 1);
+		if (DATE.test(seenDate) && seenDate > running.date) return null;
+	}
 	return seenReleaseKey(running) === lastSeen ? null : running;
 }
 

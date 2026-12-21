@@ -3,8 +3,9 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { LocaleProvider } from "#/lib/i18n";
 import feed from "../../../../packages/core/src/__tests__/fixtures/whats-new-feed.json";
+import { IDLE_MS } from "../quiet";
 import { resetWhatsNewForTests, SEEN_KEY } from "../use-whats-new";
-import { IDLE_MS, WhatsNewNotice } from "../WhatsNewNotice";
+import { WhatsNewNotice } from "../WhatsNewNotice";
 
 let mockPath = "/";
 let mockFullscreen = false;
@@ -217,17 +218,23 @@ it("does not show a release another tab showed while it waited", async () => {
 	field.remove();
 });
 
-it("waits while a button is pressed, as when Join is clicked", async () => {
+it("waits while a button is held, as when Join is pressed", async () => {
 	const join = document.createElement("button");
 	document.body.appendChild(join);
+	const press = (type: string) =>
+		act(() => {
+			join.dispatchEvent(new Event(type, { bubbles: true }));
+		});
+	// The press starts before the feed arrives and is held past the moment.
 	renderNotice("en");
-	await act(() => vi.advanceTimersByTimeAsync(IDLE_MS / 2));
-	act(() => {
-		join.dispatchEvent(new Event("pointerdown", { bubbles: true }));
-	});
-	await act(() => vi.advanceTimersByTimeAsync(IDLE_MS / 2 + 1));
+	press("pointerdown");
+	await act(() => vi.advanceTimersByTimeAsync(IDLE_MS * 3));
+	expect(fetchFeed).toHaveBeenCalled();
 	expect(screen.queryByText("New in Arcade Club")).toBeNull();
 	expect(seen()).toBeNull();
+	press("pointerup");
+	await act(() => vi.advanceTimersByTimeAsync(IDLE_MS / 2));
+	expect(screen.queryByText("New in Arcade Club")).toBeNull();
 	await flush();
 	expect(await screen.findByText("New in Arcade Club")).toBeTruthy();
 	join.remove();
@@ -242,11 +249,7 @@ it("stops waiting when it unmounts", async () => {
 	await flush();
 	view.unmount();
 	expect(removed).toHaveBeenCalledWith("focusin", expect.any(Function), true);
-	expect(removed).toHaveBeenCalledWith(
-		"pointerdown",
-		expect.any(Function),
-		true,
-	);
+	expect(removed).toHaveBeenCalledWith("pointerup", expect.any(Function), true);
 	removed.mockRestore();
 	field.remove();
 });

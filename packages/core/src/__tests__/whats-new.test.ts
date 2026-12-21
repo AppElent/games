@@ -223,6 +223,16 @@ describe("releaseToAnnounce", () => {
 		expect(releaseToAnnounce(feed, phone("1.1.0"), null)).toBeNull();
 	});
 
+	it("never takes the web back to an older update than the one seen", () => {
+		// Another tab, with a newer feed, already showed the 18th.
+		expect(
+			releaseToAnnounce(feed, { platform: "web" }, "1.1.0@2026-12-18"),
+		).toBeNull();
+		expect(
+			releaseToAnnounce(feed, { platform: "web" }, "1.0.0@2026-11-25")?.id,
+		).toBe("1.1.0");
+	});
+
 	it("announces nothing for a version the feed does not have", () => {
 		expect(releaseToAnnounce(feed, phone("2.0.0"), null)).toBeNull();
 	});

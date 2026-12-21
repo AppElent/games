@@ -7,6 +7,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useMessages } from "#/lib/i18n";
+import { watchQuiet } from "./quiet";
 import { ReleaseUpdates, releaseName } from "./ReleaseView";
 import { loadWhatsNew, readSeen, WEB_READER, writeSeen } from "./use-whats-new";
 
@@ -25,55 +26,6 @@ const WAIT_ROUTES: ReadonlySet<string> = new Set([
 	"/forgot-password",
 ]);
 
-/** Someone is typing, such as a room code on the home page. */
-function editing(): boolean {
-	const el = document.activeElement;
-	return (
-		el instanceof HTMLElement &&
-		(el.isContentEditable ||
-			el.tagName === "INPUT" ||
-			el.tagName === "TEXTAREA" ||
-			el.tagName === "SELECT")
-	);
-}
-
-/**
- * How long the page must be quiet (no typing, focus change or press) before
- * the notice opens. Long enough for a Join press, from the room code through
- * the click and the navigation, to finish first.
- */
-export const IDLE_MS = 800;
-
-const ACTIVITY = ["focusin", "focusout", "pointerdown", "keydown"] as const;
-
-/**
- * True once the page has been quiet for IDLE_MS with no field focused; false
- * when the wait is aborted. Any activity starts the wait over.
- */
-function whenIdle(signal: AbortSignal): Promise<boolean> {
-	return new Promise((resolve) => {
-		if (signal.aborted) return resolve(false);
-		let timer: ReturnType<typeof setTimeout> | undefined;
-		const settle = (idle: boolean) => {
-			clearTimeout(timer);
-			for (const type of ACTIVITY)
-				document.removeEventListener(type, restart, true);
-			signal.removeEventListener("abort", abort);
-			resolve(idle);
-		};
-		const abort = () => settle(false);
-		function restart() {
-			clearTimeout(timer);
-			timer = setTimeout(() => {
-				if (!editing()) settle(true);
-			}, IDLE_MS);
-		}
-		signal.addEventListener("abort", abort);
-		for (const type of ACTIVITY) document.addEventListener(type, restart, true);
-		restart();
-	});
-}
-
 export function WhatsNewNotice() {
 	const messages = useMessages();
 	const copy = messages.whatsNew;
@@ -89,13 +41,14 @@ export function WhatsNewNotice() {
 	useEffect(() => {
 		if (waiting) return;
 		const wait = new AbortController();
+		const page = watchQuiet(wait.signal);
 		void loadWhatsNew().then(async (feed) => {
 			if (wait.signal.aborted || !feed) return;
 			const lastSeen = readSeen();
 			const next = releaseToAnnounce(feed, WEB_READER, lastSeen);
 			if (!next) return;
 			// Never take focus from someone typing or pressing a button.
-			if (!(await whenIdle(wait.signal))) return;
+			if (!(await page.quiet())) return;
 			// Another tab announced something meanwhile: leave it to that tab.
 			if (readSeen() !== lastSeen) return;
 			if (writeSeen(seenReleaseKey(next))) setRelease(next);
