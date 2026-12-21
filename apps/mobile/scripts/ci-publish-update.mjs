@@ -325,7 +325,26 @@ function requestedHotfix() {
 		);
 	}
 	const remote = `refs/remotes/origin/${ref}`;
-	const fetched = git("fetch", "origin", `+refs/heads/${ref}:${remote}`);
+	// The checkout keeps no credentials, so the workflow hands the gate a read
+	// token for this fetch alone: through git's environment, never argv.
+	const token = process.env.HOTFIX_FETCH_TOKEN;
+	delete process.env.HOTFIX_FETCH_TOKEN;
+	const fetched = spawnSync(
+		"git",
+		["fetch", "origin", `+refs/heads/${ref}:${remote}`],
+		{
+			cwd: repoRoot,
+			encoding: "utf8",
+			env: token
+				? {
+						...process.env,
+						GIT_CONFIG_COUNT: "1",
+						GIT_CONFIG_KEY_0: "http.https://github.com/.extraheader",
+						GIT_CONFIG_VALUE_0: `AUTHORIZATION: basic ${Buffer.from(`x-access-token:${token}`).toString("base64")}`,
+					}
+				: process.env,
+		},
+	);
 	if (fetched.status !== 0) {
 		fail(
 			`Mobile production hotfix: cannot fetch \`${ref}\` from origin: ${fetched.stderr.trim()}`,
@@ -487,6 +506,9 @@ async function gateProduction() {
 		skip(`Mobile production update: ${candidate.skip}; skipped.`);
 	}
 	const { commit } = candidate;
+	// Set before any of the commit's code runs: the tag job moves the tag only
+	// to this commit, whatever the later steps ask for.
+	setOutput("commit", commit);
 	summary(
 		hotfix
 			? `Mobile production update: hotfix of \`${hotfix.ref}\` at \`${commit}\`; not soaked on preview, not on main.`
