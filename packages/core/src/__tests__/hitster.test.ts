@@ -278,6 +278,41 @@ describe("packs", () => {
 		}
 	});
 
+	it("accepts any credited performer of a duet or feature", () => {
+		const cards = listHitsterPacks().flatMap((pack) => pack.cards);
+		const find = (title: string) => {
+			const card = cards.find((entry) => entry.title === title);
+			expect(card, title).toBeDefined();
+			return card?.artistNames ?? [];
+		};
+		expect(find("Shallow")).toEqual(["Lady Gaga", "Bradley Cooper"]);
+		expect(matchesHitsterArtist("bradley cooper", find("Shallow"))).toBe(true);
+		expect(matchesHitsterArtist("Lady Gaga", find("Shallow"))).toBe(true);
+		expect(matchesHitsterArtist("Dua Lipa", find("One Kiss"))).toBe(true);
+		expect(matchesHitsterArtist("Calvin Harris", find("One Kiss"))).toBe(true);
+	});
+
+	it("lists each artist once and credits a recording alike in every pack", () => {
+		const artistsByIsrc = new Map<string, string[]>();
+		for (const pack of listHitsterPacks()) {
+			for (const card of pack.cards) {
+				expect(card.artistNames.length, card.id).toBeGreaterThan(0);
+				for (const name of card.artistNames) {
+					expect(name.trim(), card.id).toBe(name);
+					expect(name, card.id).not.toBe("");
+				}
+				const normalized = card.artistNames.map(normalizeHitsterAnswer);
+				expect(new Set(normalized).size, card.id).toBe(normalized.length);
+				const seen = artistsByIsrc.get(card.isrc);
+				if (seen) {
+					expect(card.artistNames, card.id).toEqual(seen);
+				} else {
+					artistsByIsrc.set(card.isrc, card.artistNames);
+				}
+			}
+		}
+	});
+
 	it("spans at least 40 years in every pack but the nineties", () => {
 		for (const pack of listHitsterPacks()) {
 			if (pack.id === "nineties") continue;
