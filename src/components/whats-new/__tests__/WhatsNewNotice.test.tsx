@@ -53,6 +53,7 @@ beforeEach(() => {
 		setItem: (key: string, value: string) => store.set(key, value),
 		removeItem: (key: string) => store.delete(key),
 	});
+	vi.useFakeTimers({ shouldAdvanceTime: true });
 	mockPath = "/";
 	mockFullscreen = false;
 	fetchFeed.mockReset();
@@ -62,10 +63,12 @@ beforeEach(() => {
 
 afterEach(() => {
 	cleanup();
+	vi.useRealTimers();
 	vi.unstubAllGlobals();
 });
 
-const flush = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+/** Lets the feed arrive and the page stay quiet long enough to open. */
+const flush = () => act(() => vi.advanceTimersByTimeAsync(IDLE_MS + 1));
 
 function renderNotice(locale: "en" | "nl" = "en") {
 	return render(
@@ -77,7 +80,8 @@ function renderNotice(locale: "en" | "nl" = "en") {
 
 it("shows the release the web runs once, in the app's language", async () => {
 	renderNotice("nl");
-	// The dialog opens in an effect after the feed arrives.
+	// The dialog opens once the feed arrives and the page is quiet.
+	await flush();
 	const gotIt = await screen.findByRole("button", { name: "Begrepen" });
 	expect(
 		screen.getByRole("dialog", { name: "Nieuw in Arcade Club" }),
@@ -126,6 +130,7 @@ it("shows nothing offline or on a feed it cannot read", async () => {
 
 it("links each update to its release on appelent.nl", async () => {
 	renderNotice("en");
+	await flush();
 	await screen.findByRole("button", { name: "Got it" });
 	const link = screen.getByRole("link", { name: "11 December 2026" });
 	expect(link.getAttribute("href")).toBe(feed.releases[0].page.en);
@@ -133,6 +138,7 @@ it("links each update to its release on appelent.nl", async () => {
 
 it("closes from the button at the top", async () => {
 	renderNotice("en");
+	await flush();
 	const close = await screen.findByRole("button", { name: "Close" });
 	act(() => close.click());
 	expect(screen.queryByText("New in Arcade Club")).toBeNull();
@@ -151,6 +157,7 @@ it("waits while someone joins or signs in", async () => {
 
 it("steps aside when a game fills the screen, and comes back after", async () => {
 	const view = renderNotice("en");
+	await flush();
 	await screen.findByRole("button", { name: "Got it" });
 	mockFullscreen = true;
 	view.rerender(
@@ -169,7 +176,6 @@ it("steps aside when a game fills the screen, and comes back after", async () =>
 });
 
 it("waits until nobody has typed for a moment", async () => {
-	vi.useFakeTimers({ shouldAdvanceTime: true });
 	const code = document.createElement("input");
 	const name = document.createElement("input");
 	document.body.appendChild(code);
@@ -192,24 +198,39 @@ it("waits until nobody has typed for a moment", async () => {
 	await act(() => vi.advanceTimersByTimeAsync(IDLE_MS));
 	expect(await screen.findByText("New in Arcade Club")).toBeTruthy();
 	expect(seen()).toBe(JSON.stringify("1.1.0@2026-12-11"));
-	vi.useRealTimers();
 	code.remove();
 	name.remove();
 });
 
 it("does not show a release another tab showed while it waited", async () => {
-	vi.useFakeTimers({ shouldAdvanceTime: true });
 	const field = document.createElement("input");
 	document.body.appendChild(field);
 	field.focus();
 	renderNotice("en");
 	await flush();
-	store.set(SEEN_KEY, JSON.stringify("1.1.0@2026-12-11"));
+	// The other tab ran a newer feed; this one must not undo its marker.
+	store.set(SEEN_KEY, JSON.stringify("1.1.0@2026-12-18"));
 	act(() => field.blur());
 	await act(() => vi.advanceTimersByTimeAsync(IDLE_MS * 2));
 	expect(screen.queryByText("New in Arcade Club")).toBeNull();
-	vi.useRealTimers();
+	expect(seen()).toBe(JSON.stringify("1.1.0@2026-12-18"));
 	field.remove();
+});
+
+it("waits while a button is pressed, as when Join is clicked", async () => {
+	const join = document.createElement("button");
+	document.body.appendChild(join);
+	renderNotice("en");
+	await act(() => vi.advanceTimersByTimeAsync(IDLE_MS / 2));
+	act(() => {
+		join.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+	});
+	await act(() => vi.advanceTimersByTimeAsync(IDLE_MS / 2 + 1));
+	expect(screen.queryByText("New in Arcade Club")).toBeNull();
+	expect(seen()).toBeNull();
+	await flush();
+	expect(await screen.findByText("New in Arcade Club")).toBeTruthy();
+	join.remove();
 });
 
 it("stops waiting when it unmounts", async () => {
@@ -220,8 +241,12 @@ it("stops waiting when it unmounts", async () => {
 	const view = renderNotice("en");
 	await flush();
 	view.unmount();
-	expect(removed).toHaveBeenCalledWith("focusin", expect.any(Function));
-	expect(removed).toHaveBeenCalledWith("focusout", expect.any(Function));
+	expect(removed).toHaveBeenCalledWith("focusin", expect.any(Function), true);
+	expect(removed).toHaveBeenCalledWith(
+		"pointerdown",
+		expect.any(Function),
+		true,
+	);
 	removed.mockRestore();
 	field.remove();
 });

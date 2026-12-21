@@ -38,24 +38,26 @@ function editing(): boolean {
 }
 
 /**
- * How long nobody may type before the notice opens. Long enough for a Join
- * press after the room code (blur, then click and navigate) to finish first.
+ * How long the page must be quiet (no typing, focus change or press) before
+ * the notice opens. Long enough for a Join press, from the room code through
+ * the click and the navigation, to finish first.
  */
 export const IDLE_MS = 800;
 
+const ACTIVITY = ["focusin", "focusout", "pointerdown", "keydown"] as const;
+
 /**
- * True once nobody has typed for IDLE_MS; false when the wait is aborted.
- * Focus moving to another field starts the wait over.
+ * True once the page has been quiet for IDLE_MS with no field focused; false
+ * when the wait is aborted. Any activity starts the wait over.
  */
 function whenIdle(signal: AbortSignal): Promise<boolean> {
 	return new Promise((resolve) => {
 		if (signal.aborted) return resolve(false);
-		if (!editing()) return resolve(true);
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		const settle = (idle: boolean) => {
 			clearTimeout(timer);
-			document.removeEventListener("focusin", restart);
-			document.removeEventListener("focusout", restart);
+			for (const type of ACTIVITY)
+				document.removeEventListener(type, restart, true);
 			signal.removeEventListener("abort", abort);
 			resolve(idle);
 		};
@@ -67,8 +69,8 @@ function whenIdle(signal: AbortSignal): Promise<boolean> {
 			}, IDLE_MS);
 		}
 		signal.addEventListener("abort", abort);
-		document.addEventListener("focusin", restart);
-		document.addEventListener("focusout", restart);
+		for (const type of ACTIVITY) document.addEventListener(type, restart, true);
+		restart();
 	});
 }
 
@@ -89,12 +91,14 @@ export function WhatsNewNotice() {
 		const wait = new AbortController();
 		void loadWhatsNew().then(async (feed) => {
 			if (wait.signal.aborted || !feed) return;
-			if (!releaseToAnnounce(feed, WEB_READER, readSeen())) return;
-			// Never take focus from a field someone is typing in.
+			const lastSeen = readSeen();
+			const next = releaseToAnnounce(feed, WEB_READER, lastSeen);
+			if (!next) return;
+			// Never take focus from someone typing or pressing a button.
 			if (!(await whenIdle(wait.signal))) return;
-			// Read the marker again: another tab may have shown it meanwhile.
-			const next = releaseToAnnounce(feed, WEB_READER, readSeen());
-			if (next && writeSeen(seenReleaseKey(next))) setRelease(next);
+			// Another tab announced something meanwhile: leave it to that tab.
+			if (readSeen() !== lastSeen) return;
+			if (writeSeen(seenReleaseKey(next))) setRelease(next);
 		});
 		return () => wait.abort();
 	}, [waiting]);
