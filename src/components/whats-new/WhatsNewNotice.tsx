@@ -37,18 +37,38 @@ function editing(): boolean {
 	);
 }
 
-/** Resolves once nobody is typing; focus moving between fields keeps waiting. */
-function whenIdle(signal: { live: boolean }): Promise<void> {
+/**
+ * How long nobody may type before the notice opens. Long enough for a Join
+ * press after the room code (blur, then click and navigate) to finish first.
+ */
+export const IDLE_MS = 800;
+
+/**
+ * True once nobody has typed for IDLE_MS; false when the wait is aborted.
+ * Focus moving to another field starts the wait over.
+ */
+function whenIdle(signal: AbortSignal): Promise<boolean> {
 	return new Promise((resolve) => {
-		if (!editing()) return resolve();
-		const check = () =>
-			setTimeout(() => {
-				if (signal.live && editing()) return;
-				document.removeEventListener("focusout", check);
-				// A notice no longer wanted stays unseen.
-				if (signal.live) resolve();
-			}, 0);
-		document.addEventListener("focusout", check);
+		if (signal.aborted) return resolve(false);
+		if (!editing()) return resolve(true);
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const settle = (idle: boolean) => {
+			clearTimeout(timer);
+			document.removeEventListener("focusin", restart);
+			document.removeEventListener("focusout", restart);
+			signal.removeEventListener("abort", abort);
+			resolve(idle);
+		};
+		const abort = () => settle(false);
+		function restart() {
+			clearTimeout(timer);
+			timer = setTimeout(() => {
+				if (!editing()) settle(true);
+			}, IDLE_MS);
+		}
+		signal.addEventListener("abort", abort);
+		document.addEventListener("focusin", restart);
+		document.addEventListener("focusout", restart);
 	});
 }
 
@@ -66,18 +86,17 @@ export function WhatsNewNotice() {
 
 	useEffect(() => {
 		if (waiting) return;
-		const signal = { live: true };
+		const wait = new AbortController();
 		void loadWhatsNew().then(async (feed) => {
-			if (!signal.live || !feed) return;
-			const next = releaseToAnnounce(feed, WEB_READER, readSeen());
-			if (!next) return;
+			if (wait.signal.aborted || !feed) return;
+			if (!releaseToAnnounce(feed, WEB_READER, readSeen())) return;
 			// Never take focus from a field someone is typing in.
-			await whenIdle(signal);
-			if (signal.live && writeSeen(seenReleaseKey(next))) setRelease(next);
+			if (!(await whenIdle(wait.signal))) return;
+			// Read the marker again: another tab may have shown it meanwhile.
+			const next = releaseToAnnounce(feed, WEB_READER, readSeen());
+			if (next && writeSeen(seenReleaseKey(next))) setRelease(next);
 		});
-		return () => {
-			signal.live = false;
-		};
+		return () => wait.abort();
 	}, [waiting]);
 
 	useEffect(() => {

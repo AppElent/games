@@ -4,7 +4,7 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { LocaleProvider } from "#/lib/i18n";
 import feed from "../../../../packages/core/src/__tests__/fixtures/whats-new-feed.json";
 import { resetWhatsNewForTests, SEEN_KEY } from "../use-whats-new";
-import { WhatsNewNotice } from "../WhatsNewNotice";
+import { IDLE_MS, WhatsNewNotice } from "../WhatsNewNotice";
 
 let mockPath = "/";
 let mockFullscreen = false;
@@ -168,17 +168,60 @@ it("steps aside when a game fills the screen, and comes back after", async () =>
 	expect(await screen.findByText("New in Arcade Club")).toBeTruthy();
 });
 
-it("waits while someone types, such as a room code on the home page", async () => {
-	const field = document.createElement("input");
-	document.body.appendChild(field);
-	field.focus();
+it("waits until nobody has typed for a moment", async () => {
+	vi.useFakeTimers({ shouldAdvanceTime: true });
+	const code = document.createElement("input");
+	const name = document.createElement("input");
+	document.body.appendChild(code);
+	document.body.appendChild(name);
+	code.focus();
 	renderNotice("en");
 	await flush();
 	expect(fetchFeed).toHaveBeenCalled();
 	expect(screen.queryByText("New in Arcade Club")).toBeNull();
 	expect(seen()).toBeNull();
-	act(() => field.blur());
+
+	// Leaving the field, then a Join press within the moment: still nothing.
+	act(() => code.blur());
+	await act(() => vi.advanceTimersByTimeAsync(IDLE_MS / 2));
+	act(() => name.focus());
+	await act(() => vi.advanceTimersByTimeAsync(IDLE_MS));
+	expect(screen.queryByText("New in Arcade Club")).toBeNull();
+
+	act(() => name.blur());
+	await act(() => vi.advanceTimersByTimeAsync(IDLE_MS));
 	expect(await screen.findByText("New in Arcade Club")).toBeTruthy();
 	expect(seen()).toBe(JSON.stringify("1.1.0@2026-12-11"));
+	vi.useRealTimers();
+	code.remove();
+	name.remove();
+});
+
+it("does not show a release another tab showed while it waited", async () => {
+	vi.useFakeTimers({ shouldAdvanceTime: true });
+	const field = document.createElement("input");
+	document.body.appendChild(field);
+	field.focus();
+	renderNotice("en");
+	await flush();
+	store.set(SEEN_KEY, JSON.stringify("1.1.0@2026-12-11"));
+	act(() => field.blur());
+	await act(() => vi.advanceTimersByTimeAsync(IDLE_MS * 2));
+	expect(screen.queryByText("New in Arcade Club")).toBeNull();
+	vi.useRealTimers();
+	field.remove();
+});
+
+it("stops waiting when it unmounts", async () => {
+	const field = document.createElement("input");
+	document.body.appendChild(field);
+	field.focus();
+	const removed = vi.spyOn(document, "removeEventListener");
+	const view = renderNotice("en");
+	await flush();
+	view.unmount();
+	expect(removed).toHaveBeenCalledWith("focusin", expect.any(Function));
+	expect(removed).toHaveBeenCalledWith("focusout", expect.any(Function));
+	removed.mockRestore();
 	field.remove();
 });
