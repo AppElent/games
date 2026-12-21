@@ -221,9 +221,11 @@ it("does not show a release another tab showed while it waited", async () => {
 it("waits while a button is held, as when Join is pressed", async () => {
 	const join = document.createElement("button");
 	document.body.appendChild(join);
-	const press = (type: string) =>
+	const press = (type: string, pointerId = 1) =>
 		act(() => {
-			join.dispatchEvent(new Event(type, { bubbles: true }));
+			join.dispatchEvent(
+				Object.assign(new Event(type, { bubbles: true }), { pointerId }),
+			);
 		});
 	// The press starts before the feed arrives and is held past the moment.
 	renderNotice("en");
@@ -232,6 +234,11 @@ it("waits while a button is held, as when Join is pressed", async () => {
 	expect(fetchFeed).toHaveBeenCalled();
 	expect(screen.queryByText("New in Arcade Club")).toBeNull();
 	expect(seen()).toBeNull();
+	// A second finger taps and lifts; the first still holds Join.
+	press("pointerdown", 2);
+	press("pointerup", 2);
+	await act(() => vi.advanceTimersByTimeAsync(IDLE_MS * 2));
+	expect(screen.queryByText("New in Arcade Club")).toBeNull();
 	press("pointerup");
 	await act(() => vi.advanceTimersByTimeAsync(IDLE_MS / 2));
 	expect(screen.queryByText("New in Arcade Club")).toBeNull();

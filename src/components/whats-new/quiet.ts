@@ -27,13 +27,14 @@ const PRESS_END = ["pointerup", "pointercancel"] as const;
  * aborting also removes every listener.
  */
 export function watchQuiet(signal: AbortSignal): { quiet(): Promise<boolean> } {
-	let pressing = false;
+	// Pointers held down, so a second finger's release does not end the first's press.
+	const pressed = new Set<number>();
 	let calm = false;
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let wake: ((quiet: boolean) => void) | null = null;
 
 	const check = () => {
-		if (pressing || editing()) return;
+		if (pressed.size > 0 || editing()) return;
 		calm = true;
 		wake?.(true);
 	};
@@ -42,13 +43,17 @@ export function watchQuiet(signal: AbortSignal): { quiet(): Promise<boolean> } {
 		clearTimeout(timer);
 		timer = setTimeout(check, IDLE_MS);
 	};
-	const pressStart = () => {
-		pressing = true;
+	const pressStart = (event: Event) => {
+		pressed.add((event as PointerEvent).pointerId ?? 0);
 		restart();
 	};
-	// A press released, cancelled, or lost with the window.
-	const pressEnd = () => {
-		pressing = false;
+	const pressEnd = (event: Event) => {
+		pressed.delete((event as PointerEvent).pointerId ?? 0);
+		restart();
+	};
+	// The window lost focus: no press outlives that.
+	const blur = () => {
+		pressed.clear();
 		restart();
 	};
 	const stop = () => {
@@ -58,7 +63,7 @@ export function watchQuiet(signal: AbortSignal): { quiet(): Promise<boolean> } {
 		for (const type of PRESS_END)
 			document.removeEventListener(type, pressEnd, true);
 		document.removeEventListener("pointerdown", pressStart, true);
-		window.removeEventListener("blur", pressEnd);
+		window.removeEventListener("blur", blur);
 		wake?.(false);
 	};
 
@@ -67,7 +72,7 @@ export function watchQuiet(signal: AbortSignal): { quiet(): Promise<boolean> } {
 		for (const type of PRESS_END)
 			document.addEventListener(type, pressEnd, true);
 		document.addEventListener("pointerdown", pressStart, true);
-		window.addEventListener("blur", pressEnd);
+		window.addEventListener("blur", blur);
 		signal.addEventListener("abort", stop, { once: true });
 		restart();
 	}
@@ -76,7 +81,7 @@ export function watchQuiet(signal: AbortSignal): { quiet(): Promise<boolean> } {
 		quiet: () =>
 			new Promise<boolean>((resolve) => {
 				if (signal.aborted) return resolve(false);
-				if (calm && !pressing && !editing()) return resolve(true);
+				if (calm && pressed.size === 0 && !editing()) return resolve(true);
 				wake = (quiet) => {
 					wake = null;
 					if (quiet) stop();

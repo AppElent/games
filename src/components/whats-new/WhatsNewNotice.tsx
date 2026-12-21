@@ -42,17 +42,19 @@ export function WhatsNewNotice() {
 		if (waiting) return;
 		const wait = new AbortController();
 		const page = watchQuiet(wait.signal);
-		void loadWhatsNew().then(async (feed) => {
-			if (wait.signal.aborted || !feed) return;
-			const lastSeen = readSeen();
-			const next = releaseToAnnounce(feed, WEB_READER, lastSeen);
-			if (!next) return;
-			// Never take focus from someone typing or pressing a button.
-			if (!(await page.quiet())) return;
-			// Another tab announced something meanwhile: leave it to that tab.
-			if (readSeen() !== lastSeen) return;
-			if (writeSeen(seenReleaseKey(next))) setRelease(next);
-		});
+		void loadWhatsNew()
+			.then(async (feed) => {
+				if (wait.signal.aborted || !feed) return;
+				const lastSeen = readSeen();
+				const next = releaseToAnnounce(feed, WEB_READER, lastSeen);
+				if (!next) return;
+				// Never take focus from someone typing or pressing a button.
+				if (!(await page.quiet())) return;
+				// Another tab announced something meanwhile: leave it to that tab.
+				if (readSeen() !== lastSeen) return;
+				if (writeSeen(seenReleaseKey(next))) setRelease(next);
+			})
+			.finally(() => wait.abort()); // Decided: stop watching the page.
 		return () => wait.abort();
 	}, [waiting]);
 
