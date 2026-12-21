@@ -56,7 +56,9 @@ it("gives every page route its own document title", () => {
 		if (path.endsWith("__root.tsx") || path.endsWith("routes/index.tsx")) {
 			return false;
 		}
-		return /\bcomponent:/.test(source) && !/\bhead:\s*\(/.test(source);
+		return (
+			/\bcomponent:/.test(source) && !/\bhead:[\s\S]*?\bpageHead\(/.test(source)
+		);
 	});
 	expect(missing).toEqual([]);
 });

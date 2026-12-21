@@ -1,23 +1,39 @@
 import { useRouter } from "@tanstack/react-router";
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
+import type { Locale } from "./index";
 import { useI18n } from "./index";
+
+/**
+ * The language the page shows, once it has hydrated. The root loader reads
+ * this in the browser rather than the `lang` cookie, so a title always
+ * matches the visible text, even when the cookie could not be written or
+ * another tab changed it.
+ */
+let shownLocale: Locale | undefined;
+
+export function activeClientLocale(): Locale | undefined {
+	return shownLocale;
+}
 
 /**
  * Re-run every route's `head()` when the language changes without a
  * navigation (the language toggle, or the saved Clerk choice after sign-in),
- * so the document title follows. `setLocale` has already written the `lang`
- * cookie, which the root loader reads back as the new locale.
+ * so the document title follows.
  */
 export function TitleSync() {
 	const { locale } = useI18n();
 	const router = useRouter();
-	const shown = useRef(locale);
 
 	useEffect(() => {
-		if (shown.current === locale) return;
-		shown.current = locale;
-		void router.invalidate();
+		const changed = shownLocale !== undefined && shownLocale !== locale;
+		shownLocale = locale;
+		if (changed) void router.invalidate();
 	}, [locale, router]);
 
 	return null;
+}
+
+/** Test hook: forget the shown language between renders. */
+export function resetShownLocale() {
+	shownLocale = undefined;
 }
