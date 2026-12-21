@@ -6,6 +6,7 @@ import {
 } from "@arcadeclub/core/whats-new";
 import { createFileRoute } from "@tanstack/react-router";
 import { useI18n, useMessages } from "#/lib/i18n";
+import { pageHead } from "#/lib/page-title";
 import {
 	ReleaseUpdates,
 	releaseName,
@@ -14,6 +15,7 @@ import { useWhatsNew, WEB_READER } from "../components/whats-new/use-whats-new";
 
 export const Route = createFileRoute("/whats-new")({
 	component: WhatsNewPage,
+	head: ({ matches }) => pageHead(matches, (m) => m.whatsNew.title),
 });
 
 /** Arcade Club's releases from appelent.nl's feed, newest first (APP-1957). */

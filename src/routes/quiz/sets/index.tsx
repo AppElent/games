@@ -3,10 +3,12 @@ import { FullscreenGamePage } from "#/components/games/FullscreenGamePage";
 import { HostGate } from "#/components/games/HostGate";
 import { QuizSetsList } from "#/components/quiz/QuizSetsList";
 import { useI18n } from "#/lib/i18n";
+import { pageHead } from "#/lib/page-title";
 
 export const Route = createFileRoute("/quiz/sets/")({
 	component: QuizSetsPage,
 	staticData: { fullscreen: true },
+	head: ({ matches }) => pageHead(matches, (m) => m.common.pageTitles.quizSets),
 });
 
 function QuizSetsPage() {

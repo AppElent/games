@@ -10,10 +10,13 @@ import {
 import { RequireSignedIn } from "#/components/RequireSignedIn";
 import { buildGameStats } from "#/lib/games/game-stats";
 import { fmt, useI18n, useMessages } from "#/lib/i18n";
+import { pageHead } from "#/lib/page-title";
 import { api } from "../../../convex/_generated/api";
 
 export const Route = createFileRoute("/dashboard/")({
 	component: DashboardPage,
+	head: ({ matches }) =>
+		pageHead(matches, (m) => m.common.pageTitles.dashboard),
 });
 
 function DashboardPage() {

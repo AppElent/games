@@ -3,11 +3,13 @@ import { useQuery } from "convex/react";
 import { ArrowLeft, Trophy } from "lucide-react";
 import { SessionReport } from "#/components/results/SessionReports";
 import { fmt, plural, useI18n } from "#/lib/i18n";
+import { pageHead } from "#/lib/page-title";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 
 export const Route = createFileRoute("/dashboard/results/$sessionId")({
 	component: SessionResultsPage,
+	head: ({ matches }) => pageHead(matches, (m) => m.common.pageTitles.results),
 });
 
 function SessionResultsPage() {

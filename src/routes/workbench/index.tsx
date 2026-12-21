@@ -2,9 +2,12 @@ import { createFileRoute } from "@tanstack/react-router";
 import { FlaskConical } from "lucide-react";
 import { HostGate } from "#/components/games/HostGate";
 import { Workbench } from "#/components/workbench/Workbench";
+import { pageHead } from "#/lib/page-title";
 
 export const Route = createFileRoute("/workbench/")({
 	component: WorkbenchPage,
+	head: ({ matches }) =>
+		pageHead(matches, (m) => m.common.pageTitles.workbench),
 });
 
 /**

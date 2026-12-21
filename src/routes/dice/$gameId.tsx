@@ -3,10 +3,17 @@ import { createFileRoute } from "@tanstack/react-router";
 import { DiceNotFound, DicePage } from "#/components/dice/Chrome";
 import { DiceSetup } from "#/components/dice/DiceSetup";
 import { useMessages } from "#/lib/i18n";
+import { pageHead } from "#/lib/page-title";
 
 export const Route = createFileRoute("/dice/$gameId")({
 	component: DiceSetupPage,
 	staticData: { fullscreen: true },
+	head: ({ matches, params }) =>
+		pageHead(matches, (m) =>
+			isDiceGameId(params.gameId)
+				? m.games.dice.games[params.gameId].name
+				: m.catalog["dice-games"].title,
+		),
 });
 
 function DiceSetupPage() {

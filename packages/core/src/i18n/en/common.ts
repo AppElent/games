@@ -266,4 +266,23 @@ export const common = {
 		rank: "Rank",
 		score: "Score",
 	},
+	pageTitles: {
+		/** Shown after every page title, and alone on the home page. */
+		brand: "Arcade Club",
+		format: "{page} · {brand}",
+		about: "About",
+		account: "Account",
+		dashboard: "My games",
+		results: "Results",
+		join: "Join a game",
+		signIn: "Sign in",
+		signUp: "Create an account",
+		forgotPassword: "Reset password",
+		workbench: "Content workbench",
+		quizSets: "Quiz sets",
+		newQuizSet: "New quiz set",
+		editQuizSet: "Edit quiz set",
+		dailySudoku: "Daily Sudoku",
+		sudokuScan: "Scan a Sudoku",
+	},
 };

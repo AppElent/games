@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { SquadSurgePlay } from "#/components/squad-surge/SquadSurgePlay";
+import { pageHead } from "#/lib/page-title";
 
 export const Route = createFileRoute("/squad-surge/play")({
 	component: SquadSurgePlayPage,
@@ -9,6 +10,8 @@ export const Route = createFileRoute("/squad-surge/play")({
 		d: Number(s.d ?? 1),
 		seed: Number(s.seed ?? Date.now()),
 	}),
+	head: ({ matches }) =>
+		pageHead(matches, (m) => m.catalog["squad-surge"].title),
 });
 
 function SquadSurgePlayPage() {

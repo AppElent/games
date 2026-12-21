@@ -8,6 +8,7 @@ import {
 import { QuizPlayerView } from "#/components/quiz/QuizPlayerView";
 import { parseSeatSearch, useSeat } from "#/lib/games/seat";
 import { useMessages } from "#/lib/i18n";
+import { pageHead } from "#/lib/page-title";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
 
@@ -15,6 +16,7 @@ export const Route = createFileRoute("/quiz/$sessionId/play")({
 	validateSearch: parseSeatSearch,
 	component: QuizPlayerPage,
 	staticData: { fullscreen: true },
+	head: ({ matches }) => pageHead(matches, (m) => m.catalog["live-quiz"].title),
 });
 
 /**

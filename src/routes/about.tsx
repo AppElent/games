@@ -1,8 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMessages } from "#/lib/i18n";
+import { pageHead } from "#/lib/page-title";
 
 export const Route = createFileRoute("/about")({
 	component: About,
+	head: ({ matches }) => pageHead(matches, (m) => m.common.pageTitles.about),
 });
 
 function About() {

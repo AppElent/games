@@ -5,10 +5,13 @@ import type { CSSProperties } from "react";
 import { DicePage } from "#/components/dice/Chrome";
 import { DieFace } from "#/components/dice/Die";
 import { playerCount, useMessages } from "#/lib/i18n";
+import { pageHead } from "#/lib/page-title";
 
 export const Route = createFileRoute("/dice/")({
 	component: DiceHubPage,
 	staticData: { fullscreen: true },
+	head: ({ matches }) =>
+		pageHead(matches, (m) => m.catalog["dice-games"].title),
 });
 
 /** Lists whatever the registry holds: a new game shows up here by itself. */
