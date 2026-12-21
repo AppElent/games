@@ -19,6 +19,7 @@ import { play } from "./play";
 import { privacy } from "./privacy";
 import { profile } from "./profile";
 import { serverErrors } from "./serverErrors";
+import { whatsNew } from "./whatsNew";
 
 export const nl = {
 	common,
@@ -28,6 +29,7 @@ export const nl = {
 	profile,
 	privacy,
 	serverErrors,
+	whatsNew,
 	games: {
 		quiz,
 		backgammon,

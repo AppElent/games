@@ -16,6 +16,7 @@ import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as JoinRouteImport } from './routes/join'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SignUpRouteImport } from './routes/sign-up'
+import { Route as WhatsNewRouteImport } from './routes/whats-new'
 import { Route as BackgammonIndexRouteImport } from './routes/backgammon/index'
 import { Route as BackgammonSessionIdRouteImport } from './routes/backgammon/$sessionId'
 import { Route as BackgammonComputerRouteImport } from './routes/backgammon/computer'
@@ -100,6 +101,11 @@ const SignInRoute = SignInRouteImport.update({
 const SignUpRoute = SignUpRouteImport.update({
   id: '/sign-up',
   path: '/sign-up',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WhatsNewRoute = WhatsNewRouteImport.update({
+  id: '/whats-new',
+  path: '/whats-new',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BackgammonIndexRoute = BackgammonIndexRouteImport.update({
@@ -362,6 +368,7 @@ export interface FileRoutesByFullPath {
   '/join': typeof JoinRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
+  '/whats-new': typeof WhatsNewRoute
   '/backgammon/$sessionId': typeof BackgammonSessionIdRoute
   '/backgammon/computer': typeof BackgammonComputerRoute
   '/backgammon/local': typeof BackgammonLocalRoute
@@ -421,6 +428,7 @@ export interface FileRoutesByTo {
   '/join': typeof JoinRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
+  '/whats-new': typeof WhatsNewRoute
   '/backgammon/$sessionId': typeof BackgammonSessionIdRoute
   '/backgammon/computer': typeof BackgammonComputerRoute
   '/backgammon/local': typeof BackgammonLocalRoute
@@ -481,6 +489,7 @@ export interface FileRoutesById {
   '/join': typeof JoinRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
+  '/whats-new': typeof WhatsNewRoute
   '/backgammon/$sessionId': typeof BackgammonSessionIdRoute
   '/backgammon/computer': typeof BackgammonComputerRoute
   '/backgammon/local': typeof BackgammonLocalRoute
@@ -542,6 +551,7 @@ export interface FileRouteTypes {
     | '/join'
     | '/sign-in'
     | '/sign-up'
+    | '/whats-new'
     | '/backgammon/$sessionId'
     | '/backgammon/computer'
     | '/backgammon/local'
@@ -601,6 +611,7 @@ export interface FileRouteTypes {
     | '/join'
     | '/sign-in'
     | '/sign-up'
+    | '/whats-new'
     | '/backgammon/$sessionId'
     | '/backgammon/computer'
     | '/backgammon/local'
@@ -660,6 +671,7 @@ export interface FileRouteTypes {
     | '/join'
     | '/sign-in'
     | '/sign-up'
+    | '/whats-new'
     | '/backgammon/$sessionId'
     | '/backgammon/computer'
     | '/backgammon/local'
@@ -720,6 +732,7 @@ export interface RootRouteChildren {
   JoinRoute: typeof JoinRoute
   SignInRoute: typeof SignInRoute
   SignUpRoute: typeof SignUpRoute
+  WhatsNewRoute: typeof WhatsNewRoute
   BackgammonSessionIdRoute: typeof BackgammonSessionIdRoute
   BackgammonComputerRoute: typeof BackgammonComputerRoute
   BackgammonLocalRoute: typeof BackgammonLocalRoute
@@ -821,6 +834,13 @@ declare module '@tanstack/react-router' {
       path: '/sign-up'
       fullPath: '/sign-up'
       preLoaderRoute: typeof SignUpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/whats-new': {
+      id: '/whats-new'
+      path: '/whats-new'
+      fullPath: '/whats-new'
+      preLoaderRoute: typeof WhatsNewRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/backgammon/': {
@@ -1184,6 +1204,7 @@ const rootRouteChildren: RootRouteChildren = {
   JoinRoute: JoinRoute,
   SignInRoute: SignInRoute,
   SignUpRoute: SignUpRoute,
+  WhatsNewRoute: WhatsNewRoute,
   BackgammonSessionIdRoute: BackgammonSessionIdRoute,
   BackgammonComputerRoute: BackgammonComputerRoute,
   BackgammonLocalRoute: BackgammonLocalRoute,

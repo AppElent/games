@@ -1,0 +1,538 @@
+{
+	"schemaVersion": 1,
+	"app": "arcade",
+	"name": "Arcade Club",
+	"page": {
+		"nl": "https://appelent.nl/apps/arcade/whats-new",
+		"en": "https://appelent.nl/en/apps/arcade/whats-new"
+	},
+	"releases": [
+		{
+			"id": "1.1.0",
+			"version": "1.1.0",
+			"stage": "web",
+			"unreleased": true,
+			"date": "2026-12-11",
+			"page": {
+				"nl": "https://appelent.nl/apps/arcade/whats-new#release-1.1.0",
+				"en": "https://appelent.nl/en/apps/arcade/whats-new#release-1.1.0"
+			},
+			"updates": [
+				{
+					"date": "2026-12-11",
+					"new": [
+						{
+							"title": {
+								"nl": "Backgammon tegen de computer",
+								"en": "Backgammon against the computer"
+							},
+							"body": {
+								"nl": "Speel backgammon in je eentje tegen de computer: makkelijk, normaal of moeilijk. Je partij blijft op je apparaat bewaard, en de spelregels open je vanuit het spel.",
+								"en": "Play backgammon on your own against the computer: easy, normal or hard. Your game is kept on your device, and you can open the rules from the game."
+							},
+							"screenshots": [
+								{
+									"url": "https://appelent.nl/assets/2026-w50-backgammon-computer.1ee1391c6d.webp",
+									"width": 840,
+									"height": 517,
+									"alt": {
+										"nl": "Backgammon tegen de computer met de keuze makkelijk, normaal of moeilijk",
+										"en": "Backgammon against the computer with a choice of easy, normal or hard"
+									}
+								}
+							]
+						},
+						{
+							"title": {
+								"nl": "Kies hoe sterk de computer speelt",
+								"en": "Choose how well the computer plays"
+							},
+							"body": {
+								"nl": "Bij bijna alle kaart- en dobbelspellen tegen de computer kies je nu makkelijk, normaal of moeilijk. Kies je niets, dan speelt hij op moeilijk, net als eerst.",
+								"en": "In almost every card and dice game against the computer you now choose easy, normal or hard. If you choose nothing, it plays on hard, as before."
+							},
+							"screenshots": [
+								{
+									"url": "https://appelent.nl/assets/2026-w50-computer-strength.7049cf5b7d.webp",
+									"width": 840,
+									"height": 740,
+									"alt": {
+										"nl": "Een nieuw potje Pesten met drie tegenstanders en de sterkte van de computer op normaal",
+										"en": "A new game of Pesten with three opponents and the computer strength set to normal"
+									}
+								}
+							]
+						},
+						{
+							"title": {
+								"nl": "Tips bij je eerste potje",
+								"en": "Tips in your first game"
+							},
+							"body": {
+								"nl": "Speel je voor het eerst Pesten, Yatzy of Backgammon tegen de computer, dan helpen hooguit drie korte tips je op weg. Heb je dat spel al eens uitgespeeld met je account, dan blijven ze weg; bij de spelregels zet je ze weer aan.",
+								"en": "When you first play Pesten, Yatzy or Backgammon against the computer, up to three short tips get you started. If your account has already finished that game, they stay away; you can turn them back on in the rules."
+							},
+							"screenshots": [
+								{
+									"url": "https://appelent.nl/assets/2026-w50-first-game-tip.3aa914bdb4.webp",
+									"width": 840,
+									"height": 1379,
+									"alt": {
+										"nl": "Een tip onder het backgammonbord bij een eerste potje tegen de computer",
+										"en": "A tip below the backgammon board in a first game against the computer"
+									}
+								}
+							]
+						}
+					],
+					"fixed": [
+						{
+							"nl": "Doe je via de website mee, dan kun je maximaal 32 tekens voor je naam invullen.",
+							"en": "When you join on the web, you can enter up to 32 characters for your name."
+						}
+					]
+				},
+				{
+					"date": "2026-12-05",
+					"new": [],
+					"fixed": [
+						{
+							"nl": "Word Links begint elke puzzel door elkaar, zodat je geen groep meer in één oogopslag ziet. Je volgorde blijft bewaard als je de pagina herlaadt.",
+							"en": "Word Links starts every puzzle shuffled, so no group shows at a glance. Your order is kept when you reload the page."
+						}
+					]
+				},
+				{
+					"date": "2026-11-29",
+					"new": [
+						{
+							"title": {
+								"nl": "Hints voor experts",
+								"en": "Expert hints"
+							},
+							"body": {
+								"nl": "Hints bij moeilijke sudoku's leggen ook gevorderde technieken uit, zoals ketens, kleuren en vissen, en wijzen de vakjes aan. Kies zelf tot welk niveau de hints gaan.",
+								"en": "Hints on hard sudokus also explain advanced techniques such as chains, colouring and fish, and point out the cells. Choose how advanced the hints get."
+							},
+							"screenshots": [
+								{
+									"url": "https://appelent.nl/assets/2026-w48-expert-hint.8f9c990b4f.webp",
+									"width": 645,
+									"height": 1400,
+									"alt": {
+										"nl": "Een expert-hint over simpel kleuren",
+										"en": "An expert hint on simple colouring"
+									}
+								}
+							]
+						},
+						{
+							"title": {
+								"nl": "Beter scannen",
+								"en": "Better scanning"
+							},
+							"body": {
+								"nl": "De scan leest gekrulde pagina's, handgeschreven cijfers en scheve foto's veel beter, en vindt zelf de hoeken van het raster. Ook een Killer-sudoku met kooien en sommen kun je scannen.",
+								"en": "The scan reads curled pages, handwritten digits and sideways photos far better, and finds the grid's corners itself. You can scan a Killer sudoku with its cages and sums too."
+							},
+							"screenshots": [
+								{
+									"url": "https://appelent.nl/assets/2026-w48-scan-curled.9d236586fc.webp",
+									"width": 552,
+									"height": 1198,
+									"alt": {
+										"nl": "Een gescande sudoku om na te kijken",
+										"en": "A scanned sudoku to check"
+									}
+								}
+							]
+						},
+						{
+							"title": {
+								"nl": "Stenen slepen bij backgammon",
+								"en": "Drag checkers in backgammon"
+							},
+							"body": {
+								"nl": "Sleep een steen naar een verlicht punt, met een tikje op je telefoon. Op het web werkt het net zo.",
+								"en": "Drag a checker to a lit point, with a tap of haptics on your phone. It works the same on the web."
+							},
+							"screenshots": [
+								{
+									"url": "https://appelent.nl/assets/2026-w48-backgammon-drag.8d1a2ee0bf.webp",
+									"width": 840,
+									"height": 519,
+									"alt": {
+										"nl": "Een witte steen wordt over het backgammonbord gesleept; de punten waar hij heen mag lichten op",
+										"en": "A white checker being dragged across the backgammon board; the points it can move to light up"
+									}
+								}
+							]
+						}
+					],
+					"fixed": [
+						{
+							"nl": "Vindt de hint geen stap op het web, dan zegt hij dat en vraagt hij je cijfers na te kijken.",
+							"en": "When the hint finds no step on the web, it says so and asks you to check your digits."
+						},
+						{
+							"nl": "Het privacybeleid opent de gedeelde pagina op appelent.nl, en de app zegt het als hij niet opent.",
+							"en": "The privacy policy opens the shared page on appelent.nl, and the app says so when it cannot open."
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "1.0.0",
+			"version": "1.0.0",
+			"stage": "testflight",
+			"unreleased": false,
+			"date": "2026-11-25",
+			"page": {
+				"nl": "https://appelent.nl/apps/arcade/whats-new#release-1.0.0",
+				"en": "https://appelent.nl/en/apps/arcade/whats-new#release-1.0.0"
+			},
+			"updates": [
+				{
+					"date": "2026-11-25",
+					"new": [
+						{
+							"title": {
+								"nl": "Inloggen met een tweede stap",
+								"en": "Sign in with a second step"
+							},
+							"body": {
+								"nl": "Accounts met tweestapsverificatie kunnen inloggen, en voor een nieuw wachtwoord bevestig je eerst wie je bent.",
+								"en": "Accounts with two-step verification can sign in, and before a new password you first confirm it is you."
+							},
+							"screenshots": []
+						},
+						{
+							"title": {
+								"nl": "Account verwijderen in de app",
+								"en": "Delete your account in the app"
+							},
+							"body": {
+								"nl": "Je wordt niet meer eerst uitgelogd: je bevestigt ter plekke met je wachtwoord of een code per e-mail.",
+								"en": "You are no longer signed out first: you confirm on the spot with your password or a code by email."
+							},
+							"screenshots": []
+						},
+						{
+							"title": {
+								"nl": "Naar je AppElent-account",
+								"en": "To your AppElent account"
+							},
+							"body": {
+								"nl": "Vanuit je accountinstellingen ga je met één tik naar je AppElent-account, waar je al je apps en gegevens beheert.",
+								"en": "From your account settings one tap takes you to your AppElent account, where you manage all your apps and data."
+							},
+							"screenshots": [
+								{
+									"url": "https://appelent.nl/assets/2026-w48-portal-link.e5f184271e.webp",
+									"width": 645,
+									"height": 1400,
+									"alt": {
+										"nl": "Het profiel met Beheer je AppElent-account",
+										"en": "The profile with Manage your AppElent account"
+									}
+								}
+							]
+						},
+						{
+							"title": {
+								"nl": "Toepen en Klaverjassen",
+								"en": "Toepen and Klaverjassen"
+							},
+							"body": {
+								"nl": "Twee Nederlandse klassiekers erbij: Toepen met kloppen en de laatste slag, en Klaverjassen, het eerste spel in teams.",
+								"en": "Two Dutch classics join: Toepen with knocking and the last trick, and Klaverjassen, the first team game."
+							},
+							"screenshots": [
+								{
+									"url": "https://appelent.nl/assets/2026-w47-toepen.394e76e0f8.webp",
+									"width": 645,
+									"height": 1400,
+									"alt": {
+										"nl": "Een spel Toepen aan tafel",
+										"en": "A game of Toepen at the table"
+									}
+								}
+							]
+						},
+						{
+							"title": {
+								"nl": "Mexen, 10.000 en Blufpoker",
+								"en": "Mexen, 10,000 and Liar's Dice"
+							},
+							"body": {
+								"nl": "Drie nieuwe dobbelspellen, met levens, worplimieten en bluffen.",
+								"en": "Three new dice games, with lives, throw limits and bluffing."
+							},
+							"screenshots": [
+								{
+									"url": "https://appelent.nl/assets/2026-w47-liars-dice.892ca80138.webp",
+									"width": 645,
+									"height": 1400,
+									"alt": {
+										"nl": "Een bod doen bij Blufpoker",
+										"en": "Making a bid in Liar's Dice"
+									}
+								}
+							]
+						},
+						{
+							"title": {
+								"nl": "Beat the Clock",
+								"en": "Beat the Clock"
+							},
+							"body": {
+								"nl": "Een partyspel in teams: omschrijf zo veel mogelijk woorden voordat de tijd op is.",
+								"en": "A team party game: describe as many words as you can before time runs out."
+							},
+							"screenshots": [
+								{
+									"url": "https://appelent.nl/assets/2026-w47-beat-the-clock.5b61b34f70.webp",
+									"width": 390,
+									"height": 844,
+									"alt": {
+										"nl": "Een beurt in Beat the Clock: de klok loopt en drie van de vijf woorden zijn geraden",
+										"en": "A turn in Beat the Clock: the clock is running and three of the five words are guessed"
+									}
+								}
+							]
+						},
+						{
+							"title": {
+								"nl": "Scan een sudoku van papier",
+								"en": "Scan a paper sudoku"
+							},
+							"body": {
+								"nl": "Maak op je iPhone een foto van een sudoku uit de krant. Controleer het raster en speel hem in de app.",
+								"en": "Take a photo of a newspaper sudoku on your iPhone. Check the grid and play it in the app."
+							},
+							"screenshots": [
+								{
+									"url": "https://appelent.nl/assets/2026-w47-scan-corners.1632fea9f5.webp",
+									"width": 460,
+									"height": 998,
+									"alt": {
+										"nl": "De hoeken van de puzzel aanwijzen",
+										"en": "Marking the corners of the puzzle"
+									}
+								},
+								{
+									"url": "https://appelent.nl/assets/2026-w47-scan-verify.6ffc637b63.webp",
+									"width": 460,
+									"height": 998,
+									"alt": {
+										"nl": "Het herkende raster controleren",
+										"en": "Checking the recognised grid"
+									}
+								}
+							]
+						},
+						{
+							"title": {
+								"nl": "Huisregels voor elk kaartspel",
+								"en": "House rules for every card game"
+							},
+							"body": {
+								"nl": "Stel per spel in met hoeveel spelers je speelt en welke regels gelden, zoals een maximum van zeven kaarten in je hand.",
+								"en": "Set the player count and the rules for each game, such as a seven-card hand limit."
+							},
+							"screenshots": [
+								{
+									"url": "https://appelent.nl/assets/2026-w47-house-rules.b7e9b7f7ff.webp",
+									"width": 750,
+									"height": 1334,
+									"alt": {
+										"nl": "Spelregels instellen voor Mau-Mau",
+										"en": "Setting the rules for Mau-Mau"
+									}
+								}
+							]
+						},
+						{
+							"title": {
+								"nl": "Je account in eigen hand",
+								"en": "Your account in your hands"
+							},
+							"body": {
+								"nl": "Download je gegevens, wijzig je naam en wachtwoord op de iPhone, en kies of je alleen Arcade Club of je hele account verwijdert.",
+								"en": "Download your data, change your name and password on iPhone, and choose whether to delete only Arcade Club or your whole account."
+							},
+							"screenshots": [
+								{
+									"url": "https://appelent.nl/assets/2026-w47-data.69c80ca44a.webp",
+									"width": 645,
+									"height": 1400,
+									"alt": {
+										"nl": "Het profiel met Download mijn gegevens",
+										"en": "The profile with Download my data"
+									}
+								},
+								{
+									"url": "https://appelent.nl/assets/2026-w47-delete-choice.09bd6ca973.webp",
+									"width": 645,
+									"height": 1400,
+									"alt": {
+										"nl": "De keuze wat je verwijdert",
+										"en": "The choice of what to delete"
+									}
+								}
+							]
+						},
+						{
+							"title": {
+								"nl": "Boerenbridge",
+								"en": "Boerenbridge"
+							},
+							"body": {
+								"nl": "Bied hoeveel slagen je haalt en zit er precies op. Voor 3 tot 7 spelers.",
+								"en": "Bid how many tricks you will take and hit it exactly. For 3 to 7 players."
+							},
+							"screenshots": []
+						},
+						{
+							"title": {
+								"nl": "Yatzy, het eerste dobbelspel",
+								"en": "Yatzy, the first dice game"
+							},
+							"body": {
+								"nl": "Gooi, houd vast en vul je kaart, op het web en in de app.",
+								"en": "Roll, hold and fill your card, on the web and in the app."
+							},
+							"screenshots": []
+						},
+						{
+							"title": {
+								"nl": "Eenentwintigen",
+								"en": "Eenentwintigen"
+							},
+							"body": {
+								"nl": "Iedereen speelt tegen de bank. Kom zo dicht mogelijk bij 21 zonder eroverheen te gaan.",
+								"en": "Everyone plays against the bank. Get as close to 21 as you can without going over."
+							},
+							"screenshots": []
+						},
+						{
+							"title": {
+								"nl": "Gin Rummy",
+								"en": "Gin Rummy"
+							},
+							"body": {
+								"nl": "Een kaartspel voor twee: maak combinaties en klop als je hand klaar is.",
+								"en": "A card game for two: make melds and knock when your hand is ready."
+							},
+							"screenshots": []
+						},
+						{
+							"title": {
+								"nl": "Hartenjagen",
+								"en": "Hartenjagen"
+							},
+							"body": {
+								"nl": "Ontwijk de harten en de schoppenvrouw. Het eerste slagenspel in Arcade Club.",
+								"en": "Avoid the hearts and the queen of spades. The first trick-taking game in Arcade Club."
+							},
+							"screenshots": []
+						},
+						{
+							"title": {
+								"nl": "Mau-Mau",
+								"en": "Mau-Mau"
+							},
+							"body": {
+								"nl": "Leg kaart op kaart en raak als eerste je hand kwijt.",
+								"en": "Play card on card and be the first to empty your hand."
+							},
+							"screenshots": []
+						},
+						{
+							"title": {
+								"nl": "Pesten en Jokeren",
+								"en": "Pesten and Jokeren"
+							},
+							"body": {
+								"nl": "De eerste kaartspellen van Arcade Club, op het web en in de iPhone-app.",
+								"en": "Arcade Club's first card games, on the web and in the iPhone app."
+							},
+							"screenshots": []
+						}
+					],
+					"fixed": [
+						{
+							"nl": "Je voortgang wordt niet meer overschreven door een oudere opslag, en de klok loopt niet terug.",
+							"en": "Your progress is no longer overwritten by an older save, and the clock never runs back."
+						},
+						{
+							"nl": "Na \"Opnieuw inloggen\" kom je terug waar je was.",
+							"en": "After \"Sign in again\" you return to where you were."
+						},
+						{
+							"nl": "De hele accountpagina en alle foutmeldingen zijn Nederlands op een Nederlandse pagina.",
+							"en": "The whole account page and every error message are in Dutch on a Dutch page."
+						},
+						{
+							"nl": "Na aanmelden of een nieuw wachtwoord kom je terug bij het spel waar je was.",
+							"en": "After signing up or resetting your password you return to the game you were on."
+						},
+						{
+							"nl": "Je krijgt je plek aan tafel terug op een ander toestel of na opnieuw inloggen.",
+							"en": "You get your seat back on another device or after signing in again."
+						},
+						{
+							"nl": "Puzzels uit de app staan ook op het web, en Verder spelen toont je spellen van andere toestellen.",
+							"en": "Puzzles from the app show on the web, and Continue lists your games from other devices."
+						},
+						{
+							"nl": "Uitnodigingslinks openen de app op het scherm Meedoen.",
+							"en": "Invite links open the app on the Join screen."
+						},
+						{
+							"nl": "Tik nog eens op een vakje om te wisselen tussen invullen en notities.",
+							"en": "Tap a selected cell again to switch between entry and notes."
+						},
+						{
+							"nl": "Knoppen voor troef breken woorden niet meer af op een telefoon.",
+							"en": "Trump buttons no longer split words on a phone."
+						},
+						{
+							"nl": "Een onbekend spel vraagt je de app bij te werken in plaats van te crashen.",
+							"en": "An unknown game asks you to update the app instead of crashing."
+						},
+						{
+							"nl": "Knoppen en randen op de accountpagina zijn beter leesbaar.",
+							"en": "Buttons and edges on the account page are easier to read."
+						},
+						{
+							"nl": "Bij Pesten zet je de speciale kaarten aan of uit, en de deellink staat naast de QR-code.",
+							"en": "In Pesten you switch the special cards on or off, and the share link sits next to the QR code."
+						},
+						{
+							"nl": "Op het web kun je je account en gegevens verwijderen.",
+							"en": "On the web you can delete your account and data."
+						},
+						{
+							"nl": "Rasters van Sudoku en binaire puzzels zijn beter zichtbaar.",
+							"en": "Sudoku and binary puzzle grids are easier to see."
+						},
+						{
+							"nl": "Knoppen op de speltafel en bij backgammon vallen beter op.",
+							"en": "Card-table and backgammon controls stand out more."
+						},
+						{
+							"nl": "Lichte tekst, hints en invoervelden zijn beter leesbaar.",
+							"en": "Faint text, hints and fields are easier to read."
+						},
+						{
+							"nl": "Je kunt niet meer voor de stoel van een ander spelen.",
+							"en": "You can no longer act for someone else's seat."
+						}
+					]
+				}
+			]
+		}
+	]
+}
