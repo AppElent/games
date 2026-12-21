@@ -1434,7 +1434,7 @@ const DUTCH_TRACKS: TrackTuple[] = [
 	["Viva Hollandia", "Wolter Kroes", 2008, "NLC280800015", "0VCYoWWceUxg1jRwlPMBbv", "279479942"],
 	["Dat Komt Door Jou", "Guus Meeuwis", 2009, "NLA270900146", "263dfIFuTPOHkinDJKFPVx", "1442798856"],
 	["Slaap Lekker (Fantastig Toch)", "Diggy Dex", 2009, "BEUM70900204", "6YDjRUxFa8ECWukc3EoyIL", "1493778929"],
-	["Je Vecht Nooit Alleen", "3JS", 2010, "NLH591100007", "0f38IB40tkE5KEctht2aum", "1545038277"],
+	["Je Vecht Nooit Alleen", "3JS", 2011, "NLH591100007", "0f38IB40tkE5KEctht2aum", "1545038277"],
 	["Leef Nu Het Kan", "Jan Smit", 2010, "NLH591000029", "7sMx7mu0VxhEcrfATmLok6", "1219059353"],
 	["Zing Voor Me", "Lange Frans & Thé Lau", 2010, "NLG661000291", "7Lasjy970KUhZp0RN2fWz7", "1444304742"],
 	["Ik Neem Je Mee", "Gers Pardoel", 2011, "NLG661100427", "4RxzgZMbYLLnLYaW00Wv4q", "1442705463"],
