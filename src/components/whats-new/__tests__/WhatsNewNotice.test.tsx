@@ -12,7 +12,10 @@ vi.mock("@tanstack/react-router", () => ({
 	useRouterState: ({ select }: { select: (state: unknown) => unknown }) =>
 		select({
 			location: { pathname: mockPath },
-			matches: [{ staticData: { fullscreen: mockFullscreen } }],
+			matches: [
+				{ routeId: "__root__", staticData: {} },
+				{ routeId: mockPath, staticData: { fullscreen: mockFullscreen } },
+			],
 		}),
 	Link: ({
 		children,
@@ -163,4 +166,19 @@ it("steps aside when a game fills the screen, and comes back after", async () =>
 		</LocaleProvider>,
 	);
 	expect(await screen.findByText("New in Arcade Club")).toBeTruthy();
+});
+
+it("waits while someone types, such as a room code on the home page", async () => {
+	const field = document.createElement("input");
+	document.body.append(field);
+	field.focus();
+	renderNotice("en");
+	await flush();
+	expect(fetchFeed).toHaveBeenCalled();
+	expect(screen.queryByText("New in Arcade Club")).toBeNull();
+	expect(seen()).toBeNull();
+	act(() => field.blur());
+	expect(await screen.findByText("New in Arcade Club")).toBeTruthy();
+	expect(seen()).toBe(JSON.stringify("1.1.0@2026-12-11"));
+	field.remove();
 });

@@ -5,9 +5,15 @@ import {
 	type WhatsNewScreenshot,
 } from "@arcadeclub/core/whats-new";
 import * as WebBrowser from "expo-web-browser";
-import { Image, StyleSheet, View } from "react-native";
+import { Image, Pressable, StyleSheet, View } from "react-native";
 import { fmt, type Locale, type Messages, useI18n } from "../../../i18n";
-import { radius, spacing, type Tokens, useThemedStyles } from "../../../theme";
+import {
+	metrics,
+	radius,
+	spacing,
+	type Tokens,
+	useThemedStyles,
+} from "../../../theme";
 import { AppText } from "../../../ui/text";
 
 /** "Version 1.1.0", or "On the web" for a web-only release. */
@@ -32,8 +38,7 @@ export function ReleaseBody({ release }: { release: WhatsNewRelease }) {
 					key={i}
 					style={[styles.update, i > 0 && styles.divided]}
 				>
-					<AppText
-						variant="label"
+					<Pressable
 						accessibilityRole="link"
 						accessibilityHint={t.profile.opensInBrowser}
 						onPress={() => {
@@ -45,8 +50,10 @@ export function ReleaseBody({ release }: { release: WhatsNewRelease }) {
 						style={styles.dateLink}
 						testID={`whats-new-update-link-${release.id}-${i}`}
 					>
-						{formatWhatsNewDate(update.date, locale)}
-					</AppText>
+						<AppText variant="label" style={styles.dateText}>
+							{formatWhatsNewDate(update.date, locale)}
+						</AppText>
+					</Pressable>
 					{update.new.map((item, j) => (
 						// biome-ignore lint/suspicious/noArrayIndexKey: feed entries are positional and never reorder; text may repeat
 						<NewItem key={j} item={item} locale={locale} />
@@ -120,7 +127,12 @@ const createStyles = (colors: Tokens) =>
 			borderTopWidth: StyleSheet.hairlineWidth,
 			borderTopColor: colors.border,
 		},
-		dateLink: { textDecorationLine: "underline" },
+		dateLink: {
+			minHeight: metrics.hitTarget,
+			justifyContent: "center",
+			alignSelf: "flex-start",
+		},
+		dateText: { textDecorationLine: "underline" },
 		item: { gap: spacing.xs },
 		shots: {
 			flexDirection: "row",

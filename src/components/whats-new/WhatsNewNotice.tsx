@@ -17,13 +17,40 @@ import { loadWhatsNew, readSeen, WEB_READER, writeSeen } from "./use-whats-new";
  * those and comes back after. Marked seen as it opens, so a reload does not
  * bring it back. Offline, or with storage blocked, it shows nothing.
  */
-const WAIT_PATHS = [
+const WAIT_ROUTES: ReadonlySet<string> = new Set([
 	"/whats-new",
 	"/join",
 	"/sign-in",
 	"/sign-up",
 	"/forgot-password",
-];
+]);
+
+/** Someone is typing, such as a room code on the home page. */
+function editing(): boolean {
+	const el = document.activeElement;
+	return (
+		el instanceof HTMLElement &&
+		(el.isContentEditable ||
+			el.tagName === "INPUT" ||
+			el.tagName === "TEXTAREA" ||
+			el.tagName === "SELECT")
+	);
+}
+
+/** Resolves once nobody is typing; focus moving between fields keeps waiting. */
+function whenIdle(signal: { live: boolean }): Promise<void> {
+	return new Promise((resolve) => {
+		if (!editing()) return resolve();
+		const check = () =>
+			setTimeout(() => {
+				if (signal.live && editing()) return;
+				document.removeEventListener("focusout", check);
+				// A notice no longer wanted stays unseen.
+				if (signal.live) resolve();
+			}, 0);
+		document.addEventListener("focusout", check);
+	});
+}
 
 export function WhatsNewNotice() {
 	const messages = useMessages();
@@ -32,20 +59,24 @@ export function WhatsNewNotice() {
 	const dialog = useRef<HTMLDialogElement>(null);
 	const waiting = useRouterState({
 		select: (state) =>
-			WAIT_PATHS.some((path) => state.location.pathname.startsWith(path)) ||
-			state.matches.some((m) => m.staticData.fullscreen === true),
+			state.matches.some(
+				(m) => WAIT_ROUTES.has(m.routeId) || m.staticData.fullscreen === true,
+			),
 	});
 
 	useEffect(() => {
 		if (waiting) return;
-		let live = true;
-		void loadWhatsNew().then((feed) => {
-			if (!live || !feed) return;
+		const signal = { live: true };
+		void loadWhatsNew().then(async (feed) => {
+			if (!signal.live || !feed) return;
 			const next = releaseToAnnounce(feed, WEB_READER, readSeen());
-			if (next && writeSeen(seenReleaseKey(next))) setRelease(next);
+			if (!next) return;
+			// Never take focus from a field someone is typing in.
+			await whenIdle(signal);
+			if (signal.live && writeSeen(seenReleaseKey(next))) setRelease(next);
 		});
 		return () => {
-			live = false;
+			signal.live = false;
 		};
 	}, [waiting]);
 
