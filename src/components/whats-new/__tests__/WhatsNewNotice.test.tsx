@@ -170,7 +170,7 @@ it("steps aside when a game fills the screen, and comes back after", async () =>
 
 it("waits while someone types, such as a room code on the home page", async () => {
 	const field = document.createElement("input");
-	document.body.append(field);
+	document.body.appendChild(field);
 	field.focus();
 	renderNotice("en");
 	await flush();
