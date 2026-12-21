@@ -1,7 +1,6 @@
 import { useRouter } from "@tanstack/react-router";
 import { useEffect } from "react";
-import type { Locale } from "./index";
-import { useI18n } from "./index";
+import { type Locale, readClientLocale, useI18n } from "./index";
 
 /**
  * The language the page shows, once it has hydrated. The root loader reads
@@ -11,8 +10,9 @@ import { useI18n } from "./index";
  */
 let shownLocale: Locale | undefined;
 
-export function activeClientLocale(): Locale | undefined {
-	return shownLocale;
+/** The root loader's locale in the browser: the shown one, else the cookie. */
+export function clientLoaderLocale(): Locale {
+	return shownLocale ?? readClientLocale();
 }
 
 /**

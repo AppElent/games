@@ -10,9 +10,9 @@ import {
 } from "@tanstack/react-router";
 import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { LocaleProvider, readClientLocale, useI18n } from "#/lib/i18n";
+import { LocaleProvider, useI18n } from "#/lib/i18n";
 import {
-	activeClientLocale,
+	clientLoaderLocale,
 	resetShownLocale,
 	TitleSync,
 } from "#/lib/i18n/TitleSync";
@@ -27,7 +27,7 @@ function LocaleSwitch() {
 
 function buildRouter() {
 	const rootRoute = createRootRoute({
-		loader: () => ({ locale: activeClientLocale() ?? readClientLocale() }),
+		loader: () => ({ locale: clientLoaderLocale() }),
 		component: () => (
 			<LocaleProvider initialLocale={rootRoute.useLoaderData().locale}>
 				<HeadContent />

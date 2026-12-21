@@ -11,7 +11,8 @@ type HeadMatch = { loaderData?: unknown };
 
 /**
  * The locale the root loader resolved for this load: the `lang` cookie or
- * Accept-Language on the server, `readClientLocale()` in the browser. Child
+ * Accept-Language on the server, the language the page shows (`TitleSync`)
+ * in the browser. Child
  * `head()` runs after every loader in the lane, so the root's data is ready.
  */
 export function headLocale(matches: readonly HeadMatch[]): Locale {
