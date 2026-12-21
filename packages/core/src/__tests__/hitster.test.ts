@@ -290,6 +290,19 @@ describe("packs", () => {
 		expect(matchesHitsterArtist("Lady Gaga", find("Shallow"))).toBe(true);
 		expect(matchesHitsterArtist("Dua Lipa", find("One Kiss"))).toBe(true);
 		expect(matchesHitsterArtist("Calvin Harris", find("One Kiss"))).toBe(true);
+		expect(
+			matchesHitsterArtist("Brandy & Monica", find("The Boy Is Mine")),
+		).toBe(true);
+		expect(
+			matchesHitsterArtist("brandy and monica", find("The Boy Is Mine")),
+		).toBe(true);
+		expect(matchesHitsterArtist("Brandy Monica", find("The Boy Is Mine"))).toBe(
+			true,
+		);
+		expect(matchesHitsterArtist("and", find("The Boy Is Mine"))).toBe(false);
+		expect(
+			matchesHitsterArtist("Earth Wind Fire", ["Earth, Wind & Fire"]),
+		).toBe(true);
 	});
 
 	it("lists each artist once and credits a recording alike in every pack", () => {

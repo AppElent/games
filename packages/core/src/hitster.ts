@@ -220,10 +220,20 @@ export function matchesHitsterArtist(
 	if (!normalizedGuess) {
 		return false;
 	}
+	if (
+		artistNames.some((name) => normalizeHitsterAnswer(name) === normalizedGuess)
+	) {
+		return true;
+	}
+	// A joint answer ("Brandy & Monica", "Brandy and Monica") names every artist.
+	const withoutAnd = (value: string) =>
+		value
+			.replace(/\band\b/g, " ")
+			.trim()
+			.replace(/\s+/g, " ");
 	return (
-		artistNames.some(
-			(name) => normalizeHitsterAnswer(name) === normalizedGuess,
-		) || normalizeHitsterAnswer(artistNames.join(" ")) === normalizedGuess
+		withoutAnd(normalizeHitsterAnswer(artistNames.join(" "))) ===
+		withoutAnd(normalizedGuess)
 	);
 }
 
