@@ -4,12 +4,15 @@ import { FullscreenGamePage } from "#/components/games/FullscreenGamePage";
 import { HostGate } from "#/components/games/HostGate";
 import { QuizSetEditor } from "#/components/quiz/QuizSetEditor";
 import { useMessages } from "#/lib/i18n";
+import { pageHead } from "#/lib/page-title";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
 
 export const Route = createFileRoute("/quiz/sets/$quizSetId")({
 	component: QuizSetEditPage,
 	staticData: { fullscreen: true },
+	head: ({ matches }) =>
+		pageHead(matches, (m) => m.common.pageTitles.editQuizSet),
 });
 
 function QuizSetEditPage() {

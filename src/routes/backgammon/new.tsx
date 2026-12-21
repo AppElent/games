@@ -16,11 +16,13 @@ import {
 } from "#/lib/games/backgammon-local";
 import { useHostSession } from "#/lib/games/use-host-session";
 import { useMessages } from "#/lib/i18n";
+import { pageHead } from "#/lib/page-title";
 import { api } from "../../../convex/_generated/api";
 
 export const Route = createFileRoute("/backgammon/new")({
 	component: BackgammonNewPage,
 	staticData: { fullscreen: true },
+	head: ({ matches }) => pageHead(matches, (m) => m.catalog.backgammon.title),
 });
 
 function BackgammonNewPage() {

@@ -7,12 +7,14 @@ import {
 } from "#/components/games/SessionBundleRoute";
 import { QuizHostView } from "#/components/quiz/QuizHostView";
 import { useMessages } from "#/lib/i18n";
+import { pageHead } from "#/lib/page-title";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
 
 export const Route = createFileRoute("/quiz/$sessionId/host")({
 	component: QuizHostPage,
 	staticData: { fullscreen: true },
+	head: ({ matches }) => pageHead(matches, (m) => m.catalog["live-quiz"].title),
 });
 
 function QuizHostPage() {

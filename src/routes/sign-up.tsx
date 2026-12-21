@@ -6,6 +6,7 @@ import {
 	signInDestination,
 } from "#/lib/auth";
 import { useMessages } from "#/lib/i18n";
+import { pageHead } from "#/lib/page-title";
 import { authConfig } from "../lib/auth-config";
 
 export const Route = createFileRoute("/sign-up")({
@@ -15,6 +16,7 @@ export const Route = createFileRoute("/sign-up")({
 		return redirect ? { redirect } : {};
 	},
 	component: SignUpPage,
+	head: ({ matches }) => pageHead(matches, (m) => m.common.pageTitles.signUp),
 });
 
 function SignUpPage() {

@@ -12,6 +12,7 @@ import "#/lib/router-static-data";
 import { type Locale, LocaleProvider, readClientLocale } from "#/lib/i18n";
 import { LanguageSync } from "#/lib/i18n/LanguageSync";
 import { getSsrLocale } from "#/lib/i18n/server";
+import { TitleSync } from "#/lib/i18n/TitleSync";
 import { SentryUser } from "#/lib/observability/user";
 import Footer from "../components/Footer";
 import Header from "../components/Header";
@@ -103,6 +104,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 							<ThemeSync />
 							<SentryUser />
 							<LanguageSync />
+							<TitleSync />
 							{!isFullscreen && <Header />}
 							{children}
 							{!isFullscreen && <Footer />}
