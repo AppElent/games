@@ -300,9 +300,17 @@ describe("packs", () => {
 			true,
 		);
 		expect(matchesHitsterArtist("and", find("The Boy Is Mine"))).toBe(false);
+		const jaiHo = find("Jai Ho! (You Are My Destiny)");
 		expect(
-			matchesHitsterArtist("Earth Wind Fire", ["Earth, Wind & Fire"]),
+			matchesHitsterArtist("A.R. Rahman & The Pussycat Dolls", jaiHo),
 		).toBe(true);
+		expect(
+			matchesHitsterArtist("The Pussycat Dolls and Nicole Scherzinger", jaiHo),
+		).toBe(true);
+		expect(matchesHitsterArtist("A.R. Rahman & Madonna", jaiHo)).toBe(false);
+		expect(
+			matchesHitsterArtist("Brandy & Brandy", find("The Boy Is Mine")),
+		).toBe(false);
 	});
 
 	it("lists each artist once and credits a recording alike in every pack", () => {
