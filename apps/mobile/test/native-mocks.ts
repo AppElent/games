@@ -31,6 +31,7 @@ jest.mock("expo-router", () => ({
 	useLocalSearchParams: () => ({}),
 	// Focus effects run only on a screen the user is looking at; none under test.
 	useFocusEffect: jest.fn(),
+	useIsFocused: jest.fn(() => false),
 }));
 
 // Clerk: signed out. The real package boots clerk-js, which leaves handles open.

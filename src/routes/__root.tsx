@@ -15,6 +15,7 @@ import { getSsrLocale } from "#/lib/i18n/server";
 import { SentryUser } from "#/lib/observability/user";
 import Footer from "../components/Footer";
 import Header from "../components/Header";
+import { WhatsNewNotice } from "../components/whats-new/WhatsNewNotice";
 import ClerkProvider from "../integrations/clerk/provider";
 import ConvexProvider from "../integrations/convex/provider";
 import appCss from "../styles.css?url";
@@ -105,6 +106,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 							{!isFullscreen && <Header />}
 							{children}
 							{!isFullscreen && <Footer />}
+							<WhatsNewNotice />
 							<TanStackDevtools
 								config={{
 									position: "bottom-right",

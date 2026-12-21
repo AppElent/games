@@ -202,6 +202,12 @@ export function ProfileScreen() {
 			<Section title={copy.about}>
 				<Button
 					variant="secondary"
+					label={t.whatsNew.title}
+					onPress={() => router.push("/profile/whats-new")}
+					testID="profile-whats-new"
+				/>
+				<Button
+					variant="secondary"
 					label={t.privacy.title}
 					accessibilityHint={copy.opensInBrowser}
 					onPress={() =>

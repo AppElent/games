@@ -5,6 +5,7 @@ import { DeleteAccount } from "../components/account/DeleteAccount";
 import { ExportData } from "../components/account/ExportData";
 import { ManageAccount } from "../components/account/ManageAccount";
 import { ReportProblem } from "../components/ReportProblem";
+import { WhatsNewLink } from "../components/whats-new/WhatsNewLink";
 
 export const Route = createFileRoute("/account")({
 	component: AccountPage,
@@ -17,6 +18,7 @@ function AccountPage() {
 				<ProfilePanel />
 				<ManageAccount />
 				<ExportData />
+				<WhatsNewLink />
 				<ReportProblem />
 				<DeleteAccount />
 			</main>

@@ -18,6 +18,7 @@ import { play } from "./play";
 import { privacy } from "./privacy";
 import { profile } from "./profile";
 import { serverErrors } from "./serverErrors";
+import { whatsNew } from "./whatsNew";
 
 export const en = {
 	common,
@@ -27,6 +28,7 @@ export const en = {
 	profile,
 	privacy,
 	serverErrors,
+	whatsNew,
 	games: {
 		quiz,
 		backgammon,
