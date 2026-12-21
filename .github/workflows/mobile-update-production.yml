@@ -37,8 +37,10 @@ jobs:
     # The production Environment holds the Sentry token the publish needs for
     # source maps; it has no required reviewers.
     environment: production
-    # Moves the ota-production tag after publishing.
-    permissions: { contents: write }
+    # Read only: this job runs the commit's code. The tag job pushes.
+    permissions: { contents: read }
+    outputs:
+      tag: ${{ steps.publish.outputs.tag || steps.gate.outputs.tag }}
     # Secrets sit on the steps that use them, never here. One Expo account
     # token serves both channels (Infisical expo-token).
     env:
@@ -51,13 +53,18 @@ jobs:
       ANDROID_ENABLED: ${{ vars.ANDROID_ENABLED }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { fetch-depth: 0 }
+        with: { fetch-depth: 0, persist-credentials: false }
       - uses: ./.github/actions/setup
       - uses: ./.github/actions/require-expo-token
         env:
           EXPO_TOKEN: ${{ secrets.PREVIEW_EXPO_TOKEN }}
-      # Decide and publish are separate steps, so a skipped update shows as a
-      # skipped "Publish production update" (the developer-home changelog reads it).
+      # Separate steps, so a skipped update shows as a skipped "Publish
+      # production update" (the developer-home changelog reads it), and the
+      # commit's install scripts run with no secret in their environment, after
+      # the gate process that held EXPO_TOKEN exited (APP-1936). That is not
+      # isolation: the runner holds this job's secrets, and the check and
+      # publish steps run the commit's dependencies with EXPO_TOKEN anyway.
+      # What the commit's code cannot reach is the write token (the tag job).
       - name: Gate production update
         id: gate
         # Through env, never inside `run`: the script validates both.
@@ -66,9 +73,48 @@ jobs:
           HOTFIX_REF: ${{ inputs.ref }}
           HOTFIX_SHA: ${{ inputs.sha }}
         run: node apps/mobile/scripts/ci-publish-update.mjs gate production
+      # No secrets here: the candidate commit's install scripts run in this step.
+      - name: Install production candidate
+        if: steps.gate.outputs.install == 'true'
+        run: node apps/mobile/scripts/ci-publish-update.mjs install production
+      - name: Check production runtimes
+        id: check
+        if: steps.gate.outputs.install == 'true'
+        env:
+          EXPO_TOKEN: ${{ secrets.PREVIEW_EXPO_TOKEN }}
+        run: node apps/mobile/scripts/ci-publish-update.mjs check production
       - name: Publish production update
-        if: steps.gate.outputs.publish == 'true'
+        id: publish
+        if: steps.check.outputs.publish == 'true'
         env:
           EXPO_TOKEN: ${{ secrets.PREVIEW_EXPO_TOKEN }}
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
         run: node apps/mobile/scripts/ci-publish-update.mjs publish production
+
+  # Its own job, so its runner never ran the commit's code: nothing the commit's
+  # install scripts or dependencies left behind (a git hook, $GITHUB_ENV, a
+  # changed script) runs with the write token. Also after a failed publish
+  # that still went live (the source maps upload failed), so the tag stays in
+  # step with production.
+  tag:
+    needs: publish
+    if: ${{ !cancelled() && needs.publish.outputs.tag != '' }}
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - name: Move ota-production tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG_COMMIT: ${{ needs.publish.outputs.tag }}
+        run: |
+          if ! [[ "$TAG_COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::The publish job asked for tag \"$TAG_COMMIT\", not a full commit."
+            exit 1
+          fi
+          if gh api "repos/$REPO/git/ref/tags/ota-production" > /dev/null 2>&1; then
+            gh api -X PATCH "repos/$REPO/git/refs/tags/ota-production" -f sha="$TAG_COMMIT" -F force=true > /dev/null
+          else
+            gh api -X POST "repos/$REPO/git/refs" -f ref=refs/tags/ota-production -f sha="$TAG_COMMIT" > /dev/null
+          fi
+          echo "Mobile production update: moved \`ota-production\` to \`${TAG_COMMIT:0:7}\`." >> "$GITHUB_STEP_SUMMARY"
