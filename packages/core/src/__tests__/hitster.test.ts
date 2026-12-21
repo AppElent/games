@@ -229,9 +229,9 @@ describe("cooperative outcome", () => {
 });
 
 describe("packs", () => {
-	it("ships at least 8 packs with 150+ playable cards each", () => {
+	it("ships at least 9 packs with 150+ playable cards each", () => {
 		const packs = listHitsterPacks();
-		expect(packs.length).toBeGreaterThanOrEqual(8);
+		expect(packs.length).toBeGreaterThanOrEqual(9);
 		for (const pack of packs) {
 			expect(pack.cards.length).toBeGreaterThanOrEqual(150);
 			expect(getPlayableHitsterCards(pack.id, "hostDevice").length).toBe(
