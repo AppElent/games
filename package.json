@@ -24,7 +24,7 @@
     "format": "biome format",
     "lint": "biome lint",
     "lint:fix": "biome check --write",
-    "check": "biome check && node scripts/check-mobile-structure.mjs",
+    "check": "biome check && node scripts/check-mobile-structure.mjs && node docs/standards/convex/check-convex-api.mjs",
     "sudoku:dailies": "node scripts/sudoku-dailies.mjs",
     "verify": "pnpm run check && pnpm run typecheck && pnpm test",
     "cf-typegen": "wrangler types",
