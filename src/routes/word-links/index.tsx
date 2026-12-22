@@ -12,11 +12,14 @@ import { FullscreenGamePage } from "#/components/games/FullscreenGamePage";
 import { WordLinksGame } from "#/components/word-links/WordLinksGame";
 import { loadWordLinkStreak } from "#/lib/games/word-links-local";
 import { fmt, useMessages } from "#/lib/i18n";
+import { pageHead } from "#/lib/page-title";
 
 export const Route = createFileRoute("/word-links/")({
 	component: WordLinksDailyPage,
 	staticData: { fullscreen: true },
 	ssr: false,
+	head: ({ matches }) =>
+		pageHead(matches, (m) => m.catalog["word-links"].title),
 });
 
 function WordLinksDailyPage() {

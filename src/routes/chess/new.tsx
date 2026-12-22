@@ -9,11 +9,13 @@ import { useMutation } from "convex/react";
 import { useState } from "react";
 import { NewGamePage } from "#/components/games/NewGamePage";
 import { fmt, useMessages } from "#/lib/i18n";
+import { pageHead } from "#/lib/page-title";
 import { api } from "../../../convex/_generated/api";
 
 export const Route = createFileRoute("/chess/new")({
 	component: ChessNewPage,
 	staticData: { fullscreen: true },
+	head: ({ matches }) => pageHead(matches, (m) => m.catalog.chess.title),
 });
 
 function ChessNewPage() {

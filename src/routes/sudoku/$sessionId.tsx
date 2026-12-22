@@ -19,12 +19,14 @@ import { SoloPuzzle } from "#/components/sudoku/SoloPuzzle";
 import type { PuzzleMove } from "#/components/sudoku/useSoloPuzzleSession";
 import { useGuestId } from "#/lib/games/sessions";
 import { useMessages } from "#/lib/i18n";
+import { pageHead } from "#/lib/page-title";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 
 export const Route = createFileRoute("/sudoku/$sessionId")({
 	component: SudokuSessionPage,
 	staticData: { fullscreen: true },
+	head: ({ matches }) => pageHead(matches, (m) => m.catalog.sudoku.title),
 });
 
 function SudokuSessionPage() {

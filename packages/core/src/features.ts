@@ -160,6 +160,17 @@ export const FEATURES = defineFeatures([
 		routes: { web: ["about"] },
 	},
 	{
+		// The release notes from appelent.nl's feed (@arcadeclub/core/whats-new,
+		// APP-1957): the list (web: /whats-new, linked from Account and the
+		// footer; phone: Profile → What's new) and the release shown once after
+		// an update (web: a dialog in the shell; phone: a sheet over Play).
+		id: "whats-new",
+		kind: "product",
+		status: "parity",
+		platforms: ["web", "mobile"],
+		routes: { web: ["whats-new"], mobile: ["(tabs)/profile/whats-new"] },
+	},
+	{
 		id: "dashboard",
 		kind: "product",
 		status: "exclusive",

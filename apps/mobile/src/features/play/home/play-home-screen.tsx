@@ -26,6 +26,7 @@ import { Screen } from "../../../ui/screen";
 import { AppText } from "../../../ui/text";
 import { useAppUpdate } from "../../../updates/use-app-update";
 import { readGuestIdentity } from "../../players/identity/use-player-identity";
+import { ReleaseSheet } from "../../profile/whats-new/release-sheet";
 import { useBackendAuthReady } from "../../sessions/use-backend-auth-ready";
 import { useSessionAction } from "../../sessions/use-session-action";
 import {
@@ -178,6 +179,7 @@ export function PlayHomeScreen() {
 
 	return (
 		<Screen inTabs>
+			<ReleaseSheet />
 			{update.ready ? (
 				<View style={styles.update} accessibilityLiveRegion="polite">
 					<AppText variant="secondary" tone="default" style={styles.text}>

@@ -3,11 +3,14 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { FullscreenGamePage } from "#/components/games/FullscreenGamePage";
 import { WordLinksGame } from "#/components/word-links/WordLinksGame";
 import { useMessages } from "#/lib/i18n";
+import { pageHead } from "#/lib/page-title";
 
 export const Route = createFileRoute("/word-links/$puzzleId")({
 	component: WordLinksPracticePage,
 	staticData: { fullscreen: true },
 	ssr: false,
+	head: ({ matches }) =>
+		pageHead(matches, (m) => m.catalog["word-links"].title),
 });
 
 function WordLinksPracticePage() {

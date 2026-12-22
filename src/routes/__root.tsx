@@ -9,12 +9,14 @@ import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { useEffect } from "react";
 import { THEME_INIT_SCRIPT, ThemeSync } from "#/lib/auth";
 import "#/lib/router-static-data";
-import { type Locale, LocaleProvider, readClientLocale } from "#/lib/i18n";
+import { type Locale, LocaleProvider } from "#/lib/i18n";
 import { LanguageSync } from "#/lib/i18n/LanguageSync";
 import { getSsrLocale } from "#/lib/i18n/server";
+import { clientLoaderLocale, TitleSync } from "#/lib/i18n/TitleSync";
 import { SentryUser } from "#/lib/observability/user";
 import Footer from "../components/Footer";
 import Header from "../components/Header";
+import { WhatsNewNotice } from "../components/whats-new/WhatsNewNotice";
 import ClerkProvider from "../integrations/clerk/provider";
 import ConvexProvider from "../integrations/convex/provider";
 import appCss from "../styles.css?url";
@@ -66,7 +68,7 @@ export const Route = createRootRoute({
 	}),
 	loader: async (): Promise<{ locale: Locale }> => {
 		if (typeof document !== "undefined") {
-			return { locale: readClientLocale() };
+			return { locale: clientLoaderLocale() };
 		}
 		const { locale } = await getSsrLocale();
 		return { locale: locale as Locale };
@@ -102,9 +104,11 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 							<ThemeSync />
 							<SentryUser />
 							<LanguageSync />
+							<TitleSync />
 							{!isFullscreen && <Header />}
 							{children}
 							{!isFullscreen && <Footer />}
+							<WhatsNewNotice />
 							<TanStackDevtools
 								config={{
 									position: "bottom-right",

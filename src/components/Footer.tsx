@@ -19,6 +19,13 @@ export default function Footer() {
 					>
 						{messages.common.footer.about}
 					</Link>
+					<Link
+						to="/whats-new"
+						className="whitespace-nowrap text-[var(--club-muted)] no-underline hover:text-[var(--club-text)] hover:underline"
+						activeProps={{ className: "text-[var(--club-text)] underline" }}
+					>
+						{messages.whatsNew.title}
+					</Link>
 					<a
 						href={legalPageUrl("privacy", locale)}
 						className="whitespace-nowrap text-[var(--club-muted)] no-underline hover:text-[var(--club-text)] hover:underline"

@@ -5,10 +5,13 @@ import type { CSSProperties } from "react";
 import { CardsPage } from "#/components/cards/Chrome";
 import { PlayingCard } from "#/components/cards/PlayingCard";
 import { playerCount, useMessages } from "#/lib/i18n";
+import { pageHead } from "#/lib/page-title";
 
 export const Route = createFileRoute("/cards/")({
 	component: CardsHubPage,
 	staticData: { fullscreen: true },
+	head: ({ matches }) =>
+		pageHead(matches, (m) => m.catalog["card-games"].title),
 });
 
 /** Lists whatever the registry holds: a new game shows up here by itself. */

@@ -7,6 +7,7 @@ import {
 	signInDestination,
 } from "#/lib/auth";
 import { useMessages } from "#/lib/i18n";
+import { pageHead } from "#/lib/page-title";
 import { authConfig } from "../lib/auth-config";
 
 export const Route = createFileRoute("/forgot-password")({
@@ -16,6 +17,8 @@ export const Route = createFileRoute("/forgot-password")({
 		return redirect ? { redirect } : {};
 	},
 	component: ForgotPasswordPage,
+	head: ({ matches }) =>
+		pageHead(matches, (m) => m.common.pageTitles.forgotPassword),
 });
 
 function ForgotPasswordPage() {

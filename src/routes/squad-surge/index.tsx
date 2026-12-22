@@ -7,11 +7,14 @@ import {
 } from "#/lib/games/squad-surge";
 import { loadSquadSurgeProgress } from "#/lib/games/squad-surge-local";
 import { fmt, useMessages } from "#/lib/i18n";
+import { pageHead } from "#/lib/page-title";
 
 export const Route = createFileRoute("/squad-surge/")({
 	component: SquadSurgeStart,
 	staticData: { fullscreen: true },
 	ssr: false,
+	head: ({ matches }) =>
+		pageHead(matches, (m) => m.catalog["squad-surge"].title),
 });
 
 function SquadSurgeStart() {

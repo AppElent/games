@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { useJoinSession } from "#/lib/games/join";
 import { useGameAction } from "#/lib/games/use-game-action";
 import { useMessages } from "#/lib/i18n";
+import { pageHead } from "#/lib/page-title";
 
 export const Route = createFileRoute("/join")({
 	validateSearch: (search): { code?: string; token?: string } => {
@@ -21,6 +22,7 @@ export const Route = createFileRoute("/join")({
 		};
 	},
 	component: JoinPage,
+	head: ({ matches }) => pageHead(matches, (m) => m.common.pageTitles.join),
 });
 
 /**

@@ -220,11 +220,31 @@ export function matchesHitsterArtist(
 	if (!normalizedGuess) {
 		return false;
 	}
-	return (
-		artistNames.some(
-			(name) => normalizeHitsterAnswer(name) === normalizedGuess,
-		) || normalizeHitsterAnswer(artistNames.join(" ")) === normalizedGuess
-	);
+	if (
+		artistNames.some((name) => normalizeHitsterAnswer(name) === normalizedGuess)
+	) {
+		return true;
+	}
+	// A joint answer names two or more credited artists in any order, with or
+	// without "and": "Brandy & Monica", "A.R. Rahman and The Pussycat Dolls".
+	const words = (value: string) =>
+		normalizeHitsterAnswer(value)
+			.split(" ")
+			.filter((word) => word && word !== "and");
+	const names = artistNames.map(words).filter((name) => name.length > 0);
+	const guessWords = words(guess);
+	const covers = (from: number, used: Set<number>): boolean => {
+		if (from === guessWords.length) {
+			return used.size >= 2;
+		}
+		return names.some(
+			(name, index) =>
+				!used.has(index) &&
+				name.every((word, offset) => guessWords[from + offset] === word) &&
+				covers(from + name.length, new Set(used).add(index)),
+		);
+	};
+	return covers(0, new Set());
 }
 
 export type HitsterAnswerFlags = {

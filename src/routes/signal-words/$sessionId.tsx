@@ -8,12 +8,15 @@ import {
 import { SignalWordsRoom } from "#/components/signal-words/SignalWordsRoom";
 import { sessionInviteUrl } from "#/lib/games/invite";
 import { useMessages } from "#/lib/i18n";
+import { pageHead } from "#/lib/page-title";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 
 export const Route = createFileRoute("/signal-words/$sessionId")({
 	component: SignalWordsSessionPage,
 	staticData: { fullscreen: true },
+	head: ({ matches }) =>
+		pageHead(matches, (m) => m.catalog["signal-words"].title),
 });
 
 function SignalWordsSessionPage() {

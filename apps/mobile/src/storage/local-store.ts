@@ -30,6 +30,8 @@ export const STORAGE_KEYS = {
 	sudokuDailyAccount: "arcade:sudoku:daily-account",
 	welcome: "arcade:welcome",
 	continueHidden: "arcade:continue:hidden",
+	/** The release "What's new" last showed after an update (`seenReleaseKey`). */
+	whatsNewSeen: "arcade:whats-new-seen",
 } as const;
 
 /** What was stored under this key, or `null` if nothing readable was. */
