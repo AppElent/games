@@ -244,6 +244,31 @@ export const ENTRIES = [
 		},
 	},
 	{
+		key: "spotifyClientId",
+		infisicalKey: "spotify-client-id",
+		description:
+			"Spotify Web API app for looking up Music Timeline track ids by ISRC (content tooling only).",
+		optional: true,
+		secret: false,
+		lands: {
+			"local-tooling": { name: "SPOTIFY_CLIENT_ID", environments: ["local"] },
+		},
+	},
+	{
+		key: "spotifyClientSecret",
+		infisicalKey: "spotify-client-secret",
+		description:
+			"Secret of the Spotify Web API app above (client credentials flow).",
+		optional: true,
+		secret: true,
+		lands: {
+			"local-tooling": {
+				name: "SPOTIFY_CLIENT_SECRET",
+				environments: ["local"],
+			},
+		},
+	},
+	{
 		key: "cloudflareApiToken",
 		infisicalKey: "cloudflare-account-token",
 		description: "Worker deploy and delete token.",
