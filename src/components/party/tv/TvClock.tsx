@@ -262,7 +262,7 @@ function ClockScreen({
 							cy="200"
 							r="180"
 							fill="none"
-							stroke="var(--club-border)"
+							stroke="var(--club-line-strong)"
 							strokeWidth="24"
 						/>
 						<circle
@@ -375,7 +375,7 @@ function Guessed({ ticks, hue }: { ticks: readonly boolean[]; hue: string }) {
 						style={{
 							width: tvSize(0.75),
 							height: tvSize(0.75),
-							background: ticked ? hue : "var(--club-border)",
+							background: ticked ? hue : "var(--club-line-strong)",
 						}}
 					/>
 				))}
