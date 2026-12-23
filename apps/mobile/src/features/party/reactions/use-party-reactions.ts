@@ -3,16 +3,16 @@
  * bubbles to show for the ones that just arrived, and `send` with the 2 s
  * cooldown. A reaction shows once, when it first arrives: the rows already
  * there on the first answer never become bubbles, and each new row shows for
- * what is left of its `REACTION_SHOW_MS` by the server's clock
- * (`createReactionClock`), so reconnecting never replays old ones and a phone
- * clock that runs fast never hides live ones. VoiceOver hears a new reaction politely, at most once
+ * what is left of its `REACTION_SHOW_MS` by the server's clock (`serverClock`,
+ * which heartbeats keep true), so reconnecting or waking never replays old
+ * ones and a phone clock that runs fast never hides live ones. VoiceOver hears a new reaction politely, at most once
  * every 5 s.
  */
 import {
-	createReactionClock,
 	REACTION_COOLDOWN_MS,
 	REACTION_MAX_ON_SCREEN,
 	type ReactionEmoji,
+	reactionShowMs,
 } from "@arcadeclub/core/reactions";
 import { useMutation } from "convex/react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -20,6 +20,7 @@ import { AccessibilityInfo } from "react-native";
 import { api, type Id } from "../../../convex/api";
 import { useQuery } from "../../../convex/query-cache";
 import { haptics } from "../../../feedback/haptics";
+import { serverClock } from "../../sessions/room/use-presence-now";
 import type { SeatArgs } from "../../sessions/use-seated-session";
 
 export type ReactionRow = {
@@ -92,24 +93,21 @@ function useArrivals(
 	const [bubbles, setBubbles] = useState<ReactionBubble[]>([]);
 	const speak = useRef(announce);
 	speak.current = announce;
-	const clock = useRef(createReactionClock());
 
 	useEffect(() => {
 		if (!rows) return;
 		if (!seen.current) {
 			seen.current = new Set(rows.map((row) => row._id));
-			for (const row of rows) clock.current.learn(row.sentAt);
 			return;
 		}
 		const known = seen.current;
 		const now = Date.now();
-		// Newest first from the server, so live rows set the clock's gap before
-		// older ones are judged; bubbles rise oldest first.
+		// Newest first from the server; bubbles rise oldest first.
 		const unseen = rows.filter((row) => !known.has(row._id));
 		for (const row of unseen) known.add(row._id);
-		const times = clock.current.judge(unseen.map((row) => row.sentAt));
+		const serverNow = serverClock.now();
 		const fresh: ReactionBubble[] = unseen
-			.map((row, i) => ({ ...row, showMs: times[i] ?? 0 }))
+			.map((row) => ({ ...row, showMs: reactionShowMs(row.sentAt, serverNow) }))
 			.filter((bubble) => bubble.showMs > 0)
 			.reverse();
 		if (fresh.length === 0) return;

@@ -2,6 +2,7 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { serverClock } from "#/lib/games/use-presence-now";
 import {
 	ReactionOverlay,
 	type ReactionRow,
@@ -54,53 +55,42 @@ describe("reaction overlay (APP-1234)", () => {
 		expect(screen.queryAllByTestId("reaction-bubble")).toHaveLength(0);
 	});
 
-	it("shows a live arrival for the full two seconds, whatever this clock says", () => {
+	it("shows a live arrival for the full two seconds on a clock 5 s fast", () => {
 		vi.useFakeTimers();
 		const now = Date.now();
-		const view = render(<Harness rows={[]} />);
-		// This device runs 5 s ahead of the server, so the row looks old.
-		view.rerender(<Harness rows={[row("live", now - 5000)]} />);
-		expect(screen.getAllByTestId("reaction-bubble")).toHaveLength(1);
-		act(() => {
-			vi.advanceTimersByTime(1999);
-		});
-		expect(screen.getAllByTestId("reaction-bubble")).toHaveLength(1);
-		act(() => {
-			vi.advanceTimersByTime(1);
-		});
-		expect(screen.queryAllByTestId("reaction-bubble")).toHaveLength(0);
+		// The heartbeat taught the clock this device runs 5 s ahead.
+		serverClock.sample(now, now - 5000, now);
+		try {
+			const view = render(<Harness rows={[]} />);
+			view.rerender(<Harness rows={[row("live", now - 5000)]} />);
+			expect(screen.getAllByTestId("reaction-bubble")).toHaveLength(1);
+			act(() => {
+				vi.advanceTimersByTime(1999);
+			});
+			expect(screen.getAllByTestId("reaction-bubble")).toHaveLength(1);
+			act(() => {
+				vi.advanceTimersByTime(1);
+			});
+			expect(screen.queryAllByTestId("reaction-bubble")).toHaveLength(0);
+		} finally {
+			const at = Date.now();
+			serverClock.sample(at, at, at);
+		}
 	});
 
-	it("skips reactions a reconnect brings back after their two seconds ran out", () => {
+	it("skips reactions a reconnect or a wake brings back after their two seconds ran out", () => {
 		vi.useFakeTimers();
-		// This device runs 5 s ahead; a live reaction teaches it the gap.
 		const now = Date.now();
 		const view = render(<Harness rows={[]} />);
-		view.rerender(<Harness rows={[row("live", now - 5000)]} />);
-		act(() => {
-			vi.advanceTimersByTime(2000);
-		});
-		// A reconnect brings back one sent a minute ago, while this tab was away.
-		const later = Date.now();
 		view.rerender(
-			<Harness
-				rows={[row("stale", later - 65_000), row("live", now - 5000)]}
-			/>,
+			<Harness rows={[row("live", now), row("stale", now - 60_000)]} />,
 		);
-		expect(screen.queryAllByTestId("reaction-bubble")).toHaveLength(0);
-		// A live one after that still gets its full two seconds.
-		view.rerender(<Harness rows={[row("next", later - 5000)]} />);
 		expect(screen.getAllByTestId("reaction-bubble")).toHaveLength(1);
 	});
 
-	it("keeps a reconnect's late arrival only for the rest of its two seconds", () => {
+	it("keeps a late arrival only for the rest of its two seconds", () => {
 		vi.useFakeTimers();
-		const now = Date.now();
 		const view = render(<Harness rows={[]} />);
-		view.rerender(<Harness rows={[row("live", now)]} />);
-		act(() => {
-			vi.advanceTimersByTime(2000);
-		});
 		view.rerender(<Harness rows={[row("late", Date.now() - 1500)]} />);
 		expect(screen.getAllByTestId("reaction-bubble")).toHaveLength(1);
 		act(() => {

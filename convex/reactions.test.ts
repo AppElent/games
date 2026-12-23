@@ -265,6 +265,15 @@ describe("sessions.screenByCode", () => {
 	});
 });
 
+describe("reactions.clock", () => {
+	it("tells anyone the server's time, no seat needed", async () => {
+		const t = setup();
+		const before = Date.now();
+		const now = await t.mutation(api.reactions.clock, {});
+		expect(now).toBeGreaterThanOrEqual(before);
+	});
+});
+
 describe("the TV screen's view", () => {
 	it("never carries the Music Timeline song before the reveal", async () => {
 		const t = setup();

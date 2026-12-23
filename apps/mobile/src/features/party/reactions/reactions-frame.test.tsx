@@ -4,6 +4,7 @@ import { useState } from "react";
 import { AccessibilityInfo, Text } from "react-native";
 import { renderScreen } from "../../../../test/render-screen";
 import { useQuery } from "../../../convex/query-cache";
+import { serverClock } from "../../sessions/room/use-presence-now";
 import type { SeatArgs } from "../../sessions/use-seated-session";
 import { ReactionsFrame } from "./reactions-frame";
 import type { ReactionRow } from "./use-party-reactions";
@@ -157,15 +158,19 @@ describe("reaction bubbles", () => {
 		expect(screen.getAllByTestId("reaction-bubble", HIDDEN)).toHaveLength(3);
 	});
 
-	it("shows a live arrival for the full 2 s, whatever this phone's clock says", async () => {
+	it("shows a live arrival for the full 2 s on a phone clock 5 s fast", async () => {
+		// The heartbeat taught the clock this phone runs 5 s ahead.
+		const now = Date.now();
+		serverClock.sample(now, now - 5_000, now);
 		await renderScreen(<Room />);
-		// This phone runs 5 s ahead of the server, so the row looks old.
 		await answer([row("live", "ann", "😂", 5_000)]);
 		expect(screen.getAllByTestId("reaction-bubble", HIDDEN)).toHaveLength(1);
 		await act(async () => jest.advanceTimersByTime(1_999));
 		expect(screen.getAllByTestId("reaction-bubble", HIDDEN)).toHaveLength(1);
 		await act(async () => jest.advanceTimersByTime(1));
 		expect(screen.queryAllByTestId("reaction-bubble", HIDDEN)).toHaveLength(0);
+		const at = Date.now();
+		serverClock.sample(at, at, at);
 	});
 
 	it("drops a reaction a reconnect brings back too late, and cuts a late one short", async () => {
@@ -173,11 +178,7 @@ describe("reaction bubbles", () => {
 			.spyOn(AccessibilityInfo, "announceForAccessibilityWithOptions")
 			.mockClear();
 		await renderScreen(<Room />);
-		// A live reaction teaches the phone the gap to the server's clock.
-		await answer([row("live", "me", "🔥")]);
-		await act(async () => jest.advanceTimersByTime(2_000));
-		announce.mockClear();
-		await answer([row("stale", "cy", "🎉", 60_000), row("live", "me", "🔥")]);
+		await answer([row("stale", "cy", "🎉", 60_000)]);
 		expect(screen.queryAllByTestId("reaction-bubble", HIDDEN)).toHaveLength(0);
 		expect(announce).not.toHaveBeenCalled();
 

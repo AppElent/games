@@ -1,9 +1,10 @@
 import {
-	createReactionClock,
 	REACTION_MAX_ON_SCREEN,
+	reactionShowMs,
 } from "@arcadeclub/core/reactions";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { serverClock } from "#/lib/games/use-presence-now";
 import { RoomAvatar } from "./RoomAvatar";
 import "./party.css";
 
@@ -27,30 +28,27 @@ function spotOf(id: string) {
  * The reactions to animate: each one once, when it first arrives. Rows already
  * there on the first answer (a reload, a TV that just opened) never play. Each
  * new row shows for what is left of its time by the server's clock
- * (`createReactionClock`), so a reconnect never replays old reactions and a
- * device clock that runs fast never hides live ones.
+ * (`serverClock`, `reactionShowMs`), so a reconnect or a wake never replays old
+ * reactions and a device clock that runs fast never hides live ones.
  */
 export function useArrivingReactions(rows: readonly ReactionRow[] | undefined) {
 	const seen = useRef<Set<string> | null>(null);
 	const [bubbles, setBubbles] = useState<Bubble[]>([]);
 	const timers = useRef<number[]>([]);
-	const clock = useRef(createReactionClock());
 
 	useEffect(() => {
 		if (!rows) return;
 		if (seen.current === null) {
 			seen.current = new Set(rows.map((row) => row._id));
-			for (const row of rows) clock.current.learn(row.sentAt);
 			return;
 		}
 		const known = seen.current;
 		const unseen = rows.filter((row) => !known.has(row._id));
 		for (const row of unseen) known.add(row._id);
-		// Newest first from the server, so live rows set the clock's gap before
-		// older ones are judged; play them in the order they were sent.
-		const times = clock.current.judge(unseen.map((row) => row.sentAt));
+		const serverNow = serverClock.now();
+		// Newest first from the server; play them in the order they were sent.
 		const fresh = unseen
-			.map((row, i) => ({ row, remaining: times[i] ?? 0 }))
+			.map((row) => ({ row, remaining: reactionShowMs(row.sentAt, serverNow) }))
 			.filter(({ remaining }) => remaining > 0)
 			.reverse();
 		if (fresh.length === 0) return;

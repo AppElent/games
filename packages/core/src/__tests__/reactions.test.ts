@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-	createReactionClock,
 	REACTION_COOLDOWN_MS,
 	REACTION_SHOW_MS,
 	reactionCoolingDown,
+	reactionShowMs,
 	TV_NAME_MAX_LENGTH,
 	tvName,
 } from "../reactions";
@@ -40,50 +40,14 @@ describe("room avatar fallback", () => {
 	});
 });
 
-describe("createReactionClock", () => {
-	it("gives live reactions the full time on a device 5 s fast", () => {
-		let t = 105_000; // device time, 5 s ahead of the server
-		const clock = createReactionClock(() => t);
-		expect(clock.judge([100_000])).toEqual([REACTION_SHOW_MS]);
-		t += 10_000;
-		expect(clock.judge([110_000])).toEqual([REACTION_SHOW_MS]);
+describe("reactionShowMs", () => {
+	it("gives a live reaction nearly the full time, and never more", () => {
+		expect(reactionShowMs(10_000, 10_050)).toBe(REACTION_SHOW_MS - 50);
+		expect(reactionShowMs(10_000, 9_000)).toBe(REACTION_SHOW_MS);
 	});
 
-	it("drops a reconnect's old rows once the batch's live row sets the gap", () => {
-		const clock = createReactionClock(() => 200_000);
-		const [live, half, minute] = clock.judge([200_000, 170_000, 140_000]);
-		expect(live).toBe(REACTION_SHOW_MS);
-		expect(half).toBeLessThanOrEqual(0);
-		expect(minute).toBeLessThanOrEqual(0);
-	});
-
-	it("trims a late arrival to what is left of its time", () => {
-		let t = 0;
-		const clock = createReactionClock(() => t);
-		clock.learn(0);
-		t = 10_000;
-		expect(clock.judge([8_500])).toEqual([REACTION_SHOW_MS - 1_500]);
-	});
-
-	it("drops an old reaction delivered after the device slept", () => {
-		let t = 0;
-		const clock = createReactionClock(() => t);
-		clock.judge([0]);
-		// 61 s pass on the wall clock while the device sleeps.
-		t = 61_000;
-		expect(clock.judge([30_000])[0]).toBeLessThanOrEqual(0);
-	});
-
-	it("relearns the gap after the device steps its clock forward", () => {
-		let t = 0;
-		const clock = createReactionClock(() => t);
-		clock.judge([0]);
-		// The device jumps 60 s ahead; live reactions now look a minute old.
-		t = 70_000;
-		expect(clock.judge([10_000])[0]).toBeLessThanOrEqual(0);
-		t = 75_000;
-		expect(clock.judge([15_000])).toEqual([REACTION_SHOW_MS]);
-		t = 80_000;
-		expect(clock.judge([20_000])).toEqual([REACTION_SHOW_MS]);
+	it("trims a late one and skips an old one", () => {
+		expect(reactionShowMs(10_000, 11_500)).toBe(REACTION_SHOW_MS - 1_500);
+		expect(reactionShowMs(10_000, 70_000)).toBeLessThanOrEqual(0);
 	});
 });

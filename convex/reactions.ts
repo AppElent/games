@@ -139,6 +139,17 @@ export const recent = query({
 	},
 });
 
+/**
+ * The server's time, for a screen that holds no seat and so gets no heartbeat
+ * replies (the TV): it judges how old an arriving reaction is by this clock.
+ * A mutation, so the answer is never a cached one.
+ */
+export const clock = mutation({
+	args: {},
+	returns: v.number(),
+	handler: async () => Date.now(),
+});
+
 const CLEAN_UP_BATCH = 500;
 
 /** Deletes reactions older than `REACTION_KEEP_MS`, a batch at a time. */

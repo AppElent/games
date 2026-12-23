@@ -19,7 +19,8 @@ vi.mock("convex/react", () => ({
 		args === "skip" ? undefined : backend.answers[getFunctionName(ref)],
 	useMutation: (ref: Ref) => {
 		backend.mutation(getFunctionName(ref));
-		return vi.fn();
+		// Never answers, so the TV's clock keeps the test's own time.
+		return vi.fn(() => new Promise(() => {}));
 	},
 	useConvexConnectionState: () => ({ isWebSocketConnected: true }),
 }));
@@ -157,7 +158,10 @@ function renderTv() {
 }
 
 function expectReadOnly() {
-	expect(backend.mutation).not.toHaveBeenCalled();
+	// Its one call asks the server's time; it changes nothing.
+	for (const [name] of backend.mutation.mock.calls) {
+		expect(name).toBe("reactions:clock");
+	}
 	expect(backend.gameAction).not.toHaveBeenCalled();
 	expect(screen.queryAllByRole("button")).toHaveLength(0);
 }
