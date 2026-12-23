@@ -81,7 +81,7 @@ Six slots typed with a keyboard or the TV browser's own keyboard (no on-screen k
 - Host: Sam
 - Join on your phone
 - K7Q 4MR
-- Scan, or open the Join tab in the app and type the code.
+- Scan, or type the code in the app's Join tab or at arcade-club.appelent.nl/join
 - 6 players
 - Sam
 - Noor

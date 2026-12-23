@@ -21,6 +21,7 @@ export const party = {
 		howTvWorks: "Zo werkt tv-modus",
 		alsoInApp: "Ook in de Arcade Club-app voor iPhone en Android.",
 		scanToJoin: "Scan of typ de code om mee te doen",
+		sampleTv: "Voorbeeld",
 		hitster: {
 			pitch:
 				"Hoor een nummer, raad het jaar en schuif het in je tijdlijn. Wie als eerste tien kaarten op volgorde heeft, wint de avond.",
@@ -54,7 +55,7 @@ export const party = {
 				},
 				two: {
 					title: "Omschrijf vijf woorden",
-					body: "Alleen wie omschrijft ziet de woorden. Zeg het woord niet, spel het niet en wijs niet.",
+					body: "Wie omschrijft en het andere team zien de woorden, de raders niet. Zeg het woord niet, spel het niet en wijs niet.",
 				},
 				three: {
 					title: "De anderen controleren",
@@ -76,7 +77,8 @@ export const party = {
 		noRoom: "Geen kamer met die code",
 		connecting: "Kamer {code} openen…",
 		joinOnPhone: "Doe mee op je telefoon",
-		scanOrType: "Scan, of open het tabblad Meedoen in de app en typ de code.",
+		scanOrType:
+			"Scan, of typ de code in het tabblad Meedoen van de app of op {address}",
 		players: "{count} spelers",
 		host: "Host: {name}",
 		waitingForHost: "Wachten tot {name} het spel start",

@@ -5,7 +5,7 @@
  */
 import { gameArt, type IllustratedGame } from "@arcadeclub/core/game-art";
 import { fmt } from "@arcadeclub/core/i18n/format";
-import { tvName } from "@arcadeclub/core/reactions";
+import { JOIN_ADDRESS, tvName } from "@arcadeclub/core/reactions";
 import { formatJoinCode } from "@arcadeclub/core/sessions";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
@@ -227,6 +227,8 @@ export function TvLobby({
 }) {
 	const { locale, messages } = useI18n();
 	const copy = messages.party.tv;
+	// The address stays on one line, so a friend can read it off the TV.
+	const [scanBefore, scanAfter = ""] = copy.scanOrType.split("{address}");
 	return (
 		<>
 			<header className="tv-head">
@@ -260,7 +262,13 @@ export function TvLobby({
 					</span>
 					<span className="flex items-center" style={{ gap: tvSize(0.875) }}>
 						<JoinQr session={session} />
-						<span className="tv-caption tv-muted">{copy.scanOrType}</span>
+						<span className="tv-caption tv-muted">
+							{scanBefore}
+							<span className="whitespace-nowrap font-extrabold text-[var(--club-text)]">
+								{JOIN_ADDRESS}
+							</span>
+							{scanAfter}
+						</span>
 					</span>
 				</section>
 				<section

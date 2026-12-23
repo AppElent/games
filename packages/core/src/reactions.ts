@@ -46,6 +46,9 @@ export function reactionCoolingDown(
 /** The address the TV opens, as the Show on TV sheet prints it. */
 export const TV_ADDRESS = "arcade-club.appelent.nl/tv";
 
+/** Where a friend without the app types a room code, as the TV lobby prints it. */
+export const JOIN_ADDRESS = "arcade-club.appelent.nl/join";
+
 /**
  * How long a newly seen reaction stays on screen: what is left of its
  * `REACTION_SHOW_MS` by the server's clock (`serverNow`, the device's best

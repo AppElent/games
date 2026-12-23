@@ -175,8 +175,11 @@ function TvTeaser({ game }: { game: PartyGame }) {
 		<section className="grid items-center gap-5 rounded-[18px] border border-[var(--club-line)] bg-[var(--club-surface)] p-5 sm:p-7 md:grid-cols-2 md:gap-8">
 			<div
 				aria-hidden="true"
-				className="flex aspect-video flex-col items-center justify-center gap-2 rounded-2xl border-[6px] border-[#1e2436] bg-[#080a12] text-[#f8fafc]"
+				className="relative flex aspect-video flex-col items-center justify-center gap-2 rounded-2xl border-[6px] border-[#1e2436] bg-[#080a12] text-[#f8fafc]"
 			>
+				<span className="absolute top-2.5 left-3 rounded-full border border-[#3a4560] px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-[0.12em] text-[#aab6cc]">
+					{landing.sampleTv}
+				</span>
 				<span
 					className="text-[13px] font-extrabold uppercase tracking-[0.12em]"
 					style={{ color: hitster ? "#f472b6" : "#fbbf24" }}

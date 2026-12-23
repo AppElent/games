@@ -24,6 +24,8 @@ export const party = {
 		howTvWorks: "How TV mode works",
 		alsoInApp: "Also in the Arcade Club app for iPhone and Android.",
 		scanToJoin: "Scan or type the code to join",
+		/** Marks the landing's sample TV, so its code is not taken for a real room. */
+		sampleTv: "Example",
 		hitster: {
 			pitch:
 				"Hear a song, guess the year, and slot it into your timeline. The first to ten cards in the right order wins the night.",
@@ -57,7 +59,7 @@ export const party = {
 				},
 				two: {
 					title: "Describe five words",
-					body: "Only the describer sees the words. Don't say the word, don't spell it, don't point.",
+					body: "The describer and the other team see the words; the guessers don't. Don't say the word, don't spell it, don't point.",
 				},
 				three: {
 					title: "The others referee",
@@ -78,7 +80,7 @@ export const party = {
 		noRoom: "No room with that code",
 		connecting: "Opening room {code}…",
 		joinOnPhone: "Join on your phone",
-		scanOrType: "Scan, or open the Join tab in the app and type the code.",
+		scanOrType: "Scan, or type the code in the app's Join tab or at {address}",
 		players: "{count} players",
 		host: "Host: {name}",
 		waitingForHost: "Waiting for {name} to start the game",
