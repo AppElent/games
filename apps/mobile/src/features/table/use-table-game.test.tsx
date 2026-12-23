@@ -10,6 +10,7 @@ import { type TableModule, useTableGame } from "./use-table-game";
 // The shared mock gives plain functions; this test steers sign-in and mutations.
 jest.mock("convex/react", () => ({
 	...jest.requireActual("convex/react"),
+	useConvexConnectionState: () => ({ isWebSocketConnected: true }),
 	useConvexAuth: jest.fn(),
 	useMutation: jest.fn(),
 }));

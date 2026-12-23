@@ -4,7 +4,7 @@
  * cooldown. A reaction shows once, when it first arrives: the rows already
  * there on the first answer never become bubbles, and each new row shows for
  * what is left of its `REACTION_SHOW_MS` by the server's clock (`serverClock`,
- * which heartbeats keep true), so reconnecting or waking never replays old
+ * which heartbeats keep true, or clock samples without a seat), so reconnecting or waking never replays old
  * ones and a phone clock that runs fast never hides live ones. VoiceOver hears a new reaction politely, at most once
  * every 5 s.
  */
@@ -20,6 +20,7 @@ import { AccessibilityInfo } from "react-native";
 import { api, type Id } from "../../../convex/api";
 import { useQuery } from "../../../convex/query-cache";
 import { haptics } from "../../../feedback/haptics";
+import { useClockSampling } from "../../sessions/room/use-clock-sampling";
 import { serverClock } from "../../sessions/room/use-presence-now";
 import type { SeatArgs } from "../../sessions/use-seated-session";
 
@@ -48,6 +49,7 @@ export function usePartyReactions({
 	/** What VoiceOver says for a new reaction from someone else. */
 	announce: (row: ReactionRow) => string;
 }) {
+	useClockSampling(enabled && !seat);
 	const rows = useQuery(
 		api.reactions.recent,
 		enabled ? { sessionId: sessionId as Id<"gameSessions"> } : "skip",

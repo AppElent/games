@@ -13,6 +13,7 @@ import { Clock } from "lucide-react";
 import QRCode from "qrcode";
 import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import { sessionInviteUrl } from "#/lib/games/invite";
+import { useClockSampling } from "#/lib/games/use-clock-sampling";
 import { useReconnecting } from "#/lib/games/use-reconnecting";
 import { plural, useI18n, useMessages } from "#/lib/i18n";
 import { api } from "../../../../convex/_generated/api";
@@ -98,6 +99,8 @@ export function TvFrame({
 }) {
 	const copy = useMessages().party.tv;
 	const down = useReconnecting();
+	// The TV holds no seat: its clock, which ages the reactions, asks the server.
+	useClockSampling(true);
 	const rows = useQuery(api.reactions.recent, { sessionId });
 	const bubbles = useArrivingReactions(rows);
 	const code = joinCode ? formatJoinCode(joinCode) : "";

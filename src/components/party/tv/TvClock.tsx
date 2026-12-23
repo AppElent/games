@@ -10,6 +10,7 @@ import { tvName } from "@arcadeclub/core/reactions";
 import { useQuery } from "convex/react";
 import { Pause } from "lucide-react";
 import type { CSSProperties } from "react";
+import { serverClock } from "#/lib/games/use-presence-now";
 import { useMessages } from "#/lib/i18n";
 import { useNow } from "#/lib/use-now";
 import { api } from "../../../../convex/_generated/api";
@@ -83,7 +84,7 @@ function ClockScreen({
 		state.phase === "timeUp" ||
 		state.phase === "checking" ||
 		state.phase === "score";
-	const now = useNow(250, timed && !state.paused);
+	const now = useNow(250, timed && !state.paused, serverClock.now);
 	const view = clockView(
 		state,
 		bundle.participants,

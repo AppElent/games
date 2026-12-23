@@ -356,6 +356,8 @@ describe("TV screen (APP-1234)", () => {
 		backend.answers["sessions:screenByCode"] = null;
 		renderTv();
 		expect(screen.getByText("This room has closed.")).toBeTruthy();
+		// A closed room shows no reactions, so it never asks the server's time.
+		expect(backend.mutation).not.toHaveBeenCalledWith("reactions:clock");
 		expect(
 			screen
 				.getByRole("link", { name: "Show another room" })

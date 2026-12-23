@@ -10,8 +10,10 @@ const mockBeat = jest.fn(() =>
 	Promise.resolve({ serverNow: Date.now() + SKEW }),
 );
 let mockLoading = false;
+let mockOnline = true;
 jest.mock("convex/react", () => ({
 	useMutation: () => mockBeat,
+	useConvexConnectionState: () => ({ isWebSocketConnected: mockOnline }),
 	useConvexAuth: () => ({ isLoading: mockLoading }),
 }));
 jest.mock("../../players/identity/use-player-identity", () => ({
@@ -26,6 +28,7 @@ beforeEach(() => {
 	jest.useFakeTimers();
 	jest.clearAllMocks();
 	mockLoading = false;
+	mockOnline = true;
 	jest.spyOn(AppState, "addEventListener").mockImplementation((_, listener) => {
 		toState = listener as typeof toState;
 		return { remove } as ReturnType<typeof AppState.addEventListener>;
@@ -73,4 +76,13 @@ it("sets the server clock from the reply, whatever this phone's clock says", asy
 	await renderHook(() => useHeartbeat(SEAT));
 	await act(async () => {});
 	expect(serverClock.now() - Date.now()).toBe(SKEW);
+});
+
+it("learns nothing from a beat sent offline, whose reply waited in a queue", async () => {
+	serverClock.sample(Date.now(), Date.now(), Date.now());
+	mockOnline = false;
+	await renderHook(() => useHeartbeat(SEAT));
+	await act(async () => {});
+	expect(mockBeat).toHaveBeenCalledTimes(1);
+	expect(serverClock.now() - Date.now()).toBe(0);
 });

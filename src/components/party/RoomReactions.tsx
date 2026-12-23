@@ -6,6 +6,7 @@ import {
 } from "@arcadeclub/core/reactions";
 import { useMutation, useQuery } from "convex/react";
 import { useEffect, useRef, useState } from "react";
+import { useClockSampling } from "#/lib/games/use-clock-sampling";
 import { useGameAction } from "#/lib/games/use-game-action";
 import type { SeatArgs } from "#/lib/games/use-seat-action";
 import { useMessages } from "#/lib/i18n";
@@ -39,6 +40,8 @@ export function RoomReactions({
 	const send = useMutation(api.reactions.send);
 	const rows = useQuery(api.reactions.recent, { sessionId });
 	const bubbles = useArrivingReactions(rows);
+	// Without a seat there are no heartbeats to keep the reaction clock true.
+	useClockSampling(!seat);
 	const { error, run } = useGameAction();
 	const [cooling, setCooling] = useState(false);
 	const [announcement, setAnnouncement] = useState("");

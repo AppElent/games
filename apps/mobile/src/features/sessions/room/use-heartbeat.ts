@@ -4,8 +4,12 @@
  * moment the app is back in front.
  */
 import { HEARTBEAT_MS } from "@arcadeclub/core/presence";
-import { useConvexAuth, useMutation } from "convex/react";
-import { useEffect } from "react";
+import {
+	useConvexAuth,
+	useConvexConnectionState,
+	useMutation,
+} from "convex/react";
+import { useEffect, useRef } from "react";
 import { AppState } from "react-native";
 import { api, type Id } from "../../../convex/api";
 import { readGuestIdentity } from "../../players/identity/use-player-identity";
@@ -15,6 +19,8 @@ export function useHeartbeat(
 	/** The seat this phone holds; nothing is sent without one. */
 	participantId: Id<"sessionParticipants"> | null | undefined,
 ) {
+	const connected = useRef(true);
+	connected.current = useConvexConnectionState().isWebSocketConnected;
 	const heartbeat = useMutation(api.sessions.heartbeat);
 	// Until sign-in is settled, an account's seat does not know its owner.
 	const { isLoading } = useConvexAuth();
@@ -23,10 +29,13 @@ export function useHeartbeat(
 		const { id: guestId } = readGuestIdentity();
 		const beat = () => {
 			const sentAt = Date.now();
+			// A beat sent offline waits in a queue: its reply says nothing true
+			// about the clock.
+			const online = connected.current;
 			void heartbeat({ participantId, guestId })
-				.then(({ serverNow }) =>
-					serverClock.sample(sentAt, serverNow, Date.now()),
-				)
+				.then(({ serverNow }) => {
+					if (online) serverClock.sample(sentAt, serverNow, Date.now());
+				})
 				.catch(() => {});
 		};
 		beat();

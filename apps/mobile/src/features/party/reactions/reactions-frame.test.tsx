@@ -22,6 +22,7 @@ jest.mock(
 const mockSend = jest.fn((_args: unknown) => Promise.resolve("sent"));
 jest.mock("convex/react", () => ({
 	...jest.requireActual("convex/react"),
+	useConvexConnectionState: () => ({ isWebSocketConnected: true }),
 	useMutation: () => (args: unknown) => mockSend(args),
 }));
 
