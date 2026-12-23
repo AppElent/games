@@ -61,9 +61,9 @@ overrides:
   "@expo/eas-json>joi": "^17.13.9"
   # minimatch GHSA-7r86-cg39-jmmj, GHSA-23c5-xmqv-rm74, GHSA-3ppc-4f35-3m26 (5.x < 5.1.8).
   "eas-cli>minimatch": "^5.1.9"
-  # postcss-selector-parser GHSA-rj75-hqrm-r3gf (< 6.1.5), pinned by
-  # @tailwindcss/typography 0.5.20 (latest).
-  "@tailwindcss/typography>postcss-selector-parser": "^6.1.5"
+  # postcss-selector-parser GHSA-rj75-hqrm-r3gf (< 6.1.5) and GHSA-67xj-gfww-g738
+  # (alert #236, < 6.1.6), pinned by @tailwindcss/typography 0.5.20 (latest).
+  "@tailwindcss/typography>postcss-selector-parser": "^6.1.6"
   # APP-179 (2026-11-16): security floors for transitive packages Dependabot
   # flags as high, each inside the major its parent asks for. Sources: eas-cli
   # (tar, nanoid), Expo/TanStack build tooling (js-yaml, browserslist),
@@ -80,8 +80,9 @@ overrides:
   # Dependabot alerts, inside the major each parent asks for (uuid and diff
   # excepted, below). Drop a line once nothing resolves below its floor.
   # node-forge GHSA-6889-vf6x-f3g5, GHSA-w4xr-hqv8-ch44, GHSA-6cv4-p8m7-4r25,
-  # GHSA-j8rw-jp99-435v (<= 1.4.2); eas-cli and the Expo code signing packages.
-  "node-forge@>=1 <1.4.3": "^1.4.3"
+  # GHSA-j8rw-jp99-435v (<= 1.4.2), GHSA-w73w-hhm4-q25p (alert #203, <= 1.4.3,
+  # APP-2033); @expo/cli, eas-cli and the Expo code signing packages.
+  "node-forge@>=1 <1.4.4": "^1.4.4"
   # yaml GHSA-48c2-rrv3-qjmp (2.x < 2.8.3); eas-cli, @expo/steps.
   "yaml@>=2 <2.8.3": "^2.8.3"
   # ajv GHSA-2g4f-4pwh-qvx6 (8.x < 8.18.0); eas-cli.
@@ -111,6 +112,38 @@ overrides:
   # in range parsing (GHSA-rfgr-cjwv-66j6). eas-cli and @expo/eas-json pin older
   # 7.x versions. Drop once nothing resolves below 7.8.6.
   "semver@>=7 <7.8.6": "^7.8.6"
+  # APP-2033 (2026-12-23): Dependabot alerts whose fix sits outside the range a
+  # parent asks for, so security updates fail. Drop a line once no parent
+  # resolves below its floor. Left out: ts-deepmerge 8 (alert #106; eas-cli 26
+  # calls its removed default export) and tar 8 (APP-1167).
+  # terser GHSA-6jpm-p5cq-9q44 (alert #202, 5.x < 5.51.3); @rollup/plugin-terser
+  # in workbox-build. Same major.
+  "terser@>=5 <5.51.3": "^5.51.3"
+  # parse5 GHSA-wp8c-jm64-5g84 (alert #235, 7.x < 8.1.1); jsdom 29 (web tests)
+  # and jsdom 26 in jest-environment-jsdom (mobile tests), which asks for 7.
+  "parse5@>=7 <8.1.1": "^8.1.1"
+  # plist GHSA-rwwr-mcmf-whxp (alert #234, < 5.0.1); simple-plist < xcode in the
+  # Expo config plugins (prebuild). simple-plist calls only parse and build.
+  "plist@<5.0.1": "^5.0.1"
+  # domutils GHSA-42h4-gpjh-8xhf, GHSA-67qx-9g9r-35qr, GHSA-5pwf-qwq7-cwxj,
+  # GHSA-f3vc-4w2g-4762, GHSA-pvqx-4ghw-x6gp, GHSA-qx47-vpjg-465w (alerts
+  # #237-#242, <= 4.0.2) and css-what GHSA-2xp8-p559-r942, GHSA-4x64-245j-54h4,
+  # GHSA-9j36-46c5-8qff (alerts #228-#230, < 8.1.0); css-select 5 in
+  # react-native-svg, used only by its `react-native-svg/css` entry, which the
+  # app does not import. css-select calls css-what's parse, SelectorType and
+  # AttributeAction, unchanged in 8.
+  "domutils@<4.1.0": "^4.1.0"
+  "css-what@<8.1.0": "^8.1.0"
+  # glob GHSA-3g3m-2fjr-6pw4 (alert #196, 9.x to < 13.0.7) and
+  # GHSA-qxr8-q827-836c (alert #197, 13.0.5 to 14.0.5); the Expo config
+  # packages, jest, test-exclude, sucrase, workbox-build and the Sentry bundler
+  # plugins call only glob, globSync and sync, the same in 14.
+  "glob@>=9 <14.0.6": "^14.0.6"
+  # minimatch GHSA-g3hv-75wg-m249 (alert #126, 7.x to < 11.0.1) and
+  # GHSA-c859-jr93-m5j4 (alert #199, 7.4.0 to 11.0.7); @expo/fingerprint,
+  # @oclif/core, test-exclude and glob call minimatch() and Minimatch#match,
+  # the same in 11 (it drops makeRe, which none of them calls).
+  "minimatch@>=7 <11.0.8": "^11.0.8"
 
 patchedDependencies:
   expo-symbols@58.0.5: patches/expo-symbols@58.0.5.patch
