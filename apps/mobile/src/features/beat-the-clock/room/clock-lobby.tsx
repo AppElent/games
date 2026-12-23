@@ -10,6 +10,8 @@ import { radius, spacing, type Tokens, useThemedStyles } from "../../../theme";
 import { Button } from "../../../ui/button";
 import { Card } from "../../../ui/card";
 import { AppText } from "../../../ui/text";
+import { RoomAvatar } from "../../party/components/room-avatar";
+import { ShowOnTvButton, ShowOnTvLine } from "../../party/tv/show-on-tv";
 import { InviteQr } from "../../sessions/host/invite-qr";
 import { shareInvite } from "../../sessions/host/share-invite";
 import { useAwayIds } from "../../sessions/room/away-line";
@@ -42,12 +44,17 @@ export function ClockLobby(props: ClockScreenProps) {
 								{code}
 							</AppText>
 							<InviteQr value={webJoinUrl({ code }) ?? code} size={160} />
-							<Button
-								variant="secondary"
-								label={copy.lobby.share}
-								onPress={() => void shareInvite(t, copy.title, { code })}
-								testID="clock-share"
-							/>
+							<View style={styles.actions}>
+								<Button
+									variant="secondary"
+									label={copy.lobby.share}
+									onPress={() => void shareInvite(t, copy.title, { code })}
+									testID="clock-share"
+									style={styles.grow}
+								/>
+								<ShowOnTvButton code={code} />
+							</View>
+							<ShowOnTvLine code={code} />
 						</View>
 					</Card>
 				) : null
@@ -216,9 +223,12 @@ function TeamCards({ bundle, view, room }: ClockScreenProps) {
 								</AppText>
 							</View>
 							{names.map((name, index) => (
-								<AppText key={ids[index]} variant="body">
-									{name}
-								</AppText>
+								<View key={ids[index]} style={styles.player}>
+									<RoomAvatar name={view.name(ids[index])} size={28} />
+									<AppText variant="body" style={styles.grow}>
+										{name}
+									</AppText>
+								</View>
 							))}
 							{canPick && !selected ? (
 								<AppText variant="control" style={s.join}>
@@ -241,6 +251,9 @@ const styles = StyleSheet.create({
 	gap: { gap: spacing.xs },
 	center: { alignItems: "center", gap: spacing.sm },
 	centerText: { textAlign: "center" },
+	actions: { flexDirection: "row", gap: spacing.sm, alignSelf: "stretch" },
+	player: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+	grow: { flex: 1 },
 });
 
 const createStyles = (colors: Tokens) =>

@@ -5,6 +5,8 @@ import { spacing } from "../../../theme";
 import { Button } from "../../../ui/button";
 import { Card } from "../../../ui/card";
 import { AppText } from "../../../ui/text";
+import { RoomAvatar } from "../../party/components/room-avatar";
+import { ShowOnTvButton, ShowOnTvLine } from "../../party/tv/show-on-tv";
 import { InviteQr } from "../../sessions/host/invite-qr";
 import { shareInvite } from "../../sessions/host/share-invite";
 import { useAwayIds } from "../../sessions/room/away-line";
@@ -34,14 +36,19 @@ export function LobbyRoster({
 							{code}
 						</AppText>
 						<InviteQr value={webJoinUrl({ code }) ?? code} size={176} />
-						<Button
-							variant="secondary"
-							label={t.games.hitster.hostView.shareCode}
-							onPress={() =>
-								void shareInvite(t, t.catalog.hitster.title, { code })
-							}
-							testID="hitster-share-code"
-						/>
+						<View style={styles.actions}>
+							<Button
+								variant="secondary"
+								label={t.games.hitster.hostView.shareCode}
+								onPress={() =>
+									void shareInvite(t, t.catalog.hitster.title, { code })
+								}
+								testID="hitster-share-code"
+								style={styles.grow}
+							/>
+							<ShowOnTvButton code={code} music />
+						</View>
+						<ShowOnTvLine code={code} />
 					</View>
 				</Card>
 			) : null}
@@ -51,11 +58,14 @@ export function LobbyRoster({
 						{`${t.common.participants.heading} · ${plural(locale, players.length, t.common.session.players)}`.toUpperCase()}
 					</AppText>
 					{players.map((player) => (
-						<AppText key={player._id} variant="body">
-							{player.displayName}
-							{player.role === "host" ? ` · ${t.common.session.host}` : ""}
-							{away.has(player._id) ? ` · ${t.common.session.away}` : ""}
-						</AppText>
+						<View key={player._id} style={styles.player}>
+							<RoomAvatar name={player.displayName} />
+							<AppText variant="body" style={styles.grow}>
+								{player.displayName}
+								{player.role === "host" ? ` · ${t.common.session.host}` : ""}
+								{away.has(player._id) ? ` · ${t.common.session.away}` : ""}
+							</AppText>
+						</View>
 					))}
 				</View>
 			</Card>
@@ -65,4 +75,7 @@ export function LobbyRoster({
 
 const styles = StyleSheet.create({
 	section: { gap: spacing.sm },
+	actions: { flexDirection: "row", gap: spacing.sm, alignSelf: "stretch" },
+	player: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+	grow: { flex: 1 },
 });

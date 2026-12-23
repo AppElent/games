@@ -27,6 +27,8 @@ type Variant = "primary" | "secondary" | "plain";
 
 type Props = {
 	label: string;
+	/** The spoken name when the visible label is a short form, such as "TV" for Show on TV. */
+	accessibilityLabel?: string;
 	/** What happens on press when the label alone does not say, such as leaving the app. */
 	accessibilityHint?: string;
 	onPress: () => void;
@@ -49,6 +51,7 @@ const HEADER_TEXT_SCALE = 1.25;
 
 export function Button({
 	label,
+	accessibilityLabel,
 	accessibilityHint,
 	onPress,
 	variant = "primary",
@@ -67,7 +70,7 @@ export function Button({
 	return (
 		<Pressable
 			accessibilityRole="button"
-			accessibilityLabel={label}
+			accessibilityLabel={accessibilityLabel ?? label}
 			accessibilityHint={accessibilityHint}
 			accessibilityState={{ disabled: inactive, busy }}
 			disabled={inactive}
