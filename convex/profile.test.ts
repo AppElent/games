@@ -308,13 +308,22 @@ describe("profile.overview", () => {
 			joinCode: quiz.joinCode ?? "",
 			displayName: "Daan",
 		});
-		await t.run((ctx) =>
-			ctx.db.patch(quiz.sessionId, {
+		await t.run(async (ctx) => {
+			await ctx.db.insert("liveQuizAnswers", {
+				sessionId: quiz.sessionId,
+				participantId: joined.participantId as ParticipantId,
+				questionId: "q1",
+				selectedChoiceIds: ["a"],
+				correct: true,
+				score: 100,
+				answeredAt: Date.now(),
+			});
+			await ctx.db.patch(quiz.sessionId, {
 				status: "completed",
 				endedAt: Date.now(),
 				winnerParticipantIds: [joined.participantId as ParticipantId],
-			}),
-		);
+			});
+		});
 		const host = await as(t).query(api.profile.overview, {});
 		expect(host?.stats).toMatchObject({ gamesPlayed: 0, wins: 0 });
 		// Still in recent games, so the host can open the quiz's report.
@@ -580,17 +589,27 @@ describe("profile.overview", () => {
 						.collect()
 				).filter((row) => row.userId !== "user_late");
 			const [host, daan] = await seats(clock.sessionId);
+			const late = (
+				await ctx.db
+					.query("sessionParticipants")
+					.withIndex("by_session", (q) => q.eq("sessionId", clock.sessionId))
+					.collect()
+			).find((row) => row.userId === "user_late");
+			if (!late) throw new Error("no late row");
 			const state = await ctx.db
 				.query("beatTheClockStates")
 				.withIndex("by_session", (q) => q.eq("sessionId", clock.sessionId))
 				.unique();
 			if (!state) throw new Error("no state");
+			// Stored before `played` was kept: who left the lobby is in `left`.
 			await ctx.db.patch(state._id, {
 				phase: "finished",
 				members: [
 					{ participantId: host._id, team: 0, order: 0 },
 					{ participantId: daan._id, team: 1, order: 1 },
 				],
+				left: [late._id],
+				played: undefined,
 			});
 			await ctx.db.patch(clock.sessionId, {
 				status: "completed",
@@ -608,6 +627,8 @@ describe("profile.overview", () => {
 		});
 		const late = await as(t, "user_late").query(api.profile.overview, {});
 		expect(late?.stats.gamesPlayed).toBe(0);
+		// Not a quiz host either: nothing to list.
+		expect(late?.recent).toEqual([]);
 		const daan = await as(t, OTHER_USER).query(api.profile.overview, {});
 		expect(daan?.stats).toMatchObject({ gamesPlayed: 2, wins: 0 });
 		expect(daan?.recent.map((game) => game.otherPlayers)).toEqual([1, 1]);
@@ -615,6 +636,164 @@ describe("profile.overview", () => {
 			const results = await t.query(api.profile.results, { sessionId });
 			expect(results?.map((player) => player.name)).toEqual(["Host", "Daan"]);
 		}
+	});
+
+	it("counts who played Beat the Clock and left, not who left its lobby", async () => {
+		const t = setup();
+		const clock = await as(t).mutation(api.beatTheClock.create, {
+			...HOSTED,
+			packId: "everyday",
+			locale: "en",
+			turnSeconds: 30,
+			target: 20,
+			teamCount: 2,
+		});
+		const users = [
+			[OTHER_USER, "Daan"],
+			["user_quit", "Quinn"],
+			["user_lobby", "Lou"],
+		] as const;
+		for (const [subject, displayName] of users) {
+			await as(t, subject).mutation(api.sessions.joinByCode, {
+				joinCode: clock.joinCode ?? "",
+				displayName,
+			});
+		}
+		await t.run(async (ctx) => {
+			const rows = await ctx.db
+				.query("sessionParticipants")
+				.withIndex("by_session", (q) => q.eq("sessionId", clock.sessionId))
+				.collect();
+			const id = (userId: string) => {
+				const row = rows.find((entry) => entry.userId === userId);
+				if (!row) throw new Error(`no ${userId}`);
+				return row._id;
+			};
+			const state = await ctx.db
+				.query("beatTheClockStates")
+				.withIndex("by_session", (q) => q.eq("sessionId", clock.sessionId))
+				.unique();
+			if (!state) throw new Error("no state");
+			await ctx.db.patch(state._id, {
+				phase: "finished",
+				members: [
+					{ participantId: id(HOST_USER), team: 0, order: 0 },
+					{ participantId: id(OTHER_USER), team: 1, order: 1 },
+				],
+				left: [id("user_lobby"), id("user_quit")],
+				played: [id(HOST_USER), id(OTHER_USER), id("user_quit")],
+			});
+			await ctx.db.patch(clock.sessionId, {
+				status: "completed",
+				endedAt: 1,
+				winnerParticipantIds: [id(HOST_USER)],
+			});
+		});
+		const lobby = await as(t, "user_lobby").query(api.profile.overview, {});
+		expect(lobby?.stats.gamesPlayed).toBe(0);
+		const quit = await as(t, "user_quit").query(api.profile.overview, {});
+		expect(quit?.stats).toMatchObject({ gamesPlayed: 1, wins: 0 });
+		expect(quit?.recent[0]?.result).toBe("lost");
+		const results = await t.query(api.profile.results, {
+			sessionId: clock.sessionId,
+		});
+		expect(results?.map((player) => player.name)).toEqual([
+			"Host",
+			"Daan",
+			"Quinn",
+		]);
+	});
+
+	it("credits a duel to its seats, also a seat whose row still says watcher", async () => {
+		const t = setup();
+		const chess = await as(t).mutation(api.chess.create, {
+			...HOSTED,
+			timeControl: "untimed",
+			hostColor: "white",
+		});
+		await t.run(async (ctx) => {
+			const hostRow = await ctx.db.get(chess.participantId);
+			if (!hostRow) throw new Error("no host row");
+			const { _id, _creationTime, ...row } = hostRow;
+			// A row seated before seating a watcher made them a player.
+			const daanId = await ctx.db.insert("sessionParticipants", {
+				...row,
+				userId: OTHER_USER,
+				guestId: undefined,
+				displayName: "Daan",
+				role: "watcher",
+				seat: "black",
+			});
+			const state = await ctx.db
+				.query("chessGameStates")
+				.withIndex("by_session", (q) => q.eq("sessionId", chess.sessionId))
+				.unique();
+			if (!state) throw new Error("no state");
+			await ctx.db.patch(state._id, { blackParticipantId: daanId });
+			await ctx.db.patch(chess.sessionId, {
+				status: "completed",
+				endedAt: 1,
+				winnerParticipantIds: [daanId],
+			});
+		});
+		const daan = await as(t, OTHER_USER).query(api.profile.overview, {});
+		expect(daan?.stats).toMatchObject({ gamesPlayed: 1, wins: 1 });
+		const results = await t.query(api.profile.results, {
+			sessionId: chess.sessionId,
+		});
+		expect(results?.map(({ name, won }) => [name, won])).toEqual([
+			["Host", false],
+			["Daan", true],
+		]);
+	});
+
+	it("keeps a quiz's history when its hosting moves", async () => {
+		const t = setup();
+		const quiz = await hostSession(t, "live-quiz", "room");
+		const joined = await as(t, OTHER_USER).mutation(api.sessions.joinByCode, {
+			joinCode: quiz.joinCode ?? "",
+			displayName: "Daan",
+		});
+		const daanId = joined.participantId as ParticipantId;
+		await t.run(async (ctx) => {
+			await ctx.db.insert("liveQuizAnswers", {
+				sessionId: quiz.sessionId,
+				participantId: daanId,
+				questionId: "q1",
+				selectedChoiceIds: ["a"],
+				correct: true,
+				score: 100,
+				answeredAt: 1,
+			});
+			await ctx.db.patch(quiz.sessionId, {
+				status: "completed",
+				endedAt: 1,
+				winnerParticipantIds: [daanId],
+			});
+		});
+		await expectCode(
+			as(t).mutation(api.sessions.transferHost, {
+				sessionId: quiz.sessionId,
+				hostParticipantId: quiz.hostId,
+				guestId: HOSTED.guestId,
+				targetParticipantId: daanId,
+			}),
+			"gameAlreadyFinished",
+		);
+		// Handed over during the quiz: who answered still played it.
+		await t.run(async (ctx) => {
+			await ctx.db.patch(daanId, { role: "host" });
+			await ctx.db.patch(quiz.hostId, { role: "player" });
+		});
+		const daan = await as(t, OTHER_USER).query(api.profile.overview, {});
+		expect(daan?.stats).toMatchObject({ gamesPlayed: 1, wins: 1 });
+		expect(daan?.recent[0]?.result).toBe("won");
+		const host = await as(t).query(api.profile.overview, {});
+		expect(host?.stats.gamesPlayed).toBe(0);
+		const results = await t.query(api.profile.results, {
+			sessionId: quiz.sessionId,
+		});
+		expect(results?.map((player) => player.name)).toEqual(["Daan"]);
 	});
 
 	it("leaves a player the host removed off the others' results", async () => {

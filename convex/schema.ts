@@ -86,6 +86,8 @@ export const clockStateFields = {
 	),
 	nextOrder: v.number(),
 	left: v.array(v.string()),
+	// Unset on games stored before it was kept.
+	played: v.optional(v.array(v.string())),
 	scores: v.array(v.number()),
 	cursors: v.array(v.number()),
 	round: v.number(),

@@ -307,11 +307,10 @@ describe("isRemovedParticipant", () => {
 });
 
 describe("seatPlayed", () => {
-	it("leaves out watchers, removed seats and the live quiz's host", () => {
+	it("leaves out watchers and removed seats", () => {
 		expect(seatPlayed("chess", { role: "player" })).toBe(true);
 		expect(seatPlayed("chess", { role: "watcher" })).toBe(false);
 		expect(seatPlayed("chess", { role: "player", kickedAt: 1 })).toBe(false);
-		expect(seatPlayed("live-quiz", { role: "host" })).toBe(false);
 		expect(seatPlayed("hitster", { role: "host" })).toBe(true);
 	});
 

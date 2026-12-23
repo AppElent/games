@@ -260,6 +260,8 @@ export const common = {
 		noScores: "Geen spelersscores geregistreerd voor deze sessie.",
 		questionAccuracy: "Vraagnauwkeurigheid",
 		correctOf: "{correct}/{answered} correct ({accuracy}%)",
+		playingAgain:
+			"Dit spel wordt opnieuw gespeeld. De uitslag staat hier zodra het afgelopen is.",
 		sessionNotFound: "Sessie niet gevonden.",
 		loadingResults: "Resultaten laden...",
 		points: "{count} pt",

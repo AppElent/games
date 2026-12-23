@@ -253,7 +253,7 @@ describe("joining", () => {
 		expect(state.blackParticipantId).toBeUndefined();
 	});
 
-	it("pins that a returning watcher takes the seat but keeps the watcher role", async () => {
+	it("seats a returning watcher as a player", async () => {
 		const t = setup();
 		const { sessionId } = await newMatch(t);
 		const token = await shareTokenOf(t, sessionId);
@@ -263,7 +263,7 @@ describe("joining", () => {
 		await joinWithToken(t, token, guestIdOf("watch"));
 		const row = await getDoc(t, first.participantId);
 		expect(row?.seat).toBe("black");
-		expect(row?.role).toBe("watcher");
+		expect(row?.role).toBe("player");
 		expect((await bundle(t, sessionId)).state.blackParticipantId).toBe(
 			first.participantId,
 		);

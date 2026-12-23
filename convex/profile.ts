@@ -26,6 +26,7 @@ import {
 	query,
 } from "./_generated/server";
 import { getOptionalUserId, requireExpectedUserId } from "./lib/auth";
+import { DUELS } from "./lib/duel";
 import { gameError } from "./lib/errors";
 import {
 	findGameState,
@@ -320,12 +321,12 @@ type LineupSeat = {
 
 /**
  * Who played a game whose state keeps its players: a card or dice table's
- * seats, computers among them; Music Timeline's and legacy Bluff Dice's turn
- * order; Beat the Clock's teams as they finished, with who left during play.
- * Who joined after the start sits outside it and only watched. `winners` are
- * seat indexes; `decided` says the game had a result, a co-op team's loss too.
- * Null for every other game: there each participant `seatPlayed` played (a
- * duel makes a third joiner a watcher, Signal Words plays only its teams).
+ * seats, computers among them; a duel's two seats; Music Timeline's and
+ * legacy Bluff Dice's turn order; who played Beat the Clock, also when they
+ * left during it. Who joined after the start sits outside it and only
+ * watched. `winners` are seat indexes; `decided` says the game had a result,
+ * a co-op team's loss too. Null for every other game: there `playedSeat`
+ * decides.
  */
 type Lineup = {
 	seats: LineupSeat[];
@@ -383,19 +384,33 @@ async function lineupOf(
 					)
 				: ofPlayers(state.turnOrder, namedWinner);
 		}
+		case "backgammon":
+		case "chess":
+		case "connect-four": {
+			const duel = DUELS.find((entry) => entry.gameType === session.gameType);
+			const state =
+				duel && (await findGameState(ctx, duel.gameType, session._id));
+			if (!duel || !state) return null;
+			const columns = state as unknown as Record<string, string | undefined>;
+			return ofPlayers(
+				duel.seats.flatMap((seat) => columns[`${seat}ParticipantId`] ?? []),
+				namedWinner,
+			);
+		}
 		case "bluff-dice": {
 			const state = await findGameState(ctx, "bluff-dice", session._id);
 			return state && ofPlayers(state.turnOrder, namedWinner);
 		}
 		case "beat-the-clock": {
 			const state = await findGameState(ctx, "beat-the-clock", session._id);
-			// Leaving takes a player off their team, also after the end.
+			// `played` keeps who left mid-game; a game stored before it was kept
+			// has only who was still on a team at the end.
 			return (
 				state &&
 				ofPlayers(
 					[
+						...(state.played ?? []),
 						...state.members.map((member) => member.participantId),
-						...state.left,
 					],
 					namedWinner,
 				)
@@ -404,6 +419,28 @@ async function lineupOf(
 		default:
 			return null;
 	}
+}
+
+/**
+ * Whether a seat played a game without a lineup. In a live quiz that is who
+ * answered: its host only asks, also when the hosting moved during or after
+ * the quiz. Elsewhere `seatPlayed`: not a watcher, not removed, and in Signal
+ * Words on a team.
+ */
+async function playedSeat(
+	ctx: QueryCtx,
+	session: Doc<"gameSessions">,
+	seat: Doc<"sessionParticipants">,
+) {
+	if (session.gameType !== "live-quiz") {
+		return seatPlayed(session.gameType, seat);
+	}
+	if (seat.kickedAt) return false;
+	const answer = await ctx.db
+		.query("liveQuizAnswers")
+		.withIndex("by_participant", (q) => q.eq("participantId", seat._id))
+		.first();
+	return answer !== null;
 }
 
 type RosterPlayer = {
@@ -434,14 +471,18 @@ async function rosterOf(
 		won,
 	});
 	if (!lineup) {
-		return (await listParticipants(ctx, session._id))
-			.filter((participant) => seatPlayed(session.gameType, participant))
-			.map((participant) =>
-				asPlayer(
-					participant,
-					Boolean(session.winnerParticipantIds?.includes(participant._id)),
-				),
-			);
+		const players: RosterPlayer[] = [];
+		for (const participant of await listParticipants(ctx, session._id)) {
+			if (await playedSeat(ctx, session, participant)) {
+				players.push(
+					asPlayer(
+						participant,
+						Boolean(session.winnerParticipantIds?.includes(participant._id)),
+					),
+				);
+			}
+		}
+		return players;
 	}
 	const players: RosterPlayer[] = [];
 	for (const [index, seat] of lineup.seats.entries()) {
@@ -521,7 +562,7 @@ export const overview = query({
 			hosted: boolean;
 		}> = [];
 		for (const seat of seats) {
-			if (seat.role === "watcher" || seat.kickedAt) continue;
+			if (seat.kickedAt) continue;
 			const session = await ctx.db.get(seat.sessionId);
 			// Only a finished game has a result; one still on reads no state.
 			if (session?.status !== "completed") continue;
@@ -529,9 +570,15 @@ export const overview = query({
 			const seatIndex =
 				lineup?.seats.findIndex((entry) => entry.participantId === seat._id) ??
 				-1;
-			if (lineup && seatIndex < 0) continue;
-			const hosted = !seatPlayed(session.gameType, seat);
-			played.push({ session, seat, lineup, seatIndex, hosted });
+			// A lineup says who played, also for a seat whose role it outlived.
+			const playedIt = lineup
+				? seatIndex >= 0
+				: await playedSeat(ctx, session, seat);
+			const hosted =
+				!playedIt && session.gameType === "live-quiz" && seat.role === "host";
+			if (playedIt || hosted) {
+				played.push({ session, seat, lineup, seatIndex, hosted });
+			}
 		}
 		// Newest finish first, not newest seat: a long game joined early and
 		// finished last is the latest one, and breaks a "played most" tie.

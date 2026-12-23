@@ -9,6 +9,7 @@ import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { useEffect } from "react";
 import { THEME_INIT_SCRIPT, ThemeSync } from "#/lib/auth";
 import "#/lib/router-static-data";
+import { GuestDailiesMove } from "#/components/sudoku/daily/use-sudoku-daily";
 import { type Locale, LocaleProvider } from "#/lib/i18n";
 import { LanguageSync } from "#/lib/i18n/LanguageSync";
 import { getSsrLocale } from "#/lib/i18n/server";
@@ -107,6 +108,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 							<LanguageSync />
 							<TitleSync />
 							<GuestClaim />
+							<GuestDailiesMove />
 							{!isFullscreen && <Header />}
 							{children}
 							{!isFullscreen && <Footer />}

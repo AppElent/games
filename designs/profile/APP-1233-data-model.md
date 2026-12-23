@@ -103,24 +103,31 @@ erDiagram
 4. **Stats (public query `profile.overview`, signed in):** reads the account's
    latest 1,000 seats (`by_user`, newest first) and their sessions. Only a
    completed session reads more: its lineup where the state keeps one (a card or
-   dice table's `cardGameStates` seats, computers among them; Music Timeline's and
-   legacy Bluff Dice's `turnOrder`, a co-op team's `coopResult` counting for all of
-   it; Beat the Clock's team members at the end with who left during play), the `sudokuStates` row of a Sudoku (solved
+   dice table's `cardGameStates` seats, computers among them; a duel's two seat
+   columns, whatever role the row kept; Music Timeline's and legacy Bluff Dice's
+   `turnOrder`, a co-op team's `coopResult` counting for all of it; Beat the
+   Clock's new `played` list, the teams at the start and who joined during the
+   game, kept when they leave and emptied for the next game, or for a game stored
+   before it, the teams at the end), the `sudokuStates` row of a Sudoku (solved
    time and difficulty), and the Yatzy total from the lineup's table through the
    dice engine's view; then the best daily streak from
-   `sudokuDailyResults.by_user_streak`. Watchers, seats the host removed, who
-   joined after the start (outside the lineup, or in Signal Words on no team), and
-   the live quiz's host, who runs it rather than plays (`seatPlayed`), are left out
-   of the stats, and a removed player out of everyone's recent players. A hosted quiz is still a recent game, marked "Hosted", so its report
+   `sudokuDailyResults.by_user_streak`. A lineup says who played. Without one, a
+   live quiz's players are who answered (`liveQuizAnswers.by_participant`), so
+   handing the hosting over during the quiz keeps its history, and a finished
+   quiz's hosting no longer moves; elsewhere `seatPlayed` leaves out watchers and,
+   in Signal Words, who is on no team. Seats the host removed are left out of the
+   stats, and a removed player out of everyone's recent players. The quiz's host,
+   who answered nothing, still gets a recent game, marked "Hosted", so its report
    stays one tap away. `buildProfileStats` returns: games played, wins, played
    most, per game played / won, best Sudoku time per difficulty, best Yatzy score.
    Recent games are the 20 latest finished, with the other players' names and
-   avatars: the lineup, or for other games every participant `seatPlayed`. A guest
+   avatars: the same players. A guest
    gets nothing but their avatar: My games and Profile ask them to sign in.
 5. **Results (public query `profile.results`):** the same roster for one finished
    game, with who won by seat, so both results screens list the computer at a
-   table and mark who won, unranked: only the quiz ranks, by its scores. Null
-   while the game is on.
+   table and mark who won, unranked: only the quiz ranks, by its scores, for who
+   answered. Null while the game is on, also when a rematch reopened it: both
+   screens then say it is being played again.
 6. **Claim at sign-in (public mutation `profile.claimGuest`):** takes
    `expectedSubject` and the device's `guestId` (refused unless unguessable). In
    batches of 100 it gives the account every seat of that guest id: sets `userId`,

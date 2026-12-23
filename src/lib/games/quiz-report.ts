@@ -1,7 +1,6 @@
 // The live quiz's host report: ranked totals, the per-question CSV and
 // per-question accuracy, from the session's participants and answers.
 import type { AvatarMotif, PlayerHue } from "@arcadeclub/core/avatars";
-import { seatPlayed } from "@arcadeclub/core/sessions";
 import { toCsv } from "#/lib/games/csv";
 
 export type ResultParticipant = {
@@ -28,7 +27,10 @@ type ResultQuestion = {
 	correctChoiceIds: string[];
 };
 
-/** The quiz's ranked totals per player; its host only asked (`seatPlayed`). */
+/**
+ * The quiz's ranked totals for who answered: its host only asked, also when
+ * the hosting moved during the quiz. A removed player is left out.
+ */
 export function buildScoreboard(
 	participants: ResultParticipant[],
 	answers: ResultAnswer[],
@@ -41,7 +43,9 @@ export function buildScoreboard(
 		totals.set(answer.participantId, entry);
 	}
 	return participants
-		.filter((participant) => seatPlayed("live-quiz", participant))
+		.filter(
+			(participant) => totals.has(participant._id) && !participant.kickedAt,
+		)
 		.map((participant) => ({
 			participantId: participant._id,
 			displayName: participant.displayName,

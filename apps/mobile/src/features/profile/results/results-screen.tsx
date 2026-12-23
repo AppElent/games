@@ -45,8 +45,16 @@ export function ResultsScreen() {
 			</>
 		);
 	}
+	if (roster === null) {
+		return (
+			<>
+				{header}
+				<CenteredState message={copy.playingAgain} />
+			</>
+		);
+	}
 	const { session } = bundle;
-	const players = namedRecentPlayers(t, roster ?? []);
+	const players = namedRecentPlayers(t, roster);
 	const winners = players.filter((player) => player.won);
 	const date = new Date(session.endedAt ?? session._creationTime);
 	return (

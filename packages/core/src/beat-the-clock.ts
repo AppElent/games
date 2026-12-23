@@ -99,6 +99,12 @@ export type ClockState = ClockSettings & {
 	nextOrder: number;
 	/** Players who left the room; picking a team again brings them back. */
 	left: Pid[];
+	/**
+	 * Who played this game: the teams as it started and who joined during it,
+	 * also when they left later. Empty in the lobby; unset on games stored
+	 * before it was kept.
+	 */
+	played?: Pid[];
 	scores: number[];
 	/** Turns each team has described; picks the next describer. */
 	cursors: number[];
@@ -150,6 +156,7 @@ export function createClockState(settings: ClockSettings): ClockState {
 		pending: [],
 		nextOrder: 0,
 		left: [],
+		played: [],
 		scores: Array(settings.teamCount).fill(0),
 		cursors: Array(settings.teamCount).fill(0),
 		round: 1,
@@ -376,6 +383,7 @@ export function startGame(
 	return beginTurn(
 		{
 			...placed,
+			played: placed.members.map((m) => m.participantId),
 			deck: shuffle(unused, rng),
 			used,
 			scores: Array(placed.teamCount).fill(0),
@@ -647,6 +655,7 @@ function closeTurn(state: ClockState, team: number): ClockState {
 		cursors,
 		members: [...members, ...joined],
 		pending: [],
+		played: [...(state.played ?? []), ...joined.map((m) => m.participantId)],
 		slot: team + 1,
 		phase: "score",
 		deadline: undefined,
@@ -875,6 +884,7 @@ export function rematch(
 	const lobby: ClockState = {
 		...syncRoster(state, players),
 		phase: "lobby",
+		played: [],
 		turn: undefined,
 		packWillRepeat: unusedLeft < CLOCK_WORDS_PER_TURN * 2,
 		endReason: undefined,

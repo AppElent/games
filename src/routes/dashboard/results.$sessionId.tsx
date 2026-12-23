@@ -38,9 +38,26 @@ function SessionResultsPage() {
 		);
 	}
 
+	if (roster === null) {
+		return (
+			<main className="club-wrap space-y-4 py-10">
+				<p className="text-[var(--club-muted)]">
+					{messages.common.results.playingAgain}
+				</p>
+				<Link
+					to="/dashboard"
+					className="inline-flex items-center gap-2 text-sm text-[var(--club-muted)] no-underline hover:text-[var(--club-text)]"
+				>
+					<ArrowLeft className="h-4 w-4" />
+					{messages.common.results.backToDashboard}
+				</Link>
+			</main>
+		);
+	}
+
 	const { session, participants } = bundle;
 	// Everyone who played, the computer at a card or dice table too.
-	const players = namedRecentPlayers(messages, roster ?? []);
+	const players = namedRecentPlayers(messages, roster);
 	const winners = players.filter((player) => player.won);
 	const durationMinutes =
 		session.startedAt && session.endedAt

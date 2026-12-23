@@ -249,6 +249,9 @@ export const common = {
 		questionAccuracy: "Question accuracy",
 		correctOf: "{correct}/{answered} correct ({accuracy}%)",
 		sessionNotFound: "Session not found.",
+		/** A finished game that started again: its results are gone until it ends. */
+		playingAgain:
+			"This game is being played again. Its results show once it ends.",
 		loadingResults: "Loading results...",
 		points: "{count} pts",
 		rank: "Rank",

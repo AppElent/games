@@ -186,9 +186,19 @@ export function usePlayDaily(signedIn: boolean) {
 let moving: Promise<void> | null = null;
 
 /**
+ * Sends a guest's dailies to the account on every page, next to the guest
+ * claim, so a streak never lags behind the games the claim moved.
+ */
+export function GuestDailiesMove() {
+	const { isAuthenticated } = useConvexAuth();
+	useMoveGuestDailies(isAuthenticated);
+	return null;
+}
+
+/**
  * Moves the days a guest played in this browser to the account they signed in
  * with, then clears them here. A move that fails keeps what it did not send,
- * and the next daily screen tries again; the server ignores a day it already
+ * and the next page tries again; the server ignores a day it already
  * has. Days played while one runs go with the next.
  */
 function useMoveGuestDailies(signedIn: boolean) {

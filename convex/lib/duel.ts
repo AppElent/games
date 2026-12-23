@@ -274,7 +274,8 @@ export async function seatChallenger<Seat extends string>(
 		await ctx.db.patch(participantId, { role: "watcher", seat: undefined });
 		return;
 	}
-	await ctx.db.patch(participantId, { seat });
+	// A joiner who first watched a full table plays once a seat frees up.
+	await ctx.db.patch(participantId, { role: "player", seat });
 	const filled = duel.seats.every(
 		(candidate) => candidate === seat || occupant(state, candidate),
 	);

@@ -60,4 +60,15 @@ describe("ResultsScreen", () => {
 		expect(screen.getByText(/2 participants/)).toBeTruthy();
 		expect(screen.getByTestId("results-winners")).toHaveTextContent("Anna won");
 	});
+
+	it("says a game played again has no results until it ends", async () => {
+		answer(session("chess", "Chess"), null);
+		await renderScreen(<ResultsScreen />);
+		expect(
+			screen.getByText(
+				"This game is being played again. Its results show once it ends.",
+			),
+		).toBeTruthy();
+		expect(screen.queryByText(/participant/)).toBeNull();
+	});
 });

@@ -254,17 +254,14 @@ export function isSeatSecret(secret: string) {
 }
 
 /**
- * Whether a seat played its game: not a watcher, not removed, not the live
- * quiz's host, who runs the quiz rather than answers it, and in Signal Words
- * on a team: who joined without picking one only watched. Profile stats,
- * recent players and results all count players this way.
+ * Whether a seat played a game that keeps no lineup: not a watcher, not
+ * removed, and in Signal Words on a team: who joined without picking one only
+ * watched. The live quiz goes by who answered instead (`convex/profile.ts`).
  */
 export function seatPlayed(
 	gameType: string,
 	seat: { role: string; kickedAt?: number; seat?: string },
 ) {
 	if (seat.role === "watcher" || seat.kickedAt) return false;
-	if (gameType === "signal-words")
-		return signalSeatTeam(seat.seat) !== undefined;
-	return !(gameType === "live-quiz" && seat.role === "host");
+	return gameType !== "signal-words" || signalSeatTeam(seat.seat) !== undefined;
 }
