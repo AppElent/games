@@ -141,4 +141,9 @@ export const party = {
 		you: "Jij",
 		secret: "Je kunt reageren zodra het geheim onthuld is.",
 	},
+	web: {
+		lobbyTitle: "{mode} · eerst bij {target} kaarten",
+		players: { one: "{count} speler", other: "{count} spelers" },
+		belonged: "Hier hoorde hij",
+	},
 } satisfies typeof en;

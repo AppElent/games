@@ -1,0 +1,351 @@
+/*
+ * Party night (APP-1234): the TV screen's type ramp and pieces, and the
+ * reaction bubbles shared by the TV and the web rooms.
+ *
+ * The TV is drawn for 1920×1080. `--tv-u` is the body size: 32px there, and
+ * it scales with the screen so a laptop shows the same picture smaller. Every
+ * size on the TV is a multiple of it: the `--tv-*` ramp of tv_final.md (room
+ * code 120, display 72, title 48, body 32, caption 24; edges 64).
+ */
+.tv-screen {
+	--tv-u: min(1.6667vw, 2.963vh);
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	gap: calc(var(--tv-u) * 1);
+	min-height: 100dvh;
+	overflow: hidden;
+	padding: calc(var(--tv-u) * 2) calc(var(--tv-u) * 2.25);
+	background: var(--club-bg);
+	color: var(--club-text);
+	font: 600 var(--tv-u) / 1.3 var(--font-sans);
+}
+.tv-code {
+	font: 800 calc(var(--tv-u) * 3.75) / 1 var(--font-display);
+	letter-spacing: 0.13em;
+	font-variant-numeric: tabular-nums;
+}
+.tv-display {
+	font: 800 calc(var(--tv-u) * 2.25) / 1.05 var(--font-display);
+	letter-spacing: -0.02em;
+}
+.tv-title {
+	font: 800 calc(var(--tv-u) * 1.5) / 1.1 var(--font-display);
+	letter-spacing: -0.01em;
+}
+.tv-body {
+	font: 600 var(--tv-u) / 1.3 var(--font-sans);
+}
+.tv-caption {
+	font: 600 calc(var(--tv-u) * 0.75) / 1.3 var(--font-sans);
+}
+.tv-kicker {
+	font: 800 calc(var(--tv-u) * 0.75) / 1.2 var(--font-sans);
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	color: var(--tv-hue, var(--club-cyan));
+}
+.tv-muted {
+	color: var(--club-muted);
+}
+.tv-num {
+	font-variant-numeric: tabular-nums;
+}
+.tv-card {
+	border: 1px solid var(--club-line);
+	border-radius: calc(var(--tv-u) * 0.875);
+	background: var(--club-surface);
+	padding: var(--tv-u);
+}
+.tv-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: calc(var(--tv-u) * 0.3);
+	min-height: calc(var(--tv-u) * 1.5);
+	padding: 0 calc(var(--tv-u) * 0.7);
+	border-radius: 999px;
+	font: 800 calc(var(--tv-u) * 0.75) / 1.2 var(--font-sans);
+	color: var(--chip-hue, var(--tv-hue));
+	background: color-mix(
+		in srgb,
+		var(--chip-hue, var(--tv-hue)) 16%,
+		transparent
+	);
+}
+.tv-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--tv-u);
+}
+.tv-corner {
+	position: absolute;
+	right: calc(var(--tv-u) * 2.25);
+	bottom: calc(var(--tv-u) * 1.25);
+}
+.tv-strip {
+	display: flex;
+	align-items: center;
+	gap: calc(var(--tv-u) * 0.5);
+	border-radius: calc(var(--tv-u) * 0.75);
+	background: var(--club-panel-strong);
+	padding: calc(var(--tv-u) * 0.6) calc(var(--tv-u) * 0.9);
+}
+.tv-notice {
+	display: flex;
+	align-items: center;
+	gap: calc(var(--tv-u) * 0.5);
+	border-radius: calc(var(--tv-u) * 0.75);
+	background: var(--club-danger-dim);
+	padding: calc(var(--tv-u) * 0.7) calc(var(--tv-u) * 0.9);
+}
+
+/* /tv code entry: six slots over one real input. */
+.tv-slots {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: calc(var(--tv-u) * 0.625);
+}
+.tv-slot {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: calc(var(--tv-u) * 4.125);
+	height: calc(var(--tv-u) * 5.25);
+	border: 3px solid var(--club-line-strong);
+	border-radius: calc(var(--tv-u) * 0.75);
+	background: var(--club-surface);
+	font: 800 calc(var(--tv-u) * 3.75) / 1 var(--font-display);
+}
+.tv-slot[data-current="true"] {
+	border-color: var(--club-cyan);
+	box-shadow: 0 0 0 6px var(--club-accent-dim);
+}
+.tv-slot[data-error="true"] {
+	border-color: var(--club-danger);
+}
+.tv-slot-caret {
+	width: 6px;
+	height: calc(var(--tv-u) * 3);
+	border-radius: 3px;
+	background: var(--club-cyan);
+	animation: tv-caret 1s steps(1) infinite;
+}
+@keyframes tv-caret {
+	50% {
+		opacity: 0;
+	}
+}
+.tv-slots input {
+	position: absolute;
+	inset: 0;
+	opacity: 0;
+	font-size: 16px;
+	cursor: text;
+}
+
+/* Music Timeline cards. */
+.tv-ycard {
+	display: flex;
+	flex-shrink: 0;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: calc(var(--tv-u) * 0.25);
+	width: calc(var(--tv-u) * 6.25);
+	height: calc(var(--tv-u) * 7.8);
+	padding: 0 calc(var(--tv-u) * 0.4);
+	border: 2px solid var(--club-line);
+	border-radius: calc(var(--tv-u) * 0.75);
+	background: var(--club-surface);
+	text-align: center;
+}
+.tv-ycard b {
+	font: 800 calc(var(--tv-u) * 1.75) / 1 var(--font-display);
+	font-variant-numeric: tabular-nums;
+}
+.tv-ycard[data-big="true"] {
+	width: calc(var(--tv-u) * 9.4);
+	height: calc(var(--tv-u) * 10.6);
+	border: 0;
+	background: var(--tv-hue);
+	color: var(--club-bg);
+}
+.tv-ycard[data-big="true"][data-wrong="true"] {
+	border: 3px dashed var(--club-line-strong);
+	background: var(--club-surface);
+	color: var(--club-text);
+}
+.tv-ycard[data-big="true"] b {
+	font-size: calc(var(--tv-u) * 3);
+}
+.tv-gap {
+	display: flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	width: calc(var(--tv-u) * 3.75);
+	height: calc(var(--tv-u) * 7.8);
+	border: 4px dashed var(--tv-hue);
+	border-radius: calc(var(--tv-u) * 0.75);
+	background: color-mix(in srgb, var(--tv-hue) 16%, transparent);
+	color: var(--tv-hue);
+}
+.tv-flip {
+	animation: tv-flip 400ms linear both;
+	transform-origin: center;
+}
+/* A spring: past flat by 7° (under 8% of the 90° turn), then settles. */
+@keyframes tv-flip {
+	0% {
+		transform: perspective(1200px) rotateY(90deg);
+	}
+	55% {
+		transform: perspective(1200px) rotateY(-7deg);
+	}
+	78% {
+		transform: perspective(1200px) rotateY(2deg);
+	}
+	100% {
+		transform: perspective(1200px) rotateY(0);
+	}
+}
+.tv-eq {
+	display: flex;
+	align-items: flex-end;
+	gap: calc(var(--tv-u) * 0.3);
+	height: calc(var(--tv-u) * 3);
+}
+.tv-eq span {
+	width: calc(var(--tv-u) * 0.56);
+	border-radius: 999px;
+	background: var(--tv-hue);
+	animation: tv-eq 1.1s ease-in-out infinite alternate;
+}
+.tv-eq span:nth-child(2) {
+	animation-delay: -0.4s;
+}
+.tv-eq span:nth-child(3) {
+	animation-delay: -0.8s;
+}
+.tv-eq span:nth-child(4) {
+	animation-delay: -0.2s;
+}
+@keyframes tv-eq {
+	to {
+		transform: scaleY(0.45);
+	}
+}
+.tv-row + .tv-row {
+	border-top: 2px solid var(--club-line);
+}
+.tv-spinner {
+	display: inline-block;
+	width: calc(var(--tv-u) * 0.9);
+	height: calc(var(--tv-u) * 0.9);
+	border: 4px solid currentColor;
+	border-right-color: transparent;
+	border-radius: 999px;
+	animation: tv-spin 0.9s linear infinite;
+}
+@keyframes tv-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+/* Reaction bubbles: they rise for 1.2 s, then fade by 2 s. */
+.party-bubbles {
+	pointer-events: none;
+	position: fixed;
+	inset: 0;
+	z-index: 30;
+	overflow: hidden;
+}
+.party-bubble {
+	position: absolute;
+	bottom: 6%;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 4px;
+	animation: party-rise 2000ms ease-out both;
+}
+.party-bubble-emoji {
+	font-size: 40px;
+	line-height: 1;
+}
+.party-bubble-name {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 2px 10px 2px 3px;
+	border: 1px solid var(--club-line);
+	border-radius: 999px;
+	background: var(--club-surface);
+	color: var(--club-text);
+	font-size: 13px;
+	font-weight: 800;
+}
+.party-bubbles[data-scale="tv"] .party-bubble-emoji {
+	font-size: calc(var(--tv-u) * 2.25);
+}
+.party-bubbles[data-scale="tv"] .party-bubble-name {
+	gap: calc(var(--tv-u) * 0.3);
+	padding: 4px calc(var(--tv-u) * 0.5) 4px 4px;
+	border-width: 2px;
+	font: 800 calc(var(--tv-u) * 0.75) / 1.2 var(--font-sans);
+}
+@keyframes party-rise {
+	0% {
+		opacity: 0;
+		transform: translateY(0) scale(0.8);
+	}
+	10% {
+		opacity: 1;
+		transform: translateY(-4vh) scale(1);
+	}
+	60% {
+		opacity: 1;
+		transform: translateY(-32vh);
+	}
+	100% {
+		opacity: 0;
+		transform: translateY(-34vh);
+	}
+}
+@keyframes party-fade {
+	0% {
+		opacity: 0;
+	}
+	7.5% {
+		opacity: 1;
+	}
+	85% {
+		opacity: 1;
+	}
+	100% {
+		opacity: 0;
+	}
+}
+@keyframes tv-fade {
+	from {
+		opacity: 0;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	/* Bubbles appear in place: a 150 ms fade in, then out by 2 s. */
+	.party-bubble {
+		animation-name: party-fade;
+	}
+	.tv-flip {
+		animation: tv-fade 150ms linear both;
+	}
+	.tv-eq span,
+	.tv-slot-caret,
+	.tv-spinner {
+		animation: none;
+	}
+}

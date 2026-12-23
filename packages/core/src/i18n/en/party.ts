@@ -143,4 +143,10 @@ export const party = {
 		you: "You",
 		secret: "You can react once the secret is out.",
 	},
+	/** Web-only strings (APP-1234 web build). */
+	web: {
+		lobbyTitle: "{mode} · first to {target} cards",
+		players: { one: "{count} player", other: "{count} players" },
+		belonged: "It belonged here",
+	},
 };
