@@ -300,6 +300,28 @@ describe("profile.overview", () => {
 		});
 	});
 
+	it("counts a live quiz for those who answered, not its host", async () => {
+		const t = setup();
+		const quiz = await hostSession(t, "live-quiz", "room");
+		const joined = await as(t, OTHER_USER).mutation(api.sessions.joinByCode, {
+			joinCode: quiz.joinCode ?? "",
+			displayName: "Daan",
+		});
+		await t.run((ctx) =>
+			ctx.db.patch(quiz.sessionId, {
+				status: "completed",
+				endedAt: Date.now(),
+				winnerParticipantIds: [joined.participantId as ParticipantId],
+			}),
+		);
+		const host = await as(t).query(api.profile.overview, {});
+		expect(host?.stats).toMatchObject({ gamesPlayed: 0, wins: 0 });
+		expect(host?.recent).toEqual([]);
+		const player = await as(t, OTHER_USER).query(api.profile.overview, {});
+		expect(player?.stats).toMatchObject({ gamesPlayed: 1, wins: 1 });
+		expect(player?.recent[0]).toMatchObject({ players: [], otherPlayers: 0 });
+	});
+
 	it("lists the latest finished games, not the latest joined", async () => {
 		const t = setup();
 		const chess = await hostSession(t, "chess", "solo");
@@ -562,7 +584,7 @@ describe("profile.claimGuest", () => {
 		});
 	});
 
-	it("leaves an older guest daily board the account already holds", async () => {
+	it("leaves a daily board the browser holds, though older than its mark", async () => {
 		vi.setSystemTime(Date.parse("2026-12-08T12:00:00Z"));
 		const t = setup();
 		const date = utcDailyDate(Date.now());
@@ -570,13 +592,48 @@ describe("profile.claimGuest", () => {
 		await sudokuBoard(t, board.sessionId, {
 			givens: dailyPuzzle(date)?.givens ?? "",
 		});
+		// Signed in before the Sudoku page moved it: the claim comes first.
+		const page = await as(t).mutation(api.profile.claimGuest, {
+			expectedSubject: HOST_USER,
+			guestId: GUEST,
+			cursor: null,
+			dailies: [
+				{ sessionId: board.sessionId, date },
+				{ sessionId: "not-an-id", date },
+			],
+		});
+		expect(page).toMatchObject({ claimed: 0, done: true });
 		await as(t).mutation(api.sudokuDaily.start, {
 			expectedSubject: HOST_USER,
 			date,
 			title: "Daily",
 			displayName: "Eric",
 		});
+		vi.setSystemTime(Date.parse("2027-01-12T12:00:00Z"));
 		expect(await claimAll(t)).toBe(0);
+		expect(await getDoc(t, board.participantId)).toMatchObject({
+			guestId: GUEST,
+		});
+	});
+
+	it("moves a replay of a daily the account already holds", async () => {
+		vi.setSystemTime(Date.parse("2026-12-08T12:00:00Z"));
+		const t = setup();
+		const date = utcDailyDate(Date.now());
+		await as(t).mutation(api.sudokuDaily.start, {
+			expectedSubject: HOST_USER,
+			date,
+			title: "Daily",
+			displayName: "Eric",
+		});
+		const replay = await guestGame(t, "sudoku", "open");
+		await sudokuBoard(t, replay.sessionId, {
+			givens: dailyPuzzle(date)?.givens ?? "",
+		});
+		expect(await claimAll(t)).toBe(1);
+		expect(await getDoc(t, replay.participantId)).toMatchObject({
+			userId: HOST_USER,
+		});
 	});
 
 	it("refuses a guest daily whose date does not hold its givens", async () => {

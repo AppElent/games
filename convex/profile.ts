@@ -10,10 +10,10 @@ import {
 	buildProfileStats,
 	type ProfileSeat,
 } from "@arcadeclub/core/profile-stats";
-import { isUnguessableGuestId } from "@arcadeclub/core/sessions";
+import { isUnguessableGuestId, seatPlayed } from "@arcadeclub/core/sessions";
 import type { SUDOKU_DIFFICULTIES } from "@arcadeclub/core/sudoku";
 import {
-	addDays,
+	dailyPuzzle,
 	isDailyOffered,
 	utcDailyDate,
 } from "@arcadeclub/core/sudoku-daily";
@@ -29,7 +29,7 @@ import { getOptionalUserId, requireExpectedUserId } from "./lib/auth";
 import { gameError } from "./lib/errors";
 import { findGameState, listParticipants } from "./lib/gameSession";
 import { findProfile, type ProfileOwner } from "./lib/profiles";
-import { dailyDatesOf, dailyRow } from "./lib/sudokuDaily";
+import { dailyRow } from "./lib/sudokuDaily";
 import {
 	avatarMotifValidator,
 	gameTypeValidator,
@@ -159,14 +159,12 @@ async function refreshOpenSeats(
 
 /**
  * Whether the claim leaves a guest's session where it is: an unfinished board
- * the guest started as a daily. `sudokuDaily`'s transfer copies it onto the
- * account's board of that date, where only a solve counts
+ * the guest started as a daily (`guestDaily`). `sudokuDaily`'s transfer copies
+ * it onto the account's board of that date, where only a solve counts
  * (docs/contracts/sudoku-daily.md); claiming the guest's board too would give
  * the account two boards of one day. Once the account holds that date the
  * guest's board stays behind for good. Past the archive with no board of that
- * date, nothing can transfer it, so it moves as an ordinary puzzle. A board
- * from before `guestDaily` existed counts as that daily when the account
- * already holds a date with its givens; a replay of it then stays too.
+ * date, nothing can transfer it, so it moves as an ordinary puzzle.
  */
 async function skipsClaim(
 	ctx: QueryCtx,
@@ -178,18 +176,37 @@ async function skipsClaim(
 		return false;
 	}
 	const state = await findGameState(ctx, "sudoku", session._id);
-	if (!state || state.status === "completed") return false;
-	const today = utcDailyDate(now);
-	if (state.guestDaily) {
-		return (
-			(await dailyRow(ctx, userId, state.guestDaily)) !== null ||
-			isDailyOffered(state.guestDaily, today)
-		);
+	if (!state?.guestDaily || state.status === "completed") return false;
+	return (
+		(await dailyRow(ctx, userId, state.guestDaily)) !== null ||
+		isDailyOffered(state.guestDaily, utcDailyDate(now))
+	);
+}
+
+/** More than a browser keeps: its days and the boards they moved to. */
+const MAX_CLAIM_DAILIES = 500;
+
+/**
+ * Marks the boards a browser holds as a guest's dailies, so a board from
+ * before `guestDaily` existed is not claimed as an ordinary puzzle. Only this
+ * guest's own boards whose givens are that date's daily.
+ */
+async function markGuestDailies(
+	ctx: MutationCtx,
+	guestId: string,
+	dailies: ReadonlyArray<{ sessionId: string; date: string }>,
+) {
+	for (const { sessionId, date } of dailies.slice(0, MAX_CLAIM_DAILIES)) {
+		const id = ctx.db.normalizeId("gameSessions", sessionId);
+		const session = id ? await ctx.db.get(id) : null;
+		if (session?.gameType !== "sudoku") continue;
+		const seats = await listParticipants(ctx, session._id);
+		if (!seats.some((seat) => seat.guestId === guestId)) continue;
+		const state = await findGameState(ctx, "sudoku", session._id);
+		if (!state || state.guestDaily) continue;
+		if (dailyPuzzle(date)?.givens !== state.givens) continue;
+		await ctx.db.patch(state._id, { guestDaily: date });
 	}
-	for (const date of dailyDatesOf(state.givens, addDays(today, 1))) {
-		if (await dailyRow(ctx, userId, date)) return true;
-	}
-	return false;
 }
 
 const bestTime = v.optional(v.number());
@@ -317,9 +334,10 @@ export const overview = query({
 			seat: Doc<"sessionParticipants">;
 		}> = [];
 		for (const seat of seats) {
-			if (seat.role === "watcher" || seat.kickedAt) continue;
 			const session = await ctx.db.get(seat.sessionId);
-			if (session) played.push({ session, seat });
+			if (session && seatPlayed(session.gameType, seat)) {
+				played.push({ session, seat });
+			}
 		}
 		// Newest finish first, not newest seat: a long game joined early and
 		// finished last is the latest one, and breaks a "played most" tie.
@@ -445,8 +463,7 @@ async function sessionPlayers(
 ): Promise<RecentPlayer[]> {
 	return (await listParticipants(ctx, session._id))
 		.filter(
-			(other) =>
-				other._id !== seat._id && other.role !== "watcher" && !other.kickedAt,
+			(other) => other._id !== seat._id && seatPlayed(session.gameType, other),
 		)
 		.map(asRecentPlayer);
 }
@@ -490,13 +507,18 @@ export const claimGuest = mutation({
 		expectedSubject: v.string(),
 		guestId: v.string(),
 		cursor: v.union(v.string(), v.null()),
+		// The daily boards the browser holds for this guest, sent with the
+		// first page: older ones have no `guestDaily` of their own.
+		dailies: v.optional(
+			v.array(v.object({ sessionId: v.string(), date: v.string() })),
+		),
 	},
 	returns: v.object({
 		claimed: v.number(),
 		cursor: v.string(),
 		done: v.boolean(),
 	}),
-	handler: async (ctx, { expectedSubject, cursor, ...args }) => {
+	handler: async (ctx, { expectedSubject, cursor, dailies, ...args }) => {
 		const userId = await requireExpectedUserId(
 			ctx,
 			expectedSubject.slice(0, MAX_SUBJECT_LENGTH),
@@ -506,6 +528,9 @@ export const claimGuest = mutation({
 			throw gameError("guestClaimCursorInvalid");
 		}
 		const now = Date.now();
+		if (cursor === null && dailies) {
+			await markGuestDailies(ctx, guestId, dailies);
+		}
 		const page = await ctx.db
 			.query("sessionParticipants")
 			.withIndex("by_guest", (q) => q.eq("guestId", guestId))

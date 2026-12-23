@@ -6,7 +6,6 @@ import {
 	takesSolve,
 	utcDailyDate,
 } from "@arcadeclub/core/sudoku-daily";
-import { DAILY_STOCK_FROM } from "@arcadeclub/core/sudoku-daily-stock";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 
@@ -31,15 +30,6 @@ export async function dailyOfSession(
 		.query("sudokuDailyResults")
 		.withIndex("by_session", (q) => q.eq("sessionId", sessionId))
 		.unique();
-}
-
-/** The stocked dates up to `through` whose daily has these givens. */
-export function dailyDatesOf(givens: string, through: string) {
-	const dates: string[] = [];
-	for (let date = DAILY_STOCK_FROM; date <= through; date = addDays(date, 1)) {
-		if (dailyPuzzle(date)?.givens === givens) dates.push(date);
-	}
-	return dates;
 }
 
 /**

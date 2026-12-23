@@ -15,13 +15,16 @@ draft its PR builds to.
 
 - **Part 1, one new table, `playerProfiles`:** a player's chosen avatar motif and
   hue, for an account (`userId`) or a guest (`guestId`). A guest's choice lives
-  here too, so other players see it at the table; the phone also keeps a copy.
+  here only, on phone and web alike, so other players see it at the table.
 - **Part 1, two new optional fields on `sessionParticipants`, `avatar` and `hue`:**
   a copy of the profile taken when the seat is made, and refreshed in the
   player's open games when they change it. Every room, table and results screen
   already reads participant rows, so no read has to join another table.
 - **Part 1, a new index `sessionParticipants.by_guest`:** finds a guest's seats
   when they sign in (the claim) or change their avatar.
+- **Part 1, a new optional field `sudokuStates.guestDaily`:** the date of the daily
+  a guest started a web board as, so the claim leaves that board to the daily's
+  own transfer and never gives the account two boards of one day.
 - **Stats and recent games are derived, not stored:** one query reads the
   account's latest 1,000 seats, their sessions and, for Sudoku and Yatzy only, the
   board, then the shared `buildProfileStats` in `packages/core` turns them into
@@ -63,6 +66,12 @@ and upserts by the one it has.
 New index `by_guest` on `["guestId"]`. Account rows never carry a guest id
 (`insertParticipant` drops it), so the index holds guest seats only.
 
+### `sudokuStates` (changed)
+
+| Field | Validator | Required | Meaning |
+| --- | --- | --- | --- |
+| `guestDaily` **(new)** | `v.optional(v.string())` | no | The daily (YYYY-MM-DD) a guest started this board as, set by `sudoku.create` when the date's stocked givens match, or by the claim for a board the browser lists as a daily. Absent on an account's daily, a replay and any other puzzle. |
+
 ## Relations
 
 ```mermaid
@@ -80,7 +89,9 @@ erDiagram
    account's profile; a guest passes `guestId`. Returns `{ avatar, hue }` or nulls.
 2. **Save (public mutation `profile.save`):** takes `avatar` and `hue`, both
    checked against the lists, plus `guestId` for a guest or `expectedSubject` for an
-   account (refuses another account with `accountChanged`, as the daily merge does).
+   account (refuses another account with `accountChanged`, as the daily merge does,
+   and a guest's save that arrives signed in, which the Convex client resends after
+   sign-in).
    It upserts the profile, then copies both into the player's seats in sessions still
    in the lobby or active, from their latest 50 seats. Other players see it at once
    through their existing subscriptions.
@@ -91,9 +102,10 @@ erDiagram
    Sudoku sessions the `sudokuStates` row (solved time and difficulty), for completed
    Yatzy tables the `cardGameStates` row (the seat's total through the dice
    engine's view); the best daily streak from `sudokuDailyResults.by_user_streak`.
-   Watchers and seats the host removed are left out. `buildProfileStats` returns:
-   games played, wins, played most, per game played / won / win rate, best Sudoku
-   time per difficulty, best Yatzy score. Recent games are the 20 newest completed
+   Watchers, seats the host removed and the live quiz's host, who runs it rather
+   than plays (`seatPlayed`, which the results scoreboard uses too), are left out.
+   `buildProfileStats` returns: games played, wins, played most, per game played /
+   won, best Sudoku time per difficulty, best Yatzy score. Recent games are the 20 newest completed
    sessions with the other players' names and avatars. A guest gets nothing: the
    study asks them to sign in.
 5. **Claim at sign-in (public mutation `profile.claimGuest`):** takes
@@ -101,8 +113,13 @@ erDiagram
    batches of 100 it gives the account every seat of that guest id: sets `userId`,
    clears `guestId`, and sets the session's `hostUserId` when the seat hosts. A seat
    in a session where the account already has a seat stays a guest seat, so no game
-   counts twice. Then, when the account has no avatar yet, the guest's profile moves
-   to it; the guest's profile row is deleted either way. Returns `{ claimed, done }`;
+   counts twice. An unfinished daily board (`guestDaily`; the first call also marks
+   the boards the browser lists as its dailies) stays the guest's while the date is
+   offered, and for good once the account holds that date; past the archive with no
+   board of that date it moves. A claimed seat in an open game gets the avatar that
+   wins. Then, when the account has no avatar yet, the guest's profile moves to it;
+   the guest's profile row is deleted either way, and the account's latest 50 open
+   seats get its avatar. Returns `{ claimed, cursor, done }`;
    the client repeats until `done`. Safe to send twice. The phone's on-device Sudoku
    saves already move into the account through `saves/sudoku-cloud-sync.ts`, and the
    daily's guest days through `sudokuDaily.mergeGuestDays`; the claim covers the
@@ -115,7 +132,8 @@ aggregate table can replace the derived read later without a client change.
 ## Existing data (part 1)
 
 - **No migration.** `playerProfiles` is new and empty; the two participant fields
-  are optional and absent on every row. The new index builds on deploy. One deploy,
+  and `sudokuStates.guestDaily` are optional and absent on every row. The new index
+  builds on deploy. One deploy,
   `Schema step: widen` (nothing is narrowed later).
 - **Account export:** `playerProfiles` is `owned`, read by `by_user`; the view keeps
   `avatar`, `hue` and `updatedAt`. The seat view adds `avatar` and `hue`. Stats and

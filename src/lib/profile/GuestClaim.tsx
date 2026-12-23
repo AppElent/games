@@ -2,6 +2,7 @@ import { useUser } from "@clerk/react";
 import { useConvex, useConvexAuth } from "convex/react";
 import { useEffect } from "react";
 import { getOrCreateGuestIdentity } from "#/lib/games/sessions";
+import { localDailyBoards } from "#/lib/games/sudoku-daily-local";
 import { api } from "../../../convex/_generated/api";
 
 /** The accounts this page load already claimed this browser's guest for. */
@@ -9,7 +10,8 @@ const claimed = new Set<string>();
 
 /**
  * Moves what this browser played as a guest to the account that signs in:
- * its seats (finished games and Sudoku saves) and its avatar. Once per sign-in;
+ * its seats (finished games and Sudoku saves) and its avatar; the daily boards
+ * this browser holds stay for the daily's own move. Once per sign-in;
  * a page that closes halfway picks up next time,
  * as a claimed seat is no longer the guest's.
  */
@@ -34,6 +36,7 @@ export function GuestClaim() {
 							expectedSubject: userId,
 							guestId,
 							cursor,
+							...(cursor === null && { dailies: localDailyBoards() }),
 						});
 					if (page.done) return;
 					cursor = page.cursor;

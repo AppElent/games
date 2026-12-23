@@ -29,7 +29,7 @@ export function SessionReport({
 	) : (
 		<ScoreboardSection
 			sessionId={session._id}
-			scoreboard={buildScoreboard(participants, [], { withHost: true })}
+			scoreboard={buildScoreboard(participants, [], session.gameType)}
 		/>
 	);
 }

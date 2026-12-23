@@ -251,3 +251,16 @@ export function createSeatSecret(randomUUID: () => string) {
 export function isSeatSecret(secret: string) {
 	return SEAT_SECRET.test(secret);
 }
+
+/**
+ * Whether a seat played its game: not a watcher, not removed, and not the
+ * live quiz's host, who runs the quiz rather than answers it. Profile stats,
+ * recent players and results all count players this way.
+ */
+export function seatPlayed(
+	gameType: string,
+	seat: { role: string; kickedAt?: number },
+) {
+	if (seat.role === "watcher" || seat.kickedAt) return false;
+	return !(gameType === "live-quiz" && seat.role === "host");
+}
