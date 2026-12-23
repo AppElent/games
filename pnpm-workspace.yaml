@@ -133,7 +133,9 @@ overrides:
   # entry, which the app does not import. css-select calls css-what's parse,
   # isTraversal, SelectorType and AttributeAction, unchanged in 8. domutils 4
   # drops isTag, so css-select 5's default adapter breaks on pseudo selectors;
-  # react-native-svg passes its own adapter, so only that consumer is allowed.
+  # react-native-svg passes its own adapter. Scoped to css-select 5, so it
+  # leaves other domutils and css-what consumers alone; a new css-select 5
+  # consumer that uses the default adapter would break.
   "css-select@5>domutils": "^4.1.0"
   "css-select@5>css-what": "^8.1.0"
   # glob GHSA-3g3m-2fjr-6pw4 (alert #196, 9.x to < 13.0.7) and
