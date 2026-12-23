@@ -1,11 +1,8 @@
 import {
+	createReactionClock,
 	REACTION_MAX_ON_SCREEN,
-	REACTION_SHOW_MS,
-	reactionShowMs,
 } from "@arcadeclub/core/reactions";
-import { useConvexConnectionState } from "convex/react";
 import { useEffect, useRef, useState } from "react";
-import { serverClock } from "#/lib/games/use-presence-now";
 import { RoomAvatar } from "./RoomAvatar";
 import "./party.css";
 
@@ -27,33 +24,31 @@ function spotOf(id: string) {
 
 /**
  * The reactions to animate: each one once, when it first arrives. Rows already
- * there on the first answer (a reload, a TV that just opened) never play. A
- * row that arrives live shows for the full time; the first answer after a
- * reconnect only shows what is left of each row's time (`reactionShowMs`), so
- * old reactions never replay and a fast clock never hides live ones.
+ * there on the first answer (a reload, a TV that just opened) never play. Each
+ * new row shows for what is left of its time by the server's clock
+ * (`createReactionClock`), so a reconnect never replays old reactions and a
+ * device clock that runs fast never hides live ones.
  */
 export function useArrivingReactions(rows: readonly ReactionRow[] | undefined) {
 	const seen = useRef<Set<string> | null>(null);
 	const [bubbles, setBubbles] = useState<Bubble[]>([]);
 	const timers = useRef<number[]>([]);
-	const backlog = useReconnectBacklog();
+	const clock = useRef(createReactionClock());
 
 	useEffect(() => {
 		if (!rows) return;
 		if (seen.current === null) {
 			seen.current = new Set(rows.map((row) => row._id));
+			for (const row of rows) clock.current.learn(row.sentAt, Date.now());
 			return;
 		}
 		const known = seen.current;
-		const timing = { backlog: backlog.current, serverNow: serverClock.now() };
+		const now = Date.now();
 		const unseen = rows.filter((row) => !known.has(row._id));
 		for (const row of unseen) known.add(row._id);
-		if (unseen.length > 0) {
-			backlog.current = false;
-		}
 		// Newest first from the server; play them in the order they were sent.
 		const fresh = unseen
-			.map((row) => ({ row, remaining: reactionShowMs(row.sentAt, timing) }))
+			.map((row) => ({ row, remaining: clock.current.showMs(row.sentAt, now) }))
 			.filter(({ remaining }) => remaining > 0)
 			.reverse();
 		if (fresh.length === 0) return;
@@ -70,7 +65,7 @@ export function useArrivingReactions(rows: readonly ReactionRow[] | undefined) {
 				}, remaining),
 			);
 		}
-	}, [rows, backlog]);
+	}, [rows]);
 
 	useEffect(
 		() => () => {
@@ -121,27 +116,4 @@ export function ReactionOverlay({
 			})}
 		</div>
 	);
-}
-
-/**
- * Whether the next new rows are a reconnect's backlog rather than live
- * arrivals: true from a dropped connection until new rows come in (the caller
- * clears it),
- * or until `REACTION_SHOW_MS` after it is back, when anything older is gone.
- */
-function useReconnectBacklog() {
-	const online = useConvexConnectionState().isWebSocketConnected;
-	const flag = useRef(false);
-	useEffect(() => {
-		if (!online) {
-			flag.current = true;
-			return;
-		}
-		if (!flag.current) return;
-		const timer = window.setTimeout(() => {
-			flag.current = false;
-		}, REACTION_SHOW_MS);
-		return () => window.clearTimeout(timer);
-	}, [online]);
-	return flag;
 }

@@ -19,11 +19,9 @@ jest.mock(
 );
 
 const mockSend = jest.fn((_args: unknown) => Promise.resolve("sent"));
-const mockConnection = { isWebSocketConnected: true };
 jest.mock("convex/react", () => ({
 	...jest.requireActual("convex/react"),
 	useMutation: () => (args: unknown) => mockSend(args),
-	useConvexConnectionState: () => ({ ...mockConnection }),
 }));
 
 const copy = messages.en.party.reactions;
@@ -75,13 +73,6 @@ const answer = async (rows: ReactionRow[]) => {
 	jest.mocked(useQuery).mockReturnValue(rows as never);
 	await act(async () => refresh());
 };
-/** Drops the connection, then brings it back with `rows` as the first answer. */
-const reconnect = async (rows: ReactionRow[]) => {
-	mockConnection.isWebSocketConnected = false;
-	await act(async () => refresh());
-	mockConnection.isWebSocketConnected = true;
-	await answer(rows);
-};
 
 /** Bubbles are hidden from the screen reader, which hears an announcement. */
 const HIDDEN = { includeHiddenElements: true };
@@ -93,10 +84,7 @@ beforeEach(() => {
 	mockSend.mockClear();
 	jest.mocked(useQuery).mockReturnValue([] as never);
 });
-afterEach(() => {
-	jest.useRealTimers();
-	mockConnection.isWebSocketConnected = true;
-});
+afterEach(() => jest.useRealTimers());
 
 describe("reaction tray", () => {
 	it("offers the five reactions and sends one as this seat", async () => {
@@ -185,11 +173,15 @@ describe("reaction bubbles", () => {
 			.spyOn(AccessibilityInfo, "announceForAccessibilityWithOptions")
 			.mockClear();
 		await renderScreen(<Room />);
-		await reconnect([row("stale", "cy", "🎉", 60_000)]);
+		// A live reaction teaches the phone the gap to the server's clock.
+		await answer([row("live", "me", "🔥")]);
+		await act(async () => jest.advanceTimersByTime(2_000));
+		announce.mockClear();
+		await answer([row("stale", "cy", "🎉", 60_000), row("live", "me", "🔥")]);
 		expect(screen.queryAllByTestId("reaction-bubble", HIDDEN)).toHaveLength(0);
 		expect(announce).not.toHaveBeenCalled();
 
-		await reconnect([row("late", "ann", "😂", 1_500), row("stale", "cy")]);
+		await answer([row("late", "ann", "😂", 1_500), row("stale", "cy")]);
 		expect(screen.getAllByTestId("reaction-bubble", HIDDEN)).toHaveLength(1);
 		await act(async () => jest.advanceTimersByTime(500));
 		expect(screen.queryAllByTestId("reaction-bubble", HIDDEN)).toHaveLength(0);

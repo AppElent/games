@@ -139,6 +139,8 @@ const TITLED_WIDTH = 4.25;
 /** The room each screen gives its timeline at 1920×1080, in TV units. */
 const TURN_ROOM = { height: 19, width: 55.5, besideStandings: 40 };
 const REVEAL_ROOM = { height: 21, width: 55.5 };
+/** Width held back from every row, in TV units, for sub-pixel rounding. */
+const ROUNDING_ROOM = 0.1;
 /** The revealed card, which keeps its size whatever the timeline's length. */
 const BIG_CARD = { width: 9.4, height: 10.6 };
 
@@ -197,7 +199,8 @@ export function timelineRows(
 }
 
 function timelineFits(box: Parameters<typeof timelineCardWidth>[0], w: number) {
-	const rows = timelineRows(box, w);
+	// A little under the box's width, so sub-pixel rounding never wraps a card.
+	const rows = timelineRows({ ...box, width: box.width - ROUNDING_ROOM }, w);
 	if (!Number.isFinite(rows)) return false;
 	const cardHeight = w * CARD_RATIO;
 	const tall = box.big ? Math.max(box.big.height, cardHeight) : cardHeight;

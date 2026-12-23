@@ -377,13 +377,15 @@ describe("TV screen (APP-1234)", () => {
 				// A real flex-wrap: lay out the cards and the gap or big card
 				// in every position and count the rows they take.
 				for (let at = 0; at <= cards; at += 1) {
-					const items = Array.from({ length: cards }, () => w);
-					if (box.gapShare) items.splice(at, 0, w * box.gapShare);
-					if (box.big) items.splice(at, 0, box.big.width);
+					// Widths rounded up to 1/64 px at a 3120 px wide screen.
+					const px = (units: number) => Math.ceil(units * 52 * 64) / 64 / 52;
+					const items = Array.from({ length: cards }, () => px(w));
+					if (box.gapShare) items.splice(at, 0, px(w * box.gapShare));
+					if (box.big) items.splice(at, 0, px(box.big.width));
 					let used = 0;
 					let laid = 1;
 					for (const item of items) {
-						const next = used === 0 ? item : used + 0.5 + item;
+						const next = used === 0 ? item : used + px(0.5) + item;
 						if (next > box.width + 1e-9) {
 							laid += 1;
 							used = item;

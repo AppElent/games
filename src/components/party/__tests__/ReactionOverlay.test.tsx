@@ -2,11 +2,6 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const connection = vi.hoisted(() => ({ isWebSocketConnected: true }));
-vi.mock("convex/react", () => ({
-	useConvexConnectionState: () => ({ ...connection }),
-}));
-
 import {
 	ReactionOverlay,
 	type ReactionRow,
@@ -35,20 +30,7 @@ describe("reaction overlay (APP-1234)", () => {
 	afterEach(() => {
 		cleanup();
 		vi.useRealTimers();
-		connection.isWebSocketConnected = true;
 	});
-
-	/** Drops the connection, then brings it back with `rows` as the first answer. */
-	function reconnect(
-		view: ReturnType<typeof render>,
-		before: ReactionRow[],
-		after: ReactionRow[],
-	) {
-		connection.isWebSocketConnected = false;
-		view.rerender(<Harness rows={before} />);
-		connection.isWebSocketConnected = true;
-		view.rerender(<Harness rows={after} />);
-	}
 
 	it("animates only reactions that arrive after the first load, and drops them after 2s", () => {
 		vi.useFakeTimers();
@@ -91,17 +73,35 @@ describe("reaction overlay (APP-1234)", () => {
 
 	it("skips reactions a reconnect brings back after their two seconds ran out", () => {
 		vi.useFakeTimers();
+		// This device runs 5 s ahead; a live reaction teaches it the gap.
 		const now = Date.now();
 		const view = render(<Harness rows={[]} />);
-		reconnect(view, [], [row("stale", now - 60_000)]);
+		view.rerender(<Harness rows={[row("live", now - 5000)]} />);
+		act(() => {
+			vi.advanceTimersByTime(2000);
+		});
+		// A reconnect brings back one sent a minute ago, while this tab was away.
+		const later = Date.now();
+		view.rerender(
+			<Harness
+				rows={[row("stale", later - 65_000), row("live", now - 5000)]}
+			/>,
+		);
 		expect(screen.queryAllByTestId("reaction-bubble")).toHaveLength(0);
+		// A live one after that still gets its full two seconds.
+		view.rerender(<Harness rows={[row("next", later - 5000)]} />);
+		expect(screen.getAllByTestId("reaction-bubble")).toHaveLength(1);
 	});
 
 	it("keeps a reconnect's late arrival only for the rest of its two seconds", () => {
 		vi.useFakeTimers();
 		const now = Date.now();
 		const view = render(<Harness rows={[]} />);
-		reconnect(view, [], [row("late", now - 1500)]);
+		view.rerender(<Harness rows={[row("live", now)]} />);
+		act(() => {
+			vi.advanceTimersByTime(2000);
+		});
+		view.rerender(<Harness rows={[row("late", Date.now() - 1500)]} />);
 		expect(screen.getAllByTestId("reaction-bubble")).toHaveLength(1);
 		act(() => {
 			vi.advanceTimersByTime(500);

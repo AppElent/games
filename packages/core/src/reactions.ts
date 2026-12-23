@@ -47,16 +47,27 @@ export function reactionCoolingDown(
 export const TV_ADDRESS = "arcade-club.appelent.nl/tv";
 
 /**
- * How long a newly seen reaction stays on screen. One that arrives while the
- * room is live is new by definition and gets the full `REACTION_SHOW_MS`,
- * whatever the device's clock says. One a reconnect brings back (`backlog`)
- * gets what is left of its time, judged by the device's best guess at the
- * server's time; zero or less means it is too old to show.
+ * How long each newly seen reaction stays on screen, by its age on the
+ * server's clock. The device's clock may run ahead or behind, so this learns
+ * the gap from the reactions themselves: the smallest "arrived minus sent"
+ * seen so far is the skew plus the quickest delivery, and a reaction's age is
+ * how far its own gap exceeds that. The first reaction ever seen counts as
+ * live; afterwards one a reconnect brings back late shows only for what is
+ * left of its `REACTION_SHOW_MS`, and a live one gets the full time however
+ * wrong the device's clock is.
  */
-export function reactionShowMs(
-	sentAt: number,
-	{ backlog, serverNow }: { backlog: boolean; serverNow: number },
-) {
-	if (!backlog) return REACTION_SHOW_MS;
-	return Math.min(REACTION_SHOW_MS, REACTION_SHOW_MS - (serverNow - sentAt));
+export function createReactionClock() {
+	let quickest = Number.POSITIVE_INFINITY;
+	return {
+		/** Feeds rows the screen will not show (the first answer) into the gap. */
+		learn(sentAt: number, localNow: number) {
+			quickest = Math.min(quickest, localNow - sentAt);
+		},
+		/** Milliseconds this reaction should stay; zero or less means skip it. */
+		showMs(sentAt: number, localNow: number) {
+			const gap = localNow - sentAt;
+			quickest = Math.min(quickest, gap);
+			return REACTION_SHOW_MS - (gap - quickest);
+		},
+	};
 }
