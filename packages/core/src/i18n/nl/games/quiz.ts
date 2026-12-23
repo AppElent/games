@@ -19,12 +19,15 @@ export const quiz = {
 			other: "{count} antwoorden ingediend",
 		},
 		advance: "Volgende",
-		winnerHeading: "{name} wint!",
+		winnerHeading: { one: "{name} wint!", other: "{name} winnen!" },
 		quizComplete: "Quiz afgerond",
 		pointsWon: "{points} punten",
 		thanksForPlaying: "Bedankt voor het meespelen.",
-		shareTextWinner:
-			"Live quiz op Arcade Club — {name} heeft gewonnen met {points} punten ({count} spelers).",
+		shareTextWinner: {
+			one: "Live quiz op Arcade Club — {name} heeft gewonnen met {points} punten ({count} spelers).",
+			other:
+				"Live quiz op Arcade Club — {name} hebben gewonnen met elk {points} punten ({count} spelers).",
+		},
 		shareTextNoWinner:
 			"Live quiz op Arcade Club — quiz afgerond ({count} spelers).",
 		hostAnotherQuiz: "Host nog een quiz",

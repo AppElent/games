@@ -382,12 +382,20 @@ export async function markConnected(
 	await ctx.db.patch(participantId, { connected: true, lastSeen: Date.now() });
 }
 
-/** Every kick looks the same on the row, whatever else the game does about it. */
+/**
+ * Every kick looks the same on the row, whatever else the game does about it.
+ * A second kick keeps the first time: whether a removal came before a game's
+ * end decides its result (`removedBefore`).
+ */
 export async function kickParticipant(
 	ctx: MutationCtx,
 	participantId: ParticipantId,
 ) {
-	await ctx.db.patch(participantId, { kickedAt: Date.now(), connected: false });
+	const row = await ctx.db.get(participantId);
+	await ctx.db.patch(participantId, {
+		kickedAt: row?.kickedAt ?? Date.now(),
+		connected: false,
+	});
 }
 
 /**

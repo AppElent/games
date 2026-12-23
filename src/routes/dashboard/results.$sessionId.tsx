@@ -79,7 +79,7 @@ function SessionResultsPage() {
 					{session.title}
 				</h1>
 				<p className="mt-2 text-[var(--club-muted)]">
-					{session.gameType} — {session.status}
+					{messages.catalog[session.gameType].title}
 					{durationMinutes
 						? ` — ${fmt(messages.common.results.durationMinutes, { count: durationMinutes })}`
 						: ""}

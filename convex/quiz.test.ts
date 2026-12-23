@@ -372,6 +372,25 @@ describe("advancePhase", () => {
 		await expect(advancePhase(t, sessionId)).resolves.toBe("finished");
 		const { session } = await bundle(t, sessionId);
 		expect(session.winnerParticipantIds).toEqual([second.participantId]);
+		const { answers, quizState } = await bundle(t, sessionId);
+		// Off every screen: the host's end screen and scoreboard too.
+		expect(answers.map((entry) => entry.participantId)).toEqual([
+			second.participantId,
+		]);
+		expect(quizState?.players).toEqual([second.participantId]);
+		// A second removal after the end keeps the first time, so the result stands.
+		const kickedAt = (await getDoc(t, player))?.kickedAt;
+		advance(60_000);
+		await host.mutation(api.sessions.kickParticipant, {
+			sessionId,
+			hostParticipantId: hostId,
+			targetParticipantId: player,
+		});
+		expect((await getDoc(t, player))?.kickedAt).toBe(kickedAt);
+		const results = await t.query(api.profile.results, { sessionId });
+		expect(results?.map((entry) => entry.participantId)).toEqual([
+			second.participantId,
+		]);
 	});
 
 	it("answers quizNotPrepared without a state", async () => {

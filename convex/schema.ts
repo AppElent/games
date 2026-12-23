@@ -368,6 +368,8 @@ export default defineSchema({
 		currentQuestionIndex: v.number(),
 		questionStartedAt: v.optional(v.number()),
 		showCorrectAnswer: v.boolean(),
+		// Who answered, set as the quiz ends; unset on quizzes from before it.
+		players: v.optional(v.array(v.id("sessionParticipants"))),
 	}).index("by_session", ["sessionId"]),
 
 	liveQuizAnswers: defineTable({

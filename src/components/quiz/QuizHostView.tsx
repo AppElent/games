@@ -1,3 +1,4 @@
+import { joinNames } from "@arcadeclub/core/i18n/format";
 import { summarizeScores } from "@arcadeclub/core/quiz";
 import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -42,12 +43,22 @@ export function QuizHostView({ bundle }: { bundle: QuizBundle }) {
 		bundle.session.hostParticipantId === participantId;
 
 	const finished = state?.phase === "finished";
-	const leader = summarizeScores(bundle.answers).ranking[0];
-	const winner = leader
-		? bundle.participants.find(
-				(participant) => participant._id === leader.participantId,
-			)
-		: undefined;
+	// The winners the quiz stored as it ended, ties too; none on a zero score.
+	// The bundle's answers already leave out who the host removed.
+	const winners = (bundle.session.winnerParticipantIds ?? []).flatMap(
+		(id) =>
+			bundle.participants.find((participant) => participant._id === id) ?? [],
+	);
+	const winnerScore =
+		summarizeScores(bundle.answers).ranking.find(
+			(entry) => entry.participantId === winners[0]?._id,
+		)?.score ?? 0;
+	const form = (forms: { one: string; other: string }) =>
+		winners.length > 1 ? forms.other : forms.one;
+	const winnerNames = joinNames(
+		winners.map((participant) => participant.displayName),
+		messages.profile.me.and,
+	);
 	const phaseLabel = state ? messages.games.quiz.phase[state.phase] : "";
 
 	return (
@@ -152,24 +163,24 @@ export function QuizHostView({ bundle }: { bundle: QuizBundle }) {
 				{finished ? (
 					<GameEndScreen
 						heading={
-							winner
-								? fmt(messages.games.quiz.hostView.winnerHeading, {
-										name: winner.displayName,
+							winners.length
+								? fmt(form(messages.games.quiz.hostView.winnerHeading), {
+										name: winnerNames,
 									})
 								: messages.games.quiz.hostView.quizComplete
 						}
 						subtitle={
-							winner
+							winners.length
 								? fmt(messages.games.quiz.hostView.pointsWon, {
-										points: leader.score,
+										points: winnerScore,
 									})
 								: messages.games.quiz.hostView.thanksForPlaying
 						}
 						shareText={
-							winner
-								? fmt(messages.games.quiz.hostView.shareTextWinner, {
-										name: winner.displayName,
-										points: leader.score,
+							winners.length
+								? fmt(form(messages.games.quiz.hostView.shareTextWinner), {
+										name: winnerNames,
+										points: winnerScore,
 										count: playerCount,
 									})
 								: fmt(messages.games.quiz.hostView.shareTextNoWinner, {

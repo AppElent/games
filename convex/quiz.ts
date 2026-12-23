@@ -4,6 +4,7 @@ import {
 	isCorrectAnswer,
 	summarizeScores,
 } from "@arcadeclub/core/quiz";
+import { removedBefore } from "@arcadeclub/core/sessions";
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
@@ -242,17 +243,28 @@ export const advancePhase = mutation({
 				.withIndex("by_session", (q) => q.eq("sessionId", args.sessionId))
 				.collect();
 			// Who the host removed is off the quiz: no win, as in its report.
+			const participants = await listParticipants(ctx, args.sessionId);
 			const removed = new Set(
-				(await listParticipants(ctx, args.sessionId))
+				participants
 					.filter((participant) => participant.kickedAt !== undefined)
 					.map((participant) => participant._id),
 			);
-			await finishSession(ctx, quizState, next, {
-				now,
-				winners: summarizeScores(
-					answers.filter((answer) => !removed.has(answer.participantId)),
-				).winners,
-			});
+			const counted = answers.filter(
+				(answer) => !removed.has(answer.participantId),
+			);
+			const answered = new Set(counted.map((answer) => answer.participantId));
+			await finishSession(
+				ctx,
+				quizState,
+				{
+					...next,
+					// Its players for the profile, in join order, read in one go.
+					players: participants
+						.filter((participant) => answered.has(participant._id))
+						.map((participant) => participant._id),
+				},
+				{ now, winners: summarizeScores(counted).winners },
+			);
 		} else {
 			await ctx.db.patch(quizState._id, next);
 		}
@@ -336,10 +348,18 @@ export const getBundle = query({
 		const quizSet = quizState?.quizSetId
 			? await ctx.db.get(quizState.quizSetId)
 			: null;
-		const answers = await ctx.db
-			.query("liveQuizAnswers")
-			.withIndex("by_session", (q) => q.eq("sessionId", args.sessionId))
-			.collect();
+		// A player the host removed during the quiz is off it, on every screen.
+		const removed = new Set(
+			participants
+				.filter((participant) => removedBefore(participant, session.endedAt))
+				.map((participant) => participant._id),
+		);
+		const answers = (
+			await ctx.db
+				.query("liveQuizAnswers")
+				.withIndex("by_session", (q) => q.eq("sessionId", args.sessionId))
+				.collect()
+		).filter((answer) => !removed.has(answer.participantId));
 		return { session, participants, quizState, quizSet, answers };
 	},
 });

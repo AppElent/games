@@ -401,6 +401,11 @@ async function lineupOf(
 				namedWinner,
 			);
 		}
+		case "live-quiz": {
+			// Kept as the quiz ends; an older quiz goes by `playedSeat`.
+			const state = await findGameState(ctx, "live-quiz", session._id);
+			return state?.players ? ofPlayers(state.players, namedWinner) : null;
+		}
 		case "bluff-dice": {
 			const state = await findGameState(ctx, "bluff-dice", session._id);
 			return state && ofPlayers(state.turnOrder, namedWinner);
@@ -488,6 +493,10 @@ async function rosterOf(
 		}
 		return players;
 	}
+	// One read for every seat, however big the room.
+	const participants = new Map(
+		(await listParticipants(ctx, session._id)).map((row) => [row._id, row]),
+	);
 	const players: RosterPlayer[] = [];
 	for (const [index, seat] of lineup.seats.entries()) {
 		const won = lineup.winners.includes(index);
@@ -502,7 +511,7 @@ async function rosterOf(
 			});
 			continue;
 		}
-		const participant = await ctx.db.get(seat.participantId);
+		const participant = participants.get(seat.participantId);
 		// Removed during the game: off it, as from their own stats.
 		if (participant && !removedBefore(participant, session.endedAt)) {
 			players.push(asPlayer(participant, won));
