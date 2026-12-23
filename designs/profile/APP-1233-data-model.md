@@ -22,6 +22,8 @@ draft its PR builds to.
   already reads participant rows, so no read has to join another table.
 - **Part 1, a new index `sessionParticipants.by_guest`:** finds a guest's seats
   when they sign in (the claim) or change their avatar.
+- **Part 1, a new index `sessionParticipants.by_session_user`:** tells the claim
+  whether the account already sits in a game without reading its whole room.
 - **Part 1, a new optional field `sudokuStates.guestDaily`:** the date of the daily
   a guest started a web board as, so the claim leaves that board to the daily's
   own transfer and never gives the account two boards of one day.
@@ -69,7 +71,8 @@ guest's row to the account (insert or patch) and deletes the guest's row.
 | `avatar` **(new)** | `literals(AVATAR_MOTIFS)` optional | no | Copied from the player's profile when the seat is made (`insertParticipant`), and by `profile.save` into their seats in open sessions. Absent: the initial. |
 | `hue` **(new)** | `literals(PLAYER_HUES)` optional | no | Same rule. |
 
-New index `by_guest` on `["guestId"]`. New account rows never carry a guest id
+New index `by_guest` on `["guestId"]`, and `by_session_user` on
+`["sessionId", "userId"]` for the claim's one-seat-per-game check. New account rows never carry a guest id
 (`insertParticipant` drops it). Older rows may hold both; they are the account's,
 so the guest's avatar save and the claim's daily marking pass them by
 (`isGuestRowOf`).
@@ -90,7 +93,7 @@ so the guest's avatar save and the claim's daily marking pass them by
 
 | Field | Validator | Required | Meaning |
 | --- | --- | --- | --- |
-| `players` **(new)** | `v.optional(v.array(v.id("sessionParticipants")))` | no | Who answered, in join order, leaving out who the host removed during the quiz; set by `quiz.advancePhase` as it ends. Absent on quizzes from before it; the profile then looks up each seat's answers. |
+| `players` **(new)** | `v.optional(v.array(v.id("sessionParticipants")))` | no | Who answered, in join order, leaving out who the host removed during the quiz; set by `quiz.advancePhase` as it ends, with the winners from the same answers. Absent on quizzes from before it; `quizOutcomeOf` then works out both from the quiz's answers in one read, so a winner removed during it neither wins nor hides the next best. |
 
 ## Relations
 
@@ -128,16 +131,18 @@ erDiagram
    before it, the teams at the end), the `sudokuStates` row of a Sudoku (solved
    time and difficulty), and the Yatzy total from the lineup's table through the
    dice engine's view; then the best daily streak from
-   `sudokuDailyResults.by_user_streak`. A lineup says who played. Without one, a
-   live quiz's players are who answered (`liveQuizAnswers.by_participant`), so
-   handing the hosting over during the quiz keeps its history, and a finished
-   quiz's hosting no longer moves; elsewhere `seatPlayed` leaves out watchers and,
+   `sudokuDailyResults.by_user_streak`. A lineup says who played. A live quiz's
+   lineup is who answered (`quizOutcomeOf`: the stored `players`, or for an older
+   quiz its answers read once by `by_session`), so handing the hosting over during
+   the quiz keeps its history, and a finished quiz's hosting no longer moves (its
+   host screen hides the action). Without a lineup, `seatPlayed` leaves out watchers and,
    in Signal Words, who is on no team (whatever role the row kept, as a watcher
    who picks a team is now made a player). Seats the host removed during the game
    (`removedBefore`) are left out of the stats, and out of everyone's recent
    players; a removal after the end changes no result, and a second removal keeps
    the first time. The quiz names its winners from the same players, and its
-   bundle leaves out a removed player's answers, so every screen agrees. The quiz's host,
+   bundle leaves out a removed player's answers and carries the same players and
+   winners, so the host screen, its scoreboard, the results and the profile agree. The quiz's host,
    who answered nothing, still gets a recent game, marked "Hosted", so its report
    stays one tap away. `buildProfileStats` returns: games played, wins, played
    most, per game played / won, best Sudoku time per difficulty, best Yatzy score.
@@ -158,7 +163,8 @@ erDiagram
    counts twice. An unfinished daily board (`guestDaily`; the first call also marks
    the boards the browser lists as its dailies) stays the guest's while the date is
    offered, and for good once the account holds that date; past the archive with no
-   board of that date it moves. A claimed seat in an open game gets the avatar that
+   board of that date it moves. A rematch refreshes each returning seat's avatar
+   from its profile as it reopens the game. A claimed seat in an open game gets the avatar that
    wins. Then, when the account has no avatar yet, the guest's profile moves to it;
    the guest's profile row is deleted either way, and the account's latest 50 open
    seats get its avatar. Returns `{ claimed, cursor, done }`;

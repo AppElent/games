@@ -321,6 +321,7 @@ export default defineSchema({
 		hue: v.optional(playerHueValidator),
 	})
 		.index("by_session", ["sessionId"])
+		.index("by_session_user", ["sessionId", "userId"])
 		.index("by_user", ["userId"])
 		.index("by_guest", ["guestId"]),
 

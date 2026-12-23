@@ -391,6 +391,42 @@ describe("advancePhase", () => {
 		expect(results?.map((entry) => entry.participantId)).toEqual([
 			second.participantId,
 		]);
+		const ended = await bundle(t, sessionId);
+		expect(ended.players).toEqual([second.participantId]);
+		expect(ended.winners).toEqual([second.participantId]);
+	});
+
+	it("works out an older quiz's players and winners from its answers", async () => {
+		const t = setup();
+		const { host, sessionId, hostId, joinCode, player, stateId } =
+			await quizWithPlayer(t);
+		const second = await joinWithCode(t, joinCode, guestIdOf("second"));
+		await advancePhase(t, sessionId);
+		await answer(t, sessionId, player, ["a"]);
+		advance(5000);
+		await answer(t, sessionId, second.participantId, ["a"]);
+		await host.mutation(api.sessions.kickParticipant, {
+			sessionId,
+			hostParticipantId: hostId,
+			targetParticipantId: player,
+		});
+		await arrange(t, stateId, {
+			phase: "scoreboard",
+			currentQuestionIndex: 1,
+		});
+		await advancePhase(t, sessionId);
+		// Stored before quizzes kept their players: the removed top scorer won.
+		await t.run(async (ctx) => {
+			await ctx.db.patch(stateId, { players: undefined });
+			await ctx.db.patch(sessionId, { winnerParticipantIds: [player] });
+		});
+		const ended = await bundle(t, sessionId);
+		expect(ended.players).toEqual([second.participantId]);
+		expect(ended.winners).toEqual([second.participantId]);
+		const results = await t.query(api.profile.results, { sessionId });
+		expect(
+			results?.map(({ participantId, won }) => ({ participantId, won })),
+		).toEqual([{ participantId: second.participantId, won: true }]);
 	});
 
 	it("answers quizNotPrepared without a state", async () => {
@@ -516,7 +552,7 @@ describe("submitAnswer", () => {
 });
 
 describe("getBundle", () => {
-	it("returns the five fields clients read, nulls ahead of the state", async () => {
+	it("returns the fields clients read, nulls ahead of the state", async () => {
 		const t = setup();
 		const { sessionId } = await hostSession(t, "live-quiz", "room");
 		const result = (await t.query(api.quiz.getBundle, {
@@ -525,13 +561,17 @@ describe("getBundle", () => {
 		expect(Object.keys(result).sort()).toEqual([
 			"answers",
 			"participants",
+			"players",
 			"quizSet",
 			"quizState",
 			"session",
+			"winners",
 		]);
 		expect(result.quizState).toBeNull();
 		expect(result.quizSet).toBeNull();
 		expect(result.answers).toEqual([]);
+		expect(result.players).toEqual([]);
+		expect(result.winners).toEqual([]);
 		expect(result.participants).toHaveLength(1);
 	});
 

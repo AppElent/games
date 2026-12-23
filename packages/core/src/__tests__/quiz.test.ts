@@ -5,6 +5,7 @@ import {
 	isCorrectAnswer,
 	parseQuizQuestionsTsv,
 	type QuizPhase,
+	quizOutcome,
 	summarizeScores,
 } from "../quiz";
 
@@ -48,6 +49,22 @@ describe("quiz logic", () => {
 		expect(score(10_000)).toBe(1167);
 		expect(score(20_000)).toBe(1000);
 		expect(score(60_000)).toBe(1000);
+	});
+
+	it("names who answered, in join order, and the top scorers", () => {
+		expect(
+			quizOutcome(
+				["host", "p1", "watcher", "p2"],
+				[
+					{ participantId: "p2", score: 300 },
+					{ participantId: "p1", score: 300 },
+				],
+			),
+		).toEqual({ players: ["p1", "p2"], winners: ["p2", "p1"] });
+		expect(quizOutcome(["p1"], [{ participantId: "p1", score: 0 }])).toEqual({
+			players: ["p1"],
+			winners: [],
+		});
 	});
 
 	it("summarizes scores by participant", () => {

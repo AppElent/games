@@ -37,6 +37,7 @@ import {
 	isGuestRowOf,
 	listParticipants,
 } from "./lib/gameSession";
+import { quizOutcomeOf } from "./lib/liveQuiz";
 import { findProfile, type ProfileOwner } from "./lib/profiles";
 import { dailyRow } from "./lib/sudokuDaily";
 import {
@@ -327,10 +328,10 @@ type LineupSeat = {
  * Who played a game whose state keeps its players: a card or dice table's
  * seats, computers among them; a duel's two seats; Music Timeline's and
  * legacy Bluff Dice's turn order; who played Beat the Clock, also when they
- * left during it. Who joined after the start sits outside it and only
- * watched. `winners` are seat indexes; `decided` says the game had a result,
- * a co-op team's loss too. Null for every other game: there `playedSeat`
- * decides.
+ * left during it; who answered a live quiz. Who joined after the start sits
+ * outside it and only watched. `winners` are seat indexes; `decided` says the
+ * game had a result, a co-op team's loss too. Null for every other game:
+ * there `playedSeat` decides.
  */
 type Lineup = {
 	seats: LineupSeat[];
@@ -402,9 +403,14 @@ async function lineupOf(
 			);
 		}
 		case "live-quiz": {
-			// Kept as the quiz ends; an older quiz goes by `playedSeat`.
-			const state = await findGameState(ctx, "live-quiz", session._id);
-			return state?.players ? ofPlayers(state.players, namedWinner) : null;
+			// Who answered: its host only asks, also when the hosting moved.
+			const { players, winners } = await quizOutcomeOf(
+				ctx,
+				session,
+				await findGameState(ctx, "live-quiz", session._id),
+				await listParticipants(ctx, session._id),
+			);
+			return ofPlayers(players, (id) => winners.includes(id));
 		}
 		case "bluff-dice": {
 			const state = await findGameState(ctx, "bluff-dice", session._id);
@@ -431,25 +437,17 @@ async function lineupOf(
 }
 
 /**
- * Whether a seat played a game without a lineup. In a live quiz that is who
- * answered: its host only asks, also when the hosting moved during or after
- * the quiz. Elsewhere `seatPlayed`: not a watcher, not removed, and in Signal
- * Words on a team.
+ * Whether a seat played a game without a lineup: `seatPlayed`, not a watcher,
+ * and in Signal Words on a team; never when the host removed it during the
+ * game.
  */
-async function playedSeat(
-	ctx: QueryCtx,
+function playedSeat(
 	session: Doc<"gameSessions">,
 	seat: Doc<"sessionParticipants">,
 ) {
-	if (removedBefore(seat, session.endedAt)) return false;
-	if (session.gameType !== "live-quiz") {
-		return seatPlayed(session.gameType, seat);
-	}
-	const answer = await ctx.db
-		.query("liveQuizAnswers")
-		.withIndex("by_participant", (q) => q.eq("participantId", seat._id))
-		.first();
-	return answer !== null;
+	return (
+		!removedBefore(seat, session.endedAt) && seatPlayed(session.gameType, seat)
+	);
 }
 
 type RosterPlayer = {
@@ -482,7 +480,7 @@ async function rosterOf(
 	if (!lineup) {
 		const players: RosterPlayer[] = [];
 		for (const participant of await listParticipants(ctx, session._id)) {
-			if (await playedSeat(ctx, session, participant)) {
+			if (playedSeat(session, participant)) {
 				players.push(
 					asPlayer(
 						participant,
@@ -584,9 +582,7 @@ export const overview = query({
 				lineup?.seats.findIndex((entry) => entry.participantId === seat._id) ??
 				-1;
 			// A lineup says who played, also for a seat whose role it outlived.
-			const playedIt = lineup
-				? seatIndex >= 0
-				: await playedSeat(ctx, session, seat);
+			const playedIt = lineup ? seatIndex >= 0 : playedSeat(session, seat);
 			const hosted =
 				!playedIt && session.gameType === "live-quiz" && seat.role === "host";
 			if (playedIt || hosted) {
@@ -738,8 +734,13 @@ export const claimGuest = mutation({
 			if (seat.userId) continue;
 			const session = await ctx.db.get(seat.sessionId);
 			if (!session || (await skipsClaim(ctx, session, userId, now))) continue;
-			const seated = await listParticipants(ctx, seat.sessionId);
-			if (seated.some((other) => other.userId === userId)) continue;
+			const seated = await ctx.db
+				.query("sessionParticipants")
+				.withIndex("by_session_user", (q) =>
+					q.eq("sessionId", seat.sessionId).eq("userId", userId),
+				)
+				.first();
+			if (seated) continue;
 			const open = session.status === "lobby" || session.status === "active";
 			await ctx.db.patch(seat._id, {
 				userId,

@@ -337,7 +337,11 @@ export async function cancelSession(
 	});
 }
 
-/** Reverts a completed session back to active play (in-place rematch). */
+/**
+ * Reverts a completed session back to active play (in-place rematch). The
+ * finished game kept the avatars it was played with; the rematch takes each
+ * returning player's current one.
+ */
 export async function reopenSession(ctx: MutationCtx, sessionId: SessionId) {
 	await ctx.db.patch(sessionId, {
 		status: "active",
@@ -345,6 +349,16 @@ export async function reopenSession(ctx: MutationCtx, sessionId: SessionId) {
 		completedReason: undefined,
 		winnerParticipantIds: undefined,
 	});
+	for (const seat of await listParticipants(ctx, sessionId)) {
+		const owner = seatOwner(seat.userId, seat.guestId);
+		const profile = owner ? await findProfile(ctx, owner) : null;
+		if (
+			profile &&
+			(profile.avatar !== seat.avatar || profile.hue !== seat.hue)
+		) {
+			await ctx.db.patch(seat._id, avatarFields(profile));
+		}
+	}
 }
 
 /**

@@ -43,9 +43,9 @@ export function QuizHostView({ bundle }: { bundle: QuizBundle }) {
 		bundle.session.hostParticipantId === participantId;
 
 	const finished = state?.phase === "finished";
-	// The winners the quiz stored as it ended, ties too; none on a zero score.
-	// The bundle's answers already leave out who the host removed.
-	const winners = (bundle.session.winnerParticipantIds ?? []).flatMap(
+	// Who played and won, as the results and the profile show them: ties too,
+	// none on a zero score, never who the host removed during the quiz.
+	const winners = bundle.winners.flatMap(
 		(id) =>
 			bundle.participants.find((participant) => participant._id === id) ?? [],
 	);
@@ -181,10 +181,10 @@ export function QuizHostView({ bundle }: { bundle: QuizBundle }) {
 								? fmt(form(messages.games.quiz.hostView.shareTextWinner), {
 										name: winnerNames,
 										points: winnerScore,
-										count: playerCount,
+										count: bundle.players.length,
 									})
 								: fmt(messages.games.quiz.hostView.shareTextNoWinner, {
-										count: playerCount,
+										count: bundle.players.length,
 									})
 						}
 						newGameRoute={getGameRoute("live-quiz")}
@@ -205,11 +205,15 @@ export function QuizHostView({ bundle }: { bundle: QuizBundle }) {
 							? (participant) => (
 									<ModerationActions
 										participant={participant}
-										onTransferHost={() =>
-											run(
-												() => moderation.transferHost(participant._id),
-												actionFailed,
-											)
+										// A finished quiz's hosting stays: it named who played.
+										onTransferHost={
+											finished
+												? undefined
+												: () =>
+														run(
+															() => moderation.transferHost(participant._id),
+															actionFailed,
+														)
 										}
 										onKick={() =>
 											run(() => moderation.kick(participant._id), actionFailed)
@@ -222,6 +226,7 @@ export function QuizHostView({ bundle }: { bundle: QuizBundle }) {
 				<Scoreboard
 					participants={bundle.participants}
 					answers={bundle.answers}
+					finished={finished}
 				/>
 			</aside>
 		</div>

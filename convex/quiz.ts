@@ -2,9 +2,7 @@ import {
 	calculateAnswerScore,
 	getNextQuizPhase,
 	isCorrectAnswer,
-	summarizeScores,
 } from "@arcadeclub/core/quiz";
-import { removedBefore } from "@arcadeclub/core/sessions";
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
@@ -28,6 +26,7 @@ import {
 	hostedSessionArgs,
 	hostGame,
 } from "./lib/hostedSession";
+import { countedQuizAnswers, quizOutcomeOf } from "./lib/liveQuiz";
 import { quizQuestionValidator } from "./schema";
 
 const SAMPLE_QUESTIONS = [
@@ -238,32 +237,20 @@ export const advancePhase = mutation({
 			);
 		}
 		if (next.phase === "finished") {
-			const answers = await ctx.db
-				.query("liveQuizAnswers")
-				.withIndex("by_session", (q) => q.eq("sessionId", args.sessionId))
-				.collect();
 			// Who the host removed is off the quiz: no win, as in its report.
-			const participants = await listParticipants(ctx, args.sessionId);
-			const removed = new Set(
-				participants
-					.filter((participant) => participant.kickedAt !== undefined)
-					.map((participant) => participant._id),
+			const session = await loadSession(ctx, "live-quiz", args.sessionId);
+			const outcome = await quizOutcomeOf(
+				ctx,
+				session,
+				null,
+				await listParticipants(ctx, args.sessionId),
 			);
-			const counted = answers.filter(
-				(answer) => !removed.has(answer.participantId),
-			);
-			const answered = new Set(counted.map((answer) => answer.participantId));
 			await finishSession(
 				ctx,
 				quizState,
-				{
-					...next,
-					// Its players for the profile, in join order, read in one go.
-					players: participants
-						.filter((participant) => answered.has(participant._id))
-						.map((participant) => participant._id),
-				},
-				{ now, winners: summarizeScores(counted).winners },
+				// Its players for the profile, in join order, read in one go.
+				{ ...next, players: outcome.players },
+				{ now, winners: outcome.winners },
 			);
 		} else {
 			await ctx.db.patch(quizState._id, next);
@@ -349,17 +336,23 @@ export const getBundle = query({
 			? await ctx.db.get(quizState.quizSetId)
 			: null;
 		// A player the host removed during the quiz is off it, on every screen.
-		const removed = new Set(
-			participants
-				.filter((participant) => removedBefore(participant, session.endedAt))
-				.map((participant) => participant._id),
+		const answers = await countedQuizAnswers(ctx, session, participants);
+		// Who played and won, as the results and the profile show them.
+		const { players, winners } = await quizOutcomeOf(
+			ctx,
+			session,
+			quizState,
+			participants,
+			answers,
 		);
-		const answers = (
-			await ctx.db
-				.query("liveQuizAnswers")
-				.withIndex("by_session", (q) => q.eq("sessionId", args.sessionId))
-				.collect()
-		).filter((answer) => !removed.has(answer.participantId));
-		return { session, participants, quizState, quizSet, answers };
+		return {
+			session,
+			participants,
+			quizState,
+			quizSet,
+			answers,
+			players,
+			winners,
+		};
 	},
 });

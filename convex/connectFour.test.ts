@@ -465,6 +465,34 @@ describe("rematch", () => {
 		await drop(t, sessionId, yellow, 0);
 	});
 
+	it("gives the rematch each player's current avatar", async () => {
+		const t = setup();
+		const { sessionId, red, yellow } = await fullMatch(t);
+		await redWinsVertically(t, sessionId, red, yellow);
+		// Red picked a new avatar after the game, which kept the old one.
+		await t.run(async (ctx) => {
+			const seat = await ctx.db.get(red);
+			await ctx.db.insert("playerProfiles", {
+				userId: seat?.userId,
+				guestId: seat?.userId ? undefined : seat?.guestId,
+				avatar: "fox",
+				hue: "pink",
+				updatedAt: T0,
+			});
+		});
+		expect((await getDoc(t, red))?.avatar).toBeUndefined();
+		await t.mutation(api.connectFour.rematch, {
+			sessionId,
+			participantId: yellow,
+		});
+		const seat = await getDoc(t, red);
+		expect({ avatar: seat?.avatar, hue: seat?.hue }).toEqual({
+			avatar: "fox",
+			hue: "pink",
+		});
+		expect((await getDoc(t, yellow))?.avatar).toBeUndefined();
+	});
+
 	it("answers currentGameNotFinished during play", async () => {
 		const t = setup();
 		const { sessionId, red } = await fullMatch(t);
