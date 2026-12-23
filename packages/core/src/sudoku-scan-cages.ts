@@ -645,8 +645,7 @@ export function setKillerSum(
 }
 
 export type KillerScanCheck =
-	| { kind: "missingSums"; count: number }
-	| ScannedCagesError;
+	{ kind: "missingSums"; count: number } | ScannedCagesError;
 
 /** The first thing to fix before the scan can be played, or null. */
 export function checkKillerScan(

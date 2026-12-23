@@ -1681,12 +1681,7 @@ export function nextFreshCards(
 
 /** Where a card can travel: a seat, the player's hand, the piles, a meld, or the bank. */
 export type FlightZone =
-	| "hand"
-	| "stock"
-	| "discard"
-	| "bank"
-	| `seat-${number}`
-	| `meld-${number}`;
+	"hand" | "stock" | "discard" | "bank" | `seat-${number}` | `meld-${number}`;
 
 export type PlannedFlight = {
 	card: CardId | null;

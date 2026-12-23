@@ -159,17 +159,9 @@ export function isCardGameId(value: string): value is CardGameId {
 }
 
 export type CardGameState =
-	| SheddingState
-	| RummyState
-	| BankState
-	| TricksState
-	| GinState;
+	SheddingState | RummyState | BankState | TricksState | GinState;
 export type CardAction =
-	| SheddingAction
-	| RummyAction
-	| BankAction
-	| TricksAction
-	| GinAction;
+	SheddingAction | RummyAction | BankAction | TricksAction | GinAction;
 type CardView = SheddingView | RummyView | BankView | TricksView | GinView;
 
 export function getCardGame(id: string): CardGame {

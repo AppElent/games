@@ -24,9 +24,7 @@ export function nameUpdate(
 }
 
 export type PasswordChangeError =
-	| AuthErrorKey
-	| "secondFactorUnsupported"
-	| "accountChanged";
+	AuthErrorKey | "secondFactorUnsupported" | "accountChanged";
 
 /** The message key for a failed password change. */
 export function passwordChangeError(error: unknown): PasswordChangeError {
