@@ -3,6 +3,7 @@
  * in the config shows up here by itself.
  */
 import { DICE_GAME_IDS, getDiceGame } from "@arcadeclub/core/dice/engine";
+import { initialHouseRules } from "@arcadeclub/core/table-engine";
 import { useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
@@ -105,7 +106,7 @@ export function DiceHubScreen() {
 				rules={(id, open, onClose) => (
 					<DiceRulesSheet
 						game={getDiceGame(id)}
-						options={[]}
+						options={initialHouseRules(getDiceGame(id).options)}
 						open={open}
 						onClose={onClose}
 					/>

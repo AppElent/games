@@ -1,4 +1,5 @@
 import { CARD_GAME_IDS, CARD_GAMES } from "@arcadeclub/core/cards/engine";
+import { initialHouseRules } from "@arcadeclub/core/table-engine";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import type { CSSProperties } from "react";
@@ -40,7 +41,7 @@ function CardsHubPage() {
 					rules={(id, onClose) => (
 						<RulesSheet
 							game={CARD_GAMES[id]}
-							options={[]}
+							options={initialHouseRules(CARD_GAMES[id].options)}
 							seats={null}
 							open
 							onClose={onClose}

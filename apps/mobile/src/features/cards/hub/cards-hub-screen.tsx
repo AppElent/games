@@ -3,6 +3,7 @@
  * in the config shows up here by itself.
  */
 import { CARD_GAME_IDS, getCardGame } from "@arcadeclub/core/cards/engine";
+import { initialHouseRules } from "@arcadeclub/core/table-engine";
 import { useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
@@ -110,7 +111,7 @@ export function CardsHubScreen() {
 				rules={(id, open, onClose) => (
 					<RulesSheet
 						game={getCardGame(id)}
-						options={[]}
+						options={initialHouseRules(getCardGame(id).options)}
 						seats={null}
 						open={open}
 						onClose={onClose}

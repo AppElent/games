@@ -1,4 +1,5 @@
 import { DICE_GAME_IDS, DICE_GAMES } from "@arcadeclub/core/dice/engine";
+import { initialHouseRules } from "@arcadeclub/core/table-engine";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import type { CSSProperties } from "react";
@@ -38,7 +39,7 @@ function DiceHubPage() {
 					rules={(id, onClose) => (
 						<DiceRulesSheet
 							game={DICE_GAMES[id]}
-							options={[]}
+							options={initialHouseRules(DICE_GAMES[id].options)}
 							open
 							onClose={onClose}
 						/>

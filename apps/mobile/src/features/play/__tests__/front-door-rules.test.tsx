@@ -97,4 +97,10 @@ describe("How to play on a front door", () => {
 			}
 		},
 	);
+
+	it("shows a game's rules with the house rules a new table starts with", async () => {
+		await openHowToPlay("/dice");
+		await fireEvent.press(screen.getByTestId("club-guide-liars-dice"));
+		expect(screen.getByText(dice.rules.bidding.wildOnes)).toBeTruthy();
+	});
 });
