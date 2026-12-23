@@ -57,6 +57,18 @@ skill.
   and another account's seat left in the tab never stands in for it. A guest's seat
   is only ever the one its client holds. Web (`useSeat`) and mobile
   (`useSeatedSession`) both use it.
+- A seat carries the player's avatar and hue (`playerProfiles`, through
+  `profile.save`), copied in by `insertParticipant`. Saving a new avatar patches
+  the player's open seats; a finished game keeps the avatar it was played with.
+  A guest's profile is keyed by its unguessable guest id. Table views return
+  `avatar` and `hue` per seat; a client draws them with
+  `@arcadeclub/core/avatars` and falls back to the name's initial on its hue.
+- On sign-in both clients call `profile.claimGuest` in pages until `done`: it
+  moves the device's guest seats (finished games and Sudoku saves) and its
+  avatar to the account. It skips a session the account already sits in, and
+  an account's own avatar wins over the guest's. Stats and recent games come
+  from `profile.overview`, built by `buildProfileStats` from the latest 1,000
+  seats ([data model](../../designs/profile/APP-1233-data-model.md)).
 
 ### Presence and host controls
 

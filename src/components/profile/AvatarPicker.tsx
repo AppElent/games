@@ -14,6 +14,7 @@ import {
 } from "@arcadeclub/core/avatars";
 import { useMutation } from "convex/react";
 import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useAccountId } from "#/lib/games/use-host-session";
 import { useMessages } from "#/lib/i18n";
 import { api } from "../../../convex/_generated/api";
@@ -75,7 +76,9 @@ export function AvatarPicker({
 		}
 	}
 
-	return (
+	// A portal: the glass cards blur their backdrop, which would make a card the
+	// containing block of this fixed overlay and clip it.
+	return createPortal(
 		<div className="fixed inset-0 z-40 flex items-end justify-center bg-[rgba(2,6,23,0.7)] backdrop-blur-sm sm:items-center sm:p-4">
 			<div
 				role="dialog"
@@ -178,6 +181,7 @@ export function AvatarPicker({
 					</div>
 				</fieldset>
 			</div>
-		</div>
+		</div>,
+		document.body,
 	);
 }

@@ -45,6 +45,12 @@ the [mobile runbook](../runbooks/mobile.md).
   open games from any device join it, read from `sessions.listParticipation`; a seat
   the phone holds wins over the account's row, and removing an account game only hides
   it on this phone. A guest keeps the phone-only list.
+- Profile opens with the player's avatar (the picker sheet saves it for an
+  account or the phone's guest id), then for an account four stats and the 20
+  latest finished games from `profile.overview`; each opens
+  `(tabs)/profile/results/[sessionId]`. A guest is asked to sign in for those.
+  `useGuestClaim` (mounted at the root) moves the guest's online seats and
+  avatar to the account on sign-in, beside the Sudoku sync below.
 - Sudoku saves on the phone first, so play works offline. A guest's puzzles stay on
   the phone. A signed-in player's puzzles also go to their account through the web's
   `api.sudoku` functions (`saves/sudoku-cloud-sync.ts`, mounted at the root): each

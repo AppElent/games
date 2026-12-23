@@ -2,6 +2,8 @@ import { resolveAvatar } from "@arcadeclub/core/avatars";
 import { formatElapsed } from "@arcadeclub/core/elapsed";
 import {
 	avatarLabel,
+	namedRecentPlayers,
+	recentGameName,
 	recentPlayersLine,
 	recentResult,
 } from "@arcadeclub/core/profile-text";
@@ -174,9 +176,6 @@ function StatTiles({ stats }: { stats: Overview["stats"] }) {
 					</div>
 				))}
 			</dl>
-			{stats.gamesPlayed === 0 ? (
-				<p className="mt-3 text-[var(--club-muted)]">{me.empty}</p>
-			) : null}
 		</section>
 	);
 }
@@ -239,56 +238,63 @@ function PerGame({ stats }: { stats: Overview["stats"] }) {
 function RecentGames({ recent }: { recent: Overview["recent"] }) {
 	const { messages, locale } = useI18n();
 	const me = messages.profile.me;
-	if (recent.length === 0) return null;
+	if (recent.length === 0) {
+		return (
+			<section>
+				<h2 className="club-panel-heading mb-3">{me.recentGames}</h2>
+				<p className="club-panel rounded-xl px-4 py-6 text-[var(--club-muted)]">
+					{me.empty}
+				</p>
+			</section>
+		);
+	}
 	return (
 		<section>
 			<h2 className="club-panel-heading mb-3">{me.recentGames}</h2>
 			<ul className="space-y-2">
-				{recent.map((game) => (
-					<li key={game.sessionId}>
-						<Link
-							to="/dashboard/results/$sessionId"
-							params={{ sessionId: game.sessionId }}
-							className="club-panel flex items-center gap-3 rounded-xl px-4 py-3 no-underline hover:bg-white/5"
-						>
-							<span className="flex shrink-0 -space-x-2">
-								{game.players.slice(0, 3).map((player, index) => (
-									<Avatar
-										// biome-ignore lint/suspicious/noArrayIndexKey: a finished game's players never reorder
-										key={index}
-										name={player.name}
-										avatar={player.avatar}
-										hue={player.hue}
-										size={28}
-										className="ring-2 ring-[var(--club-surface)]"
-									/>
-								))}
-							</span>
-							<span className="min-w-0 flex-1">
-								<span className="block truncate font-bold text-[var(--club-text)]">
-									{messages.catalog[game.gameType].title}
+				{recent.map((game) => {
+					const players = namedRecentPlayers(messages, game.players);
+					return (
+						<li key={game.sessionId}>
+							<Link
+								to="/dashboard/results/$sessionId"
+								params={{ sessionId: game.sessionId }}
+								className="club-panel flex items-center gap-3 rounded-xl px-4 py-3 no-underline hover:bg-white/5"
+							>
+								<span className="flex shrink-0 -space-x-2">
+									{players.slice(0, 3).map((player, index) => (
+										<Avatar
+											// biome-ignore lint/suspicious/noArrayIndexKey: a finished game's players never reorder
+											key={index}
+											name={player.name}
+											avatar={player.avatar}
+											hue={player.hue}
+											size={28}
+											className="ring-2 ring-[var(--club-surface)]"
+										/>
+									))}
 								</span>
-								<span className="block truncate text-sm text-[var(--club-muted)]">
-									{recentPlayersLine(
-										me,
-										locale,
-										game.players,
-										game.otherPlayers,
-									)}
-									{" · "}
-									{new Date(game.endedAt).toLocaleDateString(locale, {
-										day: "numeric",
-										month: "long",
-									})}
+								<span className="min-w-0 flex-1">
+									<span className="block truncate font-bold text-[var(--club-text)]">
+										{recentGameName(messages, game.gameType, game.variant)}
+									</span>
+									<span className="block truncate text-sm text-[var(--club-muted)]">
+										{recentPlayersLine(me, locale, players, game.otherPlayers)}
+										{" · "}
+										{new Date(game.endedAt).toLocaleDateString(locale, {
+											day: "numeric",
+											month: "long",
+										})}
+									</span>
 								</span>
-							</span>
-							<span className="shrink-0 text-sm font-bold text-[var(--club-text)]">
-								{recentResult(me, game.result, game.seconds)}
-							</span>
-							<ChevronRight className="h-4 w-4 shrink-0 text-[var(--club-muted)]" />
-						</Link>
-					</li>
-				))}
+								<span className="shrink-0 text-sm font-bold text-[var(--club-text)]">
+									{recentResult(me, game.result, game.seconds)}
+								</span>
+								<ChevronRight className="h-4 w-4 shrink-0 text-[var(--club-muted)]" />
+							</Link>
+						</li>
+					);
+				})}
 			</ul>
 		</section>
 	);

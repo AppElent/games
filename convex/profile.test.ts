@@ -313,6 +313,39 @@ describe("profile.overview", () => {
 		expect(overview?.stats.bestStreak).toBe(7);
 	});
 
+	it("names the computer and its win at a card or dice table", async () => {
+		const t = setup();
+		const { sessionId, hostId } = await hostSession(t, "dice-games", "solo");
+		await t.run(async (ctx) => {
+			const { createDiceGame, DICE_GAMES } = await import(
+				"@arcadeclub/core/dice/engine"
+			);
+			const game = createDiceGame(DICE_GAMES.mexen, [], 2);
+			await ctx.db.insert("cardGameStates", {
+				sessionId,
+				gameId: "mexen",
+				options: [],
+				seats: [
+					{ participantId: hostId, autopilot: false },
+					{ botIndex: 0, autopilot: true },
+				],
+				status: "finished",
+				game: { ...game, phase: "finished", winners: [1] },
+				version: 1,
+				createdAt: 0,
+				updatedAt: 0,
+			});
+			await ctx.db.patch(sessionId, { status: "completed", endedAt: 1 });
+		});
+		const overview = await as(t).query(api.profile.overview, {});
+		expect(overview?.recent[0]).toMatchObject({
+			variant: "mexen",
+			result: "lost",
+			players: [{ name: null, botIndex: 0, avatar: null, hue: null }],
+			otherPlayers: 1,
+		});
+	});
+
 	it("leaves out watched games and games the host removed you from", async () => {
 		const t = setup();
 		const { hostId, sessionId } = await hostSession(t, "chess", "solo");

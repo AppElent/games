@@ -4,6 +4,8 @@
  */
 import type { AvatarMotif, PlayerHue } from "./avatars";
 import { formatElapsed } from "./elapsed";
+import type { GameType } from "./games";
+import type { Messages } from "./i18n/en";
 import type { profile } from "./i18n/en/profile";
 import { fmt, joinNames, plural } from "./i18n/format";
 
@@ -16,6 +18,38 @@ export function avatarLabel(
 	motif: AvatarMotif,
 ): string {
 	return fmt(me.avatarLabel, { hue: me.hues[hue], motif: me.motifs[motif] });
+}
+
+type NameMessages = Pick<Messages, "catalog" | "games">;
+
+/** "Mexico" for a game at a card or dice table, else the catalog's title. */
+export function recentGameName(
+	t: NameMessages,
+	gameType: GameType,
+	variant: string | null,
+): string {
+	const games =
+		gameType === "card-games"
+			? t.games.cards.games
+			: gameType === "dice-games"
+				? t.games.dice.games
+				: null;
+	const name =
+		games && variant
+			? (games as Record<string, { name: string } | undefined>)[variant]?.name
+			: undefined;
+	return name ?? t.catalog[gameType].title;
+}
+
+/** A recent game's other players, the computer named as at its table. */
+export function namedRecentPlayers<
+	P extends { name: string | null; botIndex: number | null },
+>(t: NameMessages, players: readonly P[]): Array<P & { name: string }> {
+	const bots = t.games.cards.bots as Record<string, string>;
+	return players.map((player) => ({
+		...player,
+		name: player.name ?? bots[`bot${player.botIndex}`] ?? bots.bot0,
+	}));
 }
 
 /** The most names a recent game lists before "and 3 more". */

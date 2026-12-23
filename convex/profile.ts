@@ -3,6 +3,8 @@
  * account's stats and recent games, and the claim that gives an account the
  * seats it played as a guest. designs/profile/APP-1233-data-model.md.
  */
+
+import type { AvatarMotif, PlayerHue } from "@arcadeclub/core/avatars";
 import { DICE_GAMES, viewDiceGame } from "@arcadeclub/core/dice/engine";
 import {
 	buildProfileStats,
@@ -11,7 +13,7 @@ import {
 import { isUnguessableGuestId } from "@arcadeclub/core/sessions";
 import type { SUDOKU_DIFFICULTIES } from "@arcadeclub/core/sudoku";
 import { v } from "convex/values";
-import type { Doc } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, type QueryCtx, query } from "./_generated/server";
 import { getOptionalUserId, requireExpectedUserId } from "./lib/auth";
 import { gameError } from "./lib/errors";
@@ -159,7 +161,8 @@ const overviewValidator = v.union(
 			v.object({
 				sessionId: v.id("gameSessions"),
 				gameType: gameTypeValidator,
-				title: v.string(),
+				/** Which game of a card or dice table it was, such as "mexen". */
+				variant: v.union(v.string(), v.null()),
 				endedAt: v.number(),
 				result: v.union(
 					v.literal("won"),
@@ -171,7 +174,9 @@ const overviewValidator = v.union(
 				seconds: v.union(v.number(), v.null()),
 				players: v.array(
 					v.object({
-						name: v.string(),
+						/** Null for a computer player, which the client names by `botIndex`. */
+						name: v.union(v.string(), v.null()),
+						botIndex: v.union(v.number(), v.null()),
 						avatar: v.union(avatarMotifValidator, v.null()),
 						hue: v.union(playerHueValidator, v.null()),
 					}),
@@ -287,24 +292,18 @@ export const overview = query({
 			stats: buildProfileStats(rows, best?.streak ?? 0),
 			recent: await Promise.all(
 				recent.map(async ({ session, seat, won, seconds }) => {
-					const others = (await listParticipants(ctx, session._id)).filter(
-						(other) =>
-							other._id !== seat._id &&
-							other.role !== "watcher" &&
-							!other.kickedAt,
-					);
+					const table = await tableOf(ctx, session);
+					const others = table
+						? await tablePlayers(ctx, table, seat)
+						: await sessionPlayers(ctx, session, seat);
 					return {
 						sessionId: session._id,
 						gameType: session.gameType,
-						title: session.title,
+						variant: table?.gameId ?? null,
 						endedAt: session.endedAt ?? session._creationTime,
-						result: resultOf(session, won, seconds),
+						result: resultOf(session, won, seconds, table),
 						seconds,
-						players: others.slice(0, RECENT_PLAYERS).map((other) => ({
-							name: other.displayName,
-							avatar: other.avatar ?? null,
-							hue: other.hue ?? null,
-						})),
+						players: others.slice(0, RECENT_PLAYERS),
 						otherPlayers: others.length,
 					};
 				}),
@@ -313,16 +312,97 @@ export const overview = query({
 	},
 });
 
+type RecentPlayer = {
+	name: string | null;
+	botIndex: number | null;
+	avatar: AvatarMotif | null;
+	hue: PlayerHue | null;
+};
+
+/**
+ * A card or dice table: it seats the computer outside `sessionParticipants`
+ * and keeps its winners as seats, so a bot's win is only on the table.
+ */
+type TableState = {
+	gameId: string;
+	seats: Array<{
+		participantId?: Id<"sessionParticipants">;
+		botIndex?: number;
+	}>;
+	game?: { winners: readonly number[] };
+};
+
+async function tableOf(
+	ctx: QueryCtx,
+	session: Doc<"gameSessions">,
+): Promise<TableState | null> {
+	if (session.gameType === "card-games")
+		return findGameState(ctx, "card-games", session._id);
+	if (session.gameType === "dice-games")
+		return findGameState(ctx, "dice-games", session._id);
+	return null;
+}
+
+async function tablePlayers(
+	ctx: QueryCtx,
+	table: TableState,
+	seat: Doc<"sessionParticipants">,
+): Promise<RecentPlayer[]> {
+	const players: RecentPlayer[] = [];
+	for (const entry of table.seats) {
+		if (entry.participantId === seat._id) continue;
+		if (!entry.participantId) {
+			players.push({
+				name: null,
+				botIndex: entry.botIndex ?? null,
+				avatar: null,
+				hue: null,
+			});
+			continue;
+		}
+		const other = await ctx.db.get(entry.participantId);
+		if (!other) continue;
+		players.push(asRecentPlayer(other));
+	}
+	return players;
+}
+
+async function sessionPlayers(
+	ctx: QueryCtx,
+	session: Doc<"gameSessions">,
+	seat: Doc<"sessionParticipants">,
+): Promise<RecentPlayer[]> {
+	return (await listParticipants(ctx, session._id))
+		.filter(
+			(other) =>
+				other._id !== seat._id && other.role !== "watcher" && !other.kickedAt,
+		)
+		.map(asRecentPlayer);
+}
+
+function asRecentPlayer(other: Doc<"sessionParticipants">): RecentPlayer {
+	return {
+		name: other.displayName,
+		botIndex: null,
+		avatar: other.avatar ?? null,
+		hue: other.hue ?? null,
+	};
+}
+
 function resultOf(
 	session: Doc<"gameSessions">,
 	won: boolean,
 	seconds: number | null,
+	table: TableState | null,
 ): "won" | "lost" | "solved" | "finished" {
 	if (session.gameType === "sudoku")
 		return seconds === null ? "finished" : "solved";
 	if (won) return "won";
 	// A co-op game or a solo one names no winner: nobody lost it.
-	return session.winnerParticipantIds?.length ? "lost" : "finished";
+	const winners = table
+		? (table.game?.winners.length ?? 0)
+		: (session.winnerParticipantIds?.length ?? 0);
+	return winners > 0 ? "lost" : "finished";
 }
 
 /**

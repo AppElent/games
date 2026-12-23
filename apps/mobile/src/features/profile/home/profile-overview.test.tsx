@@ -41,7 +41,7 @@ const OVERVIEW = {
 		{
 			sessionId: "s1",
 			gameType: "sudoku",
-			title: "Medium",
+			variant: null,
 			endedAt: Date.UTC(2026, 11, 20),
 			result: "solved",
 			seconds: 588,

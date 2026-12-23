@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
+import { en as enMessages } from "../i18n/en";
 import { profile as en } from "../i18n/en/profile";
 import { profile as nl } from "../i18n/nl/profile";
-import { avatarLabel, recentPlayersLine, recentResult } from "../profile-text";
+import {
+	avatarLabel,
+	namedRecentPlayers,
+	recentGameName,
+	recentPlayersLine,
+	recentResult,
+} from "../profile-text";
 
 const named = (...names: string[]) => names.map((name) => ({ name }));
 
@@ -27,5 +34,19 @@ describe("profile text", () => {
 		expect(recentResult(en.me, "solved", 588)).toBe("Solved 9:48");
 		expect(recentResult(en.me, "solved", null)).toBe("Finished");
 		expect(recentResult(nl.me, "lost", null)).toBe("Verloren");
+	});
+
+	it("names the game at a table and the computer players", () => {
+		expect(recentGameName(enMessages, "dice-games", "mexen")).toBe("Mexico");
+		expect(recentGameName(enMessages, "card-games", "pesten")).toBe("Pesten");
+		expect(recentGameName(enMessages, "chess", null)).toBe(
+			enMessages.catalog.chess.title,
+		);
+		expect(
+			namedRecentPlayers(enMessages, [
+				{ name: null, botIndex: 1 },
+				{ name: "Noor", botIndex: null },
+			]).map((player) => player.name),
+		).toEqual(["Bram", "Noor"]);
 	});
 });

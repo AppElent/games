@@ -9,6 +9,8 @@ import { resolveAvatar } from "@arcadeclub/core/avatars";
 import { formatElapsed } from "@arcadeclub/core/elapsed";
 import {
 	avatarLabel,
+	namedRecentPlayers,
+	recentGameName,
 	recentPlayersLine,
 	recentResult,
 } from "@arcadeclub/core/profile-text";
@@ -204,14 +206,16 @@ function RecentGames({ recent }: { recent: Overview["recent"] }) {
 			<Card style={styles.list}>
 				{recent.map((game, index) => {
 					const result = recentResult(me, game.result, game.seconds);
-					const line = `${recentPlayersLine(me, locale, game.players, game.otherPlayers)} · ${new Date(
+					const name = recentGameName(t, game.gameType, game.variant);
+					const players = namedRecentPlayers(t, game.players);
+					const line = `${recentPlayersLine(me, locale, players, game.otherPlayers)} · ${new Date(
 						game.endedAt,
 					).toLocaleDateString(locale, { day: "numeric", month: "long" })}`;
 					return (
 						<Pressable
 							key={game.sessionId}
 							accessibilityRole="button"
-							accessibilityLabel={`${t.catalog[game.gameType].title}, ${line}, ${result}`}
+							accessibilityLabel={`${name}, ${line}, ${result}`}
 							onPress={() =>
 								router.push({
 									pathname: "/profile/results/[sessionId]",
@@ -230,7 +234,7 @@ function RecentGames({ recent }: { recent: Overview["recent"] }) {
 						>
 							<View style={styles.rowText}>
 								<AppText variant="body" numberOfLines={1}>
-									{t.catalog[game.gameType].title}
+									{name}
 								</AppText>
 								<AppText variant="caption" numberOfLines={1}>
 									{line}
