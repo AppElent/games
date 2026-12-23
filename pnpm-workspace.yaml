@@ -128,21 +128,23 @@ overrides:
   # domutils GHSA-42h4-gpjh-8xhf, GHSA-67qx-9g9r-35qr, GHSA-5pwf-qwq7-cwxj,
   # GHSA-f3vc-4w2g-4762, GHSA-pvqx-4ghw-x6gp, GHSA-qx47-vpjg-465w (alerts
   # #237-#242, <= 4.0.2) and css-what GHSA-2xp8-p559-r942, GHSA-4x64-245j-54h4,
-  # GHSA-9j36-46c5-8qff (alerts #228-#230, < 8.1.0); css-select 5 in
-  # react-native-svg, used only by its `react-native-svg/css` entry, which the
-  # app does not import. css-select calls css-what's parse, SelectorType and
-  # AttributeAction, unchanged in 8.
-  "domutils@<4.1.0": "^4.1.0"
-  "css-what@<8.1.0": "^8.1.0"
+  # GHSA-9j36-46c5-8qff (alerts #228-#230, < 8.1.0); their only parent is
+  # css-select 5 in react-native-svg, used only by its `react-native-svg/css`
+  # entry, which the app does not import. css-select calls css-what's parse,
+  # isTraversal, SelectorType and AttributeAction, unchanged in 8. domutils 4
+  # drops isTag, so css-select 5's default adapter breaks on pseudo selectors;
+  # react-native-svg passes its own adapter, so only that consumer is allowed.
+  "css-select@5>domutils": "^4.1.0"
+  "css-select@5>css-what": "^8.1.0"
   # glob GHSA-3g3m-2fjr-6pw4 (alert #196, 9.x to < 13.0.7) and
   # GHSA-qxr8-q827-836c (alert #197, 13.0.5 to 14.0.5); the Expo config
-  # packages, jest, test-exclude, sucrase, workbox-build and the Sentry bundler
-  # plugins call only glob, globSync and sync, the same in 14.
+  # packages, jest, test-exclude, sucrase and workbox-build call only glob,
+  # globSync and sync, the same in 14 (the Sentry bundler plugins were on 13).
   "glob@>=9 <14.0.6": "^14.0.6"
   # minimatch GHSA-g3hv-75wg-m249 (alert #126, 7.x to < 11.0.1) and
   # GHSA-c859-jr93-m5j4 (alert #199, 7.4.0 to 11.0.7); @expo/fingerprint,
-  # @oclif/core, test-exclude and glob call minimatch() and Minimatch#match,
-  # the same in 11 (it drops makeRe, which none of them calls).
+  # @oclif/core and test-exclude call minimatch() and Minimatch#match, the
+  # same in 11 (it drops makeRe, which none of them calls); glob 14 needs 11.
   "minimatch@>=7 <11.0.8": "^11.0.8"
 
 patchedDependencies:
