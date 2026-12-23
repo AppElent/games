@@ -4,7 +4,7 @@ import {
 	coachGameOf,
 } from "@arcadeclub/core/coach";
 import { seatsCarrySecret } from "@arcadeclub/core/games";
-import { MAX_TITLE_LENGTH } from "@arcadeclub/core/sessions";
+import { MAX_TITLE_LENGTH, normalizeJoinCode } from "@arcadeclub/core/sessions";
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
@@ -24,6 +24,7 @@ import {
 import { createHostedSession } from "./lib/hostedSession";
 import { findOpenSession, joinSession } from "./lib/join";
 import { literals } from "./lib/validators";
+import { isPartyGame } from "./reactions";
 import {
 	authPolicyValidator,
 	gameTypeValidator,
@@ -67,6 +68,33 @@ export const inviteGameType = query({
 	handler: async (ctx, args) => {
 		const session = await findOpenSession(ctx, args);
 		return session ? session.gameType : null;
+	},
+});
+
+/**
+ * The party room a TV screen shows for this code, without joining it (APP-1234).
+ * A finished room still shows, since Play again reopens it under the same code;
+ * a cancelled room, another game or an unknown code is null.
+ */
+export const screenByCode = query({
+	args: { joinCode: v.string() },
+	handler: async (ctx, { joinCode }) => {
+		const normalized = normalizeJoinCode(joinCode);
+		if (!normalized) {
+			return null;
+		}
+		const session = await ctx.db
+			.query("gameSessions")
+			.withIndex("by_joinCode", (q) => q.eq("joinCode", normalized))
+			.unique();
+		if (
+			!session ||
+			session.status === "cancelled" ||
+			!isPartyGame(session.gameType)
+		) {
+			return null;
+		}
+		return { sessionId: session._id, gameType: session.gameType };
 	},
 });
 

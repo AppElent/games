@@ -261,6 +261,17 @@ export const EXPORT: { [T in TableNames]: ExportTreatment<T> } = {
 			won: isMine(mine, state.winnerParticipantId),
 		}),
 	},
+	sessionReactions: {
+		// By seat, so a big room's other reactions are never read.
+		ofSeat: (db, participantId) =>
+			db
+				.query("sessionReactions")
+				.withIndex("by_participant", (q) =>
+					q.eq("participantId", participantId),
+				),
+		view: (reaction, mine) =>
+			isMine(mine, reaction.participantId) ? { ...reaction } : null,
+	},
 	beatTheClockStates: {
 		inSession: (db, sessionId) =>
 			db

@@ -239,6 +239,19 @@ export const FEATURES = defineFeatures([
 		routes: { web: ["beat-the-clock/**"], mobile: ["beat-the-clock/**"] },
 	},
 	{
+		// The party room on a TV (APP-1234): /tv takes a room code and opens the
+		// read-only screen for Music Timeline and Beat the Clock.
+		id: "tv-screen",
+		kind: "product",
+		status: "exclusive",
+		platforms: ["web"],
+		reason: `The TV is a browser: a TV, laptop or tablet opens arcade-club.appelent.nl/tv and types the room code, with no app or sign-in. The phone app offers Show on TV, which points there (${ADR}).`,
+		layout: "large-screen",
+		layoutReason:
+			"A read-only room view drawn for a 1920×1080 screen across a room.",
+		routes: { web: ["tv", "room/$code/screen"] },
+	},
+	{
 		id: "card-games",
 		kind: "product",
 		status: "parity",
