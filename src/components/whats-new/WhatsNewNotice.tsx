@@ -13,8 +13,9 @@ import { loadWhatsNew, readSeen, WEB_READER, writeSeen } from "./use-whats-new";
 
 /**
  * The release the web runs, shown once after it changes (APP-1957). It waits
- * while a game fills the screen, while someone joins or signs in, and on
- * /whats-new itself; an open notice steps aside when the page becomes one of
+ * while a game fills the screen, while someone joins or signs in, on a party
+ * landing page a guest follows from an invite (APP-2077), and on /whats-new
+ * itself; an open notice steps aside when the page becomes one of
  * those and comes back after. Marked seen as it opens, so a reload does not
  * bring it back. Offline, or with storage blocked, it shows nothing.
  */
@@ -24,6 +25,8 @@ const WAIT_ROUTES: ReadonlySet<string> = new Set([
 	"/sign-in",
 	"/sign-up",
 	"/forgot-password",
+	"/music-timeline",
+	"/beat-the-clock/",
 ]);
 
 export function WhatsNewNotice() {

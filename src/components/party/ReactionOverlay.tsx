@@ -89,15 +89,23 @@ export function ReactionOverlay({
 	bubbles,
 	who,
 	scale,
+	clearOfJoinCard = false,
 }: {
 	bubbles: readonly Bubble[];
 	/** The sender's name for their disc, and the label printed ("You" for oneself). */
 	who: (participantId: string) => { name: string; label: string };
 	scale: "tv" | "room";
+	/** The TV lobby: rise to the right of the join card, never over its QR code. */
+	clearOfJoinCard?: boolean;
 }) {
 	if (bubbles.length === 0 || typeof document === "undefined") return null;
 	const layer = (
-		<div className="party-bubbles" data-scale={scale} aria-hidden="true">
+		<div
+			className="party-bubbles"
+			data-scale={scale}
+			data-clear={clearOfJoinCard ? "join-card" : undefined}
+			aria-hidden="true"
+		>
 			{bubbles.map((bubble) => {
 				const { name, label } = who(bubble.participantId);
 				return (

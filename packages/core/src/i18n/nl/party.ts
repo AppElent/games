@@ -29,7 +29,7 @@ export const party = {
 			steps: {
 				one: {
 					title: "Open een kamer",
-					body: "De host kiest een modus en een muziekpakket en deelt de code. De muziek speelt op de telefoon van de host of op de tv.",
+					body: "De host kiest een modus en een muziekpakket en deelt de code. De muziek speelt op de telefoon van de host. Verbind hem met de speaker van de tv, zodat iedereen het hoort.",
 				},
 				two: {
 					title: "Iedereen doet mee",

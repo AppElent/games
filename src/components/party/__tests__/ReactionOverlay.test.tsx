@@ -138,4 +138,21 @@ describe("reaction overlay (APP-1234)", () => {
 			screen.getByTestId("tv").contains(screen.getByTestId("reaction-bubble")),
 		).toBe(true);
 	});
+	it("keeps the TV lobby's bubbles clear of the join card and its QR code", () => {
+		const bubbles = [{ ...row("r1", Date.now()), left: 10 }];
+		const who = () => ({ name: "Noor", label: "Noor" });
+		const view = render(
+			<ReactionOverlay
+				bubbles={bubbles}
+				who={who}
+				scale="tv"
+				clearOfJoinCard
+			/>,
+		);
+		const layer = () =>
+			screen.getByTestId("reaction-bubble").closest(".party-bubbles");
+		expect(layer()?.getAttribute("data-clear")).toBe("join-card");
+		view.rerender(<ReactionOverlay bubbles={bubbles} who={who} scale="tv" />);
+		expect(layer()?.hasAttribute("data-clear")).toBe(false);
+	});
 });

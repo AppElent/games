@@ -61,7 +61,7 @@ export function TvClock({
 			joinCode={bundle.session.joinCode}
 			participants={bundle.participants}
 			hue="amber"
-			corner={bundle.state.phase !== "lobby"}
+			lobby={bundle.state.phase === "lobby"}
 		>
 			<ClockScreen bundle={bundle} wakeRefused={wakeRefused} />
 		</TvFrame>

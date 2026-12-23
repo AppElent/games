@@ -156,6 +156,17 @@ it("waits while someone joins or signs in", async () => {
 	expect(fetchFeed).not.toHaveBeenCalled();
 });
 
+it("waits on a party landing page a guest follows from an invite", async () => {
+	for (const path of ["/music-timeline", "/beat-the-clock/"]) {
+		mockPath = path;
+		renderNotice();
+		await flush();
+		expect(screen.queryByText("New in Arcade Club")).toBeNull();
+		cleanup();
+	}
+	expect(fetchFeed).not.toHaveBeenCalled();
+});
+
 it("steps aside when a game fills the screen, and comes back after", async () => {
 	const view = renderNotice("en");
 	await flush();
