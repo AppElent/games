@@ -229,7 +229,7 @@ export const FEATURES = defineFeatures([
 		kind: "product",
 		status: "parity",
 		platforms: ["web", "mobile"],
-		routes: { web: ["hitster/**"], mobile: ["hitster/**"] },
+		routes: { web: ["hitster/**", "music-timeline"], mobile: ["hitster/**"] },
 	},
 	{
 		id: "beat-the-clock",

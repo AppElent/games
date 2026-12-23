@@ -14,8 +14,10 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as AccountRouteImport } from './routes/account'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as JoinRouteImport } from './routes/join'
+import { Route as MusicTimelineRouteImport } from './routes/music-timeline'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SignUpRouteImport } from './routes/sign-up'
+import { Route as TvRouteImport } from './routes/tv'
 import { Route as WhatsNewRouteImport } from './routes/whats-new'
 import { Route as BackgammonIndexRouteImport } from './routes/backgammon/index'
 import { Route as BackgammonSessionIdRouteImport } from './routes/backgammon/$sessionId'
@@ -65,6 +67,7 @@ import { Route as QuizSessionIdPlayRouteImport } from './routes/quiz/$sessionId/
 import { Route as QuizSetsIndexRouteImport } from './routes/quiz/sets/index'
 import { Route as QuizSetsQuizSetIdRouteImport } from './routes/quiz/sets/$quizSetId'
 import { Route as QuizSetsNewRouteImport } from './routes/quiz/sets/new'
+import { Route as RoomCodeScreenRouteImport } from './routes/room/$code/screen'
 import { Route as SudokuDailyIndexRouteImport } from './routes/sudoku/daily/index'
 import { Route as SudokuDailyDateRouteImport } from './routes/sudoku/daily/$date'
 
@@ -93,6 +96,11 @@ const JoinRoute = JoinRouteImport.update({
   path: '/join',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MusicTimelineRoute = MusicTimelineRouteImport.update({
+  id: '/music-timeline',
+  path: '/music-timeline',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SignInRoute = SignInRouteImport.update({
   id: '/sign-in',
   path: '/sign-in',
@@ -101,6 +109,11 @@ const SignInRoute = SignInRouteImport.update({
 const SignUpRoute = SignUpRouteImport.update({
   id: '/sign-up',
   path: '/sign-up',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TvRoute = TvRouteImport.update({
+  id: '/tv',
+  path: '/tv',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WhatsNewRoute = WhatsNewRouteImport.update({
@@ -349,6 +362,11 @@ const QuizSetsNewRoute = QuizSetsNewRouteImport.update({
   path: '/quiz/sets/new',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RoomCodeScreenRoute = RoomCodeScreenRouteImport.update({
+  id: '/room/$code/screen',
+  path: '/room/$code/screen',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SudokuDailyIndexRoute = SudokuDailyIndexRouteImport.update({
   id: '/sudoku/daily/',
   path: '/sudoku/daily/',
@@ -366,8 +384,10 @@ export interface FileRoutesByFullPath {
   '/account': typeof AccountRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/join': typeof JoinRoute
+  '/music-timeline': typeof MusicTimelineRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
+  '/tv': typeof TvRoute
   '/whats-new': typeof WhatsNewRoute
   '/backgammon/$sessionId': typeof BackgammonSessionIdRoute
   '/backgammon/computer': typeof BackgammonComputerRoute
@@ -416,6 +436,7 @@ export interface FileRoutesByFullPath {
   '/quiz/$sessionId/play': typeof QuizSessionIdPlayRoute
   '/quiz/sets/$quizSetId': typeof QuizSetsQuizSetIdRoute
   '/quiz/sets/new': typeof QuizSetsNewRoute
+  '/room/$code/screen': typeof RoomCodeScreenRoute
   '/sudoku/daily/$date': typeof SudokuDailyDateRoute
   '/quiz/sets/': typeof QuizSetsIndexRoute
   '/sudoku/daily/': typeof SudokuDailyIndexRoute
@@ -426,8 +447,10 @@ export interface FileRoutesByTo {
   '/account': typeof AccountRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/join': typeof JoinRoute
+  '/music-timeline': typeof MusicTimelineRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
+  '/tv': typeof TvRoute
   '/whats-new': typeof WhatsNewRoute
   '/backgammon/$sessionId': typeof BackgammonSessionIdRoute
   '/backgammon/computer': typeof BackgammonComputerRoute
@@ -476,6 +499,7 @@ export interface FileRoutesByTo {
   '/quiz/$sessionId/play': typeof QuizSessionIdPlayRoute
   '/quiz/sets/$quizSetId': typeof QuizSetsQuizSetIdRoute
   '/quiz/sets/new': typeof QuizSetsNewRoute
+  '/room/$code/screen': typeof RoomCodeScreenRoute
   '/sudoku/daily/$date': typeof SudokuDailyDateRoute
   '/quiz/sets': typeof QuizSetsIndexRoute
   '/sudoku/daily': typeof SudokuDailyIndexRoute
@@ -487,8 +511,10 @@ export interface FileRoutesById {
   '/account': typeof AccountRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/join': typeof JoinRoute
+  '/music-timeline': typeof MusicTimelineRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
+  '/tv': typeof TvRoute
   '/whats-new': typeof WhatsNewRoute
   '/backgammon/$sessionId': typeof BackgammonSessionIdRoute
   '/backgammon/computer': typeof BackgammonComputerRoute
@@ -537,6 +563,7 @@ export interface FileRoutesById {
   '/quiz/$sessionId/play': typeof QuizSessionIdPlayRoute
   '/quiz/sets/$quizSetId': typeof QuizSetsQuizSetIdRoute
   '/quiz/sets/new': typeof QuizSetsNewRoute
+  '/room/$code/screen': typeof RoomCodeScreenRoute
   '/sudoku/daily/$date': typeof SudokuDailyDateRoute
   '/quiz/sets/': typeof QuizSetsIndexRoute
   '/sudoku/daily/': typeof SudokuDailyIndexRoute
@@ -549,8 +576,10 @@ export interface FileRouteTypes {
     | '/account'
     | '/forgot-password'
     | '/join'
+    | '/music-timeline'
     | '/sign-in'
     | '/sign-up'
+    | '/tv'
     | '/whats-new'
     | '/backgammon/$sessionId'
     | '/backgammon/computer'
@@ -599,6 +628,7 @@ export interface FileRouteTypes {
     | '/quiz/$sessionId/play'
     | '/quiz/sets/$quizSetId'
     | '/quiz/sets/new'
+    | '/room/$code/screen'
     | '/sudoku/daily/$date'
     | '/quiz/sets/'
     | '/sudoku/daily/'
@@ -609,8 +639,10 @@ export interface FileRouteTypes {
     | '/account'
     | '/forgot-password'
     | '/join'
+    | '/music-timeline'
     | '/sign-in'
     | '/sign-up'
+    | '/tv'
     | '/whats-new'
     | '/backgammon/$sessionId'
     | '/backgammon/computer'
@@ -659,6 +691,7 @@ export interface FileRouteTypes {
     | '/quiz/$sessionId/play'
     | '/quiz/sets/$quizSetId'
     | '/quiz/sets/new'
+    | '/room/$code/screen'
     | '/sudoku/daily/$date'
     | '/quiz/sets'
     | '/sudoku/daily'
@@ -669,8 +702,10 @@ export interface FileRouteTypes {
     | '/account'
     | '/forgot-password'
     | '/join'
+    | '/music-timeline'
     | '/sign-in'
     | '/sign-up'
+    | '/tv'
     | '/whats-new'
     | '/backgammon/$sessionId'
     | '/backgammon/computer'
@@ -719,6 +754,7 @@ export interface FileRouteTypes {
     | '/quiz/$sessionId/play'
     | '/quiz/sets/$quizSetId'
     | '/quiz/sets/new'
+    | '/room/$code/screen'
     | '/sudoku/daily/$date'
     | '/quiz/sets/'
     | '/sudoku/daily/'
@@ -730,8 +766,10 @@ export interface RootRouteChildren {
   AccountRoute: typeof AccountRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   JoinRoute: typeof JoinRoute
+  MusicTimelineRoute: typeof MusicTimelineRoute
   SignInRoute: typeof SignInRoute
   SignUpRoute: typeof SignUpRoute
+  TvRoute: typeof TvRoute
   WhatsNewRoute: typeof WhatsNewRoute
   BackgammonSessionIdRoute: typeof BackgammonSessionIdRoute
   BackgammonComputerRoute: typeof BackgammonComputerRoute
@@ -780,6 +818,7 @@ export interface RootRouteChildren {
   QuizSessionIdPlayRoute: typeof QuizSessionIdPlayRoute
   QuizSetsQuizSetIdRoute: typeof QuizSetsQuizSetIdRoute
   QuizSetsNewRoute: typeof QuizSetsNewRoute
+  RoomCodeScreenRoute: typeof RoomCodeScreenRoute
   SudokuDailyDateRoute: typeof SudokuDailyDateRoute
   QuizSetsIndexRoute: typeof QuizSetsIndexRoute
   SudokuDailyIndexRoute: typeof SudokuDailyIndexRoute
@@ -822,6 +861,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof JoinRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/music-timeline': {
+      id: '/music-timeline'
+      path: '/music-timeline'
+      fullPath: '/music-timeline'
+      preLoaderRoute: typeof MusicTimelineRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sign-in': {
       id: '/sign-in'
       path: '/sign-in'
@@ -834,6 +880,13 @@ declare module '@tanstack/react-router' {
       path: '/sign-up'
       fullPath: '/sign-up'
       preLoaderRoute: typeof SignUpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tv': {
+      id: '/tv'
+      path: '/tv'
+      fullPath: '/tv'
+      preLoaderRoute: typeof TvRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/whats-new': {
@@ -1179,6 +1232,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof QuizSetsNewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/room/$code/screen': {
+      id: '/room/$code/screen'
+      path: '/room/$code/screen'
+      fullPath: '/room/$code/screen'
+      preLoaderRoute: typeof RoomCodeScreenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sudoku/daily/': {
       id: '/sudoku/daily/'
       path: '/sudoku/daily'
@@ -1202,8 +1262,10 @@ const rootRouteChildren: RootRouteChildren = {
   AccountRoute: AccountRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   JoinRoute: JoinRoute,
+  MusicTimelineRoute: MusicTimelineRoute,
   SignInRoute: SignInRoute,
   SignUpRoute: SignUpRoute,
+  TvRoute: TvRoute,
   WhatsNewRoute: WhatsNewRoute,
   BackgammonSessionIdRoute: BackgammonSessionIdRoute,
   BackgammonComputerRoute: BackgammonComputerRoute,
@@ -1252,6 +1314,7 @@ const rootRouteChildren: RootRouteChildren = {
   QuizSessionIdPlayRoute: QuizSessionIdPlayRoute,
   QuizSetsQuizSetIdRoute: QuizSetsQuizSetIdRoute,
   QuizSetsNewRoute: QuizSetsNewRoute,
+  RoomCodeScreenRoute: RoomCodeScreenRoute,
   SudokuDailyDateRoute: SudokuDailyDateRoute,
   QuizSetsIndexRoute: QuizSetsIndexRoute,
   SudokuDailyIndexRoute: SudokuDailyIndexRoute,
@@ -1259,12 +1322,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { createStart } from '@tanstack/react-start'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-  }
-}
