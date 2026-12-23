@@ -279,11 +279,11 @@ export function TvLobby({
 	);
 }
 
-/** A grid of players with their discs. */
+/** A grid of players with their discs; two columns, so a 20-character name fits whole. */
 export function TvRoster({ names }: { names: readonly string[] }) {
 	return (
 		<ul
-			className="grid grid-cols-3"
+			className="grid grid-cols-2"
 			style={{ gap: `${tvSize(0.875)} ${tvSize(0.75)}` }}
 		>
 			{names.map((name, index) => (
