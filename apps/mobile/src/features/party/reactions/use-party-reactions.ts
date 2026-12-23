@@ -105,14 +105,13 @@ function useArrivals(
 		const now = Date.now();
 		// Newest first from the server, so live rows set the clock's gap before
 		// older ones are judged; bubbles rise oldest first.
-		const fresh: ReactionBubble[] = [];
-		for (const row of rows) {
-			if (known.has(row._id)) continue;
-			known.add(row._id);
-			const showMs = clock.current.showMs(row.sentAt);
-			if (showMs > 0) fresh.push({ ...row, showMs });
-		}
-		fresh.reverse();
+		const unseen = rows.filter((row) => !known.has(row._id));
+		for (const row of unseen) known.add(row._id);
+		const times = clock.current.judge(unseen.map((row) => row.sentAt));
+		const fresh: ReactionBubble[] = unseen
+			.map((row, i) => ({ ...row, showMs: times[i] ?? 0 }))
+			.filter((bubble) => bubble.showMs > 0)
+			.reverse();
 		if (fresh.length === 0) return;
 		for (const bubble of fresh) {
 			const timer = setTimeout(() => {

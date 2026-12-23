@@ -48,8 +48,9 @@ export function useArrivingReactions(rows: readonly ReactionRow[] | undefined) {
 		for (const row of unseen) known.add(row._id);
 		// Newest first from the server, so live rows set the clock's gap before
 		// older ones are judged; play them in the order they were sent.
+		const times = clock.current.judge(unseen.map((row) => row.sentAt));
 		const fresh = unseen
-			.map((row) => ({ row, remaining: clock.current.showMs(row.sentAt) }))
+			.map((row, i) => ({ row, remaining: times[i] ?? 0 }))
 			.filter(({ remaining }) => remaining > 0)
 			.reverse();
 		if (fresh.length === 0) return;
