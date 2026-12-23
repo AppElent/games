@@ -81,9 +81,9 @@ export function useArrivingReactions(rows: readonly ReactionRow[] | undefined) {
 /**
  * Reactions rising from the bottom of the screen with the sender's name and
  * disc. The TV draws them large; the web rooms at phone size. Decorative to
- * screen readers: the rooms announce them in words. Drawn on `document.body`,
- * so an ancestor with a filter or transform (the rooms' blurred sticky tray)
- * never becomes the fixed layer's box and clips the bubbles. Nothing renders
+ * screen readers: the rooms announce them in words. A room's layer is drawn on
+ * `document.body`, so an ancestor with a filter or transform (the blurred
+ * sticky tray) never becomes the fixed layer's box and clips the bubbles. Nothing renders
  * on the server or while no bubble shows.
  */
 export function ReactionOverlay({
@@ -97,7 +97,7 @@ export function ReactionOverlay({
 	scale: "tv" | "room";
 }) {
 	if (bubbles.length === 0 || typeof document === "undefined") return null;
-	return createPortal(
+	const layer = (
 		<div className="party-bubbles" data-scale={scale} aria-hidden="true">
 			{bubbles.map((bubble) => {
 				const { name, label } = who(bubble.participantId);
@@ -119,7 +119,8 @@ export function ReactionOverlay({
 					</span>
 				);
 			})}
-		</div>,
-		document.body,
+		</div>
 	);
+	// The TV's layer stays inside `.tv-screen`, which sets its `--tv-u` size.
+	return scale === "room" ? createPortal(layer, document.body) : layer;
 }

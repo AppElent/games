@@ -133,4 +133,19 @@ describe("reaction overlay (APP-1234)", () => {
 		expect(screen.getByTestId("tray").contains(bubble)).toBe(false);
 		expect(bubble.closest(".party-bubbles")?.parentElement).toBe(document.body);
 	});
+
+	it("keeps the TV's bubbles inside the TV screen, where its size unit lives", () => {
+		render(
+			<div data-testid="tv" className="tv-screen">
+				<ReactionOverlay
+					bubbles={[{ ...row("r1", Date.now()), left: 10 }]}
+					who={() => ({ name: "Noor", label: "Noor" })}
+					scale="tv"
+				/>
+			</div>,
+		);
+		expect(
+			screen.getByTestId("tv").contains(screen.getByTestId("reaction-bubble")),
+		).toBe(true);
+	});
 });
