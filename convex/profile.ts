@@ -290,16 +290,13 @@ async function seatExtras(
 ): Promise<Pick<ProfileSeat, "sudoku" | "yatzyScore">> {
 	if (session.gameType === "sudoku") {
 		const board = await findGameState(ctx, "sudoku", session._id);
-		// Only a classic board's time compares with another of its difficulty.
-		if (
-			board?.status !== "completed" ||
-			(board.variant ?? "classic") !== "classic"
-		) {
-			return {};
-		}
+		if (board?.status !== "completed") return {};
+		// Every solve shows its time; only a classic board's counts towards the
+		// best time of its difficulty.
+		const classic = (board.variant ?? "classic") === "classic";
 		return {
 			sudoku: {
-				difficulty: board.difficulty ?? null,
+				difficulty: classic ? (board.difficulty ?? null) : null,
 				seconds: board.elapsedSeconds,
 			},
 		};

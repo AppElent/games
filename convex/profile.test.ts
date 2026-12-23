@@ -301,6 +301,29 @@ describe("profile.overview", () => {
 		});
 	});
 
+	it("shows a Killer solve's time without counting it towards a best time", async () => {
+		const t = setup();
+		const puzzle = await hostSession(t, "sudoku", "solo");
+		await sudokuBoard(t, puzzle.sessionId, {
+			status: "completed",
+			elapsedSeconds: 588,
+			variant: "killer",
+		});
+		await t.run((ctx) =>
+			ctx.db.patch(puzzle.sessionId, {
+				status: "completed",
+				endedAt: Date.now(),
+			}),
+		);
+		const overview = await as(t).query(api.profile.overview, {});
+		expect(overview?.stats.gamesPlayed).toBe(1);
+		expect(overview?.stats.bestSudoku).toEqual({});
+		expect(overview?.recent[0]).toMatchObject({
+			result: "solved",
+			seconds: 588,
+		});
+	});
+
 	it("counts a live quiz for those who answered, not its host", async () => {
 		const t = setup();
 		const quiz = await hostSession(t, "live-quiz", "room");

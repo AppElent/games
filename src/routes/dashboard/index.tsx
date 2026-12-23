@@ -8,7 +8,7 @@ import {
 import { SUDOKU_DIFFICULTIES } from "@arcadeclub/core/sudoku";
 import { Show } from "@clerk/react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "convex/react";
+import { useConvexAuth, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { ChevronRight, FlaskConical, ListChecks } from "lucide-react";
 import { Avatar } from "#/components/profile/Avatar";
@@ -67,10 +67,29 @@ type Overview = NonNullable<FunctionReturnType<typeof api.profile.overview>>;
 
 /** The account's avatar, stats and recent games, in two columns when wide. */
 function MyGames() {
-	const overview = useQuery(api.profile.overview);
-	const choice = useQuery(api.profile.get, {});
+	// Clerk says signed in; the account's data waits for Convex to agree.
+	const { isAuthenticated, isLoading } = useConvexAuth();
+	const overview = useQuery(
+		api.profile.overview,
+		isAuthenticated ? {} : "skip",
+	);
+	const choice = useQuery(api.profile.get, isAuthenticated ? {} : "skip");
 	const name = useAccountName() ?? "";
 	const { messages, locale } = useI18n();
+	if (!isLoading && !isAuthenticated) {
+		return (
+			<div role="alert" className="space-y-3">
+				<p className="club-error">{messages.profile.me.loadFailed}</p>
+				<button
+					type="button"
+					className="rounded-md club-btn-outline bg-white/5 px-4 py-2 text-sm font-bold text-[var(--club-text)] hover:bg-white/10"
+					onClick={() => window.location.reload()}
+				>
+					{messages.profile.me.retry}
+				</button>
+			</div>
+		);
+	}
 	if (overview === undefined || choice === undefined) {
 		return (
 			<p className="text-[var(--club-muted)]">{messages.profile.loading}</p>
