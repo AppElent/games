@@ -3,7 +3,9 @@
  * in the config shows up here by itself.
  */
 import { CARD_GAME_IDS, getCardGame } from "@arcadeclub/core/cards/engine";
+import { initialHouseRules } from "@arcadeclub/core/table-engine";
 import { useRouter } from "expo-router";
+import { useCallback, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { playerCount, useI18n } from "../../../i18n";
 import {
@@ -15,9 +17,11 @@ import {
 } from "../../../theme";
 import { Button } from "../../../ui/button";
 import { AppText } from "../../../ui/text";
+import { ClubGuideSheet } from "../../play/club-guide-sheet";
 import { GameScreen } from "../../play/game-header";
 import { Felt } from "../deck/felt";
 import { PlayingCard } from "../deck/playing-card";
+import { RulesSheet } from "../deck/rules-sheet";
 
 const FAN_CARD = 52;
 
@@ -26,8 +30,10 @@ export function CardsHubScreen() {
 	const { t } = useI18n();
 	const cards = t.games.cards;
 	const stacked = useAccessibilityTextSize();
+	const [guideOpen, setGuideOpen] = useState(false);
+	const openGuide = useCallback(() => setGuideOpen(true), []);
 	return (
-		<GameScreen id="card-games">
+		<GameScreen id="card-games" onRules={openGuide}>
 			{CARD_GAME_IDS.map((id) => {
 				const game = getCardGame(id);
 				const text = cards.games[id];
@@ -96,6 +102,22 @@ export function CardsHubScreen() {
 					testID="cards-join"
 				/>
 			</View>
+			<ClubGuideSheet
+				copy={cards.hub.guide}
+				club="card-games"
+				games={CARD_GAME_IDS.map((id) => ({ id, ...cards.games[id] }))}
+				open={guideOpen}
+				onClose={() => setGuideOpen(false)}
+				rules={(id, open, onClose) => (
+					<RulesSheet
+						game={getCardGame(id)}
+						options={initialHouseRules(getCardGame(id).options)}
+						seats={null}
+						open={open}
+						onClose={onClose}
+					/>
+				)}
+			/>
 		</GameScreen>
 	);
 }

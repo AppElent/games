@@ -7,6 +7,21 @@ export const cards = {
 		body: "Speel meteen tegen de computer, zonder account. Vrienden uitnodigen kan met een gratis account; zij doen mee met een code.",
 		haveCode: "Heb je een kamercode?",
 		joinWithCode: "Aanschuiven",
+		guide: {
+			heading: "Zo werkt de Kaartclub",
+			kindHeading: "Wat je speelt",
+			kind: "Klassieke kaartspellen met één gewoon kaartspel: als eerste je kaarten kwijt, sets en rijtjes uitleggen, slagen halen of de bank verslaan. Bij veel spellen zet je vooraf huisregels aan.",
+			tableHeading: "Zo werkt een tafel",
+			steps: {
+				pick: "Kies een spel.",
+				opponents:
+					"Speel meteen tegen de computer, zonder account. Of open een kamer voor vrienden: daarvoor heb je een gratis account nodig, en zij doen mee met de kamercode of QR.",
+				seats: "Vul in een kamer de lege plaatsen met computerspelers.",
+				start: "De host deelt en er wordt om de beurt gespeeld.",
+			},
+			gamesHeading: "Regels per spel",
+			gamesHint: "Kies een spel om de regels te lezen.",
+		},
 	},
 	setup: {
 		modeLabel: "Tegen wie speel je?",

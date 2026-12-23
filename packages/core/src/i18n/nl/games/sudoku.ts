@@ -233,6 +233,37 @@ export const sudoku = {
 		killer: "Killer",
 		binary: "Binair",
 	},
+	rules: {
+		heading: "Zo speel je Sudoku",
+		goalHeading: "Doel",
+		goal: "Vul elk leeg vakje zo dat elke rij, kolom en elk 3×3-blok de cijfers 1 tot en met 9 precies één keer bevat.",
+		turnHeading: "Een zet",
+		turn: {
+			select: "Kies een leeg vakje.",
+			place:
+				"Kies een cijfer op het toetsenbord om het in te vullen. Een cijfer dat botst met zijn rij, kolom, blok of kooi wordt gemarkeerd.",
+			notes:
+				"Twijfel je nog? Zet het toetsenbord op Hoek of Midden en zet de cijfers die er kunnen staan er als notitie bij.",
+			fix: "Wissen maakt het vakje leeg. Met Ongedaan maken en Opnieuw doen loop je door je zetten.",
+		},
+		endHeading: "Zo eindigt het",
+		end: {
+			solved:
+				"De puzzel is opgelost als elk vakje het goede cijfer heeft. De klok stopt en toont je tijd.",
+			pause: "Pauzeren zet de klok stil en verbergt het bord.",
+			hint: "Vast? Hint wijst de volgende logische stap aan, en Vertel meer legt hem uit.",
+			saved:
+				"Je puzzel wordt onderweg bewaard, dus je kunt stoppen en hem later afmaken.",
+		},
+		variantsHeading: "Speltypes",
+		variants: {
+			classic: "De regels hierboven, op een 9×9-raster.",
+			killer:
+				"Gestippelde kooien tonen een som. De cijfers in een kooi tellen daarop op en komen er niet dubbel in voor. Er staan weinig of geen cijfers gegeven.",
+			binary:
+				"Vul het raster met 0'en en 1'en: kies een vakje om te wisselen tussen 0, 1 en leeg. Nooit drie gelijke naast of onder elkaar, evenveel 0'en als 1'en in elke rij en kolom, en geen twee rijen of kolommen hetzelfde.",
+		},
+	},
 	board: {
 		cellLabel: "Rij {row}, kolom {col}",
 		given: "gegeven",

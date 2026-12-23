@@ -21,6 +21,7 @@ import { fmt, useMessages } from "#/lib/i18n";
 import { api } from "../../../convex/_generated/api";
 import { DailyCard } from "./daily/DailyCard";
 import { useAccountBoard } from "./daily/use-account-board";
+import { SudokuHowToPlay } from "./SudokuHowToPlay";
 
 /**
  * Pick a variant and difficulty for a new puzzle, or resume one: from this
@@ -119,7 +120,8 @@ export function SudokuNewPage() {
 			heading={sudoku.newGame.heading}
 		>
 			<DailyCard />
-			<p className="mb-6 max-w-2xl text-slate-300">{sudoku.newGame.intro}</p>
+			<p className="mb-4 max-w-2xl text-slate-300">{sudoku.newGame.intro}</p>
+			<SudokuHowToPlay />
 			{error ? <p className="mb-4 club-error">{error}</p> : null}
 
 			<label className="mb-6 block max-w-md">

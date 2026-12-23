@@ -1,9 +1,12 @@
 import { DICE_GAME_IDS, DICE_GAMES } from "@arcadeclub/core/dice/engine";
+import { initialHouseRules } from "@arcadeclub/core/table-engine";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import type { CSSProperties } from "react";
 import { DicePage } from "#/components/dice/Chrome";
 import { DieFace } from "#/components/dice/Die";
+import { DiceRulesSheet } from "#/components/dice/RulesSheet";
+import { ClubGuide } from "#/components/table/ClubGuide";
 import { playerCount, useMessages } from "#/lib/i18n";
 import { pageHead } from "#/lib/page-title";
 
@@ -28,7 +31,21 @@ function DiceHubPage() {
 			<h1 className="cards-title mb-2 text-4xl sm:text-5xl">
 				{dice.hub.heading}
 			</h1>
-			<p className="mb-6 max-w-xl text-[var(--ivory-muted)]">{dice.hub.body}</p>
+			<p className="mb-4 max-w-xl text-[var(--ivory-muted)]">{dice.hub.body}</p>
+			<div className="mb-6">
+				<ClubGuide
+					copy={dice.hub.guide}
+					games={DICE_GAME_IDS.map((id) => ({ id, ...dice.games[id] }))}
+					rules={(id, onClose) => (
+						<DiceRulesSheet
+							game={DICE_GAMES[id]}
+							options={initialHouseRules(DICE_GAMES[id].options)}
+							open
+							onClose={onClose}
+						/>
+					)}
+				/>
+			</div>
 			<ul className="grid gap-4 md:grid-cols-2">
 				{DICE_GAME_IDS.map((id) => {
 					const game = DICE_GAMES[id];

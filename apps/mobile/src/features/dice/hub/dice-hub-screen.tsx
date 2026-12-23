@@ -3,7 +3,9 @@
  * in the config shows up here by itself.
  */
 import { DICE_GAME_IDS, getDiceGame } from "@arcadeclub/core/dice/engine";
+import { initialHouseRules } from "@arcadeclub/core/table-engine";
 import { useRouter } from "expo-router";
+import { useCallback, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { playerCount, useI18n } from "../../../i18n";
 import {
@@ -16,7 +18,9 @@ import {
 import { Button } from "../../../ui/button";
 import { AppText } from "../../../ui/text";
 import { Felt } from "../../cards/deck/felt";
+import { ClubGuideSheet } from "../../play/club-guide-sheet";
 import { GameScreen } from "../../play/game-header";
+import { DiceRulesSheet } from "../rules/dice-rules-sheet";
 import { DieFace } from "../table/die-face";
 
 const SHOWCASE_DIE = 30;
@@ -26,8 +30,10 @@ export function DiceHubScreen() {
 	const { t } = useI18n();
 	const dice = t.games.dice;
 	const stacked = useAccessibilityTextSize();
+	const [guideOpen, setGuideOpen] = useState(false);
+	const openGuide = useCallback(() => setGuideOpen(true), []);
 	return (
-		<GameScreen id="dice-games">
+		<GameScreen id="dice-games" onRules={openGuide}>
 			{DICE_GAME_IDS.map((id) => {
 				const game = getDiceGame(id);
 				const text = dice.games[id];
@@ -91,6 +97,21 @@ export function DiceHubScreen() {
 					testID="dice-join"
 				/>
 			</View>
+			<ClubGuideSheet
+				copy={dice.hub.guide}
+				club="dice-games"
+				games={DICE_GAME_IDS.map((id) => ({ id, ...dice.games[id] }))}
+				open={guideOpen}
+				onClose={() => setGuideOpen(false)}
+				rules={(id, open, onClose) => (
+					<DiceRulesSheet
+						game={getDiceGame(id)}
+						options={initialHouseRules(getDiceGame(id).options)}
+						open={open}
+						onClose={onClose}
+					/>
+				)}
+			/>
 		</GameScreen>
 	);
 }
