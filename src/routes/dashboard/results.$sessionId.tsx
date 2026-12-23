@@ -66,8 +66,8 @@ function SessionResultsPage() {
 					{durationMinutes
 						? ` — ${fmt(messages.common.results.durationMinutes, { count: durationMinutes })}`
 						: ""}
-					{session.participantCount
-						? ` — ${plural(locale, session.participantCount, messages.common.results.participants)}`
+					{players.length
+						? ` — ${plural(locale, players.length, messages.common.results.participants)}`
 						: ""}
 				</p>
 				{winners.length > 0 ? (

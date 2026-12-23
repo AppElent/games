@@ -43,7 +43,7 @@ export function GuestProfile() {
 				<div className="flex flex-wrap gap-3">
 					<a
 						href={authPageHref(authConfig.paths.signIn, returnTarget(here))}
-						className="inline-flex min-h-11 items-center rounded-md club-btn-primary px-4 text-sm font-bold no-underline"
+						className="inline-flex min-h-11 items-center rounded-md bg-cyan-300 px-4 text-sm font-bold text-slate-950 no-underline hover:bg-cyan-200"
 					>
 						{me.signIn}
 					</a>
