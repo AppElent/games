@@ -12,7 +12,7 @@ import {
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
-import { getOptionalUserId, requireUserId } from "./lib/auth";
+import { getOptionalUserId } from "./lib/auth";
 import { gameError } from "./lib/errors";
 import {
 	cancelSession,
@@ -187,12 +187,15 @@ export const ownSeat = query({
 
 /**
  * Every session the signed-in user has participated in (hosted or joined),
- * newest first, with the caller's own participant row attached.
+ * newest first, with the caller's own participant row attached. A guest has
+ * none: a live subscription re-runs when the session drops, before the client
+ * skips it, and must not throw then.
  */
 export const listParticipation = query({
 	args: {},
 	handler: async (ctx) => {
-		const userId = await requireUserId(ctx);
+		const userId = await getOptionalUserId(ctx);
+		if (!userId) return [];
 		const participations = await ctx.db
 			.query("sessionParticipants")
 			.withIndex("by_user", (q) => q.eq("userId", userId))

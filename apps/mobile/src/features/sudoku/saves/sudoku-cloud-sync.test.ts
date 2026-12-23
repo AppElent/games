@@ -317,6 +317,32 @@ describe("sudoku cloud sync", () => {
 		expect(names()).toEqual(["create", "saveProgress", "setPaused"]);
 	});
 
+	it("makes no second session when the account list comes back empty after a sign-out", async () => {
+		writeSudokuSave({
+			...gridSave("a", 1),
+			cloud: {
+				userId: ME,
+				synced: false,
+				createStartedAt: 1_000_000,
+				title: "Classic · Easy",
+			},
+		});
+		let signedIn = true;
+		const { cloud, names } = fakeCloud({
+			// A dropped session lists nothing.
+			listSessions: async () => {
+				signedIn = false;
+				return [];
+			},
+		});
+		await syncSudokuSaves(account({ isCurrent: () => signedIn }), cloud);
+		expect(names()).toEqual([]);
+		expect(readSudokuSave("a")?.cloud).toMatchObject({
+			synced: false,
+			createStartedAt: 1_000_000,
+		});
+	});
+
 	it("does not pause the server session while the puzzle is open", async () => {
 		writeSudokuSave(gridSave("a", 1, 3));
 		const leave = openSudokuSave("a");
