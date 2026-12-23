@@ -2,6 +2,7 @@ import {
 	calculateAnswerScore,
 	getNextQuizPhase,
 	isCorrectAnswer,
+	quizOutcome,
 } from "@arcadeclub/core/quiz";
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
@@ -26,7 +27,7 @@ import {
 	hostedSessionArgs,
 	hostGame,
 } from "./lib/hostedSession";
-import { countedQuizAnswers, quizOutcomeOf } from "./lib/liveQuiz";
+import { countedQuizAnswers, finishedQuizOutcome } from "./lib/liveQuiz";
 import { quizQuestionValidator } from "./schema";
 
 const SAMPLE_QUESTIONS = [
@@ -239,11 +240,10 @@ export const advancePhase = mutation({
 		if (next.phase === "finished") {
 			// Who the host removed is off the quiz: no win, as in its report.
 			const session = await loadSession(ctx, "live-quiz", args.sessionId);
-			const outcome = await quizOutcomeOf(
-				ctx,
-				session,
-				null,
-				await listParticipants(ctx, args.sessionId),
+			const participants = await listParticipants(ctx, args.sessionId);
+			const outcome = quizOutcome(
+				participants.map((participant) => participant._id),
+				await countedQuizAnswers(ctx, session, participants),
 			);
 			await finishSession(
 				ctx,
@@ -338,13 +338,13 @@ export const getBundle = query({
 		// A player the host removed during the quiz is off it, on every screen.
 		const answers = await countedQuizAnswers(ctx, session, participants);
 		// Who played and won, as the results and the profile show them.
-		const { players, winners } = await quizOutcomeOf(
-			ctx,
-			session,
-			quizState,
-			participants,
-			answers,
-		);
+		const { players, winners } =
+			session.status === "completed"
+				? await finishedQuizOutcome(ctx, session, quizState)
+				: quizOutcome(
+						participants.map((participant) => participant._id),
+						answers,
+					);
 		return {
 			session,
 			participants,

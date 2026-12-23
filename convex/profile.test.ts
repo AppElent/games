@@ -337,6 +337,63 @@ describe("profile.overview", () => {
 		expect(player?.recent[0]).toMatchObject({ players: [], otherPlayers: 0 });
 	});
 
+	it("reads older quizzes without their answers, within Convex's limits", async () => {
+		// Lowered from Convex's 32,000 to keep the test small: the profile reads
+		// about 300 documents here, and the quizzes' 500 answers would pass it.
+		const t = setup({ documentsRead: 500 });
+		for (let quiz = 0; quiz < 10; quiz += 1) {
+			const room = await hostSession(t, "live-quiz", "room");
+			await t.run(async (ctx) => {
+				const hostRow = await ctx.db.get(room.hostId);
+				if (!hostRow) throw new Error("no host row");
+				const { _id, _creationTime, ...row } = hostRow;
+				const players = [];
+				for (let seat = 0; seat < 10; seat += 1) {
+					players.push(
+						await ctx.db.insert("sessionParticipants", {
+							...row,
+							userId: seat === 0 ? OTHER_USER : undefined,
+							guestId: seat === 0 ? undefined : guestIdOf(`p${quiz}-${seat}`),
+							displayName: `Player ${seat}`,
+							role: "player",
+						}),
+					);
+				}
+				for (const participantId of players) {
+					for (let question = 0; question < 5; question += 1) {
+						await ctx.db.insert("liveQuizAnswers", {
+							sessionId: room.sessionId,
+							participantId,
+							questionId: `q${question}`,
+							selectedChoiceIds: ["a"],
+							correct: true,
+							score: 100,
+							answeredAt: Date.now(),
+						});
+					}
+				}
+				// Finished before quizzes kept their players.
+				await ctx.db.insert("liveQuizStates", {
+					sessionId: room.sessionId,
+					phase: "finished",
+					currentQuestionIndex: 4,
+					showCorrectAnswer: true,
+				});
+				await ctx.db.patch(room.sessionId, {
+					status: "completed",
+					endedAt: Date.now(),
+					winnerParticipantIds: [players[0] as ParticipantId],
+				});
+			});
+		}
+		const overview = await as(t, OTHER_USER).query(api.profile.overview, {});
+		expect(overview?.stats).toMatchObject({ gamesPlayed: 10, wins: 10 });
+		expect(overview?.recent[0]).toMatchObject({
+			result: "won",
+			otherPlayers: 9,
+		});
+	});
+
 	it("lists the latest finished games, not the latest joined", async () => {
 		const t = setup();
 		const chess = await hostSession(t, "chess", "solo");
@@ -764,6 +821,14 @@ describe("profile.overview", () => {
 				correct: true,
 				score: 100,
 				answeredAt: 1,
+			});
+			// Its players, as the quiz keeps them when it ends.
+			await ctx.db.insert("liveQuizStates", {
+				sessionId: quiz.sessionId,
+				phase: "finished",
+				currentQuestionIndex: 0,
+				showCorrectAnswer: true,
+				players: [daanId],
 			});
 			await ctx.db.patch(quiz.sessionId, {
 				status: "completed",

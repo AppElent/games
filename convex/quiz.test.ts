@@ -396,7 +396,7 @@ describe("advancePhase", () => {
 		expect(ended.winners).toEqual([second.participantId]);
 	});
 
-	it("works out an older quiz's players and winners from its answers", async () => {
+	it("names an older quiz's players and winners without the removed one", async () => {
 		const t = setup();
 		const { host, sessionId, hostId, joinCode, player, stateId } =
 			await quizWithPlayer(t);
@@ -420,13 +420,15 @@ describe("advancePhase", () => {
 			await ctx.db.patch(stateId, { players: undefined });
 			await ctx.db.patch(sessionId, { winnerParticipantIds: [player] });
 		});
+		// Read without its answers: who held a player's seat, and no winner
+		// rather than the removed one.
 		const ended = await bundle(t, sessionId);
 		expect(ended.players).toEqual([second.participantId]);
-		expect(ended.winners).toEqual([second.participantId]);
+		expect(ended.winners).toEqual([]);
 		const results = await t.query(api.profile.results, { sessionId });
 		expect(
 			results?.map(({ participantId, won }) => ({ participantId, won })),
-		).toEqual([{ participantId: second.participantId, won: true }]);
+		).toEqual([{ participantId: second.participantId, won: false }]);
 	});
 
 	it("answers quizNotPrepared without a state", async () => {

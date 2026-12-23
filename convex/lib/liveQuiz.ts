@@ -1,7 +1,7 @@
-import { quizOutcome } from "@arcadeclub/core/quiz";
 import { removedBefore } from "@arcadeclub/core/sessions";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { listParticipants } from "./gameSession";
 
 type ReadCtx = QueryCtx | MutationCtx;
 
@@ -32,26 +32,36 @@ export type QuizOutcome = {
 };
 
 /**
- * Who played a live quiz and who won it. A quiz keeps both as it ends; one
- * finished before it kept its players works them out from its counted answers,
- * so a winner the host removed during it neither wins nor hides the next best.
- * Pass the counted answers when they are already read.
+ * Who played a finished live quiz and who won it, without reading its answers,
+ * so a profile of many quizzes stays within Convex's limits. A quiz keeps both
+ * as it ends. One finished before it kept its players counts who held a
+ * player's seat, and its stored winners, less who the host removed during it:
+ * such a quiz whose only winner was removed names nobody rather than them.
  */
-export async function quizOutcomeOf(
+export async function finishedQuizOutcome(
 	ctx: ReadCtx,
 	session: Doc<"gameSessions">,
 	state: Pick<Doc<"liveQuizStates">, "players"> | null,
-	participants: Doc<"sessionParticipants">[],
-	counted?: Doc<"liveQuizAnswers">[],
 ): Promise<QuizOutcome> {
-	if (session.status === "completed" && state?.players) {
+	if (state?.players) {
 		return {
 			players: state.players,
 			winners: session.winnerParticipantIds ?? [],
 		};
 	}
-	return quizOutcome(
-		participants.map((participant) => participant._id),
-		counted ?? (await countedQuizAnswers(ctx, session, participants)),
+	const kept = (await listParticipants(ctx, session._id)).filter(
+		(participant) => !removedBefore(participant, session.endedAt),
 	);
+	const winners = (session.winnerParticipantIds ?? []).filter((id) =>
+		kept.some((participant) => participant._id === id),
+	);
+	return {
+		players: kept
+			.filter(
+				(participant) =>
+					participant.role === "player" || winners.includes(participant._id),
+			)
+			.map((participant) => participant._id),
+		winners,
+	};
 }

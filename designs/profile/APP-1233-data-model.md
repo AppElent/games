@@ -93,7 +93,7 @@ so the guest's avatar save and the claim's daily marking pass them by
 
 | Field | Validator | Required | Meaning |
 | --- | --- | --- | --- |
-| `players` **(new)** | `v.optional(v.array(v.id("sessionParticipants")))` | no | Who answered, in join order, leaving out who the host removed during the quiz; set by `quiz.advancePhase` as it ends, with the winners from the same answers. Absent on quizzes from before it; `quizOutcomeOf` then works out both from the quiz's answers in one read, so a winner removed during it neither wins nor hides the next best. |
+| `players` **(new)** | `v.optional(v.array(v.id("sessionParticipants")))` | no | Who answered, in join order, leaving out who the host removed during the quiz; set by `quiz.advancePhase` as it ends, with the winners from the same answers. Absent on quizzes from before it; `finishedQuizOutcome` then counts who held a player's seat and the stored winners, less who the host removed during the quiz, without reading answers, so a profile of many quizzes stays within Convex's limits. Such a quiz whose only winner was removed names nobody. |
 
 ## Relations
 
@@ -132,9 +132,9 @@ erDiagram
    time and difficulty), and the Yatzy total from the lineup's table through the
    dice engine's view; then the best daily streak from
    `sudokuDailyResults.by_user_streak`. A lineup says who played. A live quiz's
-   lineup is who answered (`quizOutcomeOf`: the stored `players`, or for an older
-   quiz its answers read once by `by_session`), so handing the hosting over during
-   the quiz keeps its history, and a finished quiz's hosting no longer moves (its
+   lineup is who answered (`finishedQuizOutcome`: the stored `players`; an older
+   quiz counts who held a player's seat, reading no answers), so handing the
+   hosting over during the quiz keeps its history, and a finished quiz's hosting no longer moves (its
    host screen hides the action). Without a lineup, `seatPlayed` leaves out watchers and,
    in Signal Words, who is on no team (whatever role the row kept, as a watcher
    who picks a team is now made a player). Seats the host removed during the game

@@ -13,6 +13,7 @@ import {
 	type PlayerHue,
 	resolveAvatar,
 } from "@arcadeclub/core/avatars";
+import { gameErrorMessage } from "@arcadeclub/core/errors";
 import { useAuth } from "@clerk/expo";
 import { useMutation } from "convex/react";
 import { useRef, useState } from "react";
@@ -53,7 +54,7 @@ export function AvatarPickerSheet({
 		start.motif,
 	);
 	const [busy, setBusy] = useState(false);
-	const [failed, setFailed] = useState(false);
+	const [failed, setFailed] = useState<string | null>(null);
 	const [wasOpen, setWasOpen] = useState(open);
 	/** Counts the openings, so a save from an earlier one closes nothing. */
 	const opening = useRef(0);
@@ -64,7 +65,7 @@ export function AvatarPickerSheet({
 		if (open) {
 			setPickedHue(start.hue);
 			setPickedMotif(start.motif);
-			setFailed(false);
+			setFailed(null);
 			setBusy(false);
 		}
 	}
@@ -78,7 +79,7 @@ export function AvatarPickerSheet({
 		if (!pickedMotif) return;
 		const mine = opening.current;
 		setBusy(true);
-		setFailed(false);
+		setFailed(null);
 		try {
 			await save({
 				avatar: pickedMotif,
@@ -88,9 +89,9 @@ export function AvatarPickerSheet({
 			if (mine !== opening.current) return;
 			setBusy(false);
 			close();
-		} catch {
+		} catch (caught) {
 			if (mine !== opening.current) return;
-			setFailed(true);
+			setFailed(gameErrorMessage(t, caught, me.picker.failed));
 			setBusy(false);
 		}
 	}
@@ -107,7 +108,7 @@ export function AvatarPickerSheet({
 				<Avatar name={name} avatar={pickedMotif} hue={pickedHue} size={96} />
 				<AppText variant="heading">{name}</AppText>
 			</View>
-			<Notice message={failed ? me.picker.failed : null} />
+			<Notice message={failed} />
 			<View style={styles.group}>
 				<AppText variant="label" accessibilityRole="header">
 					{me.picker.colour.toUpperCase()}

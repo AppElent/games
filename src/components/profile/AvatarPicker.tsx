@@ -16,6 +16,7 @@ import {
 import { useMutation } from "convex/react";
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useErrorMessage } from "#/lib/games/errors";
 import { useAccountId } from "#/lib/games/use-host-session";
 import { useMessages } from "#/lib/i18n";
 import { api } from "../../../convex/_generated/api";
@@ -37,6 +38,7 @@ export function AvatarPicker({
 	onClose: () => void;
 }) {
 	const me = useMessages().profile.me;
+	const errorMessage = useErrorMessage();
 	const id = useId();
 	const save = useMutation(api.profile.save);
 	const accountId = useAccountId();
@@ -88,9 +90,9 @@ export function AvatarPicker({
 				...(accountId ? { expectedSubject: accountId } : { guestId }),
 			});
 			if (open.current) onClose();
-		} catch {
+		} catch (caught) {
 			if (!open.current) return;
-			setError(me.picker.failed);
+			setError(errorMessage(caught, me.picker.failed));
 			setBusy(false);
 		}
 	}

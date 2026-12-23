@@ -37,7 +37,7 @@ import {
 	isGuestRowOf,
 	listParticipants,
 } from "./lib/gameSession";
-import { quizOutcomeOf } from "./lib/liveQuiz";
+import { finishedQuizOutcome } from "./lib/liveQuiz";
 import { findProfile, type ProfileOwner } from "./lib/profiles";
 import { dailyRow } from "./lib/sudokuDaily";
 import {
@@ -404,11 +404,10 @@ async function lineupOf(
 		}
 		case "live-quiz": {
 			// Who answered: its host only asks, also when the hosting moved.
-			const { players, winners } = await quizOutcomeOf(
+			const { players, winners } = await finishedQuizOutcome(
 				ctx,
 				session,
 				await findGameState(ctx, "live-quiz", session._id),
-				await listParticipants(ctx, session._id),
 			);
 			return ofPlayers(players, (id) => winners.includes(id));
 		}
@@ -530,6 +529,8 @@ const rosterPlayerValidator = v.object({
 /**
  * Who played a finished game and who won it, computers included, for its
  * results page. Null for a session that does not exist or is still on.
+ * Deliberately public, as every game's own bundle: whoever holds the session
+ * id sees its names, avatars and winners, nothing of anyone's account.
  */
 export const results = query({
 	args: { sessionId: v.id("gameSessions") },
