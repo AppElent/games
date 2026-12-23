@@ -10,7 +10,7 @@ vi.mock("convex/react", () => ({ useQuery: () => undefined }));
 afterEach(cleanup);
 
 describe("SessionReport scoreboard", () => {
-	it("shows each player's avatar next to their name", () => {
+	it("shows the host who played, with their avatar", () => {
 		const { container } = render(
 			<LocaleProvider initialLocale="en">
 				<SessionReport
@@ -19,7 +19,7 @@ describe("SessionReport scoreboard", () => {
 						{
 							_id: "p1",
 							displayName: "Anna",
-							role: "player",
+							role: "host",
 							avatar: "fox",
 							hue: "pink",
 						},

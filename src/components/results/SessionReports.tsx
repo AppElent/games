@@ -14,7 +14,8 @@ import type { Doc, Id } from "../../../convex/_generated/dataModel";
 
 /**
  * A finished session's report under the results header. Only the live quiz
- * keeps scores; every other game lists its players at zero points.
+ * keeps scores; every other game lists its players, the host among them, at
+ * zero points.
  */
 export function SessionReport({
 	session,
@@ -28,7 +29,7 @@ export function SessionReport({
 	) : (
 		<ScoreboardSection
 			sessionId={session._id}
-			scoreboard={buildScoreboard(participants, [])}
+			scoreboard={buildScoreboard(participants, [], { withHost: true })}
 		/>
 	);
 }

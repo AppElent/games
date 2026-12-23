@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing the daily Sudoku (its stock, streaks, archive, share text, guest merge or exports) on web, phone or Convex.
-version: 1.4.1
+version: 1.5.0
 status: current
 ---
 
@@ -65,6 +65,12 @@ table its [data model](../../designs/sudoku/APP-1231-data-model.md).
   link with only an older stored snapshot still opens the newer account board.
   A tab that was open before the sign-in
   plays on as a guest until it reloads; a solve there is a guest day, sent with the next move.
+- **Guest claim.** A guest's web daily board carries its date (`guestDaily`, checked
+  against the stock); a replay carries none. When `profile.claimGuest` moves a guest's
+  games to the account, it leaves an unfinished daily board behind while the transfer
+  above can still copy it, and for good once the account holds that date. Past the
+  archive, with no board of that date, it moves as an ordinary puzzle. An older board
+  without the date stays behind when the account holds a date with its givens.
 - **Account switches.** A Convex client resends a held mutation under whoever is signed in
   when it reconnects. `start` and `mergeGuestDays` therefore take `expectedSubject` and
   refuse another account (`accountChanged`); the device then keeps its days.

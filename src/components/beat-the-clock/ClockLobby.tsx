@@ -8,6 +8,7 @@ import { formatJoinCode } from "@arcadeclub/core/sessions";
 import { Check, Share2, Users } from "lucide-react";
 import QRCode from "qrcode";
 import { useEffect, useState } from "react";
+import { Avatar } from "#/components/profile/Avatar";
 import { useI18n } from "#/lib/i18n";
 import { canShareLinks, shareLink } from "#/lib/share-link";
 import { useCopyFeedback } from "#/lib/use-copy-feedback";
@@ -219,19 +220,30 @@ function TeamCards({ bundle, view, actions, awayIds }: ClockScreenProps) {
 								)}
 							</span>
 							<span className="flex flex-col">
-								{ids.map((id) => (
-									<span
-										key={id}
-										className="flex min-h-9 items-center text-[15px] font-semibold text-[var(--club-text)]"
-									>
-										{id === bundle.viewerId
-											? fmt(copy.lobby.you, { name: view.name(id) })
-											: view.name(id)}
-										{awayIds.has(id)
-											? ` · ${messages.common.session.away}`
-											: null}
-									</span>
-								))}
+								{ids.map((id) => {
+									const player = bundle.participants.find(
+										(participant) => participant._id === id,
+									);
+									return (
+										<span
+											key={id}
+											className="flex min-h-9 items-center gap-2 text-[15px] font-semibold text-[var(--club-text)]"
+										>
+											<Avatar
+												name={view.name(id)}
+												avatar={player?.avatar}
+												hue={player?.hue}
+												size={24}
+											/>
+											{id === bundle.viewerId
+												? fmt(copy.lobby.you, { name: view.name(id) })
+												: view.name(id)}
+											{awayIds.has(id)
+												? ` · ${messages.common.session.away}`
+												: null}
+										</span>
+									);
+								})}
 							</span>
 							{canPick && !selected ? (
 								<span className="mt-auto text-sm font-bold text-[var(--club-cyan)]">

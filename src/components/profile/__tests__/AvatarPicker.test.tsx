@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { StrictMode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "#/lib/i18n";
 import { AvatarPicker } from "../AvatarPicker";
@@ -11,16 +12,19 @@ vi.mock("@clerk/react", () => ({
 }));
 
 function open(onClose = vi.fn()) {
+	// Strict, as the app renders it: effects run, clean up and run again.
 	render(
-		<LocaleProvider initialLocale="en">
-			<AvatarPicker
-				name="Ada"
-				avatar="fox"
-				hue="pink"
-				guestId={undefined}
-				onClose={onClose}
-			/>
-		</LocaleProvider>,
+		<StrictMode>
+			<LocaleProvider initialLocale="en">
+				<AvatarPicker
+					name="Ada"
+					avatar="fox"
+					hue="pink"
+					guestId={undefined}
+					onClose={onClose}
+				/>
+			</LocaleProvider>
+		</StrictMode>,
 	);
 	return onClose;
 }
@@ -59,5 +63,14 @@ describe("AvatarPicker", () => {
 			),
 		).toBeTruthy();
 		expect(onClose).not.toHaveBeenCalled();
+	});
+
+	it("lets the player cancel while a save waits for the connection", () => {
+		save.mockReturnValue(new Promise(() => {}));
+		const onClose = open();
+		fireEvent.click(screen.getByRole("button", { name: "Owl" }));
+		fireEvent.click(screen.getByRole("button", { name: "Save" }));
+		fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+		expect(onClose).toHaveBeenCalledTimes(1);
 	});
 });

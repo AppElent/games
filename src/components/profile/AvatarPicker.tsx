@@ -53,6 +53,9 @@ export function AvatarPicker({
 	const canSave = changed && pickedMotif !== null && !busy;
 
 	useEffect(() => {
+		// Set here, not only at first render: Strict Mode runs the cleanup and
+		// this setup once more on mount.
+		open.current = true;
 		const opener =
 			document.activeElement instanceof HTMLElement
 				? document.activeElement

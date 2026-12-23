@@ -1,12 +1,12 @@
 import {
 	addDays,
-	DAILY_ARCHIVE_DAYS,
 	type DailySolve,
 	dailyPuzzle,
 	streakAfter,
 	takesSolve,
 	utcDailyDate,
 } from "@arcadeclub/core/sudoku-daily";
+import { DAILY_STOCK_FROM } from "@arcadeclub/core/sudoku-daily-stock";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 
@@ -33,16 +33,13 @@ export async function dailyOfSession(
 		.unique();
 }
 
-/**
- * Whether a puzzle is one of the dailies a board can still be open on: the
- * archive and tomorrow, which the earliest time zone already plays.
- */
-export function isOpenDailyPuzzle(givens: string, now: number) {
-	const tomorrow = addDays(utcDailyDate(now), 1);
-	for (let back = 0; back <= DAILY_ARCHIVE_DAYS + 1; back += 1) {
-		if (dailyPuzzle(addDays(tomorrow, -back))?.givens === givens) return true;
+/** The stocked dates up to `through` whose daily has these givens. */
+export function dailyDatesOf(givens: string, through: string) {
+	const dates: string[] = [];
+	for (let date = DAILY_STOCK_FROM; date <= through; date = addDays(date, 1)) {
+		if (dailyPuzzle(date)?.givens === givens) dates.push(date);
 	}
-	return false;
+	return dates;
 }
 
 /**

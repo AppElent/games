@@ -7,7 +7,7 @@ import {
 	type SudokuVariant,
 } from "@arcadeclub/core/sudoku";
 import { effectiveGrid } from "@arcadeclub/core/sudoku-board";
-import { isCount } from "@arcadeclub/core/sudoku-daily";
+import { dailyPuzzle, isCount } from "@arcadeclub/core/sudoku-daily";
 import {
 	isVariantGridString,
 	SUDOKU_VARIANT_RULES,
@@ -168,6 +168,7 @@ export async function insertPuzzle(
 	ctx: MutationCtx,
 	session: Doc<"gameSessions">,
 	puzzle: ObjectType<typeof puzzleArgs>,
+	guestDaily?: string,
 ) {
 	const grid = gridOf(puzzle);
 	const { variant, cells } = grid;
@@ -203,6 +204,7 @@ export async function insertPuzzle(
 		variant: puzzle.variant,
 		...variantRules.stored(puzzle),
 		givens: puzzle.givens,
+		...(guestDaily && { guestDaily }),
 		digits,
 		solution: puzzle.solution,
 		cornerNotes,
@@ -219,12 +221,29 @@ export async function insertPuzzle(
 }
 
 export const create = mutation({
-	args: { ...hostedSessionArgs, ...puzzleArgs },
+	args: {
+		...hostedSessionArgs,
+		...puzzleArgs,
+		// A guest's daily: its date, which must hold these givens. An
+		// account's daily starts with `sudokuDaily.start` instead.
+		guestDaily: v.optional(v.string()),
+	},
 	// `updatedAt` is the first `baseUpdatedAt` for `saveProgress`.
 	returns: createdSessionValidator.extend({ updatedAt: v.number() }),
-	handler: async (ctx, args) => {
+	handler: async (ctx, { guestDaily, ...args }) => {
+		if (
+			guestDaily !== undefined &&
+			dailyPuzzle(guestDaily)?.givens !== args.givens
+		) {
+			throw gameError("invalidPuzzleData");
+		}
 		const hosted = await hostGame(ctx, "sudoku", args);
-		const { updatedAt } = await insertPuzzle(ctx, hosted.session, args);
+		const { updatedAt } = await insertPuzzle(
+			ctx,
+			hosted.session,
+			args,
+			guestDaily,
+		);
 		return { ...createdSession(hosted), updatedAt };
 	},
 });

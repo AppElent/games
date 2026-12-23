@@ -1,5 +1,9 @@
 import { collectAccountExport } from "@arcadeclub/core/account-export";
-import { dailyPuzzle, utcDailyDate } from "@arcadeclub/core/sudoku-daily";
+import {
+	addDays,
+	dailyPuzzle,
+	utcDailyDate,
+} from "@arcadeclub/core/sudoku-daily";
 import { describe, expect, it, vi } from "vitest";
 import { api } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
@@ -130,6 +134,23 @@ describe("profile.save and profile.get", () => {
 			}),
 			"accountChanged",
 		);
+	});
+
+	it("refuses a guest's save resent after sign-in, keeping the account's avatar", async () => {
+		const t = setup();
+		await saveAvatar(t, "fox", "pink");
+		await expectCode(
+			as(t).mutation(api.profile.save, {
+				avatar: "owl",
+				hue: "amber",
+				guestId: GUEST,
+			}),
+			"accountChanged",
+		);
+		expect(await as(t).query(api.profile.get, {})).toEqual({
+			avatar: "fox",
+			hue: "pink",
+		});
 	});
 
 	it("keeps one profile per account and per guest", async () => {
@@ -494,18 +515,120 @@ describe("profile.claimGuest", () => {
 	it("leaves an unfinished daily Sudoku board to the daily's own transfer", async () => {
 		vi.setSystemTime(Date.parse("2026-12-08T12:00:00Z"));
 		const t = setup();
-		const daily = dailyPuzzle(utcDailyDate(Date.now()));
-		expect(daily).not.toBeNull();
-		const open = await guestGame(t, "sudoku", "open");
-		await sudokuBoard(t, open.sessionId, { givens: daily?.givens ?? "" });
-		const practice = await guestGame(t, "sudoku", "open");
-		await sudokuBoard(t, practice.sessionId);
+		const date = utcDailyDate(Date.now());
+		const givens = dailyPuzzle(date)?.givens ?? "";
+		expect(givens).not.toBe("");
+		const daily = await guestGame(t, "sudoku", "open");
+		await sudokuBoard(t, daily.sessionId, { givens, guestDaily: date });
+		// A replay of the same daily is an ordinary puzzle: it moves.
+		const replay = await guestGame(t, "sudoku", "open");
+		await sudokuBoard(t, replay.sessionId, { givens });
 		expect(await claimAll(t)).toBe(1);
-		expect(await getDoc(t, open.participantId)).toMatchObject({
+		expect(await getDoc(t, daily.participantId)).toMatchObject({
 			guestId: GUEST,
 		});
-		expect(await getDoc(t, practice.participantId)).toMatchObject({
+		expect(await getDoc(t, replay.participantId)).toMatchObject({
 			userId: HOST_USER,
+		});
+
+		// The transfer gives the account its board of that date; a claim after
+		// the archive has passed still leaves the guest's copy behind.
+		await as(t).mutation(api.sudokuDaily.start, {
+			expectedSubject: HOST_USER,
+			date,
+			title: "Daily",
+			displayName: "Eric",
+		});
+		vi.setSystemTime(Date.parse("2027-01-12T12:00:00Z"));
+		expect(await claimAll(t)).toBe(0);
+		expect(await getDoc(t, daily.participantId)).toMatchObject({
+			guestId: GUEST,
+		});
+	});
+
+	it("moves a guest's daily board nothing can transfer any more", async () => {
+		vi.setSystemTime(Date.parse("2026-12-08T12:00:00Z"));
+		const t = setup();
+		const date = utcDailyDate(Date.now());
+		const daily = await guestGame(t, "sudoku", "open");
+		await sudokuBoard(t, daily.sessionId, {
+			givens: dailyPuzzle(date)?.givens ?? "",
+			guestDaily: date,
+		});
+		vi.setSystemTime(Date.parse("2027-01-12T12:00:00Z"));
+		expect(await claimAll(t)).toBe(1);
+		expect(await getDoc(t, daily.participantId)).toMatchObject({
+			userId: HOST_USER,
+		});
+	});
+
+	it("leaves an older guest daily board the account already holds", async () => {
+		vi.setSystemTime(Date.parse("2026-12-08T12:00:00Z"));
+		const t = setup();
+		const date = utcDailyDate(Date.now());
+		const board = await guestGame(t, "sudoku", "open");
+		await sudokuBoard(t, board.sessionId, {
+			givens: dailyPuzzle(date)?.givens ?? "",
+		});
+		await as(t).mutation(api.sudokuDaily.start, {
+			expectedSubject: HOST_USER,
+			date,
+			title: "Daily",
+			displayName: "Eric",
+		});
+		expect(await claimAll(t)).toBe(0);
+	});
+
+	it("refuses a guest daily whose date does not hold its givens", async () => {
+		vi.setSystemTime(Date.parse("2026-12-08T12:00:00Z"));
+		const t = setup();
+		const date = utcDailyDate(Date.now());
+		const givens = dailyPuzzle(date)?.givens ?? "";
+		const args = {
+			title: "Daily",
+			displayName: "Noor",
+			guestId: GUEST,
+			source: "generated" as const,
+			difficulty: "medium" as const,
+			givens,
+		};
+		await expectCode(
+			t.mutation(api.sudoku.create, {
+				...args,
+				guestDaily: addDays(date, -1),
+			}),
+			"invalidPuzzleData",
+		);
+		const created = await t.mutation(api.sudoku.create, {
+			...args,
+			guestDaily: date,
+		});
+		const state = await t.run((ctx) =>
+			ctx.db
+				.query("sudokuStates")
+				.withIndex("by_session", (q) => q.eq("sessionId", created.sessionId))
+				.unique(),
+		);
+		expect(state?.guestDaily).toBe(date);
+	});
+
+	it("gives a claimed open seat the winning avatar, however old", async () => {
+		const t = setup();
+		await t.mutation(api.profile.save, {
+			avatar: "owl",
+			hue: "amber",
+			guestId: GUEST,
+		});
+		const open = await guestGame(t, "chess", "open");
+		for (let game = 0; game < 55; game += 1) {
+			await guestGame(t, "chess", "lost");
+		}
+		await saveAvatar(t, "fox", "pink");
+		await claimAll(t);
+		expect(await getDoc(t, open.participantId)).toMatchObject({
+			userId: HOST_USER,
+			avatar: "fox",
+			hue: "pink",
 		});
 	});
 

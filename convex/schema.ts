@@ -417,6 +417,10 @@ export default defineSchema({
 		colors: v.array(v.number()),
 		autoCleanup: v.boolean(),
 		elapsedSeconds: v.number(),
+		// The daily (YYYY-MM-DD) a guest started this board as; absent on an
+		// account's daily, a replay and any other puzzle. The guest claim
+		// leaves such a board to the daily's own transfer.
+		guestDaily: v.optional(v.string()),
 		// Mistakes and hints so far, counted on a daily's board only.
 		mistakes: v.optional(v.number()),
 		hints: v.optional(v.number()),

@@ -12,6 +12,11 @@ import {
 } from "@arcadeclub/core/profile-stats";
 import { isUnguessableGuestId } from "@arcadeclub/core/sessions";
 import type { SUDOKU_DIFFICULTIES } from "@arcadeclub/core/sudoku";
+import {
+	addDays,
+	isDailyOffered,
+	utcDailyDate,
+} from "@arcadeclub/core/sudoku-daily";
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import {
@@ -24,7 +29,7 @@ import { getOptionalUserId, requireExpectedUserId } from "./lib/auth";
 import { gameError } from "./lib/errors";
 import { findGameState, listParticipants } from "./lib/gameSession";
 import { findProfile, type ProfileOwner } from "./lib/profiles";
-import { isOpenDailyPuzzle } from "./lib/sudokuDaily";
+import { dailyDatesOf, dailyRow } from "./lib/sudokuDaily";
 import {
 	avatarMotifValidator,
 	gameTypeValidator,
@@ -82,7 +87,9 @@ export const get = query({
 /**
  * Saves the caller's avatar and hue, and shows them at once in every game they
  * still sit in. A signed-in caller passes the account they mean
- * (`expectedSubject`); a guest their device's `guestId`.
+ * (`expectedSubject`); a guest their device's `guestId`. A guest's save the
+ * Convex client resends after sign-in is refused (`accountChanged`), so it
+ * never overwrites the account's avatar.
  */
 export const save = mutation({
 	args: {
@@ -93,18 +100,19 @@ export const save = mutation({
 	},
 	returns: v.null(),
 	handler: async (ctx, { avatar, hue, guestId, expectedSubject }) => {
-		const signedIn = await getOptionalUserId(ctx);
-		const owner: ProfileOwner = signedIn
-			? {
-					userId:
-						expectedSubject === undefined
-							? signedIn
-							: await requireExpectedUserId(
-									ctx,
-									expectedSubject.slice(0, MAX_SUBJECT_LENGTH),
-								),
-				}
-			: { guestId: requireGuestId(guestId) };
+		let owner: ProfileOwner;
+		if (expectedSubject !== undefined) {
+			owner = {
+				userId: await requireExpectedUserId(
+					ctx,
+					expectedSubject.slice(0, MAX_SUBJECT_LENGTH),
+				),
+			};
+		} else if (await getOptionalUserId(ctx)) {
+			throw gameError("accountChanged");
+		} else {
+			owner = { guestId: requireGuestId(guestId) };
+		}
 		const now = Date.now();
 		const profile = await findProfile(ctx, owner);
 		if (profile) {
@@ -150,21 +158,38 @@ async function refreshOpenSeats(
 }
 
 /**
- * An unfinished guest board of a daily Sudoku. `sudokuDaily` moves those
- * itself, onto the account's board of that date, so only a solve there counts
- * (docs/contracts/sudoku-daily.md); claiming the guest's copy too would give
- * the account two boards of one day.
+ * Whether the claim leaves a guest's session where it is: an unfinished board
+ * the guest started as a daily. `sudokuDaily`'s transfer copies it onto the
+ * account's board of that date, where only a solve counts
+ * (docs/contracts/sudoku-daily.md); claiming the guest's board too would give
+ * the account two boards of one day. Once the account holds that date the
+ * guest's board stays behind for good. Past the archive with no board of that
+ * date, nothing can transfer it, so it moves as an ordinary puzzle. A board
+ * from before `guestDaily` existed counts as that daily when the account
+ * already holds a date with its givens; a replay of it then stays too.
  */
-async function isGuestDailyBoard(
+async function skipsClaim(
 	ctx: QueryCtx,
 	session: Doc<"gameSessions">,
+	userId: string,
 	now: number,
 ) {
 	if (session.gameType !== "sudoku" || session.status === "completed") {
 		return false;
 	}
 	const state = await findGameState(ctx, "sudoku", session._id);
-	return state !== null && isOpenDailyPuzzle(state.givens, now);
+	if (!state || state.status === "completed") return false;
+	const today = utcDailyDate(now);
+	if (state.guestDaily) {
+		return (
+			(await dailyRow(ctx, userId, state.guestDaily)) !== null ||
+			isDailyOffered(state.guestDaily, today)
+		);
+	}
+	for (const date of dailyDatesOf(state.givens, addDays(today, 1))) {
+		if (await dailyRow(ctx, userId, date)) return true;
+	}
+	return false;
 }
 
 const bestTime = v.optional(v.number());
@@ -485,22 +510,33 @@ export const claimGuest = mutation({
 			.query("sessionParticipants")
 			.withIndex("by_guest", (q) => q.eq("guestId", guestId))
 			.paginate({ cursor, numItems: CLAIM_BATCH });
+		// The account's avatar wins; without one, the guest's comes along.
+		const guestProfile = await findProfile(ctx, { guestId });
+		const accountProfile = await findProfile(ctx, { userId });
+		const winner = accountProfile?.avatar ? accountProfile : guestProfile;
 		let claimed = 0;
 		for (const seat of page.page) {
 			if (seat.userId) continue;
 			const session = await ctx.db.get(seat.sessionId);
-			if (!session || (await isGuestDailyBoard(ctx, session, now))) continue;
+			if (!session || (await skipsClaim(ctx, session, userId, now))) continue;
 			const seated = await listParticipants(ctx, seat.sessionId);
 			if (seated.some((other) => other.userId === userId)) continue;
-			await ctx.db.patch(seat._id, { userId, guestId: undefined });
+			const open = session.status === "lobby" || session.status === "active";
+			await ctx.db.patch(seat._id, {
+				userId,
+				guestId: undefined,
+				...(open && winner?.avatar && winner.hue
+					? { avatar: winner.avatar, hue: winner.hue }
+					: {}),
+			});
 			if (session.hostParticipantId === seat._id && !session.hostUserId) {
 				await ctx.db.patch(session._id, { hostUserId: userId });
 			}
 			claimed += 1;
 		}
 		if (page.isDone) {
-			const guest = await findProfile(ctx, { guestId });
-			let account = await findProfile(ctx, { userId });
+			const guest = guestProfile;
+			let account = accountProfile;
 			if (guest) {
 				if (!account) {
 					const id = await ctx.db.insert("playerProfiles", {
@@ -520,8 +556,8 @@ export const claimGuest = mutation({
 				}
 				await ctx.db.delete(guest._id);
 			}
-			// The seats just claimed still show the guest's avatar, and the
-			// account's older open seats none: both get the one that won.
+			// The account's recent open seats get the avatar that won too; the
+			// claimed seats got it above.
 			if (account?.avatar && account.hue) {
 				await refreshOpenSeats(ctx, { userId }, account.avatar, account.hue);
 			}

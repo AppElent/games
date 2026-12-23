@@ -27,10 +27,15 @@ type ResultQuestion = {
 	correctChoiceIds: string[];
 };
 
-/** Ranked totals per participant (watchers and kicked players excluded). */
+/**
+ * Ranked totals per player, kicked players and watchers left out. The quiz's
+ * host runs it rather than plays; in any other game the host plays too
+ * (`withHost`).
+ */
 export function buildScoreboard(
 	participants: ResultParticipant[],
 	answers: ResultAnswer[],
+	{ withHost = false } = {},
 ) {
 	const totals = new Map<string, { score: number; correct: number }>();
 	for (const answer of answers) {
@@ -41,7 +46,10 @@ export function buildScoreboard(
 	}
 	return participants
 		.filter(
-			(participant) => participant.role === "player" && !participant.kickedAt,
+			(participant) =>
+				(participant.role === "player" ||
+					(withHost && participant.role === "host")) &&
+				!participant.kickedAt,
 		)
 		.map((participant) => ({
 			participantId: participant._id,

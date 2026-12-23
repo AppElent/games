@@ -172,6 +172,7 @@ export function usePlayDaily(signedIn: boolean) {
 					source: "generated",
 					difficulty: puzzle.difficulty,
 					givens: puzzle.givens,
+					...(!replay && { guestDaily: date }),
 				});
 				if (!replay) startLocalDaily(date, created.sessionId);
 				return created;
