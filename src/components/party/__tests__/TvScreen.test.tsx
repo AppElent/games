@@ -231,7 +231,7 @@ describe("TV screen (APP-1234)", () => {
 		expectReadOnly();
 	});
 
-	it("sets its clock from the server's answer, so a fast TV counts down true", async () => {
+	it("sets its clock from the server's answer, so a slow TV counts down true", async () => {
 		backend.serverNow = () => Date.now() + 5_000;
 		try {
 			clock({});
