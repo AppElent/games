@@ -510,6 +510,158 @@ describe("profile.overview", () => {
 		]);
 	});
 
+	it("credits a co-op Music Timeline team's win and loss to all of it", async () => {
+		const t = setup();
+		for (const coopResult of ["won", "lost"] as const) {
+			const {
+				sessionId,
+				participantId: hostId,
+				joinCode,
+			} = await as(t).mutation(api.hitster.create, {
+				...HOSTED,
+				mode: "coop",
+				packId: "normal",
+				targetCards: 5,
+				turnTimerSeconds: 30,
+				playbackMode: "hostDevice",
+			});
+			await as(t, OTHER_USER).mutation(api.sessions.joinByCode, {
+				joinCode: joinCode ?? "",
+				displayName: "Daan",
+			});
+			await t.mutation(api.hitster.start, { sessionId, participantId: hostId });
+			await t.run(async (ctx) => {
+				const state = await ctx.db
+					.query("hitsterGameStates")
+					.withIndex("by_session", (q) => q.eq("sessionId", sessionId))
+					.unique();
+				await ctx.db.patch(state!._id, { phase: "finished", coopResult });
+				await ctx.db.patch(sessionId, {
+					status: "completed",
+					endedAt: coopResult === "won" ? 1 : 2,
+					winnerParticipantIds: [],
+				});
+			});
+		}
+		const daan = await as(t, OTHER_USER).query(api.profile.overview, {});
+		expect(daan?.stats).toMatchObject({ gamesPlayed: 2, wins: 1 });
+		expect(daan?.recent.map((game) => game.result)).toEqual(["lost", "won"]);
+	});
+
+	it("leaves out who joined Beat the Clock or Signal Words without a team", async () => {
+		const t = setup();
+		const clock = await as(t).mutation(api.beatTheClock.create, {
+			...HOSTED,
+			packId: "everyday",
+			locale: "en",
+			turnSeconds: 30,
+			target: 20,
+			teamCount: 2,
+		});
+		const signal = await as(t).mutation(api.signalWords.create, HOSTED);
+		for (const room of [clock, signal]) {
+			for (const [subject, displayName] of [
+				[OTHER_USER, "Daan"],
+				["user_late", "Sam"],
+			]) {
+				await as(t, subject).mutation(api.sessions.joinByCode, {
+					joinCode: room.joinCode ?? "",
+					displayName,
+				});
+			}
+		}
+		await t.run(async (ctx) => {
+			const seats = async (sessionId: SessionId) =>
+				(
+					await ctx.db
+						.query("sessionParticipants")
+						.withIndex("by_session", (q) => q.eq("sessionId", sessionId))
+						.collect()
+				).filter((row) => row.userId !== "user_late");
+			const [host, daan] = await seats(clock.sessionId);
+			const state = await ctx.db
+				.query("beatTheClockStates")
+				.withIndex("by_session", (q) => q.eq("sessionId", clock.sessionId))
+				.unique();
+			await ctx.db.patch(state!._id, {
+				phase: "finished",
+				members: [
+					{ participantId: host._id, team: 0, order: 0 },
+					{ participantId: daan._id, team: 1, order: 1 },
+				],
+			});
+			await ctx.db.patch(clock.sessionId, {
+				status: "completed",
+				endedAt: 1,
+				winnerParticipantIds: [host._id],
+			});
+			const [signalHost, signalDaan] = await seats(signal.sessionId);
+			await ctx.db.patch(signalHost._id, { seat: "red-clue" });
+			await ctx.db.patch(signalDaan._id, { seat: "blue" });
+			await ctx.db.patch(signal.sessionId, {
+				status: "completed",
+				endedAt: 2,
+				winnerParticipantIds: [signalHost._id],
+			});
+		});
+		const late = await as(t, "user_late").query(api.profile.overview, {});
+		expect(late?.stats.gamesPlayed).toBe(0);
+		const daan = await as(t, OTHER_USER).query(api.profile.overview, {});
+		expect(daan?.stats).toMatchObject({ gamesPlayed: 2, wins: 0 });
+		expect(daan?.recent.map((game) => game.otherPlayers)).toEqual([1, 1]);
+		for (const { sessionId } of [clock, signal]) {
+			const results = await t.query(api.profile.results, { sessionId });
+			expect(results?.map((player) => player.name)).toEqual(["Host", "Daan"]);
+		}
+	});
+
+	it("leaves a player the host removed off the others' results", async () => {
+		const t = setup();
+		const {
+			sessionId,
+			participantId: hostId,
+			joinCode,
+		} = await as(t).mutation(api.hitster.create, {
+			...HOSTED,
+			mode: "original",
+			packId: "normal",
+			targetCards: 5,
+			turnTimerSeconds: 30,
+			playbackMode: "hostDevice",
+		});
+		for (const [subject, displayName] of [
+			[OTHER_USER, "Daan"],
+			["user_kicked", "Sam"],
+		]) {
+			await as(t, subject).mutation(api.sessions.joinByCode, {
+				joinCode: joinCode ?? "",
+				displayName,
+			});
+		}
+		await t.mutation(api.hitster.start, { sessionId, participantId: hostId });
+		await t.run(async (ctx) => {
+			const kicked = (
+				await ctx.db
+					.query("sessionParticipants")
+					.withIndex("by_session", (q) => q.eq("sessionId", sessionId))
+					.collect()
+			).find((row) => row.userId === "user_kicked");
+			await ctx.db.patch(kicked!._id, { kickedAt: 1 });
+			await ctx.db.patch(sessionId, {
+				status: "completed",
+				endedAt: 1,
+				winnerParticipantIds: [hostId],
+			});
+		});
+		const results = await t.query(api.profile.results, { sessionId });
+		expect(results?.map((player) => [player.name, player.won])).toEqual([
+			["Host", true],
+			["Daan", false],
+		]);
+		const daan = await as(t, OTHER_USER).query(api.profile.overview, {});
+		expect(daan?.recent[0]).toMatchObject({ result: "lost", otherPlayers: 1 });
+	});
+
 	it("leaves out watched games and games the host removed you from", async () => {
 		const t = setup();
 		const { hostId, sessionId } = await hostSession(t, "chess", "solo");

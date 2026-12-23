@@ -144,8 +144,7 @@ export const profile = {
 			hosted: "Hosted",
 		},
 		guestTitle: "Keep your wins and streaks",
-		guestBody:
-			"Sign in to see your stats, recent games and friends on every device.",
+		guestBody: "Sign in to see your stats and recent games on every device.",
 		signIn: "Sign in",
 		createAccount: "Create account",
 		offline: "Offline. Showing what this phone remembers.",

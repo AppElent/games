@@ -15,6 +15,7 @@ import {
 	normalizeJoinCode,
 	parseInvite,
 	resolveGuestIdentity,
+	seatPlayed,
 	seatSecretAfterJoin,
 	trimToLength,
 } from "../sessions";
@@ -302,5 +303,25 @@ describe("isRemovedParticipant", () => {
 		expect(isRemovedParticipant(rows, "in")).toBe(false);
 		expect(isRemovedParticipant(rows, "stranger")).toBe(false);
 		expect(isRemovedParticipant(rows, undefined)).toBe(false);
+	});
+});
+
+describe("seatPlayed", () => {
+	it("leaves out watchers, removed seats and the live quiz's host", () => {
+		expect(seatPlayed("chess", { role: "player" })).toBe(true);
+		expect(seatPlayed("chess", { role: "watcher" })).toBe(false);
+		expect(seatPlayed("chess", { role: "player", kickedAt: 1 })).toBe(false);
+		expect(seatPlayed("live-quiz", { role: "host" })).toBe(false);
+		expect(seatPlayed("hitster", { role: "host" })).toBe(true);
+	});
+
+	it("counts only Signal Words players on a team", () => {
+		expect(seatPlayed("signal-words", { role: "player", seat: "red" })).toBe(
+			true,
+		);
+		expect(
+			seatPlayed("signal-words", { role: "host", seat: "blue-clue" }),
+		).toBe(true);
+		expect(seatPlayed("signal-words", { role: "player" })).toBe(false);
 	});
 });

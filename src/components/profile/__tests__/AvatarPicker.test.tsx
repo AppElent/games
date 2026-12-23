@@ -52,6 +52,17 @@ describe("AvatarPicker", () => {
 		});
 	});
 
+	it("holds the rest of the page, its header too, inert while open", () => {
+		const page = document.createElement("header");
+		document.body.appendChild(page);
+		open();
+		expect(page.inert).toBe(true);
+		expect(screen.getByRole("dialog").closest("[inert]")).toBeNull();
+		cleanup();
+		expect(page.inert).toBe(false);
+		page.remove();
+	});
+
 	it("stays open with an error when saving fails", async () => {
 		save.mockRejectedValue(new Error("offline"));
 		const onClose = open();

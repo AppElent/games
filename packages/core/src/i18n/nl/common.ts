@@ -255,6 +255,7 @@ export const common = {
 		durationMinutes: "{count} min",
 		winnersAnnouncement: "{names} gewonnen",
 		scoreboard: "Scorebord",
+		players: "Spelers",
 		exportCsv: "Exporteer CSV",
 		noScores: "Geen spelersscores geregistreerd voor deze sessie.",
 		questionAccuracy: "Vraagnauwkeurigheid",

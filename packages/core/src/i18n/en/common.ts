@@ -243,6 +243,7 @@ export const common = {
 		durationMinutes: "{count} min",
 		winnersAnnouncement: "{names} won",
 		scoreboard: "Scoreboard",
+		players: "Players",
 		exportCsv: "Export CSV",
 		noScores: "No player scores recorded for this session.",
 		questionAccuracy: "Question accuracy",

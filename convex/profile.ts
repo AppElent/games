@@ -320,14 +320,17 @@ type LineupSeat = {
 
 /**
  * Who played a game whose state keeps its players: a card or dice table's
- * seats, computers among them, or Music Timeline's and legacy Bluff Dice's
- * turn order. Who joined after the start sits outside it and only watched.
- * `winners` are seat indexes. Null for every other game: there each
- * participant `seatPlayed` played (a duel makes a third joiner a watcher).
+ * seats, computers among them; Music Timeline's and legacy Bluff Dice's turn
+ * order; Beat the Clock's teams as they finished, with who left during play.
+ * Who joined after the start sits outside it and only watched. `winners` are
+ * seat indexes; `decided` says the game had a result, a co-op team's loss too.
+ * Null for every other game: there each participant `seatPlayed` played (a
+ * duel makes a third joiner a watcher, Signal Words plays only its teams).
  */
 type Lineup = {
 	seats: LineupSeat[];
 	winners: number[];
+	decided: boolean;
 	/** The card or dice table, for its game and Yatzy totals. */
 	table: Doc<"cardGameStates"> | null;
 };
@@ -336,32 +339,67 @@ async function lineupOf(
 	ctx: QueryCtx,
 	session: Doc<"gameSessions">,
 ): Promise<Lineup | null> {
-	const inTurnOrder = (turnOrder: Id<"sessionParticipants">[]) => ({
-		seats: turnOrder.map((participantId) => ({ participantId })),
-		winners: turnOrder.flatMap((participantId, index) =>
-			session.winnerParticipantIds?.includes(participantId) ? [index] : [],
-		),
-		table: null,
-	});
+	const ofPlayers = (
+		ids: readonly string[],
+		won: (id: Id<"sessionParticipants">) => boolean,
+		lost = false,
+	): Lineup => {
+		const seats = [
+			...new Set(
+				ids.flatMap(
+					(id) => ctx.db.normalizeId("sessionParticipants", id) ?? [],
+				),
+			),
+		].map((participantId) => ({ participantId }));
+		const winners = seats.flatMap(({ participantId }, index) =>
+			won(participantId) ? [index] : [],
+		);
+		return { seats, winners, decided: winners.length > 0 || lost, table: null };
+	};
+	const namedWinner = (id: Id<"sessionParticipants">) =>
+		Boolean(session.winnerParticipantIds?.includes(id));
 	switch (session.gameType) {
 		case "card-games":
 		case "dice-games": {
 			const table = await findGameState(ctx, session.gameType, session._id);
-			return (
-				table && {
-					seats: table.seats,
-					winners: [...(table.game?.winners ?? [])],
-					table,
-				}
-			);
+			if (!table) return null;
+			const winners = [...(table.game?.winners ?? [])];
+			return {
+				seats: table.seats,
+				winners,
+				decided: winners.length > 0,
+				table,
+			};
 		}
 		case "hitster": {
 			const state = await findGameState(ctx, "hitster", session._id);
-			return state && inTurnOrder(state.turnOrder);
+			if (!state) return null;
+			// A co-op team names no winner: its result is the whole team's.
+			return state.coopResult
+				? ofPlayers(
+						state.turnOrder,
+						() => state.coopResult === "won",
+						state.coopResult === "lost",
+					)
+				: ofPlayers(state.turnOrder, namedWinner);
 		}
 		case "bluff-dice": {
 			const state = await findGameState(ctx, "bluff-dice", session._id);
-			return state && inTurnOrder(state.turnOrder);
+			return state && ofPlayers(state.turnOrder, namedWinner);
+		}
+		case "beat-the-clock": {
+			const state = await findGameState(ctx, "beat-the-clock", session._id);
+			// Leaving takes a player off their team, also after the end.
+			return (
+				state &&
+				ofPlayers(
+					[
+						...state.members.map((member) => member.participantId),
+						...state.left,
+					],
+					namedWinner,
+				)
+			);
 		}
 		default:
 			return null;
@@ -420,7 +458,10 @@ async function rosterOf(
 			continue;
 		}
 		const participant = await ctx.db.get(seat.participantId);
-		if (participant) players.push(asPlayer(participant, won));
+		// The host removed them: off the game, as from their own stats.
+		if (participant && !participant.kickedAt) {
+			players.push(asPlayer(participant, won));
+		}
 	}
 	return players;
 }
@@ -558,7 +599,7 @@ export const overview = query({
 						endedAt: finishedAt({ session }),
 						result: hosted
 							? ("hosted" as const)
-							: resultOf(session, won, seconds, roster),
+							: resultOf(session, won, seconds, lineup),
 						seconds,
 						players: others.slice(0, RECENT_PLAYERS),
 						otherPlayers: others.length,
@@ -573,13 +614,17 @@ function resultOf(
 	session: Doc<"gameSessions">,
 	won: boolean,
 	seconds: number | null,
-	roster: RosterPlayer[],
+	lineup: Lineup | null,
 ): "won" | "lost" | "solved" | "finished" {
 	if (session.gameType === "sudoku")
 		return seconds === null ? "finished" : "solved";
 	if (won) return "won";
-	// A co-op game or a solo one names no winner: nobody lost it.
-	return roster.some((player) => player.won) ? "lost" : "finished";
+	// A solo game, a draw or a co-op one never decided names no winner:
+	// nobody lost it.
+	const decided = lineup
+		? lineup.decided
+		: (session.winnerParticipantIds?.length ?? 0) > 0;
+	return decided ? "lost" : "finished";
 }
 
 /**

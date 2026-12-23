@@ -148,7 +148,7 @@ export const profile = {
 		},
 		guestTitle: "Bewaar je winst en reeksen",
 		guestBody:
-			"Log in om je statistieken, recente spellen en vrienden op elk apparaat te zien.",
+			"Log in om je statistieken en recente spellen op elk apparaat te zien.",
 		signIn: "Inloggen",
 		createAccount: "Account maken",
 		offline: "Offline. Je ziet wat deze telefoon nog weet.",

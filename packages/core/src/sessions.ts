@@ -1,4 +1,5 @@
 import { fmt } from "./i18n/format";
+import { signalSeatTeam } from "./signal-words";
 
 export const SESSION_STATUSES = [
 	"lobby",
@@ -253,14 +254,17 @@ export function isSeatSecret(secret: string) {
 }
 
 /**
- * Whether a seat played its game: not a watcher, not removed, and not the
- * live quiz's host, who runs the quiz rather than answers it. Profile stats,
+ * Whether a seat played its game: not a watcher, not removed, not the live
+ * quiz's host, who runs the quiz rather than answers it, and in Signal Words
+ * on a team: who joined without picking one only watched. Profile stats,
  * recent players and results all count players this way.
  */
 export function seatPlayed(
 	gameType: string,
-	seat: { role: string; kickedAt?: number },
+	seat: { role: string; kickedAt?: number; seat?: string },
 ) {
 	if (seat.role === "watcher" || seat.kickedAt) return false;
+	if (gameType === "signal-words")
+		return signalSeatTeam(seat.seat) !== undefined;
 	return !(gameType === "live-quiz" && seat.role === "host");
 }

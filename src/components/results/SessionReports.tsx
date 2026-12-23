@@ -1,6 +1,6 @@
 import type { AvatarMotif, PlayerHue } from "@arcadeclub/core/avatars";
 import { useQuery } from "convex/react";
-import { Download } from "lucide-react";
+import { Download, Trophy } from "lucide-react";
 import { Avatar } from "#/components/profile/Avatar";
 import { downloadCsv, toCsv } from "#/lib/games/csv";
 import {
@@ -19,12 +19,14 @@ export type ReportPlayer = {
 	name: string;
 	avatar: AvatarMotif | null;
 	hue: PlayerHue | null;
+	won: boolean;
 };
 
 /**
  * A finished session's report under the results header. Only the live quiz
- * keeps scores, from its answers; every other game lists who played, the
- * computer at a card or dice table too, at zero points.
+ * keeps scores, from its answers, and ranks them; every other game lists who
+ * played in seat order, the computer at a card or dice table too, and marks
+ * who won.
  */
 export function SessionReport({
 	session,
@@ -38,16 +40,50 @@ export function SessionReport({
 	return session.gameType === "live-quiz" ? (
 		<QuizReport sessionId={session._id} participants={participants} />
 	) : (
-		<ScoreboardSection
-			sessionId={session._id}
-			scoreboard={players.map((player, index) => ({
-				participantId: player.participantId ?? `bot-${index}`,
-				displayName: player.name,
-				avatar: player.avatar,
-				hue: player.hue,
-				score: 0,
-			}))}
-		/>
+		<PlayersSection players={players} />
+	);
+}
+
+/** Who played a game that keeps no scores, unranked, its winners marked. */
+function PlayersSection({ players }: { players: ReportPlayer[] }) {
+	const messages = useMessages();
+	if (players.length === 0) {
+		return (
+			<section className="club-panel rounded-lg p-5 text-[var(--club-muted)]">
+				{messages.common.results.noScores}
+			</section>
+		);
+	}
+	return (
+		<section className="club-panel rounded-lg p-5">
+			<h2 className="mb-3 club-panel-heading">
+				{messages.common.results.players}
+			</h2>
+			<ul className="space-y-2">
+				{players.map((player, index) => (
+					<li
+						key={player.participantId ?? `bot-${index}`}
+						className="flex items-center justify-between gap-3 rounded-md bg-[var(--club-line)] px-4 py-2.5"
+					>
+						<span className="flex min-w-0 items-center gap-2 font-bold text-[var(--club-text)]">
+							<Avatar
+								name={player.name}
+								avatar={player.avatar}
+								hue={player.hue}
+								size={24}
+							/>
+							<span className="truncate">{player.name}</span>
+						</span>
+						{player.won ? (
+							<span className="inline-flex shrink-0 items-center gap-1.5 text-sm font-bold text-[var(--club-amber)]">
+								<Trophy className="h-4 w-4" aria-hidden />
+								{messages.profile.me.result.won}
+							</span>
+						) : null}
+					</li>
+				))}
+			</ul>
+		</section>
 	);
 }
 
@@ -129,12 +165,7 @@ function ScoreboardSection({
 	quizCsv,
 }: {
 	sessionId: string;
-	scoreboard: Array<
-		Pick<
-			ReturnType<typeof buildScoreboard>[number],
-			"participantId" | "displayName" | "avatar" | "hue" | "score"
-		>
-	>;
+	scoreboard: ReturnType<typeof buildScoreboard>;
 	quizCsv?: () => string;
 }) {
 	const messages = useMessages();

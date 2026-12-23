@@ -10,21 +10,34 @@ vi.mock("convex/react", () => ({ useQuery: () => undefined }));
 afterEach(cleanup);
 
 describe("SessionReport scoreboard", () => {
-	it("lists who played a table, the computer too, with their avatars", () => {
+	it("lists who played a table in seat order, the computer too, and marks who won", () => {
 		const { container } = render(
 			<LocaleProvider initialLocale="en">
 				<SessionReport
 					session={{ _id: "s1" as never, gameType: "dice-games" }}
 					participants={[]}
 					players={[
-						{ participantId: "p1", name: "Noor", avatar: "fox", hue: "pink" },
-						{ participantId: null, name: "Anna", avatar: null, hue: null },
+						{
+							participantId: "p1",
+							name: "Noor",
+							avatar: "fox",
+							hue: "pink",
+							won: false,
+						},
+						{
+							participantId: null,
+							name: "Anna",
+							avatar: null,
+							hue: null,
+							won: true,
+						},
 					]}
 				/>
 			</LocaleProvider>,
 		);
-		expect(screen.getByText("Noor")).toBeTruthy();
-		expect(screen.getByText("Anna")).toBeTruthy();
+		const rows = screen.getAllByRole("listitem");
+		expect(rows.map((row) => row.textContent)).toEqual(["Noor", "AnnaWon"]);
+		expect(screen.queryByText(/pts/)).toBeNull();
 		const image = container.querySelector("li img");
 		expect(image?.getAttribute("src")).toBe(
 			`data:image/svg+xml,${encodeURIComponent(

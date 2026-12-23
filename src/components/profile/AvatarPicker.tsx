@@ -48,6 +48,7 @@ export function AvatarPicker({
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState("");
 	const cancel = useRef<HTMLButtonElement>(null);
+	const overlay = useRef<HTMLDivElement>(null);
 	const open = useRef(true);
 	const changed = pickedHue !== hue || pickedMotif !== avatar;
 	const canSave = changed && pickedMotif !== null && !busy;
@@ -61,8 +62,17 @@ export function AvatarPicker({
 				? document.activeElement
 				: null;
 		cancel.current?.focus();
+		// Everything else on the page, the sticky header too, waits behind it.
+		const others = [...document.body.children].filter(
+			(element): element is HTMLElement =>
+				element instanceof HTMLElement &&
+				!element.contains(overlay.current) &&
+				!element.inert,
+		);
+		for (const element of others) element.inert = true;
 		return () => {
 			open.current = false;
+			for (const element of others) element.inert = false;
 			opener?.focus();
 		};
 	}, []);
@@ -88,7 +98,10 @@ export function AvatarPicker({
 	// A portal: the glass cards blur their backdrop, which would make a card the
 	// containing block of this fixed overlay and clip it.
 	return createPortal(
-		<div className="fixed inset-0 z-40 flex items-end justify-center bg-[rgba(2,6,23,0.7)] backdrop-blur-sm sm:items-center sm:p-4">
+		<div
+			ref={overlay}
+			className="fixed inset-0 z-[60] flex items-end justify-center bg-[rgba(2,6,23,0.7)] backdrop-blur-sm sm:items-center sm:p-4"
+		>
 			<div
 				role="dialog"
 				aria-modal="true"
