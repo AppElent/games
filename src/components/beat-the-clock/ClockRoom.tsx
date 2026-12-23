@@ -17,6 +17,7 @@ import { fmt } from "@arcadeclub/core/i18n/format";
 import { useRef, useState } from "react";
 import { AwayLine } from "#/components/games/AwayLine";
 import { ReconnectingBanner } from "#/components/games/ReconnectingBanner";
+import { RoomReactions } from "#/components/party/RoomReactions";
 import { useAwayPlayers } from "#/lib/games/use-room-presence";
 import { useNow } from "#/lib/use-now";
 import { Card, ClockHeader, useClockCopy, useTeamNames } from "./ClockBits";
@@ -168,6 +169,13 @@ export function ClockRoom({
 					</div>
 				) : null}
 			</div>
+			<RoomReactions
+				sessionId={session._id}
+				seat={actions.seat}
+				participants={bundle.participants}
+				// Whoever sees the words while the clock runs keeps them to themselves.
+				secret={bundle.words !== null && running}
+			/>
 			{menuOpen ? (
 				<ClockMenu
 					{...props}
