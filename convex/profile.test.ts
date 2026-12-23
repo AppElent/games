@@ -15,6 +15,7 @@ import {
 	getDoc,
 	guestIdOf,
 	HOST_USER,
+	HOSTED,
 	hostSession,
 	type ParticipantId,
 	type SessionId,
@@ -458,6 +459,55 @@ describe("profile.overview", () => {
 		expect(late_?.recent).toEqual([]);
 		const host = await as(t).query(api.profile.overview, {});
 		expect(host?.stats.gamesPlayed).toBe(1);
+		expect(host?.recent[0]).toMatchObject({ result: "lost", otherPlayers: 1 });
+		const results = await t.query(api.profile.results, { sessionId });
+		expect(results).toEqual([
+			expect.objectContaining({ participantId: hostId, won: false }),
+			expect.objectContaining({ participantId: null, botIndex: 0, won: true }),
+		]);
+	});
+
+	it("leaves out who joined Music Timeline after its start", async () => {
+		const t = setup();
+		const host = as(t);
+		const {
+			sessionId,
+			participantId: hostId,
+			joinCode,
+		} = await host.mutation(api.hitster.create, {
+			...HOSTED,
+			mode: "original",
+			packId: "normal",
+			targetCards: 5,
+			turnTimerSeconds: 30,
+			playbackMode: "hostDevice",
+		});
+		const join = (subject: string, displayName: string) =>
+			as(t, subject).mutation(api.sessions.joinByCode, {
+				joinCode: joinCode ?? "",
+				displayName,
+			});
+		await join(OTHER_USER, "Daan");
+		await t.mutation(api.hitster.start, { sessionId, participantId: hostId });
+		await join("user_late", "Sam");
+		await t.run((ctx) =>
+			ctx.db.patch(sessionId, {
+				status: "completed",
+				endedAt: 1,
+				winnerParticipantIds: [hostId],
+			}),
+		);
+		const late = await as(t, "user_late").query(api.profile.overview, {});
+		expect(late?.stats.gamesPlayed).toBe(0);
+		expect(late?.recent).toEqual([]);
+		const daan = await as(t, OTHER_USER).query(api.profile.overview, {});
+		expect(daan?.stats).toMatchObject({ gamesPlayed: 1, wins: 0 });
+		expect(daan?.recent[0]).toMatchObject({ result: "lost", otherPlayers: 1 });
+		const results = await t.query(api.profile.results, { sessionId });
+		expect(results?.map((player) => [player.name, player.won])).toEqual([
+			["Host", true],
+			["Daan", false],
+		]);
 	});
 
 	it("leaves out watched games and games the host removed you from", async () => {

@@ -279,9 +279,9 @@ const overviewValidator = v.union(
 async function seatExtras(
 	ctx: QueryCtx,
 	session: Doc<"gameSessions">,
-	seat: Doc<"sessionParticipants">,
+	lineup: Lineup | null,
+	seatIndex: number,
 ): Promise<Pick<ProfileSeat, "sudoku" | "yatzyScore">> {
-	if (session.status !== "completed") return {};
 	if (session.gameType === "sudoku") {
 		const board = await findGameState(ctx, "sudoku", session._id);
 		// Only a classic board's time compares with another of its difficulty.
@@ -298,13 +298,9 @@ async function seatExtras(
 			},
 		};
 	}
-	if (session.gameType === "dice-games") {
-		const table = await findGameState(ctx, "dice-games", session._id);
-		if (table?.gameId !== "yatzy" || !table.game) return {};
-		const seatIndex = table.seats.findIndex(
-			(entry) => entry.participantId === seat._id,
-		);
-		if (seatIndex < 0) return {};
+	const table = lineup?.table;
+	if (session.gameType === "dice-games" && table?.gameId === "yatzy") {
+		if (!table.game) return {};
 		const view = viewDiceGame(
 			DICE_GAMES.yatzy,
 			table.options,
@@ -316,12 +312,148 @@ async function seatExtras(
 	return {};
 }
 
+/** A seat in a game's lineup: a participant, or a computer with its `botIndex`. */
+type LineupSeat = {
+	participantId?: Id<"sessionParticipants">;
+	botIndex?: number;
+};
+
+/**
+ * Who played a game whose state keeps its players: a card or dice table's
+ * seats, computers among them, or Music Timeline's and legacy Bluff Dice's
+ * turn order. Who joined after the start sits outside it and only watched.
+ * `winners` are seat indexes. Null for every other game: there each
+ * participant `seatPlayed` played (a duel makes a third joiner a watcher).
+ */
+type Lineup = {
+	seats: LineupSeat[];
+	winners: number[];
+	/** The card or dice table, for its game and Yatzy totals. */
+	table: Doc<"cardGameStates"> | null;
+};
+
+async function lineupOf(
+	ctx: QueryCtx,
+	session: Doc<"gameSessions">,
+): Promise<Lineup | null> {
+	const inTurnOrder = (turnOrder: Id<"sessionParticipants">[]) => ({
+		seats: turnOrder.map((participantId) => ({ participantId })),
+		winners: turnOrder.flatMap((participantId, index) =>
+			session.winnerParticipantIds?.includes(participantId) ? [index] : [],
+		),
+		table: null,
+	});
+	switch (session.gameType) {
+		case "card-games":
+		case "dice-games": {
+			const table = await findGameState(ctx, session.gameType, session._id);
+			return (
+				table && {
+					seats: table.seats,
+					winners: [...(table.game?.winners ?? [])],
+					table,
+				}
+			);
+		}
+		case "hitster": {
+			const state = await findGameState(ctx, "hitster", session._id);
+			return state && inTurnOrder(state.turnOrder);
+		}
+		case "bluff-dice": {
+			const state = await findGameState(ctx, "bluff-dice", session._id);
+			return state && inTurnOrder(state.turnOrder);
+		}
+		default:
+			return null;
+	}
+}
+
+type RosterPlayer = {
+	participantId: Id<"sessionParticipants"> | null;
+	/** Null for a computer player, which the client names by `botIndex`. */
+	name: string | null;
+	botIndex: number | null;
+	avatar: AvatarMotif | null;
+	hue: PlayerHue | null;
+	won: boolean;
+};
+
+/** Everyone who played a game, computers included, in seat order. */
+async function rosterOf(
+	ctx: QueryCtx,
+	session: Doc<"gameSessions">,
+	lineup: Lineup | null,
+): Promise<RosterPlayer[]> {
+	const asPlayer = (
+		participant: Doc<"sessionParticipants">,
+		won: boolean,
+	): RosterPlayer => ({
+		participantId: participant._id,
+		name: participant.displayName,
+		botIndex: null,
+		avatar: participant.avatar ?? null,
+		hue: participant.hue ?? null,
+		won,
+	});
+	if (!lineup) {
+		return (await listParticipants(ctx, session._id))
+			.filter((participant) => seatPlayed(session.gameType, participant))
+			.map((participant) =>
+				asPlayer(
+					participant,
+					Boolean(session.winnerParticipantIds?.includes(participant._id)),
+				),
+			);
+	}
+	const players: RosterPlayer[] = [];
+	for (const [index, seat] of lineup.seats.entries()) {
+		const won = lineup.winners.includes(index);
+		if (!seat.participantId) {
+			players.push({
+				participantId: null,
+				name: null,
+				botIndex: seat.botIndex ?? null,
+				avatar: null,
+				hue: null,
+				won,
+			});
+			continue;
+		}
+		const participant = await ctx.db.get(seat.participantId);
+		if (participant) players.push(asPlayer(participant, won));
+	}
+	return players;
+}
+
+const rosterPlayerValidator = v.object({
+	participantId: v.union(v.id("sessionParticipants"), v.null()),
+	name: v.union(v.string(), v.null()),
+	botIndex: v.union(v.number(), v.null()),
+	avatar: v.union(avatarMotifValidator, v.null()),
+	hue: v.union(playerHueValidator, v.null()),
+	won: v.boolean(),
+});
+
+/**
+ * Who played a finished game and who won it, computers included, for its
+ * results page. Null for a session that does not exist or is still on.
+ */
+export const results = query({
+	args: { sessionId: v.id("gameSessions") },
+	returns: v.union(v.null(), v.array(rosterPlayerValidator)),
+	handler: async (ctx, { sessionId }) => {
+		const session = await ctx.db.get(sessionId);
+		if (session?.status !== "completed") return null;
+		return rosterOf(ctx, session, await lineupOf(ctx, session));
+	},
+});
+
 /**
  * The account's stats and its 20 latest finished games, from its latest
- * 1,000 seats. Watchers, seats the host removed and who joined a card or dice
- * table without a seat are left out. A live quiz the account hosted is a
- * recent game (it opens the report) but not a game played. A guest gets
- * null: the profile asks them to sign in.
+ * 1,000 seats. Watchers, seats the host removed and who joined a game after
+ * its start are left out. A live quiz the account hosted is a recent game (it
+ * opens the report) but not a game played. A guest gets null: the profile
+ * asks them to sign in.
  */
 export const overview = query({
 	args: {},
@@ -341,44 +473,46 @@ export const overview = query({
 		const played: Array<{
 			session: Doc<"gameSessions">;
 			seat: Doc<"sessionParticipants">;
-			table: TableState | null;
+			lineup: Lineup | null;
+			/** The seat's place in the lineup; -1 without one. */
+			seatIndex: number;
 			/** The live quiz's host: in recent games for its report, not in stats. */
 			hosted: boolean;
 		}> = [];
 		for (const seat of seats) {
 			if (seat.role === "watcher" || seat.kickedAt) continue;
 			const session = await ctx.db.get(seat.sessionId);
-			if (!session) continue;
-			const table = await tableOf(ctx, session);
-			// Who joined a table after the deal watched it: only a seat plays.
-			if (
-				table &&
-				!table.seats.some((entry) => entry.participantId === seat._id)
-			) {
-				continue;
-			}
+			// Only a finished game has a result; one still on reads no state.
+			if (session?.status !== "completed") continue;
+			const lineup = await lineupOf(ctx, session);
+			const seatIndex =
+				lineup?.seats.findIndex((entry) => entry.participantId === seat._id) ??
+				-1;
+			if (lineup && seatIndex < 0) continue;
 			const hosted = !seatPlayed(session.gameType, seat);
-			played.push({ session, seat, table, hosted });
+			played.push({ session, seat, lineup, seatIndex, hosted });
 		}
 		// Newest finish first, not newest seat: a long game joined early and
 		// finished last is the latest one, and breaks a "played most" tie.
 		const finishedAt = ({ session }: { session: Doc<"gameSessions"> }) =>
-			session.status === "completed"
-				? (session.endedAt ?? session._creationTime)
-				: Number.POSITIVE_INFINITY;
+			session.endedAt ?? session._creationTime;
 		played.sort((a, b) => finishedAt(b) - finishedAt(a));
 		const rows: ProfileSeat[] = [];
 		const recent: Array<{
 			session: Doc<"gameSessions">;
 			seat: Doc<"sessionParticipants">;
-			table: TableState | null;
+			lineup: Lineup | null;
 			won: boolean;
 			hosted: boolean;
 			seconds: number | null;
 		}> = [];
-		for (const { session, seat, table, hosted } of played) {
-			const won = Boolean(session.winnerParticipantIds?.includes(seat._id));
-			const extras = hosted ? {} : await seatExtras(ctx, session, seat);
+		for (const { session, seat, lineup, seatIndex, hosted } of played) {
+			const won = lineup
+				? lineup.winners.includes(seatIndex)
+				: Boolean(session.winnerParticipantIds?.includes(seat._id));
+			const extras = hosted
+				? {}
+				: await seatExtras(ctx, session, lineup, seatIndex);
 			if (!hosted) {
 				rows.push({
 					gameType: session.gameType,
@@ -387,11 +521,11 @@ export const overview = query({
 					...extras,
 				});
 			}
-			if (session.status === "completed" && recent.length < RECENT_GAMES) {
+			if (recent.length < RECENT_GAMES) {
 				recent.push({
 					session,
 					seat,
-					table,
+					lineup,
 					won,
 					hosted,
 					seconds: extras.sudoku?.seconds ?? null,
@@ -407,18 +541,24 @@ export const overview = query({
 			since: first?._creationTime ?? null,
 			stats: buildProfileStats(rows, best?.streak ?? 0),
 			recent: await Promise.all(
-				recent.map(async ({ session, seat, table, won, hosted, seconds }) => {
-					const others = table
-						? await tablePlayers(ctx, table, seat)
-						: await sessionPlayers(ctx, session, seat);
+				recent.map(async ({ session, seat, lineup, won, hosted, seconds }) => {
+					const roster = await rosterOf(ctx, session, lineup);
+					const others = roster
+						.filter((player) => player.participantId !== seat._id)
+						.map(({ name, botIndex, avatar, hue }) => ({
+							name,
+							botIndex,
+							avatar,
+							hue,
+						}));
 					return {
 						sessionId: session._id,
 						gameType: session.gameType,
-						variant: table?.gameId ?? null,
-						endedAt: session.endedAt ?? session._creationTime,
+						variant: lineup?.table?.gameId ?? null,
+						endedAt: finishedAt({ session }),
 						result: hosted
 							? ("hosted" as const)
-							: resultOf(session, won, seconds, table),
+							: resultOf(session, won, seconds, roster),
 						seconds,
 						players: others.slice(0, RECENT_PLAYERS),
 						otherPlayers: others.length,
@@ -429,96 +569,17 @@ export const overview = query({
 	},
 });
 
-type RecentPlayer = {
-	name: string | null;
-	botIndex: number | null;
-	avatar: AvatarMotif | null;
-	hue: PlayerHue | null;
-};
-
-/**
- * A card or dice table: it seats the computer outside `sessionParticipants`
- * and keeps its winners as seats, so a bot's win is only on the table.
- */
-type TableState = {
-	gameId: string;
-	seats: Array<{
-		participantId?: Id<"sessionParticipants">;
-		botIndex?: number;
-	}>;
-	game?: { winners: readonly number[] };
-};
-
-async function tableOf(
-	ctx: QueryCtx,
-	session: Doc<"gameSessions">,
-): Promise<TableState | null> {
-	if (session.gameType === "card-games")
-		return findGameState(ctx, "card-games", session._id);
-	if (session.gameType === "dice-games")
-		return findGameState(ctx, "dice-games", session._id);
-	return null;
-}
-
-async function tablePlayers(
-	ctx: QueryCtx,
-	table: TableState,
-	seat: Doc<"sessionParticipants">,
-): Promise<RecentPlayer[]> {
-	const players: RecentPlayer[] = [];
-	for (const entry of table.seats) {
-		if (entry.participantId === seat._id) continue;
-		if (!entry.participantId) {
-			players.push({
-				name: null,
-				botIndex: entry.botIndex ?? null,
-				avatar: null,
-				hue: null,
-			});
-			continue;
-		}
-		const other = await ctx.db.get(entry.participantId);
-		if (!other) continue;
-		players.push(asRecentPlayer(other));
-	}
-	return players;
-}
-
-async function sessionPlayers(
-	ctx: QueryCtx,
-	session: Doc<"gameSessions">,
-	seat: Doc<"sessionParticipants">,
-): Promise<RecentPlayer[]> {
-	return (await listParticipants(ctx, session._id))
-		.filter(
-			(other) => other._id !== seat._id && seatPlayed(session.gameType, other),
-		)
-		.map(asRecentPlayer);
-}
-
-function asRecentPlayer(other: Doc<"sessionParticipants">): RecentPlayer {
-	return {
-		name: other.displayName,
-		botIndex: null,
-		avatar: other.avatar ?? null,
-		hue: other.hue ?? null,
-	};
-}
-
 function resultOf(
 	session: Doc<"gameSessions">,
 	won: boolean,
 	seconds: number | null,
-	table: TableState | null,
+	roster: RosterPlayer[],
 ): "won" | "lost" | "solved" | "finished" {
 	if (session.gameType === "sudoku")
 		return seconds === null ? "finished" : "solved";
 	if (won) return "won";
 	// A co-op game or a solo one names no winner: nobody lost it.
-	const winners = table
-		? (table.game?.winners.length ?? 0)
-		: (session.winnerParticipantIds?.length ?? 0);
-	return winners > 0 ? "lost" : "finished";
+	return roster.some((player) => player.won) ? "lost" : "finished";
 }
 
 /**

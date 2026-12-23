@@ -1,21 +1,19 @@
-import { resolveAvatar } from "@arcadeclub/core/avatars";
 import { formatElapsed } from "@arcadeclub/core/elapsed";
 import {
-	avatarLabel,
 	namedRecentPlayers,
 	recentGameName,
 	recentPlayersLine,
 	recentResult,
 } from "@arcadeclub/core/profile-text";
 import { SUDOKU_DIFFICULTIES } from "@arcadeclub/core/sudoku";
+import { Show } from "@clerk/react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { ChevronRight, FlaskConical, ListChecks } from "lucide-react";
-import { useState } from "react";
 import { Avatar } from "#/components/profile/Avatar";
-import { AvatarPicker } from "#/components/profile/AvatarPicker";
-import { RequireSignedIn } from "#/components/RequireSignedIn";
+import { GuestProfile } from "#/components/profile/GuestProfile";
+import { ProfileCard } from "#/components/profile/ProfileCard";
 import { useAccountName } from "#/lib/games/use-host-session";
 import { fmt, useI18n, useMessages } from "#/lib/i18n";
 import { pageHead } from "#/lib/page-title";
@@ -27,14 +25,22 @@ export const Route = createFileRoute("/dashboard/")({
 		pageHead(matches, (m) => m.common.pageTitles.dashboard),
 });
 
+/**
+ * My games: an account's avatar, stats and recent games. A guest picks the
+ * avatar other players see, which signing in keeps, and is asked to sign in
+ * for the rest.
+ */
 function DashboardPage() {
 	const messages = useMessages();
 	return (
-		<RequireSignedIn>
-			<main className="club-wrap py-10">
-				<h1 className="club-title mb-6 text-4xl font-bold text-[var(--club-text)]">
-					{messages.common.dashboard.heading}
-				</h1>
+		<main className="club-wrap py-10">
+			<h1 className="club-title mb-6 text-4xl font-bold text-[var(--club-text)]">
+				{messages.common.dashboard.heading}
+			</h1>
+			<Show when="signed-out">
+				<GuestProfile />
+			</Show>
+			<Show when="signed-in">
 				<MyGames />
 				<div className="mt-10 flex flex-wrap gap-3">
 					<Link
@@ -52,8 +58,8 @@ function DashboardPage() {
 						{messages.common.dashboard.contentWorkbench}
 					</Link>
 				</div>
-			</main>
-		</RequireSignedIn>
+			</Show>
+		</main>
 	);
 }
 
@@ -64,7 +70,7 @@ function MyGames() {
 	const overview = useQuery(api.profile.overview);
 	const choice = useQuery(api.profile.get, {});
 	const name = useAccountName() ?? "";
-	const { messages } = useI18n();
+	const { messages, locale } = useI18n();
 	if (overview === undefined || choice === undefined) {
 		return (
 			<p className="text-[var(--club-muted)]">{messages.profile.loading}</p>
@@ -76,77 +82,25 @@ function MyGames() {
 			<div className="space-y-6">
 				<ProfileCard
 					name={name}
-					since={overview.since}
+					subtitle={
+						overview.since === null
+							? messages.profile.me.playingSinceToday
+							: fmt(messages.profile.me.playingSince, {
+									date: new Date(overview.since).toLocaleDateString(locale, {
+										month: "long",
+										year: "numeric",
+									}),
+								})
+					}
 					avatar={choice.avatar}
 					hue={choice.hue}
+					guestId={undefined}
 				/>
 				<StatTiles stats={overview.stats} />
 				<PerGame stats={overview.stats} />
 			</div>
 			<RecentGames recent={overview.recent} />
 		</div>
-	);
-}
-
-function ProfileCard({
-	name,
-	since,
-	avatar,
-	hue,
-}: {
-	name: string;
-	since: number | null;
-	avatar: Parameters<typeof Avatar>[0]["avatar"];
-	hue: Parameters<typeof Avatar>[0]["hue"];
-}) {
-	const { messages, locale } = useI18n();
-	const me = messages.profile.me;
-	const [picking, setPicking] = useState(false);
-	const resolved = resolveAvatar(name, { avatar, hue });
-	const sinceLine =
-		since === null
-			? me.playingSinceToday
-			: fmt(me.playingSince, {
-					date: new Date(since).toLocaleDateString(locale, {
-						month: "long",
-						year: "numeric",
-					}),
-				});
-	return (
-		<section className="club-panel flex items-center gap-4 rounded-2xl p-5">
-			<button
-				type="button"
-				onClick={() => setPicking(true)}
-				aria-label={me.changeAvatar}
-				className="rounded-full"
-			>
-				<Avatar name={name} avatar={avatar} hue={hue} size={72} />
-			</button>
-			<div className="min-w-0">
-				<p className="truncate text-2xl font-bold text-[var(--club-text)]">
-					{name}
-				</p>
-				<p className="text-sm text-[var(--club-muted)]">{sinceLine}</p>
-				<button
-					type="button"
-					onClick={() => setPicking(true)}
-					className="mt-1 min-h-11 text-sm font-bold text-[var(--club-cyan)] hover:underline"
-				>
-					{resolved.motif
-						? avatarLabel(me, resolved.hue, resolved.motif)
-						: me.chooseAvatar}
-				</button>
-			</div>
-			{picking ? (
-				<AvatarPicker
-					name={name}
-					avatar={avatar ?? null}
-					hue={hue ?? null}
-					guestId={undefined}
-					onClose={() => setPicking(false)}
-				/>
-			) : null}
-		</section>
 	);
 }
 

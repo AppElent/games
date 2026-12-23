@@ -1,9 +1,9 @@
 /**
  * A finished game from Profile's recent games: what it was, when, who won,
- * and everyone who played.
+ * and everyone who played, the computer at a card or dice table too.
  */
 
-import { seatPlayed } from "@arcadeclub/core/sessions";
+import { namedRecentPlayers } from "@arcadeclub/core/profile-text";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { StyleSheet, View } from "react-native";
 import { api, type Id } from "../../../convex/api";
@@ -23,10 +23,13 @@ export function ResultsScreen() {
 	const bundle = useQuery(api.sessions.getBundle, {
 		sessionId: sessionId as Id<"gameSessions">,
 	});
+	const roster = useQuery(api.profile.results, {
+		sessionId: sessionId as Id<"gameSessions">,
+	});
 	const header = (
 		<Stack.Screen options={{ title: copy.kicker, headerLargeTitle: false }} />
 	);
-	if (bundle === undefined) {
+	if (bundle === undefined || roster === undefined) {
 		return (
 			<>
 				{header}
@@ -42,13 +45,9 @@ export function ResultsScreen() {
 			</>
 		);
 	}
-	const { session, participants } = bundle;
-	const players = participants.filter((participant) =>
-		seatPlayed(session.gameType, participant),
-	);
-	const winners = players.filter((participant) =>
-		session.winnerParticipantIds?.includes(participant._id),
-	);
+	const { session } = bundle;
+	const players = namedRecentPlayers(t, roster ?? []);
+	const winners = players.filter((player) => player.won);
 	const date = new Date(session.endedAt ?? session._creationTime);
 	return (
 		<Screen inTabs>
@@ -69,22 +68,25 @@ export function ResultsScreen() {
 				{winners.length > 0 ? (
 					<AppText variant="heading" testID="results-winners">
 						{fmt(copy.winnersAnnouncement, {
-							names: winners.map((winner) => winner.displayName).join(", "),
+							names: winners.map((winner) => winner.name).join(", "),
 						})}
 					</AppText>
 				) : null}
 			</View>
 			<Card>
-				{players.map((player) => (
-					<View key={player._id} style={styles.player}>
+				{players.map((player, index) => (
+					<View
+						key={player.participantId ?? `bot-${index}`}
+						style={styles.player}
+					>
 						<Avatar
-							name={player.displayName}
+							name={player.name}
 							avatar={player.avatar}
 							hue={player.hue}
 							size={32}
 						/>
 						<AppText variant="body" style={styles.name} numberOfLines={1}>
-							{player.displayName}
+							{player.name}
 						</AppText>
 					</View>
 				))}

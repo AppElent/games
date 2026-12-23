@@ -1,32 +1,63 @@
 import { screen } from "@testing-library/react-native";
+import { getFunctionName } from "convex/server";
 import { renderScreen } from "../../../../test/render-screen";
 import { useQuery } from "../../../convex/query-cache";
 import { ResultsScreen } from "./results-screen";
 
-function quiz() {
+function session(gameType: string, title: string) {
 	return {
 		session: {
 			_id: "s1",
 			_creationTime: 0,
-			title: "Friday quiz",
-			gameType: "live-quiz",
+			title,
+			gameType,
 			endedAt: Date.parse("2026-12-08T20:00:00Z"),
-			winnerParticipantIds: ["p1"],
 		},
-		participants: [
-			{ _id: "h", displayName: "Quizmaster", role: "host" },
-			{ _id: "p1", displayName: "Anna", role: "player" },
-			{ _id: "p2", displayName: "Bram", role: "player" },
-		],
+		participants: [],
 	};
 }
 
+function player(
+	name: string | null,
+	won = false,
+	botIndex: number | null = null,
+) {
+	return {
+		participantId: name ? `p-${name}` : null,
+		name,
+		botIndex,
+		avatar: null,
+		hue: null,
+		won,
+	};
+}
+
+function answer(bundle: unknown, roster: unknown) {
+	jest
+		.mocked(useQuery)
+		.mockImplementation(((fn: never) =>
+			getFunctionName(fn) === "profile:results" ? roster : bundle) as never);
+}
+
 describe("ResultsScreen", () => {
-	it("lists who answered a live quiz, not its host", async () => {
-		jest.mocked(useQuery).mockReturnValue(quiz());
+	it("lists everyone who played and who won", async () => {
+		answer(session("live-quiz", "Friday quiz"), [
+			player("Anna", true),
+			player("Bram"),
+		]);
 		await renderScreen(<ResultsScreen />);
 		expect(screen.getByText("Bram")).toBeTruthy();
-		expect(screen.queryByText("Quizmaster")).toBeNull();
 		expect(screen.getByText(/2 participants/)).toBeTruthy();
+		expect(screen.getByTestId("results-winners")).toHaveTextContent(/Anna/);
+	});
+
+	it("names the computer that won a table", async () => {
+		answer(session("dice-games", "Mexen"), [
+			player("Noor"),
+			player(null, true, 0),
+		]);
+		await renderScreen(<ResultsScreen />);
+		expect(screen.getByText(/2 participants/)).toBeTruthy();
+		expect(screen.getByTestId("results-winners")).toHaveTextContent("Anna won");
 	});
 });

@@ -28,11 +28,10 @@ type ResultQuestion = {
 	correctChoiceIds: string[];
 };
 
-/** Ranked totals per player of `gameType` (`seatPlayed`). */
+/** The quiz's ranked totals per player; its host only asked (`seatPlayed`). */
 export function buildScoreboard(
 	participants: ResultParticipant[],
 	answers: ResultAnswer[],
-	gameType = "live-quiz",
 ) {
 	const totals = new Map<string, { score: number; correct: number }>();
 	for (const answer of answers) {
@@ -42,7 +41,7 @@ export function buildScoreboard(
 		totals.set(answer.participantId, entry);
 	}
 	return participants
-		.filter((participant) => seatPlayed(gameType, participant))
+		.filter((participant) => seatPlayed("live-quiz", participant))
 		.map((participant) => ({
 			participantId: participant._id,
 			displayName: participant.displayName,

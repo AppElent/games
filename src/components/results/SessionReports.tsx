@@ -1,3 +1,4 @@
+import type { AvatarMotif, PlayerHue } from "@arcadeclub/core/avatars";
 import { useQuery } from "convex/react";
 import { Download } from "lucide-react";
 import { Avatar } from "#/components/profile/Avatar";
@@ -12,24 +13,40 @@ import { fmt, useMessages } from "#/lib/i18n";
 import { api } from "../../../convex/_generated/api";
 import type { Doc, Id } from "../../../convex/_generated/dataModel";
 
+/** Who played, as `profile.results` lists them, the computer named. */
+export type ReportPlayer = {
+	participantId: string | null;
+	name: string;
+	avatar: AvatarMotif | null;
+	hue: PlayerHue | null;
+};
+
 /**
  * A finished session's report under the results header. Only the live quiz
- * keeps scores; every other game lists its players, the host among them, at
- * zero points.
+ * keeps scores, from its answers; every other game lists who played, the
+ * computer at a card or dice table too, at zero points.
  */
 export function SessionReport({
 	session,
 	participants,
+	players,
 }: {
 	session: Pick<Doc<"gameSessions">, "_id" | "gameType">;
 	participants: ResultParticipant[];
+	players: ReportPlayer[];
 }) {
 	return session.gameType === "live-quiz" ? (
 		<QuizReport sessionId={session._id} participants={participants} />
 	) : (
 		<ScoreboardSection
 			sessionId={session._id}
-			scoreboard={buildScoreboard(participants, [], session.gameType)}
+			scoreboard={players.map((player, index) => ({
+				participantId: player.participantId ?? `bot-${index}`,
+				displayName: player.name,
+				avatar: player.avatar,
+				hue: player.hue,
+				score: 0,
+			}))}
 		/>
 	);
 }
@@ -112,7 +129,12 @@ function ScoreboardSection({
 	quizCsv,
 }: {
 	sessionId: string;
-	scoreboard: ReturnType<typeof buildScoreboard>;
+	scoreboard: Array<
+		Pick<
+			ReturnType<typeof buildScoreboard>[number],
+			"participantId" | "displayName" | "avatar" | "hue" | "score"
+		>
+	>;
 	quizCsv?: () => string;
 }) {
 	const messages = useMessages();

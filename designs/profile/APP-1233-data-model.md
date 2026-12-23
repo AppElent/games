@@ -26,8 +26,8 @@ draft its PR builds to.
   a guest started a web board as, so the claim leaves that board to the daily's
   own transfer and never gives the account two boards of one day.
 - **Stats and recent games are derived, not stored:** one query reads the
-  account's latest 1,000 seats, their sessions and, for Sudoku and Yatzy only, the
-  board, then the shared `buildProfileStats` in `packages/core` turns them into
+  account's latest 1,000 seats, their sessions and, for a finished Sudoku, table
+  or Music Timeline game, its state row, then the shared `buildProfileStats` in `packages/core` turns them into
   the same numbers on phone and web.
 - **Nothing is backfilled.** A row without `avatar` shows the player's initial on
   a hue from their name (`hueFor`), as the approved study draws it.
@@ -101,19 +101,25 @@ erDiagram
 3. **New seat:** `insertParticipant` reads the profile of the account, or of the
    guest id, and copies it into the row. No create or join call changes.
 4. **Stats (public query `profile.overview`, signed in):** reads the account's
-   latest 1,000 seats (`by_user`, newest first) and their sessions; for completed
-   Sudoku sessions the `sudokuStates` row (solved time and difficulty), for completed
-   Yatzy tables the `cardGameStates` row (the seat's total through the dice
-   engine's view); the best daily streak from `sudokuDailyResults.by_user_streak`.
-   Watchers, seats the host removed, a card or dice table joined without a seat,
-   and the live quiz's host, who runs it rather than plays (`seatPlayed`, which
-   both results screens use too), are left out of the stats. A hosted quiz is
-   still a recent game, marked "Hosted", so its report stays one tap away.
-   `buildProfileStats` returns: games played, wins, played most, per game played /
-   won, best Sudoku time per difficulty, best Yatzy score. Recent games are the 20 newest completed
-   sessions with the other players' names and avatars. A guest gets nothing: the
-   study asks them to sign in.
-5. **Claim at sign-in (public mutation `profile.claimGuest`):** takes
+   latest 1,000 seats (`by_user`, newest first) and their sessions. Only a
+   completed session reads more: its lineup where the state keeps one (a card or
+   dice table's `cardGameStates` seats, computers among them, or Music Timeline's
+   and legacy Bluff Dice's `turnOrder`), the `sudokuStates` row of a Sudoku (solved
+   time and difficulty), and the Yatzy total from the lineup's table through the
+   dice engine's view; then the best daily streak from
+   `sudokuDailyResults.by_user_streak`. Watchers, seats the host removed, who
+   joined a table or Music Timeline after the start (outside the lineup), and the
+   live quiz's host, who runs it rather than plays (`seatPlayed`), are left out of
+   the stats. A hosted quiz is still a recent game, marked "Hosted", so its report
+   stays one tap away. `buildProfileStats` returns: games played, wins, played
+   most, per game played / won, best Sudoku time per difficulty, best Yatzy score.
+   Recent games are the 20 latest finished, with the other players' names and
+   avatars: the lineup, or for other games every participant `seatPlayed`. A guest
+   gets nothing but their avatar: My games and Profile ask them to sign in.
+5. **Results (public query `profile.results`):** the same roster for one finished
+   game, with who won by seat, so both results screens list the computer at a
+   table and name it when it won. Null while the game is on.
+6. **Claim at sign-in (public mutation `profile.claimGuest`):** takes
    `expectedSubject` and the device's `guestId` (refused unless unguessable). In
    batches of 100 it gives the account every seat of that guest id: sets `userId`,
    clears `guestId`, and sets the session's `hostUserId` when the seat hosts, also
