@@ -26,7 +26,7 @@ export function SudokuHowToPlay() {
 	const sudoku = messages.games.sudoku;
 	const r = sudoku.rules;
 	return (
-		<details className="group mb-6 max-w-3xl rounded-lg border border-slate-700/70 bg-slate-800/40">
+		<details className="mb-6 max-w-3xl rounded-lg border border-slate-700/70 bg-slate-800/40">
 			<summary className="flex min-h-11 cursor-pointer items-center px-4 py-2 font-bold text-white">
 				{messages.common.home.rules}
 			</summary>
