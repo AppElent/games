@@ -57,3 +57,14 @@ it("asks nothing offline, where the answer would wait in a queue", async () => {
 	expect(convex.clock).not.toHaveBeenCalled();
 	expect(serverClock.now() - Date.now()).toBe(0);
 });
+
+it("asks the moment the connection is back, not at the next interval", async () => {
+	convex.online = false;
+	const { rerender } = renderHook(() => useClockSampling(true));
+	expect(convex.clock).not.toHaveBeenCalled();
+	convex.online = true;
+	rerender();
+	await act(async () => {});
+	expect(convex.clock).toHaveBeenCalledTimes(1);
+	expect(serverClock.now() - Date.now()).toBe(SKEW);
+});

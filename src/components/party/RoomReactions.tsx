@@ -40,8 +40,8 @@ export function RoomReactions({
 	const send = useMutation(api.reactions.send);
 	const rows = useQuery(api.reactions.recent, { sessionId });
 	const bubbles = useArrivingReactions(rows);
-	// Without a seat there are no heartbeats to keep the reaction clock true.
-	useClockSampling(!seat);
+	// Reactions are aged by the server's clock; keep it true here.
+	useClockSampling(true);
 	const { error, run } = useGameAction();
 	const [cooling, setCooling] = useState(false);
 	const [announcement, setAnnouncement] = useState("");

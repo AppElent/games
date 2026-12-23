@@ -24,7 +24,10 @@ const common = messages.en.common;
 const party = messages.en.party;
 const stage = messages.en.games.hitster.stage;
 
-const mockMutate = jest.fn((..._args: unknown[]) => Promise.resolve(null));
+// The clock call answers the server's time, here this test's own.
+const mockMutate = jest.fn((...args: unknown[]) =>
+	Promise.resolve(args[0] === "reactions:clock" ? Date.now() : null),
+);
 jest.mock("convex/react", () => ({
 	...jest.requireActual("convex/react"),
 	useConvexAuth: () => ({ isLoading: false, isAuthenticated: false }),

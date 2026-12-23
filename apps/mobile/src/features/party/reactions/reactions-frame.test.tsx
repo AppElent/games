@@ -19,11 +19,18 @@ jest.mock(
 	() => require("../../../../test/reanimated-mock").workletsMock,
 );
 
+/** How far the server's clock is from this phone's. */
+let mockServerSkew = 0;
 const mockSend = jest.fn((_args: unknown) => Promise.resolve("sent"));
 jest.mock("convex/react", () => ({
 	...jest.requireActual("convex/react"),
 	useConvexConnectionState: () => ({ isWebSocketConnected: true }),
-	useMutation: () => (args: unknown) => mockSend(args),
+	// The clock call answers the server's time.
+	useMutation: (reference: never) =>
+		jest.requireActual("convex/server").getFunctionName(reference) ===
+		"reactions:clock"
+			? () => Promise.resolve(Date.now() + mockServerSkew)
+			: (args: unknown) => mockSend(args),
 }));
 
 const copy = messages.en.party.reactions;
@@ -160,16 +167,18 @@ describe("reaction bubbles", () => {
 	});
 
 	it("shows a live arrival for the full 2 s on a phone clock 5 s fast", async () => {
-		// The heartbeat taught the clock this phone runs 5 s ahead.
-		const now = Date.now();
-		serverClock.sample(now, now - 5_000, now);
+		// The clock call teaches the room this phone runs 5 s ahead.
+		mockServerSkew = -5_000;
 		await renderScreen(<Room />);
+		await act(async () => {});
+		expect(serverClock.now() - Date.now()).toBe(-5_000);
 		await answer([row("live", "ann", "😂", 5_000)]);
 		expect(screen.getAllByTestId("reaction-bubble", HIDDEN)).toHaveLength(1);
 		await act(async () => jest.advanceTimersByTime(1_999));
 		expect(screen.getAllByTestId("reaction-bubble", HIDDEN)).toHaveLength(1);
 		await act(async () => jest.advanceTimersByTime(1));
 		expect(screen.queryAllByTestId("reaction-bubble", HIDDEN)).toHaveLength(0);
+		mockServerSkew = 0;
 		const at = Date.now();
 		serverClock.sample(at, at, at);
 	});

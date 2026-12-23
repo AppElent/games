@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { listHitsterPacks } from "@arcadeclub/core/hitster-packs";
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { getFunctionName } from "convex/server";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { serverClock } from "#/lib/games/use-presence-now";
 import { LocaleProvider } from "#/lib/i18n";
 
 type Ref = Parameters<typeof getFunctionName>[0];
@@ -12,13 +13,20 @@ const backend = vi.hoisted(() => ({
 	answers: {} as Record<string, unknown>,
 	mutation: vi.fn(),
 	gameAction: vi.fn(),
+	/** The server's time the clock call answers; unset, it never answers. */
+	serverNow: undefined as (() => number) | undefined,
 }));
 
 vi.mock("convex/react", () => ({
 	useQuery: (ref: Ref, args: unknown) =>
 		args === "skip" ? undefined : backend.answers[getFunctionName(ref)],
 	useMutation: (ref: Ref) => {
-		backend.mutation(getFunctionName(ref));
+		const name = getFunctionName(ref);
+		backend.mutation(name);
+		const serverNow = backend.serverNow;
+		if (name === "reactions:clock" && serverNow) {
+			return vi.fn(() => Promise.resolve(serverNow()));
+		}
 		// Never answers, so the TV's clock keeps the test's own time.
 		return vi.fn(() => new Promise(() => {}));
 	},
@@ -221,6 +229,21 @@ describe("TV screen (APP-1234)", () => {
 		expect(screen.getByText("Wrong spot · no card")).toBeTruthy();
 		expect(screen.getByText(mystery.title)).toBeTruthy();
 		expectReadOnly();
+	});
+
+	it("sets its clock from the server's answer, so a fast TV counts down true", async () => {
+		backend.serverNow = () => Date.now() + 5_000;
+		try {
+			clock({});
+			renderTv();
+			await act(async () => {});
+			expect(backend.mutation).toHaveBeenCalledWith("reactions:clock");
+			expect(serverClock.now() - Date.now()).toBeGreaterThanOrEqual(4_000);
+		} finally {
+			backend.serverNow = undefined;
+			const now = Date.now();
+			serverClock.sample(now, now, now);
+		}
 	});
 
 	it("runs Beat the Clock without the words or any control", () => {
