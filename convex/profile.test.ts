@@ -1,0 +1,493 @@
+import { collectAccountExport } from "@arcadeclub/core/account-export";
+import { describe, expect, it } from "vitest";
+import { api } from "./_generated/api";
+import type { Doc } from "./_generated/dataModel";
+import { createHostedSession } from "./lib/hostedSession";
+import {
+	advance,
+	expectCode,
+	freezeClock,
+	getDoc,
+	guestIdOf,
+	HOST_USER,
+	hostSession,
+	type ParticipantId,
+	type SessionId,
+	setup,
+	type T,
+} from "./test.helpers";
+
+freezeClock();
+
+const OTHER_USER = "user_other";
+const GUEST = guestIdOf("profile-guest");
+
+const as = (t: T, subject = HOST_USER) => t.withIdentity({ subject });
+
+function saveAvatar(
+	t: T,
+	avatar: Doc<"playerProfiles">["avatar"] & string,
+	hue: Doc<"playerProfiles">["hue"] & string,
+	subject = HOST_USER,
+) {
+	return as(t, subject).mutation(api.profile.save, {
+		avatar,
+		hue,
+		expectedSubject: subject,
+	});
+}
+
+/** A session this guest hosts, played to the end as `won` says. */
+async function guestGame(
+	t: T,
+	gameType: Doc<"gameSessions">["gameType"],
+	outcome: "won" | "lost" | "open",
+) {
+	return await t.run(async (ctx) => {
+		const { session, participantId } = await createHostedSession(ctx, {
+			gameType,
+			joinMode: "solo",
+			authPolicy: "guestAllowed",
+			title: `${gameType} game`,
+			displayName: "Noor",
+			guestId: GUEST,
+		});
+		if (outcome !== "open") {
+			await ctx.db.patch(session._id, {
+				status: "completed",
+				endedAt: Date.now(),
+				winnerParticipantIds: outcome === "won" ? [participantId] : [],
+			});
+		}
+		return { sessionId: session._id, participantId };
+	});
+}
+
+async function sudokuBoard(
+	t: T,
+	sessionId: SessionId,
+	board: Partial<Doc<"sudokuStates">> = {},
+) {
+	await t.run((ctx) =>
+		ctx.db.insert("sudokuStates", {
+			sessionId,
+			difficulty: "medium",
+			source: "generated",
+			status: "active",
+			givens: "0".repeat(81),
+			digits: "0".repeat(81),
+			cornerNotes: [],
+			centerNotes: [],
+			colors: [],
+			autoCleanup: true,
+			elapsedSeconds: 120,
+			createdAt: Date.now(),
+			updatedAt: Date.now(),
+			...board,
+		}),
+	);
+}
+
+async function claimAll(t: T, subject = HOST_USER, guestId = GUEST) {
+	let cursor: string | null = null;
+	let claimed = 0;
+	for (;;) {
+		const page: { claimed: number; cursor: string; done: boolean } = await as(
+			t,
+			subject,
+		).mutation(api.profile.claimGuest, {
+			expectedSubject: subject,
+			guestId,
+			cursor,
+		});
+		claimed += page.claimed;
+		if (page.done) return claimed;
+		cursor = page.cursor;
+	}
+}
+
+describe("profile.save and profile.get", () => {
+	it("refuses a guest without an unguessable id and another account", async () => {
+		const t = setup();
+		await expectCode(
+			t.mutation(api.profile.save, { avatar: "fox", hue: "pink" }),
+			"guestIdInvalid",
+		);
+		await expectCode(
+			t.mutation(api.profile.save, {
+				avatar: "fox",
+				hue: "pink",
+				guestId: "guest_one",
+			}),
+			"guestIdInvalid",
+		);
+		await expectCode(
+			as(t).mutation(api.profile.save, {
+				avatar: "fox",
+				hue: "pink",
+				expectedSubject: OTHER_USER,
+			}),
+			"accountChanged",
+		);
+	});
+
+	it("keeps one profile per account and per guest", async () => {
+		const t = setup();
+		expect(await as(t).query(api.profile.get, {})).toEqual({
+			avatar: null,
+			hue: null,
+		});
+		await saveAvatar(t, "fox", "pink");
+		await saveAvatar(t, "owl", "cyan");
+		await t.mutation(api.profile.save, {
+			avatar: "robot",
+			hue: "amber",
+			guestId: GUEST,
+		});
+		expect(await as(t).query(api.profile.get, {})).toEqual({
+			avatar: "owl",
+			hue: "cyan",
+		});
+		expect(await t.query(api.profile.get, { guestId: GUEST })).toEqual({
+			avatar: "robot",
+			hue: "amber",
+		});
+		// A signed-in caller sees their account's, whatever guest id they send.
+		expect(await as(t).query(api.profile.get, { guestId: GUEST })).toEqual({
+			avatar: "owl",
+			hue: "cyan",
+		});
+		const rows = await t.run((ctx) => ctx.db.query("playerProfiles").collect());
+		expect(rows).toHaveLength(2);
+	});
+
+	it("shows a new avatar at the other players' table at once", async () => {
+		const t = setup();
+		const { sessionId, hostId } = await hostSession(
+			t,
+			"beat-the-clock",
+			"room",
+		);
+		const done = await hostSession(t, "chess", "solo");
+		await t.run((ctx) => ctx.db.patch(done.sessionId, { status: "completed" }));
+		await saveAvatar(t, "crown", "violet");
+		const bundle = await t.query(api.sessions.getBundle, { sessionId });
+		expect(bundle?.participants.find((p) => p._id === hostId)).toMatchObject({
+			avatar: "crown",
+			hue: "violet",
+		});
+		// A finished game keeps the avatar the player had in it.
+		expect(await getDoc(t, done.hostId)).not.toHaveProperty("avatar");
+	});
+
+	it("starts every new seat with the player's avatar, a guest's too", async () => {
+		const t = setup();
+		await saveAvatar(t, "fox", "green");
+		const signedIn = await hostSession(t, "chess", "solo");
+		expect(await getDoc(t, signedIn.hostId)).toMatchObject({
+			avatar: "fox",
+			hue: "green",
+		});
+		await t.mutation(api.profile.save, {
+			avatar: "cat",
+			hue: "pink",
+			guestId: GUEST,
+		});
+		const guest = await guestGame(t, "chess", "open");
+		expect(await getDoc(t, guest.participantId)).toMatchObject({
+			avatar: "cat",
+			hue: "pink",
+		});
+		// The guest id stays private.
+		const bundle = await t.query(api.sessions.getBundle, {
+			sessionId: guest.sessionId,
+		});
+		expect(bundle?.participants[0]).not.toHaveProperty("guestId");
+	});
+});
+
+describe("profile.overview", () => {
+	it("is null for a guest", async () => {
+		const t = setup();
+		expect(await t.query(api.profile.overview, {})).toBeNull();
+	});
+
+	it("is empty for a new account", async () => {
+		const t = setup();
+		expect(await as(t).query(api.profile.overview, {})).toEqual({
+			since: null,
+			stats: {
+				gamesPlayed: 0,
+				wins: 0,
+				playedMost: null,
+				games: [],
+				bestSudoku: {},
+				bestYatzy: null,
+				bestStreak: 0,
+			},
+			recent: [],
+		});
+	});
+
+	it("counts finished games and lists them newest first with the others", async () => {
+		const t = setup();
+		const room = await hostSession(t, "hitster", "room");
+		const joined = await as(t, OTHER_USER).mutation(api.sessions.joinByCode, {
+			joinCode: room.joinCode ?? "",
+			displayName: "Daan",
+		});
+		await as(t, OTHER_USER).mutation(api.profile.save, {
+			avatar: "frog",
+			hue: "green",
+			expectedSubject: OTHER_USER,
+		});
+		await t.run((ctx) =>
+			ctx.db.patch(room.sessionId, {
+				status: "completed",
+				endedAt: Date.now(),
+				winnerParticipantIds: [joined.participantId as ParticipantId],
+			}),
+		);
+		advance(1000);
+		const puzzle = await hostSession(t, "sudoku", "solo");
+		await sudokuBoard(t, puzzle.sessionId, {
+			status: "completed",
+			elapsedSeconds: 588,
+		});
+		await t.run((ctx) =>
+			ctx.db.patch(puzzle.sessionId, {
+				status: "completed",
+				endedAt: Date.now(),
+			}),
+		);
+		const overview = await as(t).query(api.profile.overview, {});
+		expect(overview?.stats).toMatchObject({
+			gamesPlayed: 2,
+			wins: 0,
+			bestSudoku: { medium: 588 },
+		});
+		expect(
+			overview?.recent.map((game) => [game.gameType, game.result]),
+		).toEqual([
+			["sudoku", "solved"],
+			["hitster", "lost"],
+		]);
+		expect(overview?.recent[1]).toMatchObject({
+			players: [{ name: "Daan", avatar: "frog", hue: "green" }],
+			otherPlayers: 1,
+		});
+	});
+
+	it("reads the best Yatzy total and the best daily streak", async () => {
+		const t = setup();
+		const { sessionId, hostId } = await hostSession(t, "dice-games", "solo");
+		await t.run(async (ctx) => {
+			const { createDiceGame, DICE_GAMES } = await import(
+				"@arcadeclub/core/dice/engine"
+			);
+			const game = createDiceGame(DICE_GAMES.yatzy, [], 1);
+			game.sheets[0] = { ones: 3, sixes: 24, yatzy: 50 };
+			await ctx.db.insert("cardGameStates", {
+				sessionId,
+				gameId: "yatzy",
+				options: [],
+				seats: [{ participantId: hostId, autopilot: false }],
+				status: "finished",
+				game,
+				version: 1,
+				createdAt: 0,
+				updatedAt: 0,
+			});
+			await ctx.db.patch(sessionId, { status: "completed", endedAt: 1 });
+			await ctx.db.insert("sudokuDailyResults", {
+				userId: HOST_USER,
+				date: "2026-01-01",
+				startedAt: 0,
+				counted: true,
+				streak: 7,
+				updatedAt: 0,
+			});
+		});
+		const overview = await as(t).query(api.profile.overview, {});
+		expect(overview?.stats.bestYatzy).toBe(77);
+		expect(overview?.stats.bestStreak).toBe(7);
+	});
+
+	it("leaves out watched games and games the host removed you from", async () => {
+		const t = setup();
+		const { hostId, sessionId } = await hostSession(t, "chess", "solo");
+		await t.run(async (ctx) => {
+			await ctx.db.patch(hostId, { role: "watcher" });
+			await ctx.db.patch(sessionId, { status: "completed" });
+		});
+		const kicked = await hostSession(t, "hitster", "room");
+		await t.run(async (ctx) => {
+			await ctx.db.patch(kicked.hostId, { kickedAt: 1 });
+			await ctx.db.patch(kicked.sessionId, { status: "completed" });
+		});
+		const overview = await as(t).query(api.profile.overview, {});
+		expect(overview?.stats.gamesPlayed).toBe(0);
+		expect(overview?.recent).toEqual([]);
+	});
+});
+
+describe("profile.claimGuest", () => {
+	it("refuses another account and a guessable guest id", async () => {
+		const t = setup();
+		await expectCode(
+			as(t).mutation(api.profile.claimGuest, {
+				expectedSubject: OTHER_USER,
+				guestId: GUEST,
+				cursor: null,
+			}),
+			"accountChanged",
+		);
+		await expectCode(
+			as(t).mutation(api.profile.claimGuest, {
+				expectedSubject: HOST_USER,
+				guestId: "guest_one",
+				cursor: null,
+			}),
+			"guestIdInvalid",
+		);
+		await expectCode(
+			t.mutation(api.profile.claimGuest, {
+				expectedSubject: HOST_USER,
+				guestId: GUEST,
+				cursor: null,
+			}),
+			"signInRequired",
+		);
+	});
+
+	it("keeps a guest's 5 finished games and 2 Sudoku saves in the account", async () => {
+		const t = setup();
+		const games = [
+			await guestGame(t, "backgammon", "won"),
+			await guestGame(t, "hitster", "lost"),
+			await guestGame(t, "beat-the-clock", "won"),
+			await guestGame(t, "card-games", "lost"),
+			await guestGame(t, "dice-games", "won"),
+		];
+		const saves = [
+			await guestGame(t, "sudoku", "open"),
+			await guestGame(t, "sudoku", "open"),
+		];
+		for (const save of saves) await sudokuBoard(t, save.sessionId);
+		await t.mutation(api.profile.save, {
+			avatar: "owl",
+			hue: "amber",
+			guestId: GUEST,
+		});
+
+		expect(await claimAll(t)).toBe(7);
+
+		const seats = await as(t).query(api.sessions.listParticipation, {});
+		expect(seats.map((row) => row.session._id).sort()).toEqual(
+			[...games, ...saves].map((game) => game.sessionId).sort(),
+		);
+		const overview = await as(t).query(api.profile.overview, {});
+		expect(overview?.stats).toMatchObject({ gamesPlayed: 5, wins: 3 });
+		expect(await as(t).query(api.profile.get, {})).toEqual({
+			avatar: "owl",
+			hue: "amber",
+		});
+		// The account owns the boards now: its own save goes through.
+		const session = await getDoc(t, saves[0].sessionId);
+		expect(session?.hostUserId).toBe(HOST_USER);
+		const seat = await getDoc(t, saves[0].participantId);
+		expect(seat).toMatchObject({ userId: HOST_USER });
+		expect(seat).not.toHaveProperty("guestId");
+		// Nothing left of the guest; a second claim changes nothing.
+		expect(await t.query(api.profile.get, { guestId: GUEST })).toEqual({
+			avatar: null,
+			hue: null,
+		});
+		expect(await claimAll(t)).toBe(0);
+	});
+
+	it("keeps the account's own avatar and skips games it already sits in", async () => {
+		const t = setup();
+		await saveAvatar(t, "fox", "pink");
+		await t.mutation(api.profile.save, {
+			avatar: "owl",
+			hue: "amber",
+			guestId: GUEST,
+		});
+		const room = await hostSession(t, "hitster", "room");
+		const guestSeat = await t.mutation(api.sessions.joinByCode, {
+			joinCode: room.joinCode ?? "",
+			displayName: "Noor",
+			guestId: GUEST,
+		});
+		expect(await claimAll(t)).toBe(0);
+		expect(
+			await getDoc(t, guestSeat.participantId as ParticipantId),
+		).toMatchObject({
+			guestId: GUEST,
+		});
+		expect(await as(t).query(api.profile.get, {})).toEqual({
+			avatar: "fox",
+			hue: "pink",
+		});
+	});
+
+	it("pages through a long guest history", async () => {
+		const t = setup();
+		for (let i = 0; i < 105; i += 1) await guestGame(t, "chess", "lost");
+		expect(await claimAll(t)).toBe(105);
+	});
+});
+
+describe("account data", () => {
+	it("exports and deletes the account's profile and seat avatars", async () => {
+		const t = setup();
+		await saveAvatar(t, "fox", "pink");
+		await hostSession(t, "chess", "solo");
+		await t.mutation(api.profile.save, {
+			avatar: "owl",
+			hue: "amber",
+			guestId: GUEST,
+		});
+		const user = as(t);
+		const exported = await collectAccountExport((cursor) =>
+			user.query(api.account.exportMyData, { cursor }),
+		);
+		expect(exported.playerProfiles).toEqual([
+			{ avatar: "fox", hue: "pink", updatedAt: expect.any(Number) },
+		]);
+		expect(exported.sessionParticipants).toEqual([
+			expect.objectContaining({ avatar: "fox", hue: "pink" }),
+		]);
+		let done = false;
+		while (!done) {
+			({ done } = await user.mutation(api.account.deleteMyData, {
+				expectedSubject: HOST_USER,
+			}));
+		}
+		const left = await t.run((ctx) => ctx.db.query("playerProfiles").collect());
+		// Only the guest's, which no account owns.
+		expect(left.map((row) => row.guestId)).toEqual([GUEST]);
+	});
+
+	it("clears the avatar of a seat it anonymises", async () => {
+		const t = setup();
+		await saveAvatar(t, "fox", "pink");
+		const room = await hostSession(t, "hitster", "room");
+		await as(t, OTHER_USER).mutation(api.sessions.joinByCode, {
+			joinCode: room.joinCode ?? "",
+			displayName: "Daan",
+		});
+		// Past the window in which an open game blocks deletion.
+		advance(31 * 60_000);
+		let done = false;
+		while (!done) {
+			({ done } = await as(t).mutation(api.account.deleteMyData, {
+				expectedSubject: HOST_USER,
+			}));
+		}
+		const seat = await getDoc(t, room.hostId);
+		expect(seat).not.toHaveProperty("avatar");
+		expect(seat).not.toHaveProperty("hue");
+	});
+});

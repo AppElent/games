@@ -1,0 +1,166 @@
+# Profile and friends: data model (APP-1233)
+
+Written for the approved [profile and My games study](profile_final.md), the
+[24 avatars](../art/contact-sheet_final.md) and the room's identity card in the
+[phone room](../party-night/phone-room_final.md). It extends
+[convex/schema.ts](../../convex/schema.ts). Settled by the owner under RUNBOOK
+§ Decisions (no direction here is both equally good and hard to change later);
+Eric sees it in the merge card of each PR. Build to this file and record every
+deviation here.
+
+The issue ships in two PRs. Part 1 (profile) is built; part 2 (friends) is the
+draft its PR builds to.
+
+## Summary
+
+- **Part 1, one new table, `playerProfiles`:** a player's chosen avatar motif and
+  hue, for an account (`userId`) or a guest (`guestId`). A guest's choice lives
+  here too, so other players see it at the table; the phone also keeps a copy.
+- **Part 1, two new optional fields on `sessionParticipants`, `avatar` and `hue`:**
+  a copy of the profile taken when the seat is made, and refreshed in the
+  player's open games when they change it. Every room, table and results screen
+  already reads participant rows, so no read has to join another table.
+- **Part 1, a new index `sessionParticipants.by_guest`:** finds a guest's seats
+  when they sign in (the claim) or change their avatar.
+- **Stats and recent games are derived, not stored:** one query reads the
+  account's latest 1,000 seats, their sessions and, for Sudoku and Yatzy only, the
+  board, then the shared `buildProfileStats` in `packages/core` turns them into
+  the same numbers on phone and web.
+- **Nothing is backfilled.** A row without `avatar` shows the player's initial on
+  a hue from their name (`hueFor`), as the approved study draws it.
+- **Part 2** adds friend links, blocks, room invites and a rate-limit log, plus a
+  friend code and the "Share my daily times" switch on `playerProfiles`.
+
+## Part 1 tables
+
+### `playerProfiles` (new)
+
+| Field | Validator | Required | Meaning |
+| --- | --- | --- | --- |
+| `userId` | `v.optional(v.string())` | one of the two | The Clerk user id (auth subject), as `sessionParticipants.userId`. |
+| `guestId` | `v.optional(v.string())` | one of the two | A guest's unguessable device id (`isUnguessableGuestId`), the same proof that holds their seats. Never returned by a query. |
+| `avatar` | `literals(AVATAR_MOTIFS)` optional | no | One of the 24 motifs (`cat` … `pawn`). Absent: the initial. |
+| `hue` | `literals(PLAYER_HUES)` optional | no | One of the six catalog hues. Absent: `hueFor(displayName)`. |
+| `updatedAt` | `v.number()` | yes | |
+
+Indexes:
+
+| Index | Fields | Serves |
+| --- | --- | --- |
+| `by_user` | `["userId"]` | The account's profile (Profile, My games, stamping a new seat), export and deletion. |
+| `by_guest` | `["guestId"]` | A guest's profile; the claim moves it to the account. |
+
+A row has exactly one of `userId` and `guestId`; `profile.save` is the only writer
+and upserts by the one it has.
+
+### `sessionParticipants` (changed)
+
+| Field | Validator | Required | Meaning |
+| --- | --- | --- | --- |
+| `avatar` **(new)** | `literals(AVATAR_MOTIFS)` optional | no | Copied from the player's profile when the seat is made (`insertParticipant`), and by `profile.save` into their seats in open sessions. Absent: the initial. |
+| `hue` **(new)** | `literals(PLAYER_HUES)` optional | no | Same rule. |
+
+New index `by_guest` on `["guestId"]`. Account rows never carry a guest id
+(`insertParticipant` drops it), so the index holds guest seats only.
+
+## Relations
+
+```mermaid
+erDiagram
+  playerProfiles ||--o{ sessionParticipants : "copied into (by userId or guestId)"
+  gameSessions ||--o{ sessionParticipants : "seats"
+  gameSessions ||--o| sudokuStates : "best Sudoku time"
+  gameSessions ||--o| cardGameStates : "best Yatzy score"
+  sudokuDailyResults }o--|| playerProfiles : "best daily streak (by userId)"
+```
+
+## Flow and rules (part 1)
+
+1. **Read the profile (public query `profile.get`):** a signed-in caller gets their
+   account's profile; a guest passes `guestId`. Returns `{ avatar, hue }` or nulls.
+2. **Save (public mutation `profile.save`):** takes `avatar` and `hue`, both
+   checked against the lists, plus `guestId` for a guest or `expectedSubject` for an
+   account (refuses another account with `accountChanged`, as the daily merge does).
+   It upserts the profile, then copies both into the player's seats in sessions still
+   in the lobby or active, from their latest 50 seats. Other players see it at once
+   through their existing subscriptions.
+3. **New seat:** `insertParticipant` reads the profile of the account, or of the
+   guest id, and copies it into the row. No create or join call changes.
+4. **Stats (public query `profile.overview`, signed in):** reads the account's
+   latest 1,000 seats (`by_user`, newest first) and their sessions; for completed
+   Sudoku sessions the `sudokuStates` row (solved time and difficulty), for completed
+   Yatzy tables the `cardGameStates` row (the seat's total through the dice
+   engine's view); the best daily streak from `sudokuDailyResults.by_user_streak`.
+   Watchers and seats the host removed are left out. `buildProfileStats` returns:
+   games played, wins, played most, per game played / won / win rate, best Sudoku
+   time per difficulty, best Yatzy score. Recent games are the 20 newest completed
+   sessions with the other players' names and avatars. A guest gets nothing: the
+   study asks them to sign in.
+5. **Claim at sign-in (public mutation `profile.claimGuest`):** takes
+   `expectedSubject` and the device's `guestId` (refused unless unguessable). In
+   batches of 100 it gives the account every seat of that guest id: sets `userId`,
+   clears `guestId`, and sets the session's `hostUserId` when the seat hosts. A seat
+   in a session where the account already has a seat stays a guest seat, so no game
+   counts twice. Then, when the account has no avatar yet, the guest's profile moves
+   to it; the guest's profile row is deleted either way. Returns `{ claimed, done }`;
+   the client repeats until `done`. Safe to send twice. The phone's on-device Sudoku
+   saves already move into the account through `saves/sudoku-cloud-sync.ts`, and the
+   daily's guest days through `sudokuDaily.mergeGuestDays`; the claim covers the
+   guest's Convex seats (online games, web Sudoku boards) and the avatar.
+
+The bounded stats read is the trade-off: a player with more than 1,000 seats sees
+stats over their latest 1,000. That is years of play at today's volume; an
+aggregate table can replace the derived read later without a client change.
+
+## Existing data (part 1)
+
+- **No migration.** `playerProfiles` is new and empty; the two participant fields
+  are optional and absent on every row. The new index builds on deploy. One deploy,
+  `Schema step: widen` (nothing is narrowed later).
+- **Account export:** `playerProfiles` is `owned`, read by `by_user`; the view keeps
+  `avatar`, `hue` and `updatedAt`. The seat view adds `avatar` and `hue`. Stats and
+  recent games are computed from rows the export already holds.
+- **Account deletion:** `playerProfiles` is `owned` and deleted by `by_user`.
+  `eraseSeat` also clears `avatar` and `hue` on the account's seats it anonymises.
+- **Guest profiles:** a guest row is not tied to an account. The claim deletes it; a
+  guest who never signs in leaves one small row (motif and hue only).
+
+## Part 2: friends (draft for the friends PR)
+
+- **`playerProfiles` gains** `friendCode` (6 characters from an alphabet without
+  look-alikes, unique, index `by_friend_code`, made on first need) and
+  `shareDailyTimes` (`v.optional(v.boolean())`, absent = on).
+- **`friendLinks` (new):** two rows per pair, one per side: `userId`,
+  `otherUserId`, `state` (`outgoing`, `incoming`, `friends`), `since`. Indexes
+  `by_user_state` and `by_pair` (`["userId", "otherUserId"]`). Accept, decline and
+  remove write both rows in one transaction.
+- **`blocks` (new):** `userId`, `blockedUserId`, `createdAt`; indexes `by_pair` and
+  `by_user`. Blocking deletes both friend links and refuses requests and invites
+  either way.
+- **`roomInvites` (new):** `sessionId`, `fromUserId`, `toUserId`, `createdAt`,
+  `seenAt?`; indexes `by_to` and `by_from_time` (at most 10 per host per hour,
+  counted from these rows).
+- **`friendCodeTries` (new):** `userId`, `at`; index `by_user_at`. Entering a code
+  writes one row; more than 10 in the last hour is refused. Rows older than a day are
+  pruned by the same mutation.
+- **Recent players and friends today are derived:** recent players from the
+  account's latest finished seats (watchers and kicked players left out); friends'
+  daily times from their `sudokuDailyResults` row for today, only for accepted,
+  unblocked friends with sharing on, and only once the caller's own row for today is
+  solved. All of this is enforced in Convex queries.
+- Export and deletion: friend links, blocks, invites and tries are `owned` by
+  `userId` and deleted with the account, and the other side's mirror rows go too;
+  exports name the other person only by display name.
+
+## Choices made, alternatives left out
+
+- **A copy on the seat (chosen)** over reading `playerProfiles` in every room and
+  table query: dozens of reads would change, and a results screen keeps the avatar
+  the player had in that game.
+- **Guest profiles in Convex (chosen)** over phone-only storage: the study wants a
+  guest's avatar at other players' tables, which needs the server to know it.
+- **Derived stats with a bound (chosen)** over an aggregate table now: an aggregate
+  needs every finish path of a dozen games to write it and a backfill of every
+  finished game; the derived read is exact for all but the heaviest players.
+- **The 24 motifs, no emoji:** the issue text offered an emoji; the approved study
+  draws only the 24 motifs and the initial, and the study wins.

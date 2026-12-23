@@ -38,6 +38,7 @@ export const COUNT_KEYS: Partial<Record<TableNames, string>> = {
 	contentDrafts: "drafts",
 	quizSets: "quizSets",
 	sudokuDailyResults: "dailySudokus",
+	playerProfiles: "profile",
 };
 
 const countValidator = v.object({

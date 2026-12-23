@@ -4,6 +4,7 @@ import {
 	CHESS_PHASES,
 	CHESS_TIME_CONTROL_IDS,
 } from "@arcadeclub/chess/enums";
+import { AVATAR_MOTIFS, PLAYER_HUES } from "@arcadeclub/core/avatars";
 import {
 	BACKGAMMON_COLORS,
 	BACKGAMMON_MOVE_TYPES,
@@ -52,6 +53,10 @@ import { v } from "convex/values";
 import { literals } from "./lib/validators";
 
 export const gameTypeValidator = literals(GAME_TYPES);
+
+export const avatarMotifValidator = literals(AVATAR_MOTIFS);
+
+export const playerHueValidator = literals(PLAYER_HUES);
 
 /**
  * Beat the Clock's state, field for field `ClockState` from core. Participant
@@ -309,9 +314,26 @@ export default defineSchema({
 		connected: v.boolean(),
 		lastSeen: v.number(),
 		kickedAt: v.optional(v.number()),
+		// The player's avatar and hue, copied from `playerProfiles` (APP-1233).
+		avatar: v.optional(avatarMotifValidator),
+		hue: v.optional(playerHueValidator),
 	})
 		.index("by_session", ["sessionId"])
-		.index("by_user", ["userId"]),
+		.index("by_user", ["userId"])
+		.index("by_guest", ["guestId"]),
+
+	// A player's avatar and hue: an account's (`userId`) or a guest's
+	// (`guestId`), never both (designs/profile/APP-1233-data-model.md).
+	playerProfiles: defineTable({
+		userId: v.optional(v.string()),
+		// A guest's proof of their seats: never returned by a query.
+		guestId: v.optional(v.string()),
+		avatar: v.optional(avatarMotifValidator),
+		hue: v.optional(playerHueValidator),
+		updatedAt: v.number(),
+	})
+		.index("by_user", ["userId"])
+		.index("by_guest", ["guestId"]),
 
 	contentDrafts: defineTable({
 		ownerUserId: v.string(),

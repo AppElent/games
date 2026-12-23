@@ -8,7 +8,12 @@ import { type Validator, v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { internalMutation, mutation, query } from "../_generated/server";
-import { joinModeValidator, sessionStatusValidator } from "../schema";
+import {
+	avatarMotifValidator,
+	joinModeValidator,
+	playerHueValidator,
+	sessionStatusValidator,
+} from "../schema";
 import { gameError, rules } from "./errors";
 import {
 	findAccountParticipant,
@@ -79,6 +84,8 @@ const tableEnvelopeValidator = v.object({
 			botIndex: v.union(v.number(), v.null()),
 			autopilot: v.boolean(),
 			name: v.union(v.string(), v.null()),
+			avatar: v.union(avatarMotifValidator, v.null()),
+			hue: v.union(playerHueValidator, v.null()),
 			lastSeen: v.union(v.number(), v.null()),
 			isHost: v.boolean(),
 		}),
@@ -568,6 +575,8 @@ export function tableGameFunctions<State, Action, View>(config: {
 						botIndex: seat.botIndex ?? null,
 						autopilot: seat.autopilot,
 						name: participant?.displayName ?? null,
+						avatar: participant?.avatar ?? null,
+						hue: participant?.hue ?? null,
 						lastSeen: participant?.lastSeen ?? null,
 						isHost:
 							Boolean(seat.participantId) &&

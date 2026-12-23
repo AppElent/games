@@ -6,6 +6,7 @@ export const SESSION_STATUSES = [
 	"completed",
 	"cancelled",
 ] as const;
+export type SessionStatus = (typeof SESSION_STATUSES)[number];
 
 export const COMPLETED_REASONS = [
 	"finished",

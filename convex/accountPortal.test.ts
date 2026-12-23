@@ -116,6 +116,7 @@ describe("accountPortal", () => {
 			lastActiveAt: null,
 			counts: [
 				{ key: "gameSeats", count: 12, more: false },
+				{ key: "profile", count: 0, more: false },
 				{ key: "drafts", count: 55, more: false },
 				{ key: "quizSets", count: 1, more: false },
 				{ key: "dailySudokus", count: 0, more: false },
@@ -210,6 +211,7 @@ describe("accountPortal", () => {
 			lastActiveAt: null,
 			counts: [
 				{ key: "gameSeats", count: 0, more: false },
+				{ key: "profile", count: 0, more: false },
 				{ key: "drafts", count: 1, more: false },
 				{ key: "quizSets", count: 0, more: false },
 				{ key: "dailySudokus", count: 0, more: false },

@@ -1,0 +1,391 @@
+/**
+ * A player's profile (APP-1233): avatar and hue for accounts and guests, the
+ * account's stats and recent games, and the claim that gives an account the
+ * seats it played as a guest. designs/profile/APP-1233-data-model.md.
+ */
+import { DICE_GAMES, viewDiceGame } from "@arcadeclub/core/dice/engine";
+import {
+	buildProfileStats,
+	type ProfileSeat,
+} from "@arcadeclub/core/profile-stats";
+import { isUnguessableGuestId } from "@arcadeclub/core/sessions";
+import type { SUDOKU_DIFFICULTIES } from "@arcadeclub/core/sudoku";
+import { v } from "convex/values";
+import type { Doc } from "./_generated/dataModel";
+import { mutation, type QueryCtx, query } from "./_generated/server";
+import { getOptionalUserId, requireExpectedUserId } from "./lib/auth";
+import { gameError } from "./lib/errors";
+import { findGameState, listParticipants } from "./lib/gameSession";
+import { findProfile, type ProfileOwner } from "./lib/profiles";
+import {
+	avatarMotifValidator,
+	gameTypeValidator,
+	playerHueValidator,
+} from "./schema";
+
+/** Longer than any real guest id (`guest_` + a UUID); bounds what a caller may send. */
+const MAX_GUEST_ID_LENGTH = 64;
+const MAX_SUBJECT_LENGTH = 256;
+
+/** The seats `save` refreshes: open games are always among a player's latest. */
+const OPEN_SEATS_SCANNED = 50;
+/** The seats the stats read (designs/profile/APP-1233-data-model.md). */
+const STATS_SEATS = 1000;
+const RECENT_GAMES = 20;
+/** Other players named on a recent game; the rest are a count. */
+const RECENT_PLAYERS = 5;
+/** Seats the claim moves per call. */
+const CLAIM_BATCH = 100;
+
+const avatarChoice = v.object({
+	avatar: v.union(avatarMotifValidator, v.null()),
+	hue: v.union(playerHueValidator, v.null()),
+});
+
+function requireGuestId(guestId: string | undefined) {
+	if (
+		!guestId ||
+		guestId.length > MAX_GUEST_ID_LENGTH ||
+		!isUnguessableGuestId(guestId)
+	) {
+		throw gameError("guestIdInvalid");
+	}
+	return guestId;
+}
+
+/** The caller's own avatar: their account's, or for a guest the one of `guestId`. */
+export const get = query({
+	args: { guestId: v.optional(v.string()) },
+	returns: avatarChoice,
+	handler: async (ctx, { guestId }) => {
+		const userId = await getOptionalUserId(ctx);
+		const owner: ProfileOwner | null = userId
+			? { userId }
+			: guestId && guestId.length <= MAX_GUEST_ID_LENGTH
+				? { guestId }
+				: null;
+		const profile = owner ? await findProfile(ctx, owner) : null;
+		return { avatar: profile?.avatar ?? null, hue: profile?.hue ?? null };
+	},
+});
+
+/**
+ * Saves the caller's avatar and hue, and shows them at once in every game they
+ * still sit in. A signed-in caller passes the account they mean
+ * (`expectedSubject`); a guest their device's `guestId`.
+ */
+export const save = mutation({
+	args: {
+		avatar: avatarMotifValidator,
+		hue: playerHueValidator,
+		guestId: v.optional(v.string()),
+		expectedSubject: v.optional(v.string()),
+	},
+	returns: v.null(),
+	handler: async (ctx, { avatar, hue, guestId, expectedSubject }) => {
+		const signedIn = await getOptionalUserId(ctx);
+		const owner: ProfileOwner = signedIn
+			? {
+					userId:
+						expectedSubject === undefined
+							? signedIn
+							: await requireExpectedUserId(
+									ctx,
+									expectedSubject.slice(0, MAX_SUBJECT_LENGTH),
+								),
+				}
+			: { guestId: requireGuestId(guestId) };
+		const now = Date.now();
+		const profile = await findProfile(ctx, owner);
+		if (profile) {
+			await ctx.db.patch(profile._id, { avatar, hue, updatedAt: now });
+		} else {
+			await ctx.db.insert("playerProfiles", {
+				...owner,
+				avatar,
+				hue,
+				updatedAt: now,
+			});
+		}
+		const seats =
+			"userId" in owner
+				? ctx.db
+						.query("sessionParticipants")
+						.withIndex("by_user", (q) => q.eq("userId", owner.userId))
+				: ctx.db
+						.query("sessionParticipants")
+						.withIndex("by_guest", (q) => q.eq("guestId", owner.guestId));
+		for (const seat of await seats.order("desc").take(OPEN_SEATS_SCANNED)) {
+			if (seat.avatar === avatar && seat.hue === hue) continue;
+			const session = await ctx.db.get(seat.sessionId);
+			if (session?.status === "lobby" || session?.status === "active") {
+				await ctx.db.patch(seat._id, { avatar, hue });
+			}
+		}
+		return null;
+	},
+});
+
+const bestTime = v.optional(v.number());
+const sudokuBestValidator = v.object({
+	easy: bestTime,
+	medium: bestTime,
+	hard: bestTime,
+	expert: bestTime,
+} satisfies Record<(typeof SUDOKU_DIFFICULTIES)[number], typeof bestTime>);
+
+const overviewValidator = v.union(
+	v.null(),
+	v.object({
+		/** The account's first seat, for "Playing since". */
+		since: v.union(v.number(), v.null()),
+		stats: v.object({
+			gamesPlayed: v.number(),
+			wins: v.number(),
+			playedMost: v.union(gameTypeValidator, v.null()),
+			games: v.array(
+				v.object({
+					gameType: gameTypeValidator,
+					played: v.number(),
+					won: v.number(),
+					winRate: v.number(),
+				}),
+			),
+			bestSudoku: sudokuBestValidator,
+			bestYatzy: v.union(v.number(), v.null()),
+			bestStreak: v.number(),
+		}),
+		recent: v.array(
+			v.object({
+				sessionId: v.id("gameSessions"),
+				gameType: gameTypeValidator,
+				title: v.string(),
+				endedAt: v.number(),
+				result: v.union(
+					v.literal("won"),
+					v.literal("lost"),
+					v.literal("solved"),
+					v.literal("finished"),
+				),
+				/** A solved Sudoku's time. */
+				seconds: v.union(v.number(), v.null()),
+				players: v.array(
+					v.object({
+						name: v.string(),
+						avatar: v.union(avatarMotifValidator, v.null()),
+						hue: v.union(playerHueValidator, v.null()),
+					}),
+				),
+				/** Everyone else who played, named or not. */
+				otherPlayers: v.number(),
+			}),
+		),
+	}),
+);
+
+/** What a finished game of this seat adds to the stats beyond a win. */
+async function seatExtras(
+	ctx: QueryCtx,
+	session: Doc<"gameSessions">,
+	seat: Doc<"sessionParticipants">,
+): Promise<Pick<ProfileSeat, "sudoku" | "yatzyScore">> {
+	if (session.status !== "completed") return {};
+	if (session.gameType === "sudoku") {
+		const board = await findGameState(ctx, "sudoku", session._id);
+		// Only a classic board's time compares with another of its difficulty.
+		if (
+			board?.status !== "completed" ||
+			(board.variant ?? "classic") !== "classic"
+		) {
+			return {};
+		}
+		return {
+			sudoku: {
+				difficulty: board.difficulty ?? null,
+				seconds: board.elapsedSeconds,
+			},
+		};
+	}
+	if (session.gameType === "dice-games") {
+		const table = await findGameState(ctx, "dice-games", session._id);
+		if (table?.gameId !== "yatzy" || !table.game) return {};
+		const seatIndex = table.seats.findIndex(
+			(entry) => entry.participantId === seat._id,
+		);
+		if (seatIndex < 0) return {};
+		const view = viewDiceGame(
+			DICE_GAMES.yatzy,
+			table.options,
+			table.game,
+			null,
+		);
+		return { yatzyScore: view.sheets[seatIndex]?.total ?? null };
+	}
+	return {};
+}
+
+/**
+ * The account's stats and its 20 latest finished games, from its latest
+ * 1,000 seats. Watchers and seats the host removed are left out. A guest
+ * gets null: the profile asks them to sign in.
+ */
+export const overview = query({
+	args: {},
+	returns: overviewValidator,
+	handler: async (ctx) => {
+		const userId = await getOptionalUserId(ctx);
+		if (!userId) return null;
+		const seats = await ctx.db
+			.query("sessionParticipants")
+			.withIndex("by_user", (q) => q.eq("userId", userId))
+			.order("desc")
+			.take(STATS_SEATS);
+		const first = await ctx.db
+			.query("sessionParticipants")
+			.withIndex("by_user", (q) => q.eq("userId", userId))
+			.first();
+		const rows: ProfileSeat[] = [];
+		const recent: Array<{
+			session: Doc<"gameSessions">;
+			seat: Doc<"sessionParticipants">;
+			won: boolean;
+			seconds: number | null;
+		}> = [];
+		for (const seat of seats) {
+			if (seat.role === "watcher" || seat.kickedAt) continue;
+			const session = await ctx.db.get(seat.sessionId);
+			if (!session) continue;
+			const won = Boolean(session.winnerParticipantIds?.includes(seat._id));
+			const extras = await seatExtras(ctx, session, seat);
+			rows.push({
+				gameType: session.gameType,
+				status: session.status,
+				won,
+				...extras,
+			});
+			if (session.status === "completed" && recent.length < RECENT_GAMES) {
+				recent.push({
+					session,
+					seat,
+					won,
+					seconds: extras.sudoku?.seconds ?? null,
+				});
+			}
+		}
+		const best = await ctx.db
+			.query("sudokuDailyResults")
+			.withIndex("by_user_streak", (q) => q.eq("userId", userId))
+			.order("desc")
+			.first();
+		recent.sort(
+			(a, b) =>
+				(b.session.endedAt ?? b.session._creationTime) -
+				(a.session.endedAt ?? a.session._creationTime),
+		);
+		return {
+			since: first?._creationTime ?? null,
+			stats: buildProfileStats(rows, best?.streak ?? 0),
+			recent: await Promise.all(
+				recent.map(async ({ session, seat, won, seconds }) => {
+					const others = (await listParticipants(ctx, session._id)).filter(
+						(other) =>
+							other._id !== seat._id &&
+							other.role !== "watcher" &&
+							!other.kickedAt,
+					);
+					return {
+						sessionId: session._id,
+						gameType: session.gameType,
+						title: session.title,
+						endedAt: session.endedAt ?? session._creationTime,
+						result: resultOf(session, won, seconds),
+						seconds,
+						players: others.slice(0, RECENT_PLAYERS).map((other) => ({
+							name: other.displayName,
+							avatar: other.avatar ?? null,
+							hue: other.hue ?? null,
+						})),
+						otherPlayers: others.length,
+					};
+				}),
+			),
+		};
+	},
+});
+
+function resultOf(
+	session: Doc<"gameSessions">,
+	won: boolean,
+	seconds: number | null,
+): "won" | "lost" | "solved" | "finished" {
+	if (session.gameType === "sudoku")
+		return seconds === null ? "finished" : "solved";
+	if (won) return "won";
+	// A co-op game or a solo one names no winner: nobody lost it.
+	return session.winnerParticipantIds?.length ? "lost" : "finished";
+}
+
+/**
+ * Gives the account every seat this device played as a guest, so its games,
+ * boards and stats follow the player into the account; then the guest's avatar,
+ * when the account has none yet. A seat in a game the account already sits in
+ * stays the guest's, so nothing counts twice. One page per call: the client
+ * repeats with the returned cursor until `done`. Safe to repeat.
+ */
+export const claimGuest = mutation({
+	args: {
+		expectedSubject: v.string(),
+		guestId: v.string(),
+		cursor: v.union(v.string(), v.null()),
+	},
+	returns: v.object({
+		claimed: v.number(),
+		cursor: v.string(),
+		done: v.boolean(),
+	}),
+	handler: async (ctx, { expectedSubject, cursor, ...args }) => {
+		const userId = await requireExpectedUserId(
+			ctx,
+			expectedSubject.slice(0, MAX_SUBJECT_LENGTH),
+		);
+		const guestId = requireGuestId(args.guestId);
+		const page = await ctx.db
+			.query("sessionParticipants")
+			.withIndex("by_guest", (q) => q.eq("guestId", guestId))
+			.paginate({ cursor, numItems: CLAIM_BATCH });
+		let claimed = 0;
+		for (const seat of page.page) {
+			if (seat.userId) continue;
+			const seated = await listParticipants(ctx, seat.sessionId);
+			if (seated.some((other) => other.userId === userId)) continue;
+			await ctx.db.patch(seat._id, { userId, guestId: undefined });
+			const session = await ctx.db.get(seat.sessionId);
+			if (session?.hostParticipantId === seat._id && !session.hostUserId) {
+				await ctx.db.patch(session._id, { hostUserId: userId });
+			}
+			claimed += 1;
+		}
+		if (page.isDone) {
+			const guest = await findProfile(ctx, { guestId });
+			if (guest) {
+				const account = await findProfile(ctx, { userId });
+				if (!account) {
+					await ctx.db.insert("playerProfiles", {
+						userId,
+						avatar: guest.avatar,
+						hue: guest.hue,
+						updatedAt: Date.now(),
+					});
+				} else if (account.avatar === undefined && account.hue === undefined) {
+					await ctx.db.patch(account._id, {
+						avatar: guest.avatar,
+						hue: guest.hue,
+						updatedAt: Date.now(),
+					});
+				}
+				await ctx.db.delete(guest._id);
+			}
+		}
+		return { claimed, cursor: page.continueCursor, done: page.isDone };
+	},
+});

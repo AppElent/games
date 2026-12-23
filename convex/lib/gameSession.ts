@@ -10,6 +10,7 @@ import type { Doc, Id, TableNames } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { getOptionalUserId } from "./auth";
 import { gameError } from "./errors";
+import { avatarFields, findProfile, seatOwner } from "./profiles";
 
 type ReadCtx = QueryCtx | MutationCtx;
 type SessionId = Id<"gameSessions">;
@@ -346,7 +347,10 @@ export async function reopenSession(ctx: MutationCtx, sessionId: SessionId) {
 	});
 }
 
-/** The one shape of a new participant row. A signed-in caller stores no guest id. */
+/**
+ * The one shape of a new participant row. A signed-in caller stores no guest
+ * id. The seat starts with its player's avatar and hue (APP-1233).
+ */
 export async function insertParticipant(
 	ctx: MutationCtx,
 	row: {
@@ -358,8 +362,11 @@ export async function insertParticipant(
 		seat?: string;
 	},
 ) {
+	const owner = seatOwner(row.userId, row.guestId);
+	const profile = owner ? await findProfile(ctx, owner) : null;
 	return await ctx.db.insert("sessionParticipants", {
 		...row,
+		...avatarFields(profile),
 		displayName: trimToLength(row.displayName, MAX_PLAYER_NAME_LENGTH),
 		guestId: row.userId ? undefined : row.guestId,
 		connected: true,
