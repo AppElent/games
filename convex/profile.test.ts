@@ -1,5 +1,6 @@
 import { collectAccountExport } from "@arcadeclub/core/account-export";
-import { describe, expect, it } from "vitest";
+import { dailyPuzzle, utcDailyDate } from "@arcadeclub/core/sudoku-daily";
+import { describe, expect, it, vi } from "vitest";
 import { api } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { createHostedSession } from "./lib/hostedSession";
@@ -278,6 +279,31 @@ describe("profile.overview", () => {
 		});
 	});
 
+	it("lists the latest finished games, not the latest joined", async () => {
+		const t = setup();
+		const chess = await hostSession(t, "chess", "solo");
+		for (let i = 0; i < 20; i += 1) {
+			advance(1000);
+			const game = await hostSession(t, "hitster", "solo");
+			await t.run((ctx) =>
+				ctx.db.patch(game.sessionId, {
+					status: "completed",
+					endedAt: Date.now(),
+				}),
+			);
+		}
+		advance(1000);
+		await t.run((ctx) =>
+			ctx.db.patch(chess.sessionId, {
+				status: "completed",
+				endedAt: Date.now(),
+			}),
+		);
+		const overview = await as(t).query(api.profile.overview, {});
+		expect(overview?.recent).toHaveLength(20);
+		expect(overview?.recent[0]?.gameType).toBe("chess");
+	});
+
 	it("reads the best Yatzy total and the best daily streak", async () => {
 		const t = setup();
 		const { sessionId, hostId } = await hostSession(t, "dice-games", "solo");
@@ -463,6 +489,66 @@ describe("profile.claimGuest", () => {
 			avatar: "fox",
 			hue: "pink",
 		});
+	});
+
+	it("leaves an unfinished daily Sudoku board to the daily's own transfer", async () => {
+		vi.setSystemTime(Date.parse("2026-12-08T12:00:00Z"));
+		const t = setup();
+		const daily = dailyPuzzle(utcDailyDate(Date.now()));
+		expect(daily).not.toBeNull();
+		const open = await guestGame(t, "sudoku", "open");
+		await sudokuBoard(t, open.sessionId, { givens: daily?.givens ?? "" });
+		const practice = await guestGame(t, "sudoku", "open");
+		await sudokuBoard(t, practice.sessionId);
+		expect(await claimAll(t)).toBe(1);
+		expect(await getDoc(t, open.participantId)).toMatchObject({
+			guestId: GUEST,
+		});
+		expect(await getDoc(t, practice.participantId)).toMatchObject({
+			userId: HOST_USER,
+		});
+	});
+
+	it("shows the avatar that won on every open seat, the claimed ones too", async () => {
+		const t = setup();
+		await t.mutation(api.profile.save, {
+			avatar: "owl",
+			hue: "amber",
+			guestId: GUEST,
+		});
+		const guest = await guestGame(t, "chess", "open");
+		await saveAvatar(t, "fox", "pink");
+		await claimAll(t);
+		expect(await getDoc(t, guest.participantId)).toMatchObject({
+			avatar: "fox",
+			hue: "pink",
+		});
+
+		// Without an avatar of its own, the account takes the guest's everywhere.
+		const t2 = setup();
+		const mine = await hostSession(t2, "hitster", "room");
+		await t2.mutation(api.profile.save, {
+			avatar: "owl",
+			hue: "amber",
+			guestId: GUEST,
+		});
+		await claimAll(t2);
+		expect(await getDoc(t2, mine.hostId as ParticipantId)).toMatchObject({
+			avatar: "owl",
+			hue: "amber",
+		});
+	});
+
+	it("refuses a cursor longer than any page cursor", async () => {
+		const t = setup();
+		await expectCode(
+			as(t).mutation(api.profile.claimGuest, {
+				expectedSubject: HOST_USER,
+				guestId: GUEST,
+				cursor: "x".repeat(5000),
+			}),
+			"guestClaimCursorInvalid",
+		);
 	});
 
 	it("pages through a long guest history", async () => {

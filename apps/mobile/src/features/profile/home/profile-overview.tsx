@@ -1,7 +1,7 @@
 /**
  * The top of Profile: the avatar on the player hue (it and its label open
- * the picker), the name, then for an account four stats and the recent
- * games; a guest is asked to sign in for those. Offline, what the app
+ * the picker), the name, then for an account four stats, the per-game
+ * breakdown and the recent games; a guest is asked to sign in for those. Offline, what the app
  * already loaded stays, under a note.
  */
 
@@ -133,6 +133,7 @@ export function ProfileOverview({
 				overview ? (
 					<>
 						<StatTiles stats={overview.stats} />
+						<PerGame stats={overview.stats} />
 						<RecentGames recent={overview.recent} />
 					</>
 				) : null
@@ -158,12 +159,6 @@ function StatTiles({ stats }: { stats: Overview["stats"] }) {
 				: me.nothingYet,
 		},
 	];
-	const sudoku = SUDOKU_DIFFICULTIES.flatMap((difficulty) => {
-		const seconds = stats.bestSudoku[difficulty];
-		return seconds === undefined
-			? []
-			: [`${t.games.sudoku.difficulty[difficulty]} ${formatElapsed(seconds)}`];
-	});
 	return (
 		<View style={styles.section}>
 			<View style={styles.tiles}>
@@ -188,16 +183,69 @@ function StatTiles({ stats }: { stats: Overview["stats"] }) {
 			{stats.gamesPlayed === 0 ? (
 				<AppText variant="secondary">{me.empty}</AppText>
 			) : null}
-			{sudoku.length > 0 ? (
-				<AppText variant="secondary">
-					{me.bestSudoku}: {sudoku.join(" · ")}
-				</AppText>
-			) : null}
-			{stats.bestYatzy !== null ? (
-				<AppText variant="secondary">
-					{me.bestYatzy}: {stats.bestYatzy}
-				</AppText>
-			) : null}
+		</View>
+	);
+}
+
+/** Played and won per game, most played first, then the best Sudoku times and Yatzy score. */
+function PerGame({ stats }: { stats: Overview["stats"] }) {
+	const { t } = useI18n();
+	const me = t.profile.me;
+	const tokens = useTokens();
+	if (stats.games.length === 0) return null;
+	const sudoku = SUDOKU_DIFFICULTIES.flatMap((difficulty) => {
+		const seconds = stats.bestSudoku[difficulty];
+		return seconds === undefined
+			? []
+			: [`${t.games.sudoku.difficulty[difficulty]} ${formatElapsed(seconds)}`];
+	});
+	const rows = [
+		...stats.games.map((game) => ({
+			id: game.gameType,
+			label: t.catalog[game.gameType].title,
+			value: fmt(me.playedWon, { played: game.played, won: game.won }),
+		})),
+		...(sudoku.length > 0
+			? [{ id: "best-sudoku", label: me.bestSudoku, value: sudoku.join(" · ") }]
+			: []),
+		...(stats.bestYatzy !== null
+			? [
+					{
+						id: "best-yatzy",
+						label: me.bestYatzy,
+						value: String(stats.bestYatzy),
+					},
+				]
+			: []),
+	];
+	return (
+		<View style={styles.section}>
+			<AppText variant="label" accessibilityRole="header">
+				{me.perGame.toUpperCase()}
+			</AppText>
+			<Card style={styles.list}>
+				{rows.map((row, index) => (
+					<View
+						key={row.id}
+						accessible
+						testID={`profile-game-${row.id}`}
+						style={[
+							styles.row,
+							index > 0 && {
+								borderTopWidth: StyleSheet.hairlineWidth,
+								borderTopColor: tokens.border,
+							},
+						]}
+					>
+						<AppText variant="body" numberOfLines={1} style={styles.rowText}>
+							{row.label}
+						</AppText>
+						<AppText variant="secondary" style={styles.rowValue}>
+							{row.value}
+						</AppText>
+					</View>
+				))}
+			</Card>
 		</View>
 	);
 }
@@ -298,4 +346,5 @@ const styles = StyleSheet.create({
 		minHeight: 56,
 	},
 	rowText: { flex: 1, gap: spacing.xxs },
+	rowValue: { flexShrink: 1, textAlign: "right" },
 });

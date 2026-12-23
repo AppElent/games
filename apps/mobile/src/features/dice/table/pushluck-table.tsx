@@ -37,6 +37,7 @@ import { DieFace } from "./die-face";
 import {
 	AutopilotNote,
 	DiceTableHeader,
+	SeatAvatar,
 	SeatMenu,
 	SpectatorNote,
 	StrengthNote,
@@ -406,6 +407,7 @@ function Scoreboard({ table, view, controls }: Props) {
 				const content = (
 					<>
 						<View style={styles.seatLine}>
+							<SeatAvatar table={table} seat={seat} />
 							<AppText
 								variant="body"
 								numberOfLines={1}

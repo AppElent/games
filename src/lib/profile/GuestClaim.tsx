@@ -9,8 +9,8 @@ const claimed = new Set<string>();
 
 /**
  * Moves what this browser played as a guest to the account that signs in:
- * its seats (finished games and Sudoku saves) and its avatar. Once per
- * account and page load; a page that closes halfway picks up next time,
+ * its seats (finished games and Sudoku saves) and its avatar. Once per sign-in;
+ * a page that closes halfway picks up next time,
  * as a claimed seat is no longer the guest's.
  */
 export function GuestClaim() {
@@ -19,6 +19,9 @@ export function GuestClaim() {
 	const userId = useUser().user?.id;
 
 	useEffect(() => {
+		// Signing out ends the page's claims: whatever the browser plays as a
+		// guest next goes to the account that signs in after it, the same too.
+		if (!userId) claimed.clear();
 		if (!isAuthenticated || !userId || claimed.has(userId)) return;
 		claimed.add(userId);
 		const guestId = getOrCreateGuestIdentity().id;

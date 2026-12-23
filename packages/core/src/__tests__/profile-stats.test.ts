@@ -43,8 +43,8 @@ describe("buildProfileStats", () => {
 		expect(stats.playedMost).toBe("chess");
 		expect(stats.bestStreak).toBe(12);
 		expect(stats.games).toEqual([
-			{ gameType: "chess", played: 3, won: 2, winRate: 2 / 3 },
-			{ gameType: "backgammon", played: 1, won: 1, winRate: 1 },
+			{ gameType: "chess", played: 3, won: 2 },
+			{ gameType: "backgammon", played: 1, won: 1 },
 		]);
 	});
 

@@ -24,8 +24,6 @@ export type GameStats = {
 	/** Finished games. */
 	played: number;
 	won: number;
-	/** Wins out of finished games, 0 to 1. */
-	winRate: number;
 };
 
 export type ProfileStats = {
@@ -61,7 +59,6 @@ export function buildProfileStats(
 			gameType: seat.gameType,
 			played: 0,
 			won: 0,
-			winRate: 0,
 		};
 		entry.played += 1;
 		if (seat.won) entry.won += 1;
@@ -78,9 +75,7 @@ export function buildProfileStats(
 		}
 	}
 	// Map order is first-seen, so newest first: a stable sort keeps that on ties.
-	const games = [...byGame.values()]
-		.map((entry) => ({ ...entry, winRate: entry.won / entry.played }))
-		.sort((a, b) => b.played - a.played);
+	const games = [...byGame.values()].sort((a, b) => b.played - a.played);
 	return {
 		gamesPlayed: games.reduce((sum, game) => sum + game.played, 0),
 		wins: games.reduce((sum, game) => sum + game.won, 0),
@@ -96,9 +91,4 @@ export function buildProfileStats(
 		bestYatzy,
 		bestStreak,
 	};
-}
-
-/** A win rate as a whole percentage. */
-export function winPercent(rate: number): number {
-	return Math.round(rate * 100);
 }

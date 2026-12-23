@@ -1,8 +1,9 @@
 /**
  * The avatar picker: a colour row, then the 24 avatars. Picking only
  * previews; Save writes both, and stays disabled until something changed. A
- * failed save keeps the dialog open with its error. Tab stays inside it, and
- * closing hands focus back to what opened it.
+ * failed save keeps the dialog open with its error. Cancel works while a save
+ * waits, offline too: the save still lands, but no longer closes anything.
+ * Tab stays inside it, and closing hands focus back to what opened it.
  */
 import {
 	AVATAR_MOTIFS,
@@ -47,6 +48,7 @@ export function AvatarPicker({
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState("");
 	const cancel = useRef<HTMLButtonElement>(null);
+	const open = useRef(true);
 	const changed = pickedHue !== hue || pickedMotif !== avatar;
 	const canSave = changed && pickedMotif !== null && !busy;
 
@@ -56,7 +58,10 @@ export function AvatarPicker({
 				? document.activeElement
 				: null;
 		cancel.current?.focus();
-		return () => opener?.focus();
+		return () => {
+			open.current = false;
+			opener?.focus();
+		};
 	}, []);
 
 	async function submit() {
@@ -69,8 +74,9 @@ export function AvatarPicker({
 				hue: pickedHue,
 				...(accountId ? { expectedSubject: accountId } : { guestId }),
 			});
-			onClose();
+			if (open.current) onClose();
 		} catch {
+			if (!open.current) return;
 			setError(me.picker.failed);
 			setBusy(false);
 		}
@@ -85,7 +91,7 @@ export function AvatarPicker({
 				aria-modal="true"
 				aria-labelledby={`${id}-title`}
 				onKeyDown={(event) => {
-					if (event.key === "Escape" && !busy) onClose();
+					if (event.key === "Escape") onClose();
 					if (event.key !== "Tab") return;
 					const stops = [
 						...event.currentTarget.querySelectorAll<HTMLElement>(
@@ -103,7 +109,6 @@ export function AvatarPicker({
 					<button
 						ref={cancel}
 						type="button"
-						disabled={busy}
 						onClick={onClose}
 						className="min-h-11 rounded-full px-3 font-bold text-[var(--club-muted)] hover:text-[var(--club-text)] disabled:opacity-45"
 					>

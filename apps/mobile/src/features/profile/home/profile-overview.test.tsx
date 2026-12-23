@@ -33,7 +33,7 @@ const OVERVIEW = {
 		gamesPlayed: 128,
 		wins: 47,
 		playedMost: "hitster",
-		games: [{ gameType: "hitster", played: 60, won: 20, winRate: 1 / 3 }],
+		games: [{ gameType: "hitster", played: 60, won: 20 }],
 		bestSudoku: { medium: 588 },
 		bestYatzy: 245,
 		bestStreak: 12,
@@ -71,8 +71,16 @@ describe("ProfileOverview", () => {
 		await renderScreen(<ProfileOverview name="Eric" guestId="guest_x" />);
 		expect(screen.getByText("Pink · Fox")).toBeTruthy();
 		expect(screen.getByText("128")).toBeTruthy();
-		expect(screen.getByText("Music Timeline")).toBeTruthy();
+		expect(screen.getByTestId("profile-stat-most")).toHaveTextContent(
+			/Music Timeline/,
+		);
 		expect(screen.getByText("Solved 9:48")).toBeTruthy();
+		expect(screen.getByTestId("profile-game-hitster")).toHaveTextContent(
+			"Music Timeline60 played · 20 won",
+		);
+		expect(screen.getByTestId("profile-game-best-yatzy")).toHaveTextContent(
+			/245/,
+		);
 		await fireEvent.press(screen.getByTestId("profile-recent-0"));
 		expect(mockRouter.push).toHaveBeenCalledWith({
 			pathname: "/profile/results/[sessionId]",
@@ -98,6 +106,34 @@ describe("ProfileOverview", () => {
 			hue: "green",
 			guestId: "guest_x",
 		});
+	});
+
+	it("opens on the avatar as it is now, after a change on another device", async () => {
+		answer({ avatar: "fox", hue: "pink" }, OVERVIEW);
+		await renderScreen(<ProfileOverview name="Eric" guestId="guest_x" />);
+		await fireEvent.press(screen.getByTestId("profile-avatar"));
+		// The subscription answers the new avatar while the sheet is open.
+		answer({ avatar: "owl", hue: "green" }, OVERVIEW);
+		await fireEvent.press(screen.getByTestId("avatar-picker-cancel"));
+		await fireEvent.press(screen.getByTestId("profile-avatar"));
+		expect(
+			screen.getByTestId("avatar-motif-owl").props.accessibilityState?.selected,
+		).toBe(true);
+		expect(
+			screen.getByTestId("avatar-picker-save").props.accessibilityState
+				?.disabled,
+		).toBe(true);
+	});
+
+	it("lets the player cancel while a save waits for the connection", async () => {
+		answer({ avatar: "fox", hue: "pink" }, OVERVIEW);
+		mockSave.mockImplementationOnce(() => new Promise(() => {}));
+		await renderScreen(<ProfileOverview name="Eric" guestId="guest_x" />);
+		await fireEvent.press(screen.getByTestId("profile-avatar"));
+		await fireEvent.press(screen.getByTestId("avatar-motif-cat"));
+		await fireEvent.press(screen.getByTestId("avatar-picker-save"));
+		await fireEvent.press(screen.getByTestId("avatar-picker-cancel"));
+		expect(screen.queryByTestId("avatar-picker-save")).toBeNull();
 	});
 
 	it("keeps Save disabled until the pick changes", async () => {

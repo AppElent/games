@@ -1,5 +1,6 @@
 import { useQuery } from "convex/react";
 import { Download } from "lucide-react";
+import { Avatar } from "#/components/profile/Avatar";
 import { downloadCsv, toCsv } from "#/lib/games/csv";
 import {
 	buildQuestionStats,
@@ -162,8 +163,15 @@ function ScoreboardSection({
 						key={entry.participantId}
 						className="flex items-center justify-between rounded-md bg-[var(--club-line)] px-4 py-2.5"
 					>
-						<span className="font-bold text-[var(--club-text)]">
-							{index + 1}. {entry.displayName}
+						<span className="flex min-w-0 items-center gap-2 font-bold text-[var(--club-text)]">
+							<span className="tabular-nums">{index + 1}.</span>
+							<Avatar
+								name={entry.displayName}
+								avatar={entry.avatar}
+								hue={entry.hue}
+								size={24}
+							/>
+							<span className="truncate">{entry.displayName}</span>
 						</span>
 						<span className="tabular-nums text-[var(--club-muted)]">
 							{fmt(messages.common.results.points, { count: entry.score })}

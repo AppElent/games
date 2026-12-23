@@ -13,8 +13,20 @@ function renderLobby(options: string[]) {
 			table={{
 				session: { joinCode: "ABCD" },
 				seats: [
-					{ participantId: null, botIndex: null, isHost: true },
-					{ participantId: null, botIndex: 0, isHost: false },
+					{
+						participantId: null,
+						botIndex: null,
+						avatar: "fox",
+						hue: "pink",
+						isHost: true,
+					},
+					{
+						participantId: null,
+						botIndex: 0,
+						avatar: null,
+						hue: null,
+						isHost: false,
+					},
 				],
 				you: 0,
 				isHost: true,
@@ -47,5 +59,17 @@ describe("table lobby house rules line on the phone", () => {
 	it("lists the house rules without the strength", async () => {
 		await renderLobby(["stacking", "strength:easy"]);
 		expect(screen.getByText(`${words.houseRulesOn}: Stacking`)).toBeTruthy();
+	});
+});
+
+describe("table lobby seats on the phone", () => {
+	it("shows a player's avatar and no avatar for the computer", async () => {
+		await renderLobby([]);
+		expect(
+			screen.getByTestId("cards-avatar-0", { includeHiddenElements: true }),
+		).toBeTruthy();
+		expect(
+			screen.queryByTestId("cards-avatar-1", { includeHiddenElements: true }),
+		).toBeNull();
 	});
 });

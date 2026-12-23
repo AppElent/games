@@ -1,7 +1,7 @@
 /**
  * Moves what this phone played as a guest to the account that signs in: its
  * online seats (finished games and rooms) and its avatar. Puzzles saved on
- * the phone go up through the Sudoku sync. Once per account and run; a run
+ * the phone go up through the Sudoku sync. Once per sign-in; a run
  * that stops halfway picks up next time, as a claimed seat is no longer the
  * guest's. Mounted once, at the root.
  */
@@ -22,6 +22,9 @@ export function useGuestClaim() {
 	const { ready } = useBackendAuthReady();
 
 	useEffect(() => {
+		// Signing out ends the run's claims: whatever the phone plays as a
+		// guest next goes to the account that signs in after it, the same too.
+		if (!userId) claimed.clear();
 		if (!ready || !userId || claimed.has(userId)) return;
 		claimed.add(userId);
 		const guestId = readGuestIdentity().id;

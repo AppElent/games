@@ -85,6 +85,8 @@ export const serverErrors = {
 		"You switched accounts. Sign in to the account you started with and try again.",
 	accountInActiveGame:
 		"You're in a game with other players right now. Finish it first, or try again in {minutes} minutes.",
+	guestClaimCursorInvalid:
+		"Your guest games couldn't be moved to your account. Sign in again to retry.",
 	accountExportCursorInvalid:
 		"This export can't continue. Start the download again.",
 	accountSignInFirst:

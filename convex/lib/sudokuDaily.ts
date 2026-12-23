@@ -1,5 +1,6 @@
 import {
 	addDays,
+	DAILY_ARCHIVE_DAYS,
 	type DailySolve,
 	dailyPuzzle,
 	streakAfter,
@@ -30,6 +31,18 @@ export async function dailyOfSession(
 		.query("sudokuDailyResults")
 		.withIndex("by_session", (q) => q.eq("sessionId", sessionId))
 		.unique();
+}
+
+/**
+ * Whether a puzzle is one of the dailies a board can still be open on: the
+ * archive and tomorrow, which the earliest time zone already plays.
+ */
+export function isOpenDailyPuzzle(givens: string, now: number) {
+	const tomorrow = addDays(utcDailyDate(now), 1);
+	for (let back = 0; back <= DAILY_ARCHIVE_DAYS + 1; back += 1) {
+		if (dailyPuzzle(addDays(tomorrow, -back))?.givens === givens) return true;
+	}
+	return false;
 }
 
 /**

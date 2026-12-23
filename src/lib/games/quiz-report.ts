@@ -1,10 +1,13 @@
 // The live quiz's host report: ranked totals, the per-question CSV and
 // per-question accuracy, from the session's participants and answers.
+import type { AvatarMotif, PlayerHue } from "@arcadeclub/core/avatars";
 import { toCsv } from "#/lib/games/csv";
 
 export type ResultParticipant = {
 	_id: string;
 	displayName: string;
+	avatar?: AvatarMotif;
+	hue?: PlayerHue;
 	role: "host" | "player" | "watcher";
 	kickedAt?: number;
 };
@@ -43,6 +46,8 @@ export function buildScoreboard(
 		.map((participant) => ({
 			participantId: participant._id,
 			displayName: participant.displayName,
+			avatar: participant.avatar ?? null,
+			hue: participant.hue ?? null,
 			score: totals.get(participant._id)?.score ?? 0,
 			correct: totals.get(participant._id)?.correct ?? 0,
 		}))

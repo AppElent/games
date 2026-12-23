@@ -1,7 +1,9 @@
 /**
  * The avatar picker: a colour row, then the 24 avatars. Picking only
  * previews; Save writes both, and stays disabled until something changed. A
- * failed save keeps the sheet open with its error.
+ * failed save keeps the sheet open with its error. Each opening starts from
+ * the avatar as it is then, and Cancel works while a save waits, offline too:
+ * the save still lands, but no longer closes anything.
  */
 import {
 	AVATAR_MOTIFS,
@@ -13,7 +15,7 @@ import {
 } from "@arcadeclub/core/avatars";
 import { useAuth } from "@clerk/expo";
 import { useMutation } from "convex/react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { api } from "../../../convex/api";
 import { useI18n } from "../../../i18n";
@@ -52,18 +54,29 @@ export function AvatarPickerSheet({
 	);
 	const [busy, setBusy] = useState(false);
 	const [failed, setFailed] = useState(false);
+	const [wasOpen, setWasOpen] = useState(open);
+	/** Counts the openings, so a save from an earlier one closes nothing. */
+	const opening = useRef(0);
 	const changed = pickedHue !== hue || pickedMotif !== avatar;
 
+	if (open !== wasOpen) {
+		setWasOpen(open);
+		if (open) {
+			setPickedHue(start.hue);
+			setPickedMotif(start.motif);
+			setFailed(false);
+			setBusy(false);
+		}
+	}
+
 	const close = () => {
-		if (busy) return;
-		setPickedHue(start.hue);
-		setPickedMotif(start.motif);
-		setFailed(false);
+		opening.current += 1;
 		onClose();
 	};
 
 	async function submit() {
 		if (!pickedMotif) return;
+		const mine = opening.current;
 		setBusy(true);
 		setFailed(false);
 		try {
@@ -72,9 +85,11 @@ export function AvatarPickerSheet({
 				hue: pickedHue,
 				...(userId ? { expectedSubject: userId } : { guestId }),
 			});
+			if (mine !== opening.current) return;
 			setBusy(false);
-			onClose();
+			close();
 		} catch {
+			if (mine !== opening.current) return;
 			setFailed(true);
 			setBusy(false);
 		}
