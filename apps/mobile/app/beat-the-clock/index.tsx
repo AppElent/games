@@ -1,5 +1,5 @@
-import { ClockSetupScreen } from "../../src/features/beat-the-clock/setup/clock-setup-screen";
+import { PartyLandingScreen } from "../../src/features/party/landing/party-landing-screen";
 
 export default function BeatTheClockRoute() {
-	return <ClockSetupScreen />;
+	return <PartyLandingScreen id="beat-the-clock" />;
 }

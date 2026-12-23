@@ -1,5 +1,5 @@
 /**
- * Beat the Clock's front door: pick a word pack, the time per turn, the
+ * Beat the Clock's room settings (`/beat-the-clock/new`, behind its landing): pick a word pack, the time per turn, the
  * points to win and the number of teams, then open a room friends join with
  * its code. Players pick their team in the lobby.
  */

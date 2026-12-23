@@ -4,6 +4,7 @@ import { Alert, Pressable, StyleSheet, View } from "react-native";
 import { useI18n } from "../../i18n";
 import {
 	metrics,
+	radius,
 	spacing,
 	useAccessibilityTextSize,
 	useTokens,
@@ -19,6 +20,7 @@ export function GameScreen({
 	title,
 	detail,
 	players,
+	chips,
 	onRules,
 	children,
 }: {
@@ -26,6 +28,8 @@ export function GameScreen({
 	title?: string;
 	detail?: string;
 	players?: string;
+	/** Short facts under the pitch, such as player count and length. */
+	chips?: readonly string[];
 	onRules?: () => void;
 	children: ReactNode;
 }) {
@@ -105,6 +109,20 @@ export function GameScreen({
 							{title ?? t.catalog[id].title}
 						</AppText>
 						<AppText variant="secondary">{detail ?? home.taglines[id]}</AppText>
+						{chips?.length ? (
+							<View style={styles.chips}>
+								{chips.map((chip) => (
+									<View
+										key={chip}
+										style={[styles.chip, { backgroundColor: colors.surface }]}
+									>
+										<AppText variant="caption" tone="default">
+											{chip}
+										</AppText>
+									</View>
+								))}
+							</View>
+						) : null}
 					</View>
 				</View>
 				{children}
@@ -124,6 +142,17 @@ const styles = StyleSheet.create({
 	},
 	stacked: { flexDirection: "column", alignItems: "flex-start" },
 	copy: { flexShrink: 1, flexGrow: 1, gap: spacing.xs },
+	chips: {
+		flexDirection: "row",
+		flexWrap: "wrap",
+		gap: spacing.xs,
+		marginTop: spacing.xxs,
+	},
+	chip: {
+		borderRadius: radius.pill,
+		paddingHorizontal: spacing.sm,
+		paddingVertical: spacing.xxs,
+	},
 	help: {
 		width: 44,
 		height: 44,

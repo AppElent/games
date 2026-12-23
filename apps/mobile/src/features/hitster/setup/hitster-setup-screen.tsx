@@ -1,5 +1,5 @@
 /**
- * Hitster's front door: pick a mode, pack, target and timer, then open a
+ * Hitster's room settings (`/hitster/new`, behind its landing): pick a mode, pack, target and timer, then open a
  * room friends join with its code. Hosting needs an account; joining a room
  * goes through the Join tab.
  */
