@@ -535,7 +535,8 @@ describe("profile.overview", () => {
 					.query("hitsterGameStates")
 					.withIndex("by_session", (q) => q.eq("sessionId", sessionId))
 					.unique();
-				await ctx.db.patch(state!._id, { phase: "finished", coopResult });
+				if (!state) throw new Error("no state");
+				await ctx.db.patch(state._id, { phase: "finished", coopResult });
 				await ctx.db.patch(sessionId, {
 					status: "completed",
 					endedAt: coopResult === "won" ? 1 : 2,
@@ -583,7 +584,8 @@ describe("profile.overview", () => {
 				.query("beatTheClockStates")
 				.withIndex("by_session", (q) => q.eq("sessionId", clock.sessionId))
 				.unique();
-			await ctx.db.patch(state!._id, {
+			if (!state) throw new Error("no state");
+			await ctx.db.patch(state._id, {
 				phase: "finished",
 				members: [
 					{ participantId: host._id, team: 0, order: 0 },
@@ -646,7 +648,8 @@ describe("profile.overview", () => {
 					.withIndex("by_session", (q) => q.eq("sessionId", sessionId))
 					.collect()
 			).find((row) => row.userId === "user_kicked");
-			await ctx.db.patch(kicked!._id, { kickedAt: 1 });
+			if (!kicked) throw new Error("no kicked row");
+			await ctx.db.patch(kicked._id, { kickedAt: 1 });
 			await ctx.db.patch(sessionId, {
 				status: "completed",
 				endedAt: 1,
