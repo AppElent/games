@@ -1380,12 +1380,10 @@ describe("cancel", () => {
 });
 
 describe("listParticipation", () => {
-	it("answers signInRequired to a guest", async () => {
+	it("answers a guest with an empty list", async () => {
 		const t = setup();
-		await expectCode(
-			t.query(api.sessions.listParticipation, {}),
-			"signInRequired",
-		);
+		await hostSession(t, GAME, "solo");
+		expect(await t.query(api.sessions.listParticipation, {})).toEqual([]);
 	});
 
 	it("lists hosted and joined sessions newest first, with the caller's own row", async () => {

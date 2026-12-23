@@ -319,9 +319,13 @@ export async function syncSudokuSaves(
 		if (!account.isCurrent()) throw new AccountChanged();
 	};
 	let sessions: Promise<AccountSession[]> | undefined;
-	const accountSessions = () => {
+	// A dropped session lists nothing: stop before that empty list reads as
+	// "never created" and moves the save's create start time.
+	const accountSessions = async () => {
 		sessions ??= cloud.listSessions();
-		return sessions;
+		const list = await sessions;
+		guard();
+		return list;
 	};
 
 	/**
