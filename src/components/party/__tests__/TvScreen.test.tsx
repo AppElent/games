@@ -1,0 +1,223 @@
+// @vitest-environment jsdom
+import { listHitsterPacks } from "@arcadeclub/core/hitster-packs";
+import { cleanup, render, screen } from "@testing-library/react";
+import { getFunctionName } from "convex/server";
+import type { ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { LocaleProvider } from "#/lib/i18n";
+
+type Ref = Parameters<typeof getFunctionName>[0];
+
+const backend = vi.hoisted(() => ({
+	answers: {} as Record<string, unknown>,
+	mutation: vi.fn(),
+	gameAction: vi.fn(),
+}));
+
+vi.mock("convex/react", () => ({
+	useQuery: (ref: Ref, args: unknown) =>
+		args === "skip" ? undefined : backend.answers[getFunctionName(ref)],
+	useMutation: (ref: Ref) => {
+		backend.mutation(getFunctionName(ref));
+		return vi.fn();
+	},
+	useConvexConnectionState: () => ({ isWebSocketConnected: true }),
+}));
+vi.mock("#/lib/games/use-game-action", () => ({
+	useGameAction: (...args: unknown[]) => {
+		backend.gameAction(...args);
+		return { run: vi.fn(), pending: false, error: null };
+	},
+}));
+vi.mock("@tanstack/react-router", () => ({
+	Link: ({ to, children }: { to: string; children: ReactNode }) => (
+		<a href={to}>{children}</a>
+	),
+}));
+vi.mock("qrcode", () => ({
+	default: { toDataURL: () => Promise.resolve("data:image/png;base64,") },
+}));
+
+import { TvScreen } from "../tv/TvScreen";
+
+const LONG = "Alexandria Konstantinopoulou-Vandenberg!"; // 40 characters
+const pack = listHitsterPacks()[0];
+const [card1, card2, mystery] = [...pack.cards].sort(
+	(a, b) => a.releaseYear - b.releaseYear,
+);
+
+const participants = [
+	{ _id: "host", displayName: "Eric", role: "host" },
+	{ _id: "noor", displayName: LONG, role: "player" },
+	{ _id: "gone", displayName: "Kicked Kim", role: "player", kickedAt: 1 },
+];
+const session = {
+	_id: "s1",
+	status: "active",
+	joinCode: "ABC234",
+	hostParticipantId: "host",
+};
+
+function hitster(state: Record<string, unknown> | null) {
+	return {
+		session,
+		participants,
+		state: state && {
+			mode: "original",
+			packId: pack.id,
+			targetCards: 10,
+			turnOrder: ["host", "noor"],
+			activeIndex: 1,
+			roundNumber: 3,
+			playbackMode: "hostDevice",
+			timelines: [
+				{ participantId: "host", cardIds: [card1.id] },
+				{ participantId: "noor", cardIds: [card1.id, card2.id] },
+			],
+			tokens: [],
+			stealClaims: [],
+			...state,
+		},
+	};
+}
+
+function renderTv() {
+	return render(
+		<LocaleProvider initialLocale="en">
+			<TvScreen code="abc234" />
+		</LocaleProvider>,
+	);
+}
+
+function expectReadOnly() {
+	expect(backend.mutation).not.toHaveBeenCalled();
+	expect(backend.gameAction).not.toHaveBeenCalled();
+	expect(screen.queryAllByRole("button")).toHaveLength(0);
+}
+
+describe("TV screen (APP-1234)", () => {
+	beforeEach(() => {
+		backend.answers = {
+			"sessions:screenByCode": { sessionId: "s1", gameType: "hitster" },
+			"reactions:recent": [],
+		};
+		backend.mutation.mockClear();
+		backend.gameAction.mockClear();
+	});
+	afterEach(cleanup);
+
+	it("prints a 40-character name as 20 and leaves kicked players out of the lobby", () => {
+		backend.answers["hitster:getBundle"] = hitster({ phase: "lobby" });
+		renderTv();
+		expect(screen.getByText(LONG.slice(0, 20))).toBeTruthy();
+		expect(screen.queryByText(LONG)).toBeNull();
+		expect(screen.queryByText("Kicked Kim")).toBeNull();
+		expect(screen.getByText("Waiting for Eric to start the game")).toBeTruthy();
+		expect(screen.getByText("ABC 234")).toBeTruthy();
+		expectReadOnly();
+	});
+
+	it("shows whose turn it is and where they locked in, and sends nothing", () => {
+		backend.answers["hitster:getBundle"] = hitster({
+			phase: "nowPlaying",
+			pendingGuess: { dropIndex: 1 },
+		});
+		renderTv();
+		const name = LONG.slice(0, 20);
+		expect(screen.getByText(`${name}'s turn`)).toBeTruthy();
+		expect(screen.getByText(`${name} locked in`)).toBeTruthy();
+		expect(screen.getByTestId("tv-gap")).toBeTruthy();
+		expect(screen.getByText("Playing on Eric's phone")).toBeTruthy();
+		expect(screen.queryByText(mystery.title)).toBeNull();
+		expectReadOnly();
+	});
+
+	it("says a wrong placement in words at the reveal", () => {
+		backend.answers["hitster:getBundle"] = hitster({
+			phase: "reveal",
+			lastRecap: {
+				roundNumber: 3,
+				cardId: mystery.id,
+				activeParticipantId: "noor",
+				activeRemoved: false,
+				placementCorrect: false,
+				tokenChanges: [],
+				stealResults: [],
+			},
+		});
+		renderTv();
+		expect(screen.getByText(`Not quite, ${LONG.slice(0, 20)}`)).toBeTruthy();
+		expect(screen.getByText("Wrong spot · no card")).toBeTruthy();
+		expect(screen.getByText(mystery.title)).toBeTruthy();
+		expectReadOnly();
+	});
+
+	it("runs Beat the Clock without the words or any control", () => {
+		backend.answers["sessions:screenByCode"] = {
+			sessionId: "s1",
+			gameType: "beat-the-clock",
+		};
+		backend.answers["beatTheClock:getBundle"] = {
+			session,
+			participants: [
+				...participants,
+				{ _id: "sam", displayName: "Sam", role: "player" },
+				{ _id: "lea", displayName: "Lea", role: "player" },
+			],
+			viewerId: null,
+			words: null,
+			state: {
+				packId: "en",
+				locale: "en",
+				turnSeconds: 45,
+				target: 30,
+				teamCount: 2,
+				phase: "describing",
+				members: [
+					{ participantId: "host", team: 0, order: 0 },
+					{ participantId: "noor", team: 0, order: 1 },
+					{ participantId: "sam", team: 1, order: 2 },
+					{ participantId: "lea", team: 1, order: 3 },
+				],
+				pending: [],
+				nextOrder: 4,
+				left: [],
+				scores: [12, 9],
+				cursors: [1, 1],
+				round: 2,
+				slot: 0,
+				turnNumber: 3,
+				turn: {
+					team: 0,
+					describerId: "noor",
+					ticks: [true, true, false, false, false],
+					flags: ["", "", "", "", ""],
+				},
+				roundOutcome: "none",
+				deadline: Date.now() + 3000,
+				paused: false,
+				winners: [],
+				described: [],
+				packWillRepeat: false,
+				deckLeft: 40,
+				packWillRunLow: false,
+			},
+		};
+		renderTv();
+		expect(screen.getByText("2 of 5 guessed")).toBeTruthy();
+		expect(screen.getByText("Last seconds")).toBeTruthy();
+		expect(screen.getByText("Rockets are refereeing")).toBeTruthy();
+		expectReadOnly();
+	});
+
+	it("says the room closed for a code with no room", () => {
+		backend.answers["sessions:screenByCode"] = null;
+		renderTv();
+		expect(screen.getByText("This room has closed.")).toBeTruthy();
+		expect(
+			screen
+				.getByRole("link", { name: "Show another room" })
+				.getAttribute("href"),
+		).toBe("/tv");
+	});
+});
