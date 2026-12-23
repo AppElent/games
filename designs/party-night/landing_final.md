@@ -45,6 +45,7 @@ Music Timeline at 1280 signed out; Music Timeline at 390; Beat the Clock at 1280
 - 3
 - Place and reveal
 - On your turn, place the song between the cards you already have. The year flips over and the room reacts.
+- Example
 - MUSIC TIMELINE
 - K7Q 4MR
 - Scan or type the code to join
@@ -93,7 +94,7 @@ Music Timeline at 1280 signed out; Music Timeline at 390; Beat the Clock at 1280
 - Everyone joins on their phone and picks a team. The host can shuffle.
 - 2
 - Describe five words
-- Only the describer sees the words. Don't say the word, don't spell it, don't point.
+- The describer and the other team see the words; the guessers don't. Don't say the word, don't spell it, don't point.
 - 3
 - The others referee
 - The other team sees each tick and can flag a word that broke the rules.
