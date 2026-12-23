@@ -12,11 +12,7 @@ import type { SudokuBoardState } from "./sudoku-board";
 import { createBoardState } from "./sudoku-board";
 
 export type ScanCellType =
-	| "given"
-	| "userDigit"
-	| "cornerNotes"
-	| "centerNotes"
-	| "empty";
+	"given" | "userDigit" | "cornerNotes" | "centerNotes" | "empty";
 
 /** Recognition result for one of the 81 cells. */
 export type ScanCell = {
@@ -147,10 +143,7 @@ export const MIN_SCAN_GIVENS = 17;
 /** Why a scan cannot be confirmed yet. `describeScanErrors` turns these into
  * text in the player's language. */
 export type ScanValidationError =
-	| "conflict"
-	| "tooFewGivens"
-	| "noSolution"
-	| "userDigitsIncompatible";
+	"conflict" | "tooFewGivens" | "noSolution" | "userDigitsIncompatible";
 
 type ScanValidation = {
 	ok: boolean;

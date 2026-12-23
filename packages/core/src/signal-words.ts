@@ -97,10 +97,7 @@ export function createSignalGameState(board: SignalBoard): SignalGameState {
 }
 
 type SignalClueError =
-	| "emptyClue"
-	| "multiWordClue"
-	| "invalidCount"
-	| "matchesBoardWord";
+	"emptyClue" | "multiWordClue" | "invalidCount" | "matchesBoardWord";
 
 const CLUE_ERROR_CODES = {
 	emptyClue: "clueEmpty",

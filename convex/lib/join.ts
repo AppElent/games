@@ -86,8 +86,7 @@ async function admitParticipant(
 
 /** How a joiner came in: a room code (with a card seat secret, if any) or a share link. */
 type JoinRoute =
-	| { via: "joinCode"; seatSecret: string | undefined }
-	| { via: "shareToken" };
+	{ via: "joinCode"; seatSecret: string | undefined } | { via: "shareToken" };
 
 /**
  * What a game does when someone other than a spectator joins. Routes differ:

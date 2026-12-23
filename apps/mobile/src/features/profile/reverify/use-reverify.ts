@@ -75,10 +75,7 @@ type VerifyingClerk = LiveClerk & {
 };
 
 export type ReverifyOutcome =
-	| "verified"
-	| "cancelled"
-	| "unsupported"
-	| "noSecondFactor";
+	"verified" | "cancelled" | "unsupported" | "noSecondFactor";
 export type ReverifyMethod = "password" | "code" | "secondFactor";
 
 type EmailFactor = { emailAddressId: string; email: string };

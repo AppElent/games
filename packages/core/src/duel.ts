@@ -40,10 +40,7 @@ export function opponent<Seat extends string>(
 
 /** Why a participant may not move now, in the order the server checks. */
 export type DuelTurnBlock =
-	| "finished"
-	| "waitingForOpponent"
-	| "notSeated"
-	| "notYourTurn";
+	"finished" | "waitingForOpponent" | "notSeated" | "notYourTurn";
 
 type DuelTurnState<Seat extends string, Id extends string> = SeatColumns<
 	Seat,

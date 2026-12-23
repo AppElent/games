@@ -914,11 +914,7 @@ export function bestDescriber(state: ClockState) {
 // ---------------------------------------------------------------- viewing
 
 export type ClockRole =
-	| "describer"
-	| "teammate"
-	| "opponent"
-	| "watcher"
-	| "waiting";
+	"describer" | "teammate" | "opponent" | "watcher" | "waiting";
 
 /**
  * How one viewer takes part in the running turn. `waiting`: a player not on

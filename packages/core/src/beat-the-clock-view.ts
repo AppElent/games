@@ -32,13 +32,7 @@ export type ClockParticipant = {
 };
 
 export type ClockScreen =
-	| "lobby"
-	| "late"
-	| "turn"
-	| "check"
-	| "score"
-	| "tie"
-	| "finished";
+	"lobby" | "late" | "turn" | "check" | "score" | "tie" | "finished";
 
 /** The rules' view of the public state; the hidden parts are never read. */
 function asRules(state: ClockPublicState): ClockState {
