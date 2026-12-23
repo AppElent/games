@@ -4,7 +4,11 @@ import {
 	coachGameOf,
 } from "@arcadeclub/core/coach";
 import { seatsCarrySecret } from "@arcadeclub/core/games";
-import { MAX_TITLE_LENGTH, normalizeJoinCode } from "@arcadeclub/core/sessions";
+import {
+	isJoinCodeLike,
+	MAX_TITLE_LENGTH,
+	normalizeJoinCode,
+} from "@arcadeclub/core/sessions";
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
@@ -19,12 +23,13 @@ import {
 	listParticipants,
 	markConnected,
 	publicParticipants,
+	publicSession,
 	requireHost,
 } from "./lib/gameSession";
 import { createHostedSession } from "./lib/hostedSession";
 import { findOpenSession, joinSession } from "./lib/join";
 import { literals } from "./lib/validators";
-import { isPartyGame } from "./reactions";
+import { isPartyGame, PARTY_GAMES } from "./reactions";
 import {
 	authPolicyValidator,
 	gameTypeValidator,
@@ -71,6 +76,8 @@ export const inviteGameType = query({
 	},
 });
 
+const SCREEN_CODE_MAX_INPUT = 32;
+
 /**
  * The party room a TV screen shows for this code, without joining it (APP-1234).
  * A finished room still shows, since Play again reopens it under the same code;
@@ -78,9 +85,20 @@ export const inviteGameType = query({
  */
 export const screenByCode = query({
 	args: { joinCode: v.string() },
+	returns: v.union(
+		v.null(),
+		v.object({
+			sessionId: v.id("gameSessions"),
+			gameType: literals(PARTY_GAMES),
+		}),
+	),
 	handler: async (ctx, { joinCode }) => {
+		// Typed on a TV remote, spaces and dashes allowed; anything this long is not a code.
+		if (joinCode.length > SCREEN_CODE_MAX_INPUT) {
+			return null;
+		}
 		const normalized = normalizeJoinCode(joinCode);
-		if (!normalized) {
+		if (!isJoinCodeLike(normalized)) {
 			return null;
 		}
 		const session = await ctx.db
@@ -129,7 +147,10 @@ export const getBundle = query({
 			return null;
 		}
 		const participants = await listParticipants(ctx, args.sessionId);
-		return { session, participants: publicParticipants(participants) };
+		return {
+			session: publicSession(session),
+			participants: publicParticipants(participants),
+		};
 	},
 });
 

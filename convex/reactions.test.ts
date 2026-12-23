@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 import { api, internal } from "./_generated/api";
 import {
 	advance,
-	arrange,
 	expectCode,
 	freezeClock,
 	guestIdOf,
@@ -45,9 +44,10 @@ async function musicRoom(t: T) {
 			.withIndex("by_session", (q) => q.eq("sessionId", created.sessionId))
 			.unique(),
 	);
-	if (!state) throw new Error("no state");
-	await arrange(t, state._id, { currentCardId: "normal-1" });
+	if (!state?.currentCardId) throw new Error("no mystery card");
 	return {
+		// The card the deal really drew, so no public timeline holds it too.
+		cardId: state.currentCardId,
 		sessionId: created.sessionId,
 		hostId: created.participantId,
 		guest,
@@ -152,6 +152,14 @@ describe("reactions.send", () => {
 		expect(await react(t, room.sessionId, room.hostId)).toBe("secret");
 		expect(await react(t, room.sessionId, room.daan)).toBe("secret");
 		expect(await react(t, room.sessionId, room.noor)).toBe("sent");
+		// A pause hides the words from everyone, but those who saw them still know.
+		advance(REACTION_COOLDOWN_MS + 100);
+		await t.mutation(api.beatTheClock.pause, room.s(room.hostId));
+		expect(await react(t, room.sessionId, room.hostId)).toBe("secret");
+		expect(await react(t, room.sessionId, room.daan)).toBe("secret");
+		expect(await react(t, room.sessionId, room.noor)).toBe("sent");
+		await t.mutation(api.beatTheClock.resume, room.s(room.hostId));
+		expect(await react(t, room.sessionId, room.daan)).toBe("secret");
 		// Once sent, the words are everyone's.
 		await t.mutation(api.beatTheClock.send, room.s(room.hostId));
 		expect(await react(t, room.sessionId, room.daan)).toBe("sent");
@@ -250,7 +258,7 @@ describe("the TV screen's view", () => {
 	it("never carries the Music Timeline song before the reveal", async () => {
 		const t = setup();
 		const room = await musicRoom(t);
-		const card = getHitsterCard("normal", "normal-1");
+		const card = getHitsterCard("normal", room.cardId);
 		if (!card) throw new Error("no card");
 		const tv = await impostor(t).query(api.hitster.getBundle, {
 			sessionId: room.sessionId,
@@ -258,9 +266,11 @@ describe("the TV screen's view", () => {
 		const json = JSON.stringify(tv);
 		expect(tv?.state?.currentCardId).toBeUndefined();
 		expect(tv?.hostPlayback).toBeNull();
-		expect(json).not.toContain(`"normal-1"`);
+		expect(json).not.toContain(`"${room.cardId}"`);
 		expect(json).not.toContain(card.title);
 		expect(json).not.toContain('deck"');
+		expect(json).not.toContain("userId");
+		expect(json).not.toContain("UserId");
 	});
 
 	it("never carries Beat the Clock's words while they are secret", async () => {

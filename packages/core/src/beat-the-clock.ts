@@ -933,6 +933,19 @@ export function clockRole(
 	return team === state.turn.team ? "teammate" : "opponent";
 }
 
+/**
+ * Whether this role holds the turn's words while the room may not see them:
+ * the describer and referees from the start of a turn until its words are
+ * shown, a pause included (the words stay hidden then, but they have seen them).
+ */
+export function holdsClockWords(state: ClockState, role: ClockRole) {
+	return (
+		state.turn !== undefined &&
+		(state.phase === "describing" || state.phase === "timeUp") &&
+		(role === "describer" || role === "opponent")
+	);
+}
+
 /** Whether this role may see the turn's words now. */
 export function canSeeWords(state: ClockState, role: ClockRole) {
 	if (!state.turn || state.phase === "ready") return false;

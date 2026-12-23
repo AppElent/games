@@ -173,8 +173,8 @@ export function ClockRoom({
 				sessionId={session._id}
 				seat={actions.seat}
 				participants={bundle.participants}
-				// Whoever sees the words while the clock runs keeps them to themselves.
-				secret={bundle.words !== null && running}
+				// Whoever has seen the words keeps them to themselves, a pause included.
+				secret={view.holdsWords}
 			/>
 			{menuOpen ? (
 				<ClockMenu

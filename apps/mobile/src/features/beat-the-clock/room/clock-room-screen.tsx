@@ -99,8 +99,8 @@ function ClockRoomLoaded({
 	const running = state.phase === "describing" || state.phase === "timeUp";
 
 	const reacting = state.phase !== "lobby";
-	// The describer and referees see the words while the clock runs.
-	const secret = running && bundle.words !== null;
+	// The describer and referees keep the words to themselves, a pause included.
+	const secret = view.holdsWords;
 	const names = useMemo(
 		() => new Map(bundle.participants.map((p) => [p._id, p.displayName])),
 		[bundle.participants],

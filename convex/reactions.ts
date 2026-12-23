@@ -4,7 +4,7 @@
  * One reaction per player per `REACTION_COOLDOWN_MS`, and nobody reacts while
  * they can see a secret the room cannot (the DJ's song, the clock's words).
  */
-import { canSeeWords, clockRole } from "@arcadeclub/core/beat-the-clock";
+import { clockRole, holdsClockWords } from "@arcadeclub/core/beat-the-clock";
 import {
 	REACTION_EMOJI,
 	REACTION_KEEP_MS,
@@ -33,6 +33,12 @@ import { literals } from "./lib/validators";
 /** The games whose rooms have a reaction tray and a TV screen. */
 export const PARTY_GAMES = ["hitster", "beat-the-clock"] as const;
 
+const REACTION_RESULTS = [
+	"sent",
+	"cooldown",
+	"secret",
+] as const satisfies readonly ReactionResult[];
+
 type PartyGame = (typeof PARTY_GAMES)[number];
 
 export function isPartyGame(gameType: string): gameType is PartyGame {
@@ -41,8 +47,8 @@ export function isPartyGame(gameType: string): gameType is PartyGame {
 
 /**
  * Whether this player can see something the room may not yet: the host of a
- * Music Timeline round while its song plays, or whoever sees Beat the Clock's
- * words while a watcher cannot.
+ * Music Timeline round while its song plays, or whoever has seen Beat the
+ * Clock's words while the room has not, a pause included.
  */
 async function holdsSecret(
 	ctx: MutationCtx,
@@ -67,11 +73,12 @@ async function holdsSecret(
 		participant._id,
 		participant.role === "watcher",
 	);
-	return canSeeWords(state, role) && !canSeeWords(state, "watcher");
+	return holdsClockWords(state, role);
 }
 
 export const send = mutation({
 	args: { ...seatArgs, emoji: literals(REACTION_EMOJI) },
+	returns: literals(REACTION_RESULTS),
 	handler: async (ctx, { emoji, ...seat }): Promise<ReactionResult> => {
 		const participant = await requireOwnParticipant(ctx, seat);
 		const session = await ctx.db.get(seat.sessionId);
@@ -109,6 +116,14 @@ export const send = mutation({
  */
 export const recent = query({
 	args: { sessionId: v.id("gameSessions") },
+	returns: v.array(
+		v.object({
+			_id: v.id("sessionReactions"),
+			participantId: v.id("sessionParticipants"),
+			emoji: literals(REACTION_EMOJI),
+			sentAt: v.number(),
+		}),
+	),
 	handler: async (ctx, { sessionId }) => {
 		const rows = await ctx.db
 			.query("sessionReactions")

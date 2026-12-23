@@ -583,7 +583,7 @@ describe("getBundle", () => {
 		).resolves.toBeNull();
 	});
 
-	it("ships user ids to all readers but keeps guest ids out", async () => {
+	it("keeps account ids and guest ids out", async () => {
 		const t = setup();
 		const { sessionId, joinCode } = await room(t);
 		await joinWithCode(t, joinCode, guestIdOf("one"));
@@ -593,11 +593,13 @@ describe("getBundle", () => {
 			"session",
 		]);
 		expect(result?.session._id).toBe(sessionId);
-		expect(result?.participants.map((row) => row.userId)).toEqual([
-			HOST_USER,
-			undefined,
-		]);
-		expect(result?.participants.every((row) => !("guestId" in row))).toBe(true);
+		expect(result?.participants).toHaveLength(2);
+		expect(result?.session).not.toHaveProperty("hostUserId");
+		expect(JSON.stringify(result)).not.toContain(HOST_USER);
+		for (const row of result?.participants ?? []) {
+			expect(row).not.toHaveProperty("guestId");
+			expect(row).not.toHaveProperty("userId");
+		}
 	});
 });
 
