@@ -186,4 +186,18 @@ describe("reaction bubbles", () => {
 		await act(async () => jest.advanceTimersByTime(500));
 		expect(screen.queryAllByTestId("reaction-bubble", HIDDEN)).toHaveLength(0);
 	});
+
+	it("judges a reconnect's batch newest first, so older rows never pass as live", async () => {
+		const announce = jest
+			.spyOn(AccessibilityInfo, "announceForAccessibilityWithOptions")
+			.mockClear();
+		await renderScreen(<Room />);
+		await answer([
+			row("mine", "me", "🔥"),
+			row("half-minute", "ann", "😂", 30_000),
+			row("minute", "cy", "🎉", 60_000),
+		]);
+		expect(screen.getAllByTestId("reaction-bubble", HIDDEN)).toHaveLength(1);
+		expect(announce).not.toHaveBeenCalled();
+	});
 });

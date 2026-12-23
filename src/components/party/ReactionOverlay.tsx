@@ -40,16 +40,16 @@ export function useArrivingReactions(rows: readonly ReactionRow[] | undefined) {
 		if (!rows) return;
 		if (seen.current === null) {
 			seen.current = new Set(rows.map((row) => row._id));
-			for (const row of rows) clock.current.learn(row.sentAt, Date.now());
+			for (const row of rows) clock.current.learn(row.sentAt);
 			return;
 		}
 		const known = seen.current;
-		const now = Date.now();
 		const unseen = rows.filter((row) => !known.has(row._id));
 		for (const row of unseen) known.add(row._id);
-		// Newest first from the server; play them in the order they were sent.
+		// Newest first from the server, so live rows set the clock's gap before
+		// older ones are judged; play them in the order they were sent.
 		const fresh = unseen
-			.map((row) => ({ row, remaining: clock.current.showMs(row.sentAt, now) }))
+			.map((row) => ({ row, remaining: clock.current.showMs(row.sentAt) }))
 			.filter(({ remaining }) => remaining > 0)
 			.reverse();
 		if (fresh.length === 0) return;
