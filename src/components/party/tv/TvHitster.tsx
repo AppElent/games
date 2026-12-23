@@ -144,41 +144,65 @@ const BIG_CARD = { width: 9.4, height: 10.6 };
 
 /**
  * The year-card width, in TV units, at which `cards` cards fit a box `width`
- * by `height` units, wrapping onto up to three rows. The row may also hold the
- * drop gap (`gapShare` of a card wide) or the revealed card (`big`, which
- * keeps its size). A short timeline gets full-size cards.
+ * by `height` units. The row may also hold the drop gap (`gapShare` set; it is
+ * counted as a whole card, which it never exceeds) or the revealed card (`big`,
+ * which keeps its size). A short timeline gets full-size cards.
  */
-export function timelineCardWidth({
-	cards,
-	width,
-	height,
-	gapShare = 0,
-	big,
-}: {
+export function timelineCardWidth(box: {
 	cards: number;
 	width: number;
 	height: number;
 	gapShare?: number;
 	big?: { width: number; height: number };
 }) {
-	const extras = (gapShare > 0 ? 1 : 0) + (big ? 1 : 0);
-	let best = 0;
-	for (let rows = 1; rows <= 3; rows += 1) {
-		const perRow = Math.ceil((cards + extras) / rows);
-		// The fullest row also holds the gap or the revealed card.
-		const inRow = Math.max(perRow - extras, 0);
-		const across =
-			(width - (big?.width ?? 0) - (perRow - 1) * CARD_GAP) /
-			Math.max(inRow + gapShare, 1);
-		const down = big
-			? rows === 1
-				? height
-				: (height - big.height - (rows - 1) * CARD_GAP) / (rows - 1)
-			: (height - (rows - 1) * CARD_GAP) / rows;
-		best = Math.max(best, Math.min(across, down / CARD_RATIO));
+	if (timelineFits(box, CARD_WIDTH)) {
+		return CARD_WIDTH;
 	}
-	// A hair under the exact fit, so rounding never wraps a card to a new row.
-	return Math.min(CARD_WIDTH, best - 0.02);
+	let low = 1;
+	let high = CARD_WIDTH;
+	for (let step = 0; step < 30; step += 1) {
+		const mid = (low + high) / 2;
+		if (timelineFits(box, mid)) low = mid;
+		else high = mid;
+	}
+	return low;
+}
+
+/**
+ * Whether the timeline fits at card width `w`, however it wraps: the big card
+ * counts as the whole slots it covers, and a row may waste all but one of them
+ * where it does not fit at a row's end.
+ */
+export function timelineRows(
+	{
+		cards,
+		width,
+		gapShare = 0,
+		big,
+	}: {
+		cards: number;
+		width: number;
+		gapShare?: number;
+		big?: { width: number };
+	},
+	w: number,
+) {
+	const slot = w + CARD_GAP;
+	const perRow = Math.floor((width + CARD_GAP) / slot);
+	const bigSlots = big ? Math.ceil((big.width + CARD_GAP) / slot) : 0;
+	if (perRow < 1 || bigSlots > perRow) return Number.POSITIVE_INFINITY;
+	const slots = cards + (gapShare > 0 ? 1 : 0) + bigSlots;
+	const waste = bigSlots > 0 ? bigSlots - 1 : 0;
+	return Math.ceil((slots + waste) / perRow);
+}
+
+function timelineFits(box: Parameters<typeof timelineCardWidth>[0], w: number) {
+	const rows = timelineRows(box, w);
+	if (!Number.isFinite(rows)) return false;
+	const cardHeight = w * CARD_RATIO;
+	const tall = box.big ? Math.max(box.big.height, cardHeight) : cardHeight;
+	const height = tall + (rows - 1) * (cardHeight + CARD_GAP);
+	return height <= box.height;
 }
 
 /** The row's style: its card width, for `.tv-ycard` and `.tv-gap`. */

@@ -934,15 +934,17 @@ export function clockRole(
 }
 
 /**
- * Whether this role holds the turn's words while the room may not see them:
- * the describer and referees from the start of a turn until its words are
- * shown, a pause included (the words stay hidden then, but they have seen them).
+ * Whether this role may hold the turn's words while the room cannot see
+ * them: the describer and referees from the start of a turn until its words
+ * are shown, a pause included (the words stay hidden then, but they have seen
+ * them). A seat off the teams (`waiting`) counts too: a referee who leaves and
+ * rejoins mid-turn waits, yet has seen the words.
  */
 export function holdsClockWords(state: ClockState, role: ClockRole) {
 	return (
 		state.turn !== undefined &&
 		(state.phase === "describing" || state.phase === "timeUp") &&
-		(role === "describer" || role === "opponent")
+		(role === "describer" || role === "opponent" || role === "waiting")
 	);
 }
 

@@ -38,7 +38,7 @@ vi.mock("qrcode", () => ({
 	default: { toDataURL: () => Promise.resolve("data:image/png;base64,") },
 }));
 
-import { timelineCardWidth } from "../tv/TvHitster";
+import { timelineCardWidth, timelineRows } from "../tv/TvHitster";
 import { TvScreen } from "../tv/TvScreen";
 
 const LONG = "Alexandria Konstantinopoulou-Vandenberg!"; // 40 characters
@@ -359,16 +359,39 @@ describe("TV screen (APP-1234)", () => {
 		).toBe("/tv");
 	});
 
-	it("shrinks the year cards as a timeline grows, so 20 fit on the screen", () => {
-		const room = { width: 40, height: 19, gapShare: 0.6 };
-		expect(timelineCardWidth({ ...room, cards: 3 })).toBe(6.25);
-		const long = timelineCardWidth({ ...room, cards: 19 });
-		expect(long).toBeLessThan(6.25);
-		// However the 19 cards and the gap wrap, every row fits the width…
-		const perRow = Math.floor((40 + 0.5) / (long + 0.5));
-		const rows = Math.ceil(20 / perRow);
-		expect(rows).toBeLessThanOrEqual(3);
-		// …and the rows fit the height.
-		expect(rows * long * 1.25 + (rows - 1) * 0.5).toBeLessThanOrEqual(19);
+	it("shrinks the year cards so every timeline length fits the screen", () => {
+		const boxes = [
+			{ width: 40, height: 19, gapShare: 0.6 },
+			{ width: 55.5, height: 19, gapShare: 0.6 },
+			{ width: 55.5, height: 21, big: { width: 9.4, height: 10.6 } },
+		];
+		for (const box of boxes) {
+			expect(timelineCardWidth({ ...box, cards: 3 })).toBe(6.25);
+			for (let cards = 1; cards <= 20; cards += 1) {
+				const w = timelineCardWidth({ ...box, cards });
+				const rows = timelineRows({ ...box, cards }, w);
+				const tall = Math.max(box.big?.height ?? 0, w * 1.25);
+				expect(tall + (rows - 1) * (w * 1.25 + 0.5)).toBeLessThanOrEqual(
+					box.height,
+				);
+				// A real flex-wrap: lay out the cards and the gap or big card
+				// in every position and count the rows they take.
+				for (let at = 0; at <= cards; at += 1) {
+					const items = Array.from({ length: cards }, () => w);
+					if (box.gapShare) items.splice(at, 0, w * box.gapShare);
+					if (box.big) items.splice(at, 0, box.big.width);
+					let used = 0;
+					let laid = 1;
+					for (const item of items) {
+						const next = used === 0 ? item : used + 0.5 + item;
+						if (next > box.width + 1e-9) {
+							laid += 1;
+							used = item;
+						} else used = next;
+					}
+					expect(laid).toBeLessThanOrEqual(rows);
+				}
+			}
+		}
 	});
 });

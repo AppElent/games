@@ -19,9 +19,11 @@ jest.mock(
 );
 
 const mockSend = jest.fn((_args: unknown) => Promise.resolve("sent"));
+const mockConnection = { isWebSocketConnected: true };
 jest.mock("convex/react", () => ({
 	...jest.requireActual("convex/react"),
 	useMutation: () => (args: unknown) => mockSend(args),
+	useConvexConnectionState: () => ({ ...mockConnection }),
 }));
 
 const copy = messages.en.party.reactions;
@@ -73,6 +75,13 @@ const answer = async (rows: ReactionRow[]) => {
 	jest.mocked(useQuery).mockReturnValue(rows as never);
 	await act(async () => refresh());
 };
+/** Drops the connection, then brings it back with `rows` as the first answer. */
+const reconnect = async (rows: ReactionRow[]) => {
+	mockConnection.isWebSocketConnected = false;
+	await act(async () => refresh());
+	mockConnection.isWebSocketConnected = true;
+	await answer(rows);
+};
 
 /** Bubbles are hidden from the screen reader, which hears an announcement. */
 const HIDDEN = { includeHiddenElements: true };
@@ -84,7 +93,10 @@ beforeEach(() => {
 	mockSend.mockClear();
 	jest.mocked(useQuery).mockReturnValue([] as never);
 });
-afterEach(() => jest.useRealTimers());
+afterEach(() => {
+	jest.useRealTimers();
+	mockConnection.isWebSocketConnected = true;
+});
 
 describe("reaction tray", () => {
 	it("offers the five reactions and sends one as this seat", async () => {
@@ -157,16 +169,27 @@ describe("reaction bubbles", () => {
 		expect(screen.getAllByTestId("reaction-bubble", HIDDEN)).toHaveLength(3);
 	});
 
+	it("shows a live arrival for the full 2 s, whatever this phone's clock says", async () => {
+		await renderScreen(<Room />);
+		// This phone runs 5 s ahead of the server, so the row looks old.
+		await answer([row("live", "ann", "😂", 5_000)]);
+		expect(screen.getAllByTestId("reaction-bubble", HIDDEN)).toHaveLength(1);
+		await act(async () => jest.advanceTimersByTime(1_999));
+		expect(screen.getAllByTestId("reaction-bubble", HIDDEN)).toHaveLength(1);
+		await act(async () => jest.advanceTimersByTime(1));
+		expect(screen.queryAllByTestId("reaction-bubble", HIDDEN)).toHaveLength(0);
+	});
+
 	it("drops a reaction a reconnect brings back too late, and cuts a late one short", async () => {
 		const announce = jest
 			.spyOn(AccessibilityInfo, "announceForAccessibilityWithOptions")
 			.mockClear();
 		await renderScreen(<Room />);
-		await answer([row("stale", "cy", "🎉", 60_000)]);
+		await reconnect([row("stale", "cy", "🎉", 60_000)]);
 		expect(screen.queryAllByTestId("reaction-bubble", HIDDEN)).toHaveLength(0);
 		expect(announce).not.toHaveBeenCalled();
 
-		await answer([row("late", "ann", "😂", 1_500), row("stale", "cy")]);
+		await reconnect([row("late", "ann", "😂", 1_500), row("stale", "cy")]);
 		expect(screen.getAllByTestId("reaction-bubble", HIDDEN)).toHaveLength(1);
 		await act(async () => jest.advanceTimersByTime(500));
 		expect(screen.queryAllByTestId("reaction-bubble", HIDDEN)).toHaveLength(0);

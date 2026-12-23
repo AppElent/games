@@ -45,3 +45,18 @@ export function reactionCoolingDown(
 
 /** The address the TV opens, as the Show on TV sheet prints it. */
 export const TV_ADDRESS = "arcade-club.appelent.nl/tv";
+
+/**
+ * How long a newly seen reaction stays on screen. One that arrives while the
+ * room is live is new by definition and gets the full `REACTION_SHOW_MS`,
+ * whatever the device's clock says. One a reconnect brings back (`backlog`)
+ * gets what is left of its time, judged by the device's best guess at the
+ * server's time; zero or less means it is too old to show.
+ */
+export function reactionShowMs(
+	sentAt: number,
+	{ backlog, serverNow }: { backlog: boolean; serverNow: number },
+) {
+	if (!backlog) return REACTION_SHOW_MS;
+	return Math.min(REACTION_SHOW_MS, REACTION_SHOW_MS - (serverNow - sentAt));
+}

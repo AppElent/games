@@ -165,6 +165,17 @@ describe("reactions.send", () => {
 		expect(await react(t, room.sessionId, room.daan)).toBe("sent");
 	});
 
+	it("keeps a referee who leaves and rejoins mid-turn quiet", async () => {
+		const t = setup();
+		const room = await clockRoom(t);
+		await t.mutation(api.beatTheClock.goTurn, room.s(room.hostId));
+		await t.mutation(api.beatTheClock.pause, room.s(room.hostId));
+		await t.mutation(api.beatTheClock.leave, room.s(room.daan));
+		const back = await joinWithCode(t, room.joinCode, guestIdOf("daan"));
+		expect(back.participantId).toBe(room.daan);
+		expect(await react(t, room.sessionId, room.daan)).toBe("secret");
+	});
+
 	it("needs the caller's own seat", async () => {
 		const t = setup();
 		const room = await musicRoom(t);
