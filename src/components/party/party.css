@@ -294,6 +294,19 @@
 	font-size: 13px;
 	font-weight: 800;
 }
+/*
+ * On the TV the layer fills `.tv-screen`, so it can line up with the lobby's
+ * columns. In the lobby it starts past the join card (edge 2.25 + card 21.9 +
+ * a unit of air) and stops short of the right edge, so a bubble at its far
+ * spot still fits whole: no bubble ever covers the QR code (APP-2077).
+ */
+.party-bubbles[data-scale="tv"] {
+	position: absolute;
+}
+.party-bubbles[data-clear="join-card"] {
+	left: calc(var(--tv-u) * 25.15);
+	right: calc(var(--tv-u) * 4);
+}
 .party-bubbles[data-scale="tv"] .party-bubble-emoji {
 	font-size: calc(var(--tv-u) * 2.25);
 }

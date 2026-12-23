@@ -80,21 +80,24 @@ export function TvArt({ game, size }: { game: IllustratedGame; size: number }) {
 /**
  * Every TV screen of a room: its hue, a "Reconnecting…" strip while the
  * connection is down (the last picture stays, faded), the reactions rising
- * over it, and the room code in a corner.
+ * over it, and the room code in a corner. In the lobby the code and QR card
+ * stand in for the corner code, and the reactions rise to its right, so a
+ * friend can always scan the code mid-celebration (APP-2077).
  */
 export function TvFrame({
 	sessionId,
 	joinCode,
 	participants,
 	hue,
-	corner = true,
+	lobby = false,
 	children,
 }: {
 	sessionId: Id<"gameSessions">;
 	joinCode?: string;
 	participants: readonly TvParticipant[];
 	hue: "pink" | "amber";
-	corner?: boolean;
+	/** The lobby shows the join card: no corner code, and reactions keep clear of it. */
+	lobby?: boolean;
 	children: ReactNode;
 }) {
 	const copy = useMessages().party.tv;
@@ -125,10 +128,15 @@ export function TvFrame({
 			>
 				{children}
 			</div>
-			{corner && code ? (
+			{!lobby && code ? (
 				<span className="tv-corner tv-caption tv-muted tv-num">{code}</span>
 			) : null}
-			<ReactionOverlay bubbles={bubbles} who={who} scale="tv" />
+			<ReactionOverlay
+				bubbles={bubbles}
+				who={who}
+				scale="tv"
+				clearOfJoinCard={lobby}
+			/>
 		</main>
 	);
 }

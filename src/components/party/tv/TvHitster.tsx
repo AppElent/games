@@ -58,7 +58,7 @@ export function TvHitster({
 			joinCode={bundle.session.joinCode}
 			participants={bundle.participants}
 			hue="pink"
-			corner={bundle.state !== null && bundle.state.phase !== "lobby"}
+			lobby={bundle.state === null || bundle.state.phase === "lobby"}
 		>
 			<HitsterScreen bundle={bundle} wakeRefused={wakeRefused} />
 		</TvFrame>

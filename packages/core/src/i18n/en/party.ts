@@ -32,7 +32,7 @@ export const party = {
 			steps: {
 				one: {
 					title: "Open a room",
-					body: "The host picks a mode and a music pack, then shares the code. Music plays from the host's phone or the TV.",
+					body: "The host picks a mode and a music pack, then shares the code. Music plays from the host's phone. Connect it to the TV's speaker so everyone hears it.",
 				},
 				two: {
 					title: "Everyone joins",
