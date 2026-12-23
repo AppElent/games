@@ -238,7 +238,6 @@ export const type = {
 	keypad: { fontSize: 24, fontWeight: "600" },
 	boardLabel: { fontSize: 9, fontWeight: "700" },
 	checkerCount: { fontSize: 11, fontWeight: "800" },
-	seatInitial: { fontSize: 18, fontWeight: "800" },
 } as const;
 
 function dynamic(dark: string, light: string): ColorValue {

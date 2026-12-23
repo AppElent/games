@@ -10,7 +10,7 @@ export const common = {
 	header: {
 		games: "Games",
 		join: "Join",
-		dashboard: "Dashboard",
+		dashboard: "My games",
 		switchLanguage: "Switch language to {language}",
 	},
 	footer: {
@@ -231,26 +231,13 @@ export const common = {
 		scanQrLabel: "QR code to join this game",
 	},
 	dashboard: {
-		kicker: "Dashboard",
 		heading: "My games",
-		intro: "Check your stats, revisit recent games or prepare a quiz.",
 		quizSets: "Quiz sets",
 		contentWorkbench: "Content workbench",
-		yourStats: "Your stats",
-		recentGames: "Recent games",
-		played: "played",
-		finished: "{count} finished",
-		won: "— {count} won",
-		youWon: "— you won 🏆",
-		status: {
-			lobby: "lobby",
-			active: "active",
-			completed: "completed",
-			cancelled: "cancelled",
-		},
 	},
+
 	results: {
-		backToDashboard: "Back to dashboard",
+		backToDashboard: "Back to My games",
 		kicker: "Results",
 		participants: { one: "{count} participant", other: "{count} participants" },
 		durationMinutes: "{count} min",

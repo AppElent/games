@@ -1,0 +1,178 @@
+/**
+ * The avatar picker: a colour row, then the 24 avatars. Picking only
+ * previews; Save writes both, and stays disabled until something changed. A
+ * failed save keeps the sheet open with its error.
+ */
+import {
+	AVATAR_MOTIFS,
+	type AvatarMotif,
+	HUE_FILL,
+	PLAYER_HUES,
+	type PlayerHue,
+	resolveAvatar,
+} from "@arcadeclub/core/avatars";
+import { useAuth } from "@clerk/expo";
+import { useMutation } from "convex/react";
+import { useState } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
+import { api } from "../../../convex/api";
+import { useI18n } from "../../../i18n";
+import { spacing, useTokens } from "../../../theme";
+import { Button } from "../../../ui/button";
+import { Notice } from "../../../ui/notice";
+import { Sheet } from "../../../ui/sheet";
+import { AppText } from "../../../ui/text";
+import { Avatar } from "./avatar";
+
+export function AvatarPickerSheet({
+	open,
+	name,
+	avatar,
+	hue,
+	guestId,
+	onClose,
+}: {
+	open: boolean;
+	name: string;
+	avatar: AvatarMotif | null;
+	hue: PlayerHue | null;
+	/** This phone's guest id, which keeps a guest's pick. */
+	guestId: string;
+	onClose: () => void;
+}) {
+	const { t } = useI18n();
+	const me = t.profile.me;
+	const tokens = useTokens();
+	const { userId } = useAuth();
+	const save = useMutation(api.profile.save);
+	const start = resolveAvatar(name, { avatar, hue });
+	const [pickedHue, setPickedHue] = useState<PlayerHue>(start.hue);
+	const [pickedMotif, setPickedMotif] = useState<AvatarMotif | null>(
+		start.motif,
+	);
+	const [busy, setBusy] = useState(false);
+	const [failed, setFailed] = useState(false);
+	const changed = pickedHue !== hue || pickedMotif !== avatar;
+
+	const close = () => {
+		if (busy) return;
+		setPickedHue(start.hue);
+		setPickedMotif(start.motif);
+		setFailed(false);
+		onClose();
+	};
+
+	async function submit() {
+		if (!pickedMotif) return;
+		setBusy(true);
+		setFailed(false);
+		try {
+			await save({
+				avatar: pickedMotif,
+				hue: pickedHue,
+				...(userId ? { expectedSubject: userId } : { guestId }),
+			});
+			setBusy(false);
+			onClose();
+		} catch {
+			setFailed(true);
+			setBusy(false);
+		}
+	}
+
+	return (
+		<Sheet
+			open={open}
+			title={me.picker.title}
+			onClose={close}
+			closeLabel={me.picker.cancel}
+			closeTestID="avatar-picker-cancel"
+		>
+			<View style={styles.preview}>
+				<Avatar name={name} avatar={pickedMotif} hue={pickedHue} size={96} />
+				<AppText variant="heading">{name}</AppText>
+			</View>
+			<Notice message={failed ? me.picker.failed : null} />
+			<View style={styles.group}>
+				<AppText variant="label" accessibilityRole="header">
+					{me.picker.colour.toUpperCase()}
+				</AppText>
+				<View style={styles.hues}>
+					{PLAYER_HUES.map((option) => {
+						const selected = option === pickedHue;
+						return (
+							<Pressable
+								key={option}
+								accessibilityRole="radio"
+								accessibilityLabel={me.hues[option]}
+								accessibilityState={{ selected, disabled: busy }}
+								disabled={busy}
+								onPress={() => setPickedHue(option)}
+								testID={`avatar-hue-${option}`}
+								style={[
+									styles.hue,
+									{ backgroundColor: HUE_FILL[option] },
+									selected && { borderColor: tokens.text },
+								]}
+							/>
+						);
+					})}
+				</View>
+			</View>
+			<View style={styles.group}>
+				<AppText variant="label" accessibilityRole="header">
+					{me.picker.avatar.toUpperCase()}
+				</AppText>
+				<View style={styles.grid}>
+					{AVATAR_MOTIFS.map((motif) => {
+						const selected = motif === pickedMotif;
+						return (
+							<Pressable
+								key={motif}
+								accessibilityRole="radio"
+								accessibilityLabel={me.motifs[motif]}
+								accessibilityState={{ selected, disabled: busy }}
+								disabled={busy}
+								onPress={() => setPickedMotif(motif)}
+								testID={`avatar-motif-${motif}`}
+								style={[styles.cell, selected && { borderColor: tokens.text }]}
+							>
+								<Avatar name={name} avatar={motif} hue={pickedHue} size={44} />
+							</Pressable>
+						);
+					})}
+				</View>
+			</View>
+			<Button
+				label={busy ? me.picker.saving : me.picker.save}
+				busy={busy}
+				disabled={!changed || pickedMotif === null}
+				onPress={() => void submit()}
+				testID="avatar-picker-save"
+			/>
+		</Sheet>
+	);
+}
+
+const styles = StyleSheet.create({
+	preview: { alignItems: "center", gap: spacing.sm },
+	group: { gap: spacing.md },
+	hues: { flexDirection: "row", flexWrap: "wrap", gap: spacing.md },
+	hue: {
+		width: 44,
+		height: 44,
+		borderRadius: 22,
+		borderWidth: 3,
+		borderColor: "transparent",
+	},
+	grid: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
+	cell: {
+		width: 52,
+		height: 52,
+		borderRadius: 26,
+		borderWidth: 3,
+		borderColor: "transparent",
+		alignItems: "center",
+		justifyContent: "center",
+	},
+});

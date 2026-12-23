@@ -35,6 +35,7 @@ import { TextField } from "../../../ui/text-field";
 import { buildInfoLine } from "../../../updates/build-info";
 import { usePlayerIdentity } from "../../players/identity/use-player-identity";
 import { AccountNameCard } from "../account/account-name-card";
+import { ProfileOverview } from "./profile-overview";
 import { useExportData } from "./use-export-data";
 
 const APPEARANCES: readonly AppearancePreference[] = [
@@ -71,99 +72,80 @@ export function ProfileScreen() {
 
 	return (
 		<Screen inTabs>
+			<ProfileOverview name={identity.displayName} guestId={identity.guestId} />
 			<Section title={copy.account}>
 				{isSignedIn ? <AccountNameCard /> : null}
-				<Card>
-					{isSignedIn ? (
-						<>
-							<AppText variant="body">
-								{fmt(copy.signedInAs, { email })}
-							</AppText>
-							{user?.passwordEnabled ? (
-								<Button
-									variant="secondary"
-									label={copy.password.action}
-									disabled={signingOut}
-									onPress={() => router.push("/profile/change-password")}
-									testID="profile-change-password"
+				{isSignedIn ? (
+					<Card>
+						<AppText variant="body">{fmt(copy.signedInAs, { email })}</AppText>
+						{user?.passwordEnabled ? (
+							<Button
+								variant="secondary"
+								label={copy.password.action}
+								disabled={signingOut}
+								onPress={() => router.push("/profile/change-password")}
+								testID="profile-change-password"
+							/>
+						) : user ? (
+							<AppText variant="secondary">{copy.password.none}</AppText>
+						) : null}
+						<Button
+							variant="secondary"
+							label={copy.accountPortal.action}
+							icon={
+								<Icon
+									ios="arrow.up.right.square"
+									android="open_in_new"
+									size={18}
+									color={tokens.accent}
 								/>
-							) : user ? (
-								<AppText variant="secondary">{copy.password.none}</AppText>
-							) : null}
-							<Button
-								variant="secondary"
-								label={copy.accountPortal.action}
-								icon={
-									<Icon
-										ios="arrow.up.right.square"
-										android="open_in_new"
-										size={18}
-										color={tokens.accent}
-									/>
+							}
+							disabled={signingOut}
+							accessibilityHint={copy.opensInBrowser}
+							onPress={() =>
+								void openInBrowser(ACCOUNT_PORTAL_URL, setPortalFailed)
+							}
+							testID="profile-account-portal"
+						/>
+						<Notice message={portalFailed ? copy.accountPortal.failed : null} />
+						<Button
+							variant="secondary"
+							label={copy.signOut}
+							busy={signingOut}
+							onPress={async () => {
+								setSigningOut(true);
+								try {
+									await signOut();
+								} finally {
+									setSigningOut(false);
 								}
-								disabled={signingOut}
-								accessibilityHint={copy.opensInBrowser}
-								onPress={() =>
-									void openInBrowser(ACCOUNT_PORTAL_URL, setPortalFailed)
-								}
-								testID="profile-account-portal"
-							/>
-							<Notice
-								message={portalFailed ? copy.accountPortal.failed : null}
-							/>
-							<Button
-								variant="secondary"
-								label={copy.signOut}
-								busy={signingOut}
-								onPress={async () => {
-									setSigningOut(true);
-									try {
-										await signOut();
-									} finally {
-										setSigningOut(false);
-									}
-								}}
-								testID="profile-sign-out"
-							/>
-							<Button
-								variant="secondary"
-								label={copy.exportData.action}
-								busy={exporter.busy}
-								disabled={!exporter.ready || signingOut}
-								onPress={() => void exporter.exportData()}
-								testID="profile-export-data"
-							/>
-							<Notice
-								message={
-									exporter.error
-										? gameErrorMessage(
-												t,
-												exporter.error,
-												copy.exportData.failed,
-											)
-										: null
-								}
-							/>
-							<Button
-								variant="plain"
-								label={copy.deleteAccount.action}
-								disabled={signingOut}
-								onPress={() => router.push("/profile/delete-account")}
-								testID="profile-delete-account"
-							/>
-						</>
-					) : (
-						<>
-							<AppText variant="heading">{copy.guestTitle}</AppText>
-							<AppText variant="secondary">{copy.guestBody}</AppText>
-							<Button
-								label={t.common.actions.signIn}
-								onPress={() => router.push("/sign-in")}
-								testID="profile-sign-in"
-							/>
-						</>
-					)}
-				</Card>
+							}}
+							testID="profile-sign-out"
+						/>
+						<Button
+							variant="secondary"
+							label={copy.exportData.action}
+							busy={exporter.busy}
+							disabled={!exporter.ready || signingOut}
+							onPress={() => void exporter.exportData()}
+							testID="profile-export-data"
+						/>
+						<Notice
+							message={
+								exporter.error
+									? gameErrorMessage(t, exporter.error, copy.exportData.failed)
+									: null
+							}
+						/>
+						<Button
+							variant="plain"
+							label={copy.deleteAccount.action}
+							disabled={signingOut}
+							onPress={() => router.push("/profile/delete-account")}
+							testID="profile-delete-account"
+						/>
+					</Card>
+				) : null}
 				<TextField
 					label={copy.displayName}
 					hint={copy.displayNameHint}

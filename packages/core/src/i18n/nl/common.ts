@@ -15,7 +15,7 @@ export const common = {
 	header: {
 		games: "Spellen",
 		join: "Meedoen",
-		dashboard: "Dashboard",
+		dashboard: "Mijn spellen",
 		switchLanguage: "Taal wijzigen naar {language}",
 	},
 	footer: {
@@ -243,26 +243,13 @@ export const common = {
 		scanQrLabel: "QR-code om mee te doen aan dit spel",
 	},
 	dashboard: {
-		kicker: "Dashboard",
 		heading: "Mijn spellen",
-		intro: "Bekijk je statistieken en recente spellen of bereid een quiz voor.",
 		quizSets: "Quizsets",
 		contentWorkbench: "Contentwerkbank",
-		yourStats: "Jouw statistieken",
-		recentGames: "Recente spellen",
-		played: "gespeeld",
-		finished: "{count} afgerond",
-		won: "— {count} gewonnen",
-		youWon: "— jij hebt gewonnen 🏆",
-		status: {
-			lobby: "wachtkamer",
-			active: "actief",
-			completed: "afgerond",
-			cancelled: "geannuleerd",
-		},
 	},
+
 	results: {
-		backToDashboard: "Terug naar dashboard",
+		backToDashboard: "Terug naar Mijn spellen",
 		kicker: "Resultaten",
 		participants: { one: "{count} deelnemer", other: "{count} deelnemers" },
 		durationMinutes: "{count} min",

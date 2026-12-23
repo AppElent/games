@@ -18,6 +18,7 @@ import {
 import { Bot, Minus, MoreHorizontal, Plus } from "lucide-react";
 import { useState } from "react";
 import { Toast } from "#/components/games/Toast";
+import { Avatar } from "#/components/profile/Avatar";
 import { usePresenceNow } from "#/lib/games/use-presence-now";
 import { fmt, plural, useI18n, useMessages } from "#/lib/i18n";
 import { DicePage } from "./Chrome";
@@ -328,7 +329,14 @@ function BidBoard({ table, view, controls }: PanelProps) {
 							<span className="score-name min-w-0 flex-1">
 								{entry.autopilot && human ? (
 									<Bot className="h-3.5 w-3.5" aria-hidden="true" />
-								) : null}
+								) : (
+									<Avatar
+										name={name(seat)}
+										avatar={entry.avatar}
+										hue={entry.hue}
+										size={20}
+									/>
+								)}
 								<span className="truncate">{name(seat)}</span>
 								{silent ? (
 									<span className="score-note">{dice.table.offline}</span>

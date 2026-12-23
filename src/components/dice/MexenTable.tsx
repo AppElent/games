@@ -13,6 +13,7 @@ import { seatIsSilent } from "@arcadeclub/core/table-engine";
 import { Bot, Heart, MoreHorizontal, ScrollText } from "lucide-react";
 import { useState } from "react";
 import { Toast } from "#/components/games/Toast";
+import { Avatar } from "#/components/profile/Avatar";
 import { Sheet } from "#/components/table/Chrome";
 import { useBotStrengthLabel } from "#/lib/games/bot-strength-label";
 import { usePresenceNow } from "#/lib/games/use-presence-now";
@@ -338,7 +339,14 @@ function MexenSeats({ table, view, controls }: Omit<Props, "game">) {
 								<p className="mexen-seat-name">
 									{entry.autopilot && human ? (
 										<Bot className="h-3.5 w-3.5" aria-hidden="true" />
-									) : null}
+									) : (
+										<Avatar
+											name={name(seat)}
+											avatar={entry.avatar}
+											hue={entry.hue}
+											size={20}
+										/>
+									)}
 									<span className="truncate">{name(seat)}</span>
 									{seat === view.leader &&
 									!view.throwOff &&

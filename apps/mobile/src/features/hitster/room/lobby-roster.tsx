@@ -5,6 +5,7 @@ import { spacing } from "../../../theme";
 import { Button } from "../../../ui/button";
 import { Card } from "../../../ui/card";
 import { AppText } from "../../../ui/text";
+import { Avatar } from "../../profile/avatar/avatar";
 import { InviteQr } from "../../sessions/host/invite-qr";
 import { shareInvite } from "../../sessions/host/share-invite";
 import { useAwayIds } from "../../sessions/room/away-line";
@@ -51,11 +52,19 @@ export function LobbyRoster({
 						{`${t.common.participants.heading} · ${plural(locale, players.length, t.common.session.players)}`.toUpperCase()}
 					</AppText>
 					{players.map((player) => (
-						<AppText key={player._id} variant="body">
-							{player.displayName}
-							{player.role === "host" ? ` · ${t.common.session.host}` : ""}
-							{away.has(player._id) ? ` · ${t.common.session.away}` : ""}
-						</AppText>
+						<View key={player._id} style={styles.player}>
+							<Avatar
+								name={player.displayName}
+								avatar={player.avatar}
+								hue={player.hue}
+								size={28}
+							/>
+							<AppText variant="body" style={styles.playerName}>
+								{player.displayName}
+								{player.role === "host" ? ` · ${t.common.session.host}` : ""}
+								{away.has(player._id) ? ` · ${t.common.session.away}` : ""}
+							</AppText>
+						</View>
 					))}
 				</View>
 			</Card>
@@ -64,5 +73,7 @@ export function LobbyRoster({
 }
 
 const styles = StyleSheet.create({
+	player: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+	playerName: { flex: 1 },
 	section: { gap: spacing.sm },
 });

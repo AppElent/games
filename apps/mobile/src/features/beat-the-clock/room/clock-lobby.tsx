@@ -10,6 +10,7 @@ import { radius, spacing, type Tokens, useThemedStyles } from "../../../theme";
 import { Button } from "../../../ui/button";
 import { Card } from "../../../ui/card";
 import { AppText } from "../../../ui/text";
+import { Avatar } from "../../profile/avatar/avatar";
 import { InviteQr } from "../../sessions/host/invite-qr";
 import { shareInvite } from "../../sessions/host/share-invite";
 import { useAwayIds } from "../../sessions/room/away-line";
@@ -215,11 +216,24 @@ function TeamCards({ bundle, view, room }: ClockScreenProps) {
 									{plural(locale, ids.length, copy.lobby.teamCount)}
 								</AppText>
 							</View>
-							{names.map((name, index) => (
-								<AppText key={ids[index]} variant="body">
-									{name}
-								</AppText>
-							))}
+							{names.map((name, index) => {
+								const player = bundle.participants.find(
+									(p) => p._id === ids[index],
+								);
+								return (
+									<View key={ids[index]} style={s.member}>
+										<Avatar
+											name={player?.displayName ?? name}
+											avatar={player?.avatar}
+											hue={player?.hue}
+											size={24}
+										/>
+										<AppText variant="body" style={s.memberName}>
+											{name}
+										</AppText>
+									</View>
+								);
+							})}
 							{canPick && !selected ? (
 								<AppText variant="control" style={s.join}>
 									{room.pending === `team-${team}`
@@ -258,6 +272,8 @@ const createStyles = (colors: Tokens) =>
 			padding: spacing.md,
 		},
 		teamSelected: { borderWidth: 2, borderColor: colors.accent },
+		member: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+		memberName: { flex: 1 },
 		teamHead: {
 			flexDirection: "row",
 			justifyContent: "space-between",

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { toCsv } from "../csv";
-import { buildGameStats } from "../game-stats";
 import {
 	buildQuestionStats,
 	buildQuizResultsCsv,
@@ -90,57 +89,5 @@ describe("results helpers", () => {
 		const stats = buildQuestionStats(ANSWERS, QUESTIONS);
 		expect(stats[0]).toMatchObject({ answered: 2, correct: 1, accuracy: 50 });
 		expect(stats[1]).toMatchObject({ answered: 1, correct: 1, accuracy: 100 });
-	});
-
-	it("leaves out a game its host cancelled in the waiting room", () => {
-		expect(
-			buildGameStats([
-				{
-					session: { gameType: "chess", status: "cancelled" },
-					participant: { _id: "me1" },
-				},
-			]),
-		).toEqual([]);
-	});
-
-	it("aggregates per-game stats with wins", () => {
-		const stats = buildGameStats([
-			{
-				session: {
-					gameType: "chess",
-					status: "completed",
-					winnerParticipantIds: ["me1"],
-				},
-				participant: { _id: "me1" },
-			},
-			{
-				session: {
-					gameType: "chess",
-					status: "completed",
-					winnerParticipantIds: ["other"],
-				},
-				participant: { _id: "me2" },
-			},
-			{
-				session: { gameType: "chess", status: "active" },
-				participant: { _id: "me3" },
-			},
-			{
-				session: { gameType: "sudoku", status: "completed" },
-				participant: { _id: "me4" },
-			},
-		]);
-		expect(stats[0]).toEqual({
-			gameType: "chess",
-			played: 3,
-			completed: 2,
-			won: 1,
-		});
-		expect(stats[1]).toEqual({
-			gameType: "sudoku",
-			played: 1,
-			completed: 1,
-			won: 0,
-		});
 	});
 });

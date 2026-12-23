@@ -14,6 +14,7 @@ import { LanguageSync } from "#/lib/i18n/LanguageSync";
 import { getSsrLocale } from "#/lib/i18n/server";
 import { clientLoaderLocale, TitleSync } from "#/lib/i18n/TitleSync";
 import { SentryUser } from "#/lib/observability/user";
+import { GuestClaim } from "#/lib/profile/GuestClaim";
 import Footer from "../components/Footer";
 import Header from "../components/Header";
 import { WhatsNewNotice } from "../components/whats-new/WhatsNewNotice";
@@ -105,6 +106,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 							<SentryUser />
 							<LanguageSync />
 							<TitleSync />
+							<GuestClaim />
 							{!isFullscreen && <Header />}
 							{children}
 							{!isFullscreen && <Footer />}
