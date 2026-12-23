@@ -23,7 +23,8 @@ jest.mock("convex/react", () => ({
 	useMutation: () => mockSave,
 }));
 jest.mock("../../sessions/use-backend-auth-ready", () => ({
-	useBackendAuthReady: () => ({ ready: true }),
+	// Like the real hook: Convex holds a token only for a signed-in player.
+	useBackendAuthReady: () => ({ ready: mockSignedIn }),
 }));
 
 const OVERVIEW = {

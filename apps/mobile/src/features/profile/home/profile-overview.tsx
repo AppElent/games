@@ -48,7 +48,12 @@ export function ProfileOverview({
 	const tokens = useTokens();
 	const { isSignedIn } = useAuth();
 	const { ready } = useBackendAuthReady();
-	const choice = useQuery(api.profile.get, ready ? { guestId } : "skip");
+	// A guest reads its avatar by guest id; a signed-in player waits for Convex
+	// to hold its token, or the query would answer as a guest.
+	const choice = useQuery(
+		api.profile.get,
+		!isSignedIn || ready ? { guestId } : "skip",
+	);
 	const overview = useQuery(
 		api.profile.overview,
 		ready && isSignedIn ? {} : "skip",
@@ -168,7 +173,12 @@ function StatTiles({ stats }: { stats: Overview["stats"] }) {
 						style={styles.tile}
 						testID={`profile-stat-${tile.id}`}
 					>
-						<AppText variant="title" numberOfLines={1}>
+						<AppText
+							variant="title"
+							numberOfLines={1}
+							adjustsFontSizeToFit
+							minimumFontScale={0.6}
+						>
 							{tile.value}
 						</AppText>
 						<AppText variant="secondary">{tile.label}</AppText>

@@ -135,9 +135,21 @@ export function AvatarPickerSheet({
 								disabled={busy}
 								onPress={() => setPickedMotif(motif)}
 								testID={`avatar-motif-${motif}`}
-								style={[styles.cell, selected && { borderColor: tokens.text }]}
+								style={styles.slot}
 							>
-								<Avatar name={name} avatar={motif} hue={pickedHue} size={44} />
+								<View
+									style={[
+										styles.ring,
+										selected && { borderColor: tokens.text },
+									]}
+								>
+									<Avatar
+										name={name}
+										avatar={motif}
+										hue={pickedHue}
+										size={44}
+									/>
+								</View>
 							</Pressable>
 						);
 					})}
@@ -165,8 +177,10 @@ const styles = StyleSheet.create({
 		borderWidth: 3,
 		borderColor: "transparent",
 	},
-	grid: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
-	cell: {
+	// Six equal columns: the 24 avatars fill four rows edge to edge on any width.
+	grid: { flexDirection: "row", flexWrap: "wrap", rowGap: spacing.sm },
+	slot: { width: `${100 / 6}%`, alignItems: "center" },
+	ring: {
 		width: 52,
 		height: 52,
 		borderRadius: 26,
