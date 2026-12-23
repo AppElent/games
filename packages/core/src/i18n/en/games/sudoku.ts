@@ -234,6 +234,37 @@ export const sudoku = {
 		killer: "Killer",
 		binary: "Binary",
 	},
+	rules: {
+		heading: "How to play Sudoku",
+		goalHeading: "Goal",
+		goal: "Fill every empty cell so each row, column and 3×3 box holds the digits 1 to 9 exactly once.",
+		turnHeading: "A move",
+		turn: {
+			select: "Select an empty cell.",
+			place:
+				"Pick a digit on the keypad to place it. A digit that clashes with its row, column, box or cage is marked.",
+			notes:
+				"Not sure yet? Switch the keypad to Corner or Center and pencil in the digits that could go there.",
+			fix: "Erase clears the cell. Undo and Redo step through your moves.",
+		},
+		endHeading: "How it ends",
+		end: {
+			solved:
+				"The puzzle is solved once every cell holds the right digit. The clock stops and shows your time.",
+			pause: "Pause stops the clock and hides the board.",
+			hint: "Stuck? Hint points to the next logical step, and Tell me more explains it.",
+			saved:
+				"Your puzzle saves as you play, so you can stop and finish it later.",
+		},
+		variantsHeading: "Game types",
+		variants: {
+			classic: "The rules above, on a 9×9 grid.",
+			killer:
+				"Dashed cages show a sum. The digits in a cage add up to it and never repeat. Few or no digits are given.",
+			binary:
+				"Fill the grid with 0s and 1s: select a cell to switch between 0, 1 and empty. Never three of the same next to each other or above each other, as many 0s as 1s in every row and column, and no two rows or columns the same.",
+		},
+	},
 	board: {
 		cellLabel: "Row {row}, column {col}",
 		given: "given",

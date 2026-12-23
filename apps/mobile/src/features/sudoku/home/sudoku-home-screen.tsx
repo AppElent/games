@@ -11,7 +11,7 @@ import {
 } from "@arcadeclub/core/sudoku";
 import { useAuth } from "@clerk/expo";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import {
 	ActivityIndicator,
 	Alert,
@@ -35,6 +35,7 @@ import { DailyCard } from "../daily/daily-card";
 import { sudokuSaveHref, writeSudokuSave } from "../saves/sudoku-save-store";
 import { createSudokuSaveAfterPaint } from "./create-sudoku-save";
 import { removeSudokuRow, type SudokuListRow } from "./sudoku-list";
+import { SudokuRulesSheet } from "./sudoku-rules-sheet";
 import { useSudokuList } from "./use-sudoku-list";
 
 export function SudokuHomeScreen() {
@@ -45,6 +46,8 @@ export function SudokuHomeScreen() {
 	const [variant, setVariant] = useState<SudokuVariant>("classic");
 	const [busy, setBusy] = useState<SudokuDifficulty | null>(null);
 	const [failed, setFailed] = useState(false);
+	const [rulesOpen, setRulesOpen] = useState(false);
+	const openRules = useCallback(() => setRulesOpen(true), []);
 	const { userId } = useAuth();
 	const { rows, signedIn, refresh } = useSudokuList(copy);
 
@@ -91,7 +94,7 @@ export function SudokuHomeScreen() {
 	}
 
 	return (
-		<GameScreen id="sudoku">
+		<GameScreen id="sudoku" onRules={openRules}>
 			<DailyCard />
 			<View style={styles.group}>
 				<AppText variant="label" accessibilityRole="header">
@@ -242,6 +245,7 @@ export function SudokuHomeScreen() {
 					})
 				)}
 			</View>
+			<SudokuRulesSheet open={rulesOpen} onClose={() => setRulesOpen(false)} />
 		</GameScreen>
 	);
 }

@@ -4,6 +4,8 @@ import { ArrowRight } from "lucide-react";
 import type { CSSProperties } from "react";
 import { CardsPage } from "#/components/cards/Chrome";
 import { PlayingCard } from "#/components/cards/PlayingCard";
+import { RulesSheet } from "#/components/cards/RulesSheet";
+import { ClubGuide } from "#/components/table/ClubGuide";
 import { playerCount, useMessages } from "#/lib/i18n";
 import { pageHead } from "#/lib/page-title";
 
@@ -28,9 +30,24 @@ function CardsHubPage() {
 			<h1 className="cards-title mb-2 text-4xl sm:text-5xl">
 				{cards.hub.heading}
 			</h1>
-			<p className="mb-6 max-w-xl text-[var(--ivory-muted)]">
+			<p className="mb-4 max-w-xl text-[var(--ivory-muted)]">
 				{cards.hub.body}
 			</p>
+			<div className="mb-6">
+				<ClubGuide
+					copy={cards.hub.guide}
+					games={CARD_GAME_IDS.map((id) => ({ id, ...cards.games[id] }))}
+					rules={(id, onClose) => (
+						<RulesSheet
+							game={CARD_GAMES[id]}
+							options={[]}
+							seats={null}
+							open
+							onClose={onClose}
+						/>
+					)}
+				/>
+			</div>
 			<ul className="grid gap-4 md:grid-cols-2">
 				{CARD_GAME_IDS.map((id) => {
 					const game = CARD_GAMES[id];

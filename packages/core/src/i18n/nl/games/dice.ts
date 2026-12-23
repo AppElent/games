@@ -8,6 +8,21 @@ export const dice = {
 		body: "Speel meteen alleen of tegen de computer, zonder account. Vrienden uitnodigen kan met een gratis account; zij doen mee met een code.",
 		haveCode: "Heb je een kamercode?",
 		joinWithCode: "Aanschuiven",
+		guide: {
+			heading: "Zo werkt de Dobbelclub",
+			kindHeading: "Wat je speelt",
+			kind: "Dobbelspellen voor aan tafel: een scorekaart invullen, je geluk beproeven, de worp voor je verslaan of bluffen over wat er onder je beker ligt. Sommige speel je in je eentje.",
+			tableHeading: "Zo werkt een tafel",
+			steps: {
+				pick: "Kies een spel.",
+				opponents:
+					"Speel meteen alleen of tegen de computer, zonder account. Of open een kamer voor vrienden: daarvoor heb je een gratis account nodig, en zij doen mee met de kamercode of QR.",
+				seats: "Vul in een kamer de lege plaatsen met computerspelers.",
+				start: "De host start en jullie gooien om de beurt.",
+			},
+			gamesHeading: "Regels per spel",
+			gamesHint: "Kies een spel om de regels te lezen.",
+		},
 	},
 	setup: {
 		modeLabel: "Tegen wie speel je?",

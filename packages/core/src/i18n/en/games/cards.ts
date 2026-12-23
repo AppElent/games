@@ -7,6 +7,21 @@ export const cards = {
 		body: "Play the computer right now, no account needed. Hosting friends takes a free account; they join with a code.",
 		haveCode: "Got a room code?",
 		joinWithCode: "Join a table",
+		guide: {
+			heading: "How Card Club works",
+			kindHeading: "What you play",
+			kind: "Classic card games with one standard deck: get rid of your cards first, lay sets and runs, win tricks or beat the bank. Many let you switch house rules on before you start.",
+			tableHeading: "How a table works",
+			steps: {
+				pick: "Pick a game.",
+				opponents:
+					"Play the computer straight away, no account needed. Or open a room for friends: that takes a free account, and they join with the room code or QR.",
+				seats: "In a room, add computer players to fill the empty seats.",
+				start: "The host deals and play goes around the table.",
+			},
+			gamesHeading: "Rules per game",
+			gamesHint: "Choose a game to read its rules.",
+		},
 	},
 	setup: {
 		modeLabel: "Who are you playing?",
