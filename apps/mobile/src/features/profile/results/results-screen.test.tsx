@@ -59,6 +59,10 @@ describe("ResultsScreen", () => {
 		await renderScreen(<ResultsScreen />);
 		expect(screen.getByText(/2 participants/)).toBeTruthy();
 		expect(screen.getByTestId("results-winners")).toHaveTextContent("Anna won");
+		// Which Anna: the computer's row, not Noor's, says it won.
+		const won = screen.getAllByTestId("results-won");
+		expect(won).toHaveLength(1);
+		expect(won[0]).toHaveTextContent("Won");
 	});
 
 	it("says a game played again has no results until it ends", async () => {

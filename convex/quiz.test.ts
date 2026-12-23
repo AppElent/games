@@ -352,6 +352,28 @@ describe("advancePhase", () => {
 		expect(session.participantCount).toBe(4);
 	});
 
+	it("names no winner the host removed during the quiz", async () => {
+		const t = setup();
+		const { host, sessionId, hostId, joinCode, player, stateId } =
+			await quizWithPlayer(t);
+		const second = await joinWithCode(t, joinCode, guestIdOf("second"));
+		await advancePhase(t, sessionId);
+		await answer(t, sessionId, player, ["a"]);
+		await answer(t, sessionId, second.participantId, ["a"]);
+		await host.mutation(api.sessions.kickParticipant, {
+			sessionId,
+			hostParticipantId: hostId,
+			targetParticipantId: player,
+		});
+		await arrange(t, stateId, {
+			phase: "scoreboard",
+			currentQuestionIndex: 1,
+		});
+		await expect(advancePhase(t, sessionId)).resolves.toBe("finished");
+		const { session } = await bundle(t, sessionId);
+		expect(session.winnerParticipantIds).toEqual([second.participantId]);
+	});
+
 	it("answers quizNotPrepared without a state", async () => {
 		const t = setup();
 		const { sessionId } = await hostSession(t, "live-quiz", "room");

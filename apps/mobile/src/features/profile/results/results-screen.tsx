@@ -96,6 +96,11 @@ export function ResultsScreen() {
 						<AppText variant="body" style={styles.name} numberOfLines={1}>
 							{player.name}
 						</AppText>
+						{player.won ? (
+							<AppText variant="secondary" testID="results-won">
+								{t.profile.me.result.won}
+							</AppText>
+						) : null}
 					</View>
 				))}
 			</Card>

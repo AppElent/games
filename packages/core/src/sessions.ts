@@ -254,14 +254,32 @@ export function isSeatSecret(secret: string) {
 }
 
 /**
- * Whether a seat played a game that keeps no lineup: not a watcher, not
- * removed, and in Signal Words on a team: who joined without picking one only
- * watched. The live quiz goes by who answered instead (`convex/profile.ts`).
+ * Whether a seat played a game that keeps no lineup: in Signal Words, whoever
+ * is on a team (who joined without picking one only watched, and a row that
+ * kept a watcher's role from before it picked one still played); elsewhere,
+ * not a watcher. The live quiz goes by who answered instead, and removal by
+ * `removedBefore` (`convex/profile.ts`).
  */
 export function seatPlayed(
 	gameType: string,
-	seat: { role: string; kickedAt?: number; seat?: string },
+	seat: { role: string; seat?: string },
 ) {
-	if (seat.role === "watcher" || seat.kickedAt) return false;
-	return gameType !== "signal-words" || signalSeatTeam(seat.seat) !== undefined;
+	if (gameType === "signal-words")
+		return signalSeatTeam(seat.seat) !== undefined;
+	return seat.role !== "watcher";
+}
+
+/**
+ * Whether the host removed a seat before its game ended, which takes it off
+ * the game. One removed after the end keeps its result: the host cannot
+ * rewrite a finished game. `endedAt` is unset while the game is on.
+ */
+export function removedBefore(
+	seat: { kickedAt?: number },
+	endedAt: number | undefined,
+) {
+	return (
+		seat.kickedAt !== undefined &&
+		(endedAt === undefined || seat.kickedAt <= endedAt)
+	);
 }

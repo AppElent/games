@@ -14,6 +14,7 @@ import {
 	MAX_TITLE_LENGTH,
 	normalizeJoinCode,
 	parseInvite,
+	removedBefore,
 	resolveGuestIdentity,
 	seatPlayed,
 	seatSecretAfterJoin,
@@ -307,10 +308,9 @@ describe("isRemovedParticipant", () => {
 });
 
 describe("seatPlayed", () => {
-	it("leaves out watchers and removed seats", () => {
+	it("leaves out watchers", () => {
 		expect(seatPlayed("chess", { role: "player" })).toBe(true);
 		expect(seatPlayed("chess", { role: "watcher" })).toBe(false);
-		expect(seatPlayed("chess", { role: "player", kickedAt: 1 })).toBe(false);
 		expect(seatPlayed("hitster", { role: "host" })).toBe(true);
 	});
 
@@ -322,5 +322,18 @@ describe("seatPlayed", () => {
 			seatPlayed("signal-words", { role: "host", seat: "blue-clue" }),
 		).toBe(true);
 		expect(seatPlayed("signal-words", { role: "player" })).toBe(false);
+		// Picked a team after joining to watch, before watchers were promoted.
+		expect(seatPlayed("signal-words", { role: "watcher", seat: "red" })).toBe(
+			true,
+		);
+	});
+});
+
+describe("removedBefore", () => {
+	it("takes a seat off a game only when removed before its end", () => {
+		expect(removedBefore({}, 10)).toBe(false);
+		expect(removedBefore({ kickedAt: 5 }, 10)).toBe(true);
+		expect(removedBefore({ kickedAt: 5 }, undefined)).toBe(true);
+		expect(removedBefore({ kickedAt: 11 }, 10)).toBe(false);
 	});
 });

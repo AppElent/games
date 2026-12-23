@@ -796,6 +796,72 @@ describe("profile.overview", () => {
 		expect(results?.map((player) => player.name)).toEqual(["Daan"]);
 	});
 
+	it("keeps a finished game's result when the host removes a player after it", async () => {
+		const t = setup();
+		const quiz = await hostSession(t, "live-quiz", "room");
+		const joined = await as(t, OTHER_USER).mutation(api.sessions.joinByCode, {
+			joinCode: quiz.joinCode ?? "",
+			displayName: "Daan",
+		});
+		const daanId = joined.participantId as ParticipantId;
+		await t.run(async (ctx) => {
+			await ctx.db.insert("liveQuizAnswers", {
+				sessionId: quiz.sessionId,
+				participantId: daanId,
+				questionId: "q1",
+				selectedChoiceIds: ["a"],
+				correct: true,
+				score: 100,
+				answeredAt: 1,
+			});
+			await ctx.db.patch(quiz.sessionId, {
+				status: "completed",
+				endedAt: 5,
+				winnerParticipantIds: [daanId],
+			});
+		});
+		advance(1000);
+		await as(t).mutation(api.sessions.kickParticipant, {
+			sessionId: quiz.sessionId,
+			hostParticipantId: quiz.hostId,
+			guestId: HOSTED.guestId,
+			targetParticipantId: daanId,
+		});
+		const daan = await as(t, OTHER_USER).query(api.profile.overview, {});
+		expect(daan?.stats).toMatchObject({ gamesPlayed: 1, wins: 1 });
+		const results = await t.query(api.profile.results, {
+			sessionId: quiz.sessionId,
+		});
+		expect(results?.map(({ name, won }) => [name, won])).toEqual([
+			["Daan", true],
+		]);
+	});
+
+	it("counts a Signal Words team player whose row kept a watcher's role", async () => {
+		const t = setup();
+		const signal = await as(t).mutation(api.signalWords.create, HOSTED);
+		const joined = await as(t, OTHER_USER).mutation(api.sessions.joinByCode, {
+			joinCode: signal.joinCode ?? "",
+			displayName: "Daan",
+		});
+		const daanId = joined.participantId as ParticipantId;
+		await t.run(async (ctx) => {
+			await ctx.db.patch(signal.participantId, { seat: "red-clue" });
+			await ctx.db.patch(daanId, { role: "watcher", seat: "red" });
+			await ctx.db.patch(signal.sessionId, {
+				status: "completed",
+				endedAt: 1,
+				winnerParticipantIds: [signal.participantId, daanId],
+			});
+		});
+		const daan = await as(t, OTHER_USER).query(api.profile.overview, {});
+		expect(daan?.stats).toMatchObject({ gamesPlayed: 1, wins: 1 });
+		const results = await t.query(api.profile.results, {
+			sessionId: signal.sessionId,
+		});
+		expect(results?.map((player) => player.name)).toEqual(["Host", "Daan"]);
+	});
+
 	it("leaves a player the host removed off the others' results", async () => {
 		const t = setup();
 		const {

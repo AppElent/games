@@ -10,7 +10,11 @@ import {
 	buildProfileStats,
 	type ProfileSeat,
 } from "@arcadeclub/core/profile-stats";
-import { isUnguessableGuestId, seatPlayed } from "@arcadeclub/core/sessions";
+import {
+	isUnguessableGuestId,
+	removedBefore,
+	seatPlayed,
+} from "@arcadeclub/core/sessions";
 import type { SUDOKU_DIFFICULTIES } from "@arcadeclub/core/sudoku";
 import {
 	dailyPuzzle,
@@ -432,10 +436,10 @@ async function playedSeat(
 	session: Doc<"gameSessions">,
 	seat: Doc<"sessionParticipants">,
 ) {
+	if (removedBefore(seat, session.endedAt)) return false;
 	if (session.gameType !== "live-quiz") {
 		return seatPlayed(session.gameType, seat);
 	}
-	if (seat.kickedAt) return false;
 	const answer = await ctx.db
 		.query("liveQuizAnswers")
 		.withIndex("by_participant", (q) => q.eq("participantId", seat._id))
@@ -499,8 +503,8 @@ async function rosterOf(
 			continue;
 		}
 		const participant = await ctx.db.get(seat.participantId);
-		// The host removed them: off the game, as from their own stats.
-		if (participant && !participant.kickedAt) {
+		// Removed during the game: off it, as from their own stats.
+		if (participant && !removedBefore(participant, session.endedAt)) {
 			players.push(asPlayer(participant, won));
 		}
 	}
@@ -562,10 +566,10 @@ export const overview = query({
 			hosted: boolean;
 		}> = [];
 		for (const seat of seats) {
-			if (seat.kickedAt) continue;
 			const session = await ctx.db.get(seat.sessionId);
 			// Only a finished game has a result; one still on reads no state.
 			if (session?.status !== "completed") continue;
+			if (removedBefore(seat, session.endedAt)) continue;
 			const lineup = await lineupOf(ctx, session);
 			const seatIndex =
 				lineup?.seats.findIndex((entry) => entry.participantId === seat._id) ??

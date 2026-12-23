@@ -13,6 +13,7 @@ import { gameError } from "./lib/errors";
 import {
 	findGameState,
 	finishSession,
+	listParticipants,
 	loadBundle,
 	loadSession,
 	requireHost,
@@ -240,9 +241,17 @@ export const advancePhase = mutation({
 				.query("liveQuizAnswers")
 				.withIndex("by_session", (q) => q.eq("sessionId", args.sessionId))
 				.collect();
+			// Who the host removed is off the quiz: no win, as in its report.
+			const removed = new Set(
+				(await listParticipants(ctx, args.sessionId))
+					.filter((participant) => participant.kickedAt !== undefined)
+					.map((participant) => participant._id),
+			);
 			await finishSession(ctx, quizState, next, {
 				now,
-				winners: summarizeScores(answers).winners,
+				winners: summarizeScores(
+					answers.filter((answer) => !removed.has(answer.participantId)),
+				).winners,
 			});
 		} else {
 			await ctx.db.patch(quizState._id, next);

@@ -7,6 +7,7 @@ import {
 	buildQuestionStats,
 	buildQuizResultsCsv,
 	buildScoreboard,
+	countedAnswers,
 	type ResultParticipant,
 } from "#/lib/games/quiz-report";
 import { fmt, useMessages } from "#/lib/i18n";
@@ -33,12 +34,16 @@ export function SessionReport({
 	participants,
 	players,
 }: {
-	session: Pick<Doc<"gameSessions">, "_id" | "gameType">;
+	session: Pick<Doc<"gameSessions">, "_id" | "gameType" | "endedAt">;
 	participants: ResultParticipant[];
 	players: ReportPlayer[];
 }) {
 	return session.gameType === "live-quiz" ? (
-		<QuizReport sessionId={session._id} participants={participants} />
+		<QuizReport
+			sessionId={session._id}
+			endedAt={session.endedAt}
+			participants={participants}
+		/>
 	) : (
 		<PlayersSection players={players} />
 	);
@@ -90,9 +95,11 @@ function PlayersSection({ players }: { players: ReportPlayer[] }) {
 /** The quiz's scores from its answers, then each question's accuracy. */
 function QuizReport({
 	sessionId,
+	endedAt,
 	participants,
 }: {
 	sessionId: Id<"gameSessions">;
+	endedAt: number | undefined;
 	participants: ResultParticipant[];
 }) {
 	const messages = useMessages();
@@ -101,7 +108,11 @@ function QuizReport({
 		return null;
 	}
 	const quizSet = quizBundle?.quizSet ?? null;
-	const answers = quizBundle?.answers ?? [];
+	const answers = countedAnswers(
+		participants,
+		quizBundle?.answers ?? [],
+		endedAt,
+	);
 	const questionStats = quizSet
 		? buildQuestionStats(answers, quizSet.questions)
 		: [];

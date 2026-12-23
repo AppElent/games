@@ -25,6 +25,9 @@ draft its PR builds to.
 - **Part 1, a new optional field `sudokuStates.guestDaily`:** the date of the daily
   a guest started a web board as, so the claim leaves that board to the daily's
   own transfer and never gives the account two boards of one day.
+- **Part 1, a new optional field `beatTheClockStates.played`:** who played the
+  game, also when they left during it, so the profile neither drops them nor
+  counts who only left the lobby.
 - **Stats and recent games are derived, not stored:** one query reads the
   account's latest 1,000 seats, their sessions and, for a finished Sudoku, table
   or Music Timeline game, its state row, then the shared `buildProfileStats` in `packages/core` turns them into
@@ -75,6 +78,12 @@ so the guest's avatar save and the claim's daily marking pass them by
 | --- | --- | --- | --- |
 | `guestDaily` **(new)** | `v.optional(v.string())` | no | The daily (YYYY-MM-DD) a guest started this board as, set by `sudoku.create` when the date's stocked givens match, or by the claim for a board the browser lists as a daily. Absent on an account's daily, a replay and any other puzzle. |
 
+### `beatTheClockStates` (changed)
+
+| Field | Validator | Required | Meaning |
+| --- | --- | --- | --- |
+| `played` **(new)** | `v.optional(v.array(v.string()))` | no | Who played this game: the teams at its start and who joined during it, kept when they leave, emptied in the lobby before the next game. Absent on games stored before it; the profile then counts the teams at the end. |
+
 ## Relations
 
 ```mermaid
@@ -115,8 +124,11 @@ erDiagram
    live quiz's players are who answered (`liveQuizAnswers.by_participant`), so
    handing the hosting over during the quiz keeps its history, and a finished
    quiz's hosting no longer moves; elsewhere `seatPlayed` leaves out watchers and,
-   in Signal Words, who is on no team. Seats the host removed are left out of the
-   stats, and a removed player out of everyone's recent players. The quiz's host,
+   in Signal Words, who is on no team (whatever role the row kept, as a watcher
+   who picks a team is now made a player). Seats the host removed during the game
+   (`removedBefore`) are left out of the stats, and out of everyone's recent
+   players; a removal after the end changes no result. The quiz names its winners
+   from the same players. The quiz's host,
    who answered nothing, still gets a recent game, marked "Hosted", so its report
    stays one tap away. `buildProfileStats` returns: games played, wins, played
    most, per game played / won, best Sudoku time per difficulty, best Yatzy score.
@@ -153,7 +165,9 @@ aggregate table can replace the derived read later without a client change.
 ## Existing data (part 1)
 
 - **No migration.** `playerProfiles` is new and empty; the two participant fields
-  and `sudokuStates.guestDaily` are optional and absent on every row. The new index
+  and `sudokuStates.guestDaily` are optional and absent on every row;
+  `beatTheClockStates.played` is optional too, written from the next game on, and
+  a finished game without it counts its teams at the end. The new index
   builds on deploy. One deploy,
   `Schema step: widen` (nothing is narrowed later).
 - **Account export:** `playerProfiles` is `owned`, read by `by_user`; the view keeps

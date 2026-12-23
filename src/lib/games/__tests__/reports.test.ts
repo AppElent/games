@@ -4,6 +4,7 @@ import {
 	buildQuestionStats,
 	buildQuizResultsCsv,
 	buildScoreboard,
+	countedAnswers,
 } from "../quiz-report";
 
 const PARTICIPANTS = [
@@ -68,6 +69,27 @@ describe("results helpers", () => {
 		expect(toCsv([["a,b", 'say "hi"', "plain"]])).toBe(
 			'"a,b","say ""hi""",plain',
 		);
+	});
+
+	it("counts no answers of a player removed during the quiz, but keeps one removed after", () => {
+		const kickedAnswer = { ...ANSWERS[0], participantId: "p3", score: 5000 };
+		const answers = [...ANSWERS, kickedAnswer];
+		const during = buildScoreboard(
+			PARTICIPANTS,
+			countedAnswers(PARTICIPANTS, answers, 200),
+		);
+		expect(during.map((entry) => entry.participantId)).toEqual(["p1", "p2"]);
+		const after = buildScoreboard(
+			PARTICIPANTS,
+			countedAnswers(PARTICIPANTS, answers, 100),
+		);
+		expect(after[0]?.participantId).toBe("p3");
+		expect(
+			buildQuestionStats(
+				countedAnswers(PARTICIPANTS, answers, 200),
+				QUESTIONS,
+			)[0],
+		).toMatchObject({ answered: 2 });
 	});
 
 	it("ranks players by score and excludes host and kicked players", () => {

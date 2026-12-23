@@ -1,6 +1,7 @@
 // The live quiz's host report: ranked totals, the per-question CSV and
 // per-question accuracy, from the session's participants and answers.
 import type { AvatarMotif, PlayerHue } from "@arcadeclub/core/avatars";
+import { removedBefore } from "@arcadeclub/core/sessions";
 import { toCsv } from "#/lib/games/csv";
 
 export type ResultParticipant = {
@@ -28,8 +29,25 @@ type ResultQuestion = {
 };
 
 /**
- * The quiz's ranked totals for who answered: its host only asked, also when
- * the hosting moved during the quiz. A removed player is left out.
+ * The answers a quiz's report counts: not those of a player the host removed
+ * during it, who is off the quiz and its winners (`removedBefore`).
+ */
+export function countedAnswers<A extends { participantId: string }>(
+	participants: ResultParticipant[],
+	answers: A[],
+	endedAt: number | undefined,
+) {
+	const removed = new Set(
+		participants
+			.filter((participant) => removedBefore(participant, endedAt))
+			.map((participant) => participant._id),
+	);
+	return answers.filter((answer) => !removed.has(answer.participantId));
+}
+
+/**
+ * The quiz's ranked totals for who answered (pass `countedAnswers`): its host
+ * only asked, also when the hosting moved during the quiz.
  */
 export function buildScoreboard(
 	participants: ResultParticipant[],
@@ -43,9 +61,7 @@ export function buildScoreboard(
 		totals.set(answer.participantId, entry);
 	}
 	return participants
-		.filter(
-			(participant) => totals.has(participant._id) && !participant.kickedAt,
-		)
+		.filter((participant) => totals.has(participant._id))
 		.map((participant) => ({
 			participantId: participant._id,
 			displayName: participant.displayName,
