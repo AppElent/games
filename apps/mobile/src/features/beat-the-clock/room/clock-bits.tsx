@@ -11,6 +11,7 @@ import {
 	useTokens,
 } from "../../../theme";
 import { AppText } from "../../../ui/text";
+import { serverClock } from "../../sessions/room/use-presence-now";
 import { teamNames } from "./room-text";
 import type { ClockBundle, ClockRoom } from "./use-clock-room";
 
@@ -29,13 +30,13 @@ export function useClockCopy() {
 	return { t, locale, copy, teams: teamNames(copy) };
 }
 
-/** The time, every `ms` while `active`. */
+/** The server's time (deadlines are the server's), every `ms` while `active`. */
 export function useNow(ms: number, active: boolean) {
-	const [now, setNow] = useState(() => Date.now());
+	const [now, setNow] = useState(() => serverClock.now());
 	useEffect(() => {
 		if (!active) return;
-		setNow(Date.now());
-		const timer = setInterval(() => setNow(Date.now()), ms);
+		setNow(serverClock.now());
+		const timer = setInterval(() => setNow(serverClock.now()), ms);
 		return () => clearInterval(timer);
 	}, [ms, active]);
 	return now;

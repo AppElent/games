@@ -7,6 +7,7 @@ import { ModerationActions } from "#/components/games/ModerationActions";
 import { ParticipantList } from "#/components/games/ParticipantList";
 import { SessionHostControls } from "#/components/games/SessionHostControls";
 import { useSessionModeration } from "#/components/games/useSessionModeration";
+import { ShowOnTvButton } from "#/components/party/ShowOnTvButton";
 import { useGuestId } from "#/lib/games/sessions";
 import { useGameAction } from "#/lib/games/use-game-action";
 import { fmt, plural, useI18n } from "#/lib/i18n";
@@ -76,7 +77,14 @@ export function HitsterHostView({
 							</p>
 						) : null}
 					</div>
-					<JoinCodePanel tone="hitster" joinCode={bundle.session.joinCode} />
+					<div className="flex items-center gap-2">
+						<ShowOnTvButton
+							music
+							joinCode={bundle.session.joinCode}
+							className="club-btn-outline inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-bold text-[var(--club-text)]"
+						/>
+						<JoinCodePanel tone="hitster" joinCode={bundle.session.joinCode} />
+					</div>
 				</div>
 
 				{error ? <p className="text-sm text-orange-300">{error}</p> : null}

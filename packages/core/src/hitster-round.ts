@@ -90,19 +90,30 @@ export function advanceHitsterRound<P extends string>(
 			coopResult: config.shared ? ("lost" as const) : undefined,
 		};
 	}
-	const seats = state.turnOrder.length;
-	const upcoming = state.turnOrder.map(
-		(_, step) => (state.activeIndex + 1 + step) % seats,
-	);
 	return {
 		phase: "nowPlaying" as const,
 		deck,
 		roundNumber: state.roundNumber + 1,
 		currentCardId,
-		activeIndex:
-			upcoming.find((seat) => present.includes(state.turnOrder[seat])) ??
-			upcoming[0],
+		activeIndex: nextHitsterSeat(state.turnOrder, state.activeIndex, present),
 		pendingGuess: undefined,
 		stealClaims: [],
 	};
+}
+
+/**
+ * The seat whose turn follows `activeIndex`: the next one round the table
+ * whose player is still in the room (`present`), or simply the next seat when
+ * nobody is.
+ */
+export function nextHitsterSeat<P extends string>(
+	turnOrder: readonly P[],
+	activeIndex: number,
+	present: readonly P[],
+) {
+	const seats = turnOrder.length;
+	const upcoming = turnOrder.map((_, step) => (activeIndex + 1 + step) % seats);
+	return (
+		upcoming.find((seat) => present.includes(turnOrder[seat])) ?? upcoming[0]
+	);
 }

@@ -36,9 +36,10 @@ export function awayPlayers<
 
 /**
  * A round trip slower than this says more about the network than the clock:
- * a heartbeat that waited offline would skew the guess by half the wait.
+ * the guess can be off by half the round trip (more, for a request that
+ * waited in a queue), and a reaction lasts only 2 s.
  */
-export const CLOCK_SAMPLE_MAX_ROUND_TRIP_MS = 5_000;
+export const CLOCK_SAMPLE_MAX_ROUND_TRIP_MS = 1_000;
 
 /** A new guess this close to the last is noise, and redraws nothing. */
 export const CLOCK_OFFSET_STEP_MS = 250;

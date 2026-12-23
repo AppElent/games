@@ -11,6 +11,7 @@ import {
 	type ClockState,
 	type ClockTurn,
 	clockRole,
+	holdsClockWords,
 	nextDescriber,
 	staysOnTeam,
 	teamMembers,
@@ -120,6 +121,8 @@ export function clockView(
 		upcoming,
 		youreNext: upcoming !== undefined && upcoming.describerId === viewerId,
 		noticeActive,
+		/** Whether this viewer holds words the room has not seen (no reacting). */
+		holdsWords: holdsClockWords(rules, role),
 		/** Whether switching away would leave the viewer's team too small. */
 		switchBlocked:
 			myMember !== undefined &&

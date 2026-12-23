@@ -22,4 +22,12 @@ crons.daily(
 	viaScheduler(internal.sudokuDaily.checkStock, {}),
 );
 
+// Party-room reactions only matter for seconds; keep an hour (APP-1234).
+crons.interval(
+	"clean up old reactions",
+	{ minutes: 60 },
+	internal.jobFailures.runCron,
+	viaScheduler(internal.reactions.cleanUp, {}),
+);
+
 export default crons;

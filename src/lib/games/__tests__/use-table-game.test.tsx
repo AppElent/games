@@ -14,6 +14,7 @@ const convex = vi.hoisted(() => ({
 
 vi.mock("convex/react", () => ({
 	useConvexAuth: () => convex.auth,
+	useConvexConnectionState: () => ({ isWebSocketConnected: true }),
 	useQuery: (_query: unknown, args: unknown) =>
 		args === "skip" ? undefined : { seats: [], you: null },
 	// The module's refs are plain names; `api.sessions.heartbeat` is a proxy.

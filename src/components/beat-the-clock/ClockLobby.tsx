@@ -11,6 +11,7 @@ import { useEffect, useState } from "react";
 import { useI18n } from "#/lib/i18n";
 import { canShareLinks, shareLink } from "#/lib/share-link";
 import { useCopyFeedback } from "#/lib/use-copy-feedback";
+import { ShowOnTvButton } from "../party/ShowOnTvButton";
 import {
 	Card,
 	ErrorNotice,
@@ -313,6 +314,10 @@ function CodeCard({
 				>
 					{showQr ? copy.lobby.hideQr : copy.lobby.showQr}
 				</TonalButton>
+				<ShowOnTvButton
+					joinCode={joinCode}
+					className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-[var(--club-accent-dim)] px-3.5 text-sm font-bold text-[var(--club-cyan)]"
+				/>
 			</div>
 		</Card>
 	);

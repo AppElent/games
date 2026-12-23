@@ -124,6 +124,14 @@ const DELETION: { [T in TableNames]: Treatment<T> } = {
 				.query("beatTheClockStates")
 				.withIndex("by_session", (q) => q.eq("sessionId", sessionId)),
 	},
+	sessionReactions: {
+		// An emoji, a time and a seat id: nothing personal once the seat is
+		// anonymised, and the hourly clean-up deletes it anyway.
+		inSession: (db, sessionId) =>
+			db
+				.query("sessionReactions")
+				.withIndex("by_session", (q) => q.eq("sessionId", sessionId)),
+	},
 	signalWordsStates: {
 		inSession: (db, sessionId) =>
 			db
