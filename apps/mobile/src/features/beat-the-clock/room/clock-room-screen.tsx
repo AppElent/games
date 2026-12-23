@@ -20,6 +20,7 @@ import { Card } from "../../../ui/card";
 import { Notice } from "../../../ui/notice";
 import { Screen } from "../../../ui/screen";
 import { AppText } from "../../../ui/text";
+import { ReactionsFrame } from "../../party/reactions/reactions-frame";
 import { OnlineScreenFrame } from "../../sessions/components/online-screen-frame";
 import { AwayLine } from "../../sessions/room/away-line";
 import { RoomClosedScreen } from "../../sessions/room/room-closed-screen";
@@ -97,6 +98,14 @@ function ClockRoomLoaded({
 	const hostName = view.name(session.hostParticipantId);
 	const running = state.phase === "describing" || state.phase === "timeUp";
 
+	const reacting = state.phase !== "lobby";
+	// The describer and referees keep the words to themselves, a pause included.
+	const secret = view.holdsWords;
+	const names = useMemo(
+		() => new Map(bundle.participants.map((p) => [p._id, p.displayName])),
+		[bundle.participants],
+	);
+
 	const menuLabel = copy.menu.title;
 	const headerOptions = useMemo(
 		() => ({
@@ -114,77 +123,86 @@ function ClockRoomLoaded({
 	return (
 		<>
 			<Stack.Screen options={headerOptions} />
-			<Screen>
-				<AppText variant="caption">
-					{[
-						clockMeta(state, view.screen, copy),
-						session.joinCode
-							? fmt(copy.roomCode, { code: session.joinCode })
-							: null,
-					]
-						.filter(Boolean)
-						.join(" · ")}
-				</AppText>
-				{state.phase === "lobby" ? null : (
-					<AwayLine
-						players={presentParticipants(bundle)}
-						viewerId={bundle.viewerId}
-					/>
-				)}
-				{view.noticeActive && state.notice && state.phase === "ready" ? (
-					<AppText
-						variant="secondary"
-						tone="default"
-						style={s.note}
-						accessibilityLiveRegion="polite"
-					>
-						{state.notice.kind === "skipped"
-							? fmt(copy.turn.skipped, {
-									host: hostName,
-									team: teams.team(state.turn?.team ?? 0),
-								})
-							: fmt(copy.turn.skippedShort, {
-									team: teams.team(state.notice.team),
-								})}
+			<ReactionsFrame
+				sessionId={session._id}
+				seat={room.seat}
+				enabled={reacting}
+				secret={secret}
+				names={names}
+			>
+				{/* The tray owns the bottom inset while it shows. */}
+				<Screen inTabs={reacting}>
+					<AppText variant="caption">
+						{[
+							clockMeta(state, view.screen, copy),
+							session.joinCode
+								? fmt(copy.roomCode, { code: session.joinCode })
+								: null,
+						]
+							.filter(Boolean)
+							.join(" · ")}
 					</AppText>
-				) : null}
-				{state.paused ? (
-					<Card>
-						<View style={s.gap} accessibilityLiveRegion="polite">
-							<AppText variant="title">{copy.paused.title}</AppText>
-							<AppText variant="secondary">
-								{running
-									? fmt(copy.paused.body, {
-											host: hostName,
-											time: clockTime(secondsLeft(state, now)),
-										})
-									: fmt(copy.paused.bodyNoClock, { host: hostName })}
-							</AppText>
-							{view.isHost ? (
-								<Button
-									label={copy.menu.resume}
-									busy={room.pending === "resume"}
-									onPress={() => void room.resume()}
-									testID="clock-resume"
-								/>
-							) : null}
-						</View>
-					</Card>
-				) : null}
-				<View
-					style={[s.gapLg, state.paused && s.dimmed]}
-					pointerEvents={state.paused ? "none" : "auto"}
-				>
-					<ClockScreen {...props} />
-				</View>
-				<Notice
-					message={
-						room.error
-							? gameErrorMessage(t, room.error, copy.session.actionError)
-							: null
-					}
-				/>
-			</Screen>
+					{state.phase === "lobby" ? null : (
+						<AwayLine
+							players={presentParticipants(bundle)}
+							viewerId={bundle.viewerId}
+						/>
+					)}
+					{view.noticeActive && state.notice && state.phase === "ready" ? (
+						<AppText
+							variant="secondary"
+							tone="default"
+							style={s.note}
+							accessibilityLiveRegion="polite"
+						>
+							{state.notice.kind === "skipped"
+								? fmt(copy.turn.skipped, {
+										host: hostName,
+										team: teams.team(state.turn?.team ?? 0),
+									})
+								: fmt(copy.turn.skippedShort, {
+										team: teams.team(state.notice.team),
+									})}
+						</AppText>
+					) : null}
+					{state.paused ? (
+						<Card>
+							<View style={s.gap} accessibilityLiveRegion="polite">
+								<AppText variant="title">{copy.paused.title}</AppText>
+								<AppText variant="secondary">
+									{running
+										? fmt(copy.paused.body, {
+												host: hostName,
+												time: clockTime(secondsLeft(state, now)),
+											})
+										: fmt(copy.paused.bodyNoClock, { host: hostName })}
+								</AppText>
+								{view.isHost ? (
+									<Button
+										label={copy.menu.resume}
+										busy={room.pending === "resume"}
+										onPress={() => void room.resume()}
+										testID="clock-resume"
+									/>
+								) : null}
+							</View>
+						</Card>
+					) : null}
+					<View
+						style={[s.gapLg, state.paused && s.dimmed]}
+						pointerEvents={state.paused ? "none" : "auto"}
+					>
+						<ClockScreen {...props} />
+					</View>
+					<Notice
+						message={
+							room.error
+								? gameErrorMessage(t, room.error, copy.session.actionError)
+								: null
+						}
+					/>
+				</Screen>
+			</ReactionsFrame>
 			<ClockMenu
 				{...props}
 				open={menuOpen}

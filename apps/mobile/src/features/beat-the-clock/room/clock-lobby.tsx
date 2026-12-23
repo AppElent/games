@@ -10,6 +10,7 @@ import { radius, spacing, type Tokens, useThemedStyles } from "../../../theme";
 import { Button } from "../../../ui/button";
 import { Card } from "../../../ui/card";
 import { AppText } from "../../../ui/text";
+import { ShowOnTvButton, ShowOnTvLine } from "../../party/tv/show-on-tv";
 import { Avatar } from "../../profile/avatar/avatar";
 import { InviteQr } from "../../sessions/host/invite-qr";
 import { shareInvite } from "../../sessions/host/share-invite";
@@ -43,12 +44,17 @@ export function ClockLobby(props: ClockScreenProps) {
 								{code}
 							</AppText>
 							<InviteQr value={webJoinUrl({ code }) ?? code} size={160} />
-							<Button
-								variant="secondary"
-								label={copy.lobby.share}
-								onPress={() => void shareInvite(t, copy.title, { code })}
-								testID="clock-share"
-							/>
+							<View style={styles.actions}>
+								<Button
+									variant="secondary"
+									label={copy.lobby.share}
+									onPress={() => void shareInvite(t, copy.title, { code })}
+									testID="clock-share"
+									style={styles.grow}
+								/>
+								<ShowOnTvButton code={code} />
+							</View>
+							<ShowOnTvLine code={code} />
 						</View>
 					</Card>
 				) : null
@@ -221,14 +227,14 @@ function TeamCards({ bundle, view, room }: ClockScreenProps) {
 									(p) => p._id === ids[index],
 								);
 								return (
-									<View key={ids[index]} style={s.member}>
+									<View key={ids[index]} style={styles.player}>
 										<Avatar
 											name={player?.displayName ?? name}
 											avatar={player?.avatar}
 											hue={player?.hue}
-											size={24}
+											size={28}
 										/>
-										<AppText variant="body" style={s.memberName}>
+										<AppText variant="body" style={styles.grow}>
 											{name}
 										</AppText>
 									</View>
@@ -255,6 +261,9 @@ const styles = StyleSheet.create({
 	gap: { gap: spacing.xs },
 	center: { alignItems: "center", gap: spacing.sm },
 	centerText: { textAlign: "center" },
+	actions: { flexDirection: "row", gap: spacing.sm, alignSelf: "stretch" },
+	player: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+	grow: { flex: 1 },
 });
 
 const createStyles = (colors: Tokens) =>
@@ -272,8 +281,6 @@ const createStyles = (colors: Tokens) =>
 			padding: spacing.md,
 		},
 		teamSelected: { borderWidth: 2, borderColor: colors.accent },
-		member: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-		memberName: { flex: 1 },
 		teamHead: {
 			flexDirection: "row",
 			justifyContent: "space-between",

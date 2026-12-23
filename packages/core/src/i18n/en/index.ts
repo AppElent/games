@@ -14,6 +14,7 @@ import { signalWords } from "./games/signalWords";
 import { squadSurge } from "./games/squadSurge";
 import { sudoku } from "./games/sudoku";
 import { wordLinks } from "./games/wordLinks";
+import { party } from "./party";
 import { play } from "./play";
 import { privacy } from "./privacy";
 import { profile } from "./profile";
@@ -25,6 +26,7 @@ export const en = {
 	catalog,
 	auth,
 	play,
+	party,
 	profile,
 	privacy,
 	serverErrors,

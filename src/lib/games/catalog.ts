@@ -72,7 +72,8 @@ const GAME_CATALOG: CatalogEntries = {
 	hitster: {
 		accent: "pink",
 		icon: Music,
-		route: "/hitster/new",
+		// The landing page explains the game first; Host a room leads on to /hitster/new.
+		route: "/music-timeline",
 		sessionPath: (sessionId, participantId) =>
 			`/hitster/${sessionId}/play?participantId=${participantId}`,
 		hostPath: (sessionId) => `/hitster/${sessionId}/host`,
@@ -122,7 +123,7 @@ const GAME_CATALOG: CatalogEntries = {
 	"beat-the-clock": {
 		accent: "amber",
 		icon: Timer,
-		route: "/beat-the-clock/new",
+		route: "/beat-the-clock",
 		sessionPath: (sessionId) => `/beat-the-clock/${sessionId}`,
 	},
 };

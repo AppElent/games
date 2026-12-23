@@ -39,6 +39,7 @@ import type * as lib_tableSeats from "../lib/tableSeats.js";
 import type * as lib_validators from "../lib/validators.js";
 import type * as profile from "../profile.js";
 import type * as quiz from "../quiz.js";
+import type * as reactions from "../reactions.js";
 import type * as sessions from "../sessions.js";
 import type * as signalWords from "../signalWords.js";
 import type * as sudoku from "../sudoku.js";
@@ -83,6 +84,7 @@ declare const fullApi: ApiFromModules<{
   "lib/validators": typeof lib_validators;
   profile: typeof profile;
   quiz: typeof quiz;
+  reactions: typeof reactions;
   sessions: typeof sessions;
   signalWords: typeof signalWords;
   sudoku: typeof sudoku;

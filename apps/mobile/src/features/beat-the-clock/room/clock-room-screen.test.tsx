@@ -1,0 +1,250 @@
+import {
+	CLOCK_DEFAULTS,
+	type ClockState,
+	confirm,
+	createClockState,
+	endGame,
+	go,
+	pause,
+	pickTeam,
+	send,
+	startGame,
+	tick,
+} from "@arcadeclub/core/beat-the-clock";
+import { messages } from "@arcadeclub/core/messages";
+import { mulberry32 } from "@arcadeclub/core/random";
+import { screen } from "@testing-library/react-native";
+import { getFunctionName } from "convex/server";
+import { renderScreen } from "../../../../test/render-screen";
+import { useQuery } from "../../../convex/query-cache";
+import { rememberSeat } from "../../sessions/session-seats";
+import { ClockRoomScreen } from "./clock-room-screen";
+
+// The animation libraries need their native side; plain stand-ins do here.
+jest.mock(
+	"react-native-reanimated",
+	() => require("../../../../test/reanimated-mock").reanimatedMock,
+);
+jest.mock(
+	"react-native-worklets",
+	() => require("../../../../test/reanimated-mock").workletsMock,
+);
+
+// The clock call answers the server's time, here this test's own.
+const mockMutate = jest.fn((...args: unknown[]) =>
+	Promise.resolve(args[0] === "reactions:clock" ? Date.now() : null),
+);
+jest.mock("convex/react", () => ({
+	...jest.requireActual("convex/react"),
+	useConvexAuth: () => ({ isLoading: false, isAuthenticated: false }),
+	useConvexConnectionState: () => ({ isWebSocketConnected: true }),
+	useMutation: (reference: never) => (args: unknown) =>
+		mockMutate(
+			jest.requireActual("convex/server").getFunctionName(reference),
+			args,
+		),
+}));
+// Header buttons live in the native header, so the test draws them itself.
+jest.mock("expo-router", () => ({
+	...jest.requireActual("expo-router"),
+	Stack: {
+		Screen: ({ options }: { options: { headerRight?: () => unknown } }) =>
+			options.headerRight?.() ?? null,
+	},
+	useRouter: () => ({ replace: jest.fn() }),
+}));
+
+const copy = messages.en.games.beatTheClock;
+const reactions = messages.en.party.reactions;
+const WORDS = ["apple", "bridge", "candle", "dolphin", "engine"];
+
+/** Ann (host) and Bob on the first team, Cy and Dee on the second. */
+const PLAYERS = ["Ann", "Bob", "Cy", "Dee"];
+const participants = PLAYERS.map((id) => ({
+	_id: id,
+	displayName: id,
+	role: id === "Ann" ? "host" : "player",
+	lastSeen: Date.now(),
+}));
+
+function lobby() {
+	let state = createClockState({
+		...CLOCK_DEFAULTS,
+		packId: "pack",
+		locale: "en",
+	});
+	for (const [index, id] of PLAYERS.entries())
+		state = pickTeam(state, id, index < 2 ? 0 : 1);
+	return state;
+}
+
+const ago = (ms: number) => Date.now() - ms;
+
+/** A dealt turn, and who plays which part in it. */
+function dealt() {
+	const state = startGame(lobby(), PLAYERS, 100, mulberry32(1), ago(5_000));
+	const describer = state.turn?.describerId as string;
+	const team = state.turn?.team ?? 0;
+	const mates = PLAYERS.filter(
+		(id) => (PLAYERS.indexOf(id) < 2 ? 0 : 1) === team,
+	);
+	return {
+		state,
+		describer,
+		teammate: mates.find((id) => id !== describer) as string,
+		referee: PLAYERS.find((id) => !mates.includes(id)) as string,
+	};
+}
+
+function describing() {
+	const turn = dealt();
+	const state = tick(
+		go(turn.state, turn.describer, ago(4_000)),
+		turn.describer,
+		0,
+		true,
+	);
+	return { ...turn, state };
+}
+
+/** Who may see the words now, as `beatTheClock.getBundle` decides. */
+function wordsFor(state: ClockState, viewer: string, describer: string) {
+	if (!state.turn || state.phase === "ready") return null;
+	if (state.phase !== "describing" && state.phase !== "timeUp") return WORDS;
+	if (state.paused) return null;
+	const team = (id: string) => (PLAYERS.indexOf(id) < 2 ? 0 : 1);
+	return viewer === describer || team(viewer) !== state.turn.team
+		? WORDS
+		: null;
+}
+
+function openRoom(state: ClockState, viewer: string, describer = "") {
+	const { deck, used: _used, turn, ...shared } = state;
+	const bundle = {
+		session: {
+			_id: "session-1",
+			title: "Clock night",
+			joinCode: "ABCDEF",
+			hostParticipantId: "Ann",
+			status: state.phase === "lobby" ? "lobby" : "active",
+		},
+		participants,
+		viewerId: viewer,
+		state: {
+			...shared,
+			deckLeft: deck.length,
+			packWillRunLow: false,
+			turn: turn ? { ...turn, words: undefined } : undefined,
+		},
+		words: wordsFor(state, viewer, describer),
+	};
+	jest.mocked(useQuery).mockImplementation(((reference: never) => {
+		const name = getFunctionName(reference);
+		if (name === "sessions:ownSeat") return viewer;
+		if (name === "reactions:recent") return [];
+		return bundle;
+	}) as never);
+	rememberSeat({
+		sessionId: "session-1" as never,
+		participantId: viewer as never,
+		gameType: "beat-the-clock",
+	});
+	return renderScreen(<ClockRoomScreen sessionId="session-1" />);
+}
+
+const tray = () => screen.getAllByLabelText(/^React with/);
+function expectTrayOff() {
+	expect(screen.getByText(reactions.secret)).toBeTruthy();
+	for (const key of tray()) expect(key).toBeDisabled();
+}
+function expectTrayOn() {
+	expect(screen.queryByText(reactions.secret)).toBeNull();
+	for (const key of tray()) expect(key).toBeEnabled();
+}
+
+beforeEach(() => mockMutate.mockClear());
+
+describe("ClockRoomScreen", () => {
+	it("lobby: both teams, Start for the host, and no reactions yet", async () => {
+		await openRoom(lobby(), "Ann");
+		expect(screen.getByTestId("clock-team-0")).toHaveTextContent(/Ann/);
+		expect(screen.getByTestId("clock-team-1")).toHaveTextContent(/Cy/);
+		expect(screen.getByTestId("clock-start")).toBeTruthy();
+		expect(screen.queryByTestId("reaction-tray")).toBeNull();
+	});
+
+	it("turn: the describer readies up, then ticks the words with the tray off", async () => {
+		const turn = dealt();
+		const ready = await openRoom(turn.state, turn.describer, turn.describer);
+		expect(screen.getByText(copy.describer.readyTitle)).toBeTruthy();
+		expect(screen.getByTestId("clock-go")).toBeTruthy();
+		await ready.unmount();
+
+		const live = describing();
+		await openRoom(live.state, live.describer, live.describer);
+		for (const [index, word] of WORDS.entries())
+			expect(screen.getByTestId(`clock-word-${index}`)).toHaveTextContent(
+				new RegExp(word),
+			);
+		expect(screen.getByTestId("clock-word-0")).toBeChecked();
+		expectTrayOff();
+	});
+
+	it("turn: the guessers react without the words; the referees hold them", async () => {
+		const live = describing();
+		const guesser = await openRoom(live.state, live.teammate, live.describer);
+		for (const word of WORDS) expect(screen.queryByText(word)).toBeNull();
+		expectTrayOn();
+		await guesser.unmount();
+
+		await openRoom(live.state, live.referee, live.describer);
+		expect(screen.getByText(WORDS[0])).toBeTruthy();
+		expectTrayOff();
+	});
+
+	it("pause: the describer's tray stays off with the secret note, the words hidden", async () => {
+		const live = describing();
+		const paused = pause(live.state, ago(2_000));
+		const describer = await openRoom(paused, live.describer, live.describer);
+		expect(screen.getByText(copy.paused.title)).toBeTruthy();
+		for (const word of WORDS) expect(screen.queryByText(word)).toBeNull();
+		expectTrayOff();
+		await describer.unmount();
+
+		const referee = await openRoom(paused, live.referee, live.describer);
+		expectTrayOff();
+		await referee.unmount();
+
+		await openRoom(paused, live.teammate, live.describer);
+		expectTrayOn();
+	});
+
+	it("check and score: everyone sees the words and reacts, the describer too", async () => {
+		const live = describing();
+		const checking = send(live.state, live.describer, ago(3_000));
+		// The referees may flag a ticked word.
+		const referee = await openRoom(checking, live.referee, live.describer);
+		expect(screen.getByTestId("clock-flag-0")).toBeTruthy();
+		expectTrayOn();
+		await referee.unmount();
+
+		const check = await openRoom(checking, live.describer, live.describer);
+		expect(screen.getByText(WORDS[0])).toBeTruthy();
+		expectTrayOn();
+		await check.unmount();
+
+		// Confirmed long enough ago that phones have moved on to the score.
+		const scored = confirm(checking, live.referee, ago(2_500));
+		await openRoom(scored, live.describer, live.describer);
+		expect(screen.getByText(copy.score.gain.replace("{n}", "1"))).toBeTruthy();
+		expectTrayOn();
+	});
+
+	it("finished: the winner screen, with Play again for the host", async () => {
+		const live = describing();
+		const over = endGame(live.state);
+		await openRoom(over, "Ann");
+		expect(screen.getByTestId("clock-play-again")).toBeTruthy();
+		expectTrayOn();
+	});
+});

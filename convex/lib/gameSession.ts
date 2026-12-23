@@ -53,13 +53,20 @@ export async function findGameState<G extends SessionGameType>(
 }
 
 /**
- * A participant row as anyone in the session may see it. The guest id stays
- * out: it is a guest's proof of their seats (see `requireOwnParticipant`).
+ * A participant row as anyone in the session may see it, a signed-out TV
+ * included. The guest id stays out: it is a guest's proof of their seats (see
+ * `requireOwnParticipant`). The account id stays out too: no client needs it.
  */
 export function publicParticipants(participants: Doc<"sessionParticipants">[]) {
 	return participants.map(
-		({ guestId: _guestId, ...participant }) => participant,
+		({ guestId: _guestId, userId: _userId, ...participant }) => participant,
 	);
+}
+
+/** A session as anyone may see it: without the host's account id. */
+export function publicSession(session: Doc<"gameSessions">) {
+	const { hostUserId: _hostUserId, ...shown } = session;
+	return shown;
 }
 
 /**
@@ -79,7 +86,7 @@ export async function loadBundle<G extends SessionGameType>(
 		await listParticipants(ctx, sessionId),
 	);
 	const state = await findGameState(ctx, gameType, sessionId);
-	return { session, participants, state };
+	return { session: publicSession(session), participants, state };
 }
 
 /** The session if it exists and plays this game; `notFound` otherwise. */

@@ -69,6 +69,13 @@ describe("game catalog", () => {
 		}
 	});
 
+	it("opens the party games on their landing pages, not straight into setup", () => {
+		const route = (type: string) =>
+			getVisibleGames().find((game) => game.type === type)?.route;
+		expect(route("hitster")).toBe("/music-timeline");
+		expect(route("beat-the-clock")).toBe("/beat-the-clock");
+	});
+
 	it("carries the player's seat into room games that play on a second page", () => {
 		expect(getSessionPath("live-quiz", "s1", "p1")).toBe(
 			"/quiz/s1/play?participantId=p1",

@@ -31,6 +31,7 @@ import {
 	HITSTER_PLAYBACK_MODES,
 } from "@arcadeclub/core/hitster";
 import { QUIZ_PHASES } from "@arcadeclub/core/quiz";
+import { REACTION_EMOJI } from "@arcadeclub/core/reactions";
 import {
 	COMPLETED_REASONS,
 	PARTICIPANT_ROLES,
@@ -527,6 +528,17 @@ export default defineSchema({
 		createdAt: v.number(),
 		updatedAt: v.number(),
 	}).index("by_session", ["sessionId"]),
+
+	// Party-room reactions (APP-1234): short-lived, deleted after an hour.
+	sessionReactions: defineTable({
+		sessionId: v.id("gameSessions"),
+		participantId: v.id("sessionParticipants"),
+		emoji: literals(REACTION_EMOJI),
+		sentAt: v.number(),
+	})
+		.index("by_session", ["sessionId", "sentAt"])
+		.index("by_participant", ["participantId", "sentAt"])
+		.index("by_sentAt", ["sentAt"]),
 
 	signalWordsStates: defineTable({
 		sessionId: v.id("gameSessions"),

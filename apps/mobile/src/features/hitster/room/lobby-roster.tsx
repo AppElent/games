@@ -5,6 +5,7 @@ import { spacing } from "../../../theme";
 import { Button } from "../../../ui/button";
 import { Card } from "../../../ui/card";
 import { AppText } from "../../../ui/text";
+import { ShowOnTvButton, ShowOnTvLine } from "../../party/tv/show-on-tv";
 import { Avatar } from "../../profile/avatar/avatar";
 import { InviteQr } from "../../sessions/host/invite-qr";
 import { shareInvite } from "../../sessions/host/share-invite";
@@ -35,14 +36,19 @@ export function LobbyRoster({
 							{code}
 						</AppText>
 						<InviteQr value={webJoinUrl({ code }) ?? code} size={176} />
-						<Button
-							variant="secondary"
-							label={t.games.hitster.hostView.shareCode}
-							onPress={() =>
-								void shareInvite(t, t.catalog.hitster.title, { code })
-							}
-							testID="hitster-share-code"
-						/>
+						<View style={styles.actions}>
+							<Button
+								variant="secondary"
+								label={t.games.hitster.hostView.shareCode}
+								onPress={() =>
+									void shareInvite(t, t.catalog.hitster.title, { code })
+								}
+								testID="hitster-share-code"
+								style={styles.grow}
+							/>
+							<ShowOnTvButton code={code} music />
+						</View>
+						<ShowOnTvLine code={code} />
 					</View>
 				</Card>
 			) : null}
@@ -58,8 +64,9 @@ export function LobbyRoster({
 								avatar={player.avatar}
 								hue={player.hue}
 								size={28}
+								testID={`player-avatar-${player._id}`}
 							/>
-							<AppText variant="body" style={styles.playerName}>
+							<AppText variant="body" style={styles.grow}>
 								{player.displayName}
 								{player.role === "host" ? ` · ${t.common.session.host}` : ""}
 								{away.has(player._id) ? ` · ${t.common.session.away}` : ""}
@@ -73,7 +80,8 @@ export function LobbyRoster({
 }
 
 const styles = StyleSheet.create({
-	player: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-	playerName: { flex: 1 },
 	section: { gap: spacing.sm },
+	actions: { flexDirection: "row", gap: spacing.sm, alignSelf: "stretch" },
+	player: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+	grow: { flex: 1 },
 });

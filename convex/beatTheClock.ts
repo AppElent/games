@@ -73,7 +73,7 @@ const GAME = "beat-the-clock";
 type StateDoc = Doc<"beatTheClockStates">;
 
 /** The stored row as core's state: the same fields, without the row's own. */
-function toRules(doc: StateDoc): ClockState {
+export function toRules(doc: StateDoc): ClockState {
 	const {
 		_id: _rowId,
 		_creationTime: _created,

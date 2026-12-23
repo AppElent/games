@@ -1,0 +1,39 @@
+import { messages } from "@arcadeclub/core/messages";
+import { TV_ADDRESS } from "@arcadeclub/core/reactions";
+import { fireEvent, screen } from "@testing-library/react-native";
+import { renderScreen } from "../../../../test/render-screen";
+import { ShowOnTvButton, ShowOnTvLine } from "./show-on-tv";
+
+const copy = messages.en.party.showOnTv;
+
+describe("Show on TV", () => {
+	it("opens a sheet with the address and the formatted code", async () => {
+		await renderScreen(<ShowOnTvButton code="K7Q4MR" music />);
+		expect(screen.queryByText(copy.title)).toBeNull();
+		await fireEvent.press(screen.getByLabelText(copy.buttonLabel));
+
+		expect(screen.getByText(copy.title)).toBeTruthy();
+		expect(screen.getByText(copy.body)).toBeTruthy();
+		expect(screen.getByTestId("show-on-tv-address")).toHaveTextContent(
+			TV_ADDRESS,
+		);
+		expect(screen.getByTestId("show-on-tv-code")).toHaveTextContent("K7Q 4MR");
+		expect(screen.getByText(copy.musicNote)).toBeTruthy();
+
+		await fireEvent.press(screen.getByText(copy.done));
+		expect(screen.queryByText(copy.title)).toBeNull();
+	});
+
+	it("leaves the music note out for Beat the Clock", async () => {
+		await renderScreen(<ShowOnTvButton code="ABCDEF" />);
+		await fireEvent.press(screen.getByLabelText(copy.buttonLabel));
+		expect(screen.queryByText(copy.musicNote)).toBeNull();
+	});
+
+	it("says where to go in one line", async () => {
+		await renderScreen(<ShowOnTvLine code="K7Q4MR" />);
+		expect(screen.getByTestId("show-on-tv-line")).toHaveTextContent(
+			"Go to arcade-club.appelent.nl/tv and enter K7Q 4MR",
+		);
+	});
+});

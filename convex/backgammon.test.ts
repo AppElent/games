@@ -813,7 +813,6 @@ describe("getBundle", () => {
 			joinMode: "challenge",
 			authPolicy: "guestAllowed",
 			title: "Game",
-			hostUserId: HOST_USER,
 			hostParticipantId: white,
 			shareToken: expect.stringMatching(/^share_[0-9a-f]{32}$/),
 		});

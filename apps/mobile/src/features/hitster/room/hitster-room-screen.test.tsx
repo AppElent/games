@@ -1,3 +1,4 @@
+import { listHitsterPacks } from "@arcadeclub/core/hitster-packs";
 import { messages } from "@arcadeclub/core/messages";
 import { SEAT_SILENT_AFTER_MS } from "@arcadeclub/core/presence";
 import { act, fireEvent, screen } from "@testing-library/react-native";
@@ -9,10 +10,24 @@ import { useQuery } from "../../../convex/query-cache";
 import { findSeat, rememberSeat } from "../../sessions/session-seats";
 import { HitsterRoomScreen } from "./hitster-room-screen";
 
+// The animation libraries need their native side; plain stand-ins do here.
+jest.mock(
+	"react-native-reanimated",
+	() => require("../../../../test/reanimated-mock").reanimatedMock,
+);
+jest.mock(
+	"react-native-worklets",
+	() => require("../../../../test/reanimated-mock").workletsMock,
+);
+
 const common = messages.en.common;
+const party = messages.en.party;
 const stage = messages.en.games.hitster.stage;
 
-const mockMutate = jest.fn((..._args: unknown[]) => Promise.resolve(null));
+// The clock call answers the server's time, here this test's own.
+const mockMutate = jest.fn((...args: unknown[]) =>
+	Promise.resolve(args[0] === "reactions:clock" ? Date.now() : null),
+);
 jest.mock("convex/react", () => ({
 	...jest.requireActual("convex/react"),
 	useConvexAuth: () => ({ isLoading: false, isAuthenticated: false }),
@@ -87,14 +102,12 @@ function openRoom({
 		hostPlayback: null,
 	};
 	const kicked = participants.some((p) => p._id === viewer && p.kickedAt);
-	jest
-		.mocked(useQuery)
-		.mockImplementation(((reference: never) =>
-			getFunctionName(reference) === "sessions:ownSeat"
-				? kicked
-					? null
-					: viewer
-				: bundle) as never);
+	jest.mocked(useQuery).mockImplementation(((reference: never) => {
+		const name = getFunctionName(reference);
+		if (name === "sessions:ownSeat") return kicked ? null : viewer;
+		if (name === "reactions:recent") return [];
+		return bundle;
+	}) as never);
 	rememberSeat({
 		sessionId: "session-1" as never,
 		participantId: viewer as never,
@@ -102,6 +115,9 @@ function openRoom({
 	});
 	return renderScreen(<HitsterRoomScreen sessionId="session-1" />);
 }
+
+/** Discs are hidden from the screen reader; the name beside them is read. */
+const HIDDEN = { includeHiddenElements: true };
 
 beforeEach(() => mockMutate.mockClear());
 
@@ -138,6 +154,42 @@ describe("HitsterRoomScreen", () => {
 			"sessions:transferHost",
 			expect.objectContaining({ targetParticipantId: "Bob" }),
 		);
+	});
+
+	it("lists the lobby's players on their discs and offers Show on TV", async () => {
+		await openRoom({ viewer: "Bob" });
+		// The room's own header, not the game entry's art band.
+		expect(screen.queryByTestId("header-hitster")).toBeNull();
+		expect(screen.getAllByTestId(/^player-avatar-/, HIDDEN)).toHaveLength(2);
+		expect(screen.getByText(`Ann · ${common.session.host}`)).toBeTruthy();
+		expect(screen.getByLabelText(party.showOnTv.buttonLabel)).toBeTruthy();
+		expect(screen.getByTestId("show-on-tv-line")).toHaveTextContent(
+			"Go to arcade-club.appelent.nl/tv and enter ABC DEF",
+		);
+		// Reactions start with the game.
+		expect(screen.queryByTestId("reaction-tray")).toBeNull();
+	});
+
+	it("keeps the DJ's tray off while the song plays, and lets players react", async () => {
+		const view = await openRoom({ viewer: "Ann", phase: "nowPlaying" });
+		expect(screen.getByText(party.reactions.secret)).toBeTruthy();
+		for (const key of screen.getAllByLabelText(/^React with/))
+			expect(key).toBeDisabled();
+		await view.unmount();
+
+		await openRoom({ viewer: "Bob", phase: "nowPlaying" });
+		expect(screen.queryByText(party.reactions.secret)).toBeNull();
+		await fireEvent.press(screen.getByLabelText("React with 🔥"));
+		expect(mockMutate).toHaveBeenCalledWith(
+			"reactions:send",
+			expect.objectContaining({ participantId: "Bob", emoji: "🔥" }),
+		);
+	});
+
+	it("lets the DJ react once the song is revealed", async () => {
+		await openRoom({ viewer: "Ann", phase: "reveal" });
+		expect(screen.getByTestId("reaction-tray")).toBeTruthy();
+		expect(screen.queryByText(party.reactions.secret)).toBeNull();
 	});
 
 	it("gives another player no room menu", async () => {
@@ -230,5 +282,87 @@ describe("HitsterRoomScreen", () => {
 		await act(async () => jest.advanceTimersByTime(1_500));
 		expect(screen.getByTestId("reconnecting")).toBeTruthy();
 		jest.useRealTimers();
+	});
+
+	describe("draws each stage", () => {
+		const pack = listHitsterPacks()[0];
+		const [first, second, third] = pack.cards;
+		const players = [row("Ann"), row("Bob"), row("Cy")];
+		const timelines = [
+			{ participantId: "Ann", cardIds: [first.id] },
+			{ participantId: "Bob", cardIds: [second.id] },
+			{ participantId: "Cy", cardIds: [] },
+		];
+		const recap = messages.en.games.hitster.bits.recap;
+		const board = messages.en.games.hitster.bits.scoreboard;
+
+		it("lobby: the host can start once enough players are in", async () => {
+			await openRoom({ viewer: "Ann", participants: players });
+			expect(screen.getAllByTestId(/^player-avatar-/, HIDDEN)).toHaveLength(3);
+			expect(screen.queryByTestId("hitster-timeline")).toBeNull();
+			expect(screen.queryByTestId("reaction-tray")).toBeNull();
+		});
+
+		it("turn: the player up places the song on their timeline, the others listen", async () => {
+			const turn = {
+				phase: "nowPlaying",
+				participants: players,
+				state: { packId: pack.id, activeIndex: 1, timelines },
+			};
+			const view = await openRoom({ viewer: "Bob", ...turn });
+			expect(screen.getByText(stage.yourTurnHeading)).toBeTruthy();
+			expect(screen.getByTestId("hitster-lock")).toBeTruthy();
+			// Their timeline, to place the song in.
+			expect(screen.getByTestId("hitster-placement")).toHaveTextContent(
+				new RegExp(second.title),
+			);
+			expect(screen.getByTestId("reaction-tray")).toBeTruthy();
+			await view.unmount();
+
+			await openRoom({ viewer: "Cy", ...turn });
+			expect(screen.queryByText(stage.yourTurnHeading)).toBeNull();
+			expect(
+				screen.getByText(
+					stage.activePlacingSongListen.replace("{name}", "Bob"),
+				),
+			).toBeTruthy();
+		});
+
+		it("reveal: the song, who won it and the standings", async () => {
+			await openRoom({
+				viewer: "Cy",
+				phase: "reveal",
+				participants: players,
+				state: {
+					packId: pack.id,
+					activeIndex: 1,
+					timelines: [
+						timelines[0],
+						{ participantId: "Bob", cardIds: [second.id, third.id] },
+						timelines[2],
+					],
+					lastRecap: {
+						roundNumber: 1,
+						cardId: third.id,
+						activeParticipantId: "Bob",
+						placementCorrect: true,
+						cardWonByParticipantId: "Bob",
+						tokenChanges: [],
+						stealResults: [],
+					},
+				},
+			});
+			expect(screen.getByTestId("hitster-revealed-card")).toHaveTextContent(
+				new RegExp(third.title),
+			);
+			expect(
+				screen.getByText(recap.wonByName.replace("{name}", "Bob")),
+			).toBeTruthy();
+			expect(screen.getByText(stage.waitingForNextRound)).toBeTruthy();
+			expect(
+				screen.getByText(new RegExp(board.standingsHeading.split("{")[0], "i")),
+			).toBeTruthy();
+			expect(screen.getByTestId("reaction-tray")).toBeTruthy();
+		});
 	});
 });
