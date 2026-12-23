@@ -6,7 +6,7 @@
 import { gameErrorMessage } from "@arcadeclub/core/errors";
 import { hitsterAsksArtistTitle } from "@arcadeclub/core/hitster";
 import { useKeepAwake } from "expo-keep-awake";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { haptics } from "../../../feedback/haptics";
 import { fmt, plural, useI18n } from "../../../i18n";
@@ -17,6 +17,7 @@ import { Notice } from "../../../ui/notice";
 import { Screen } from "../../../ui/screen";
 import { AppText } from "../../../ui/text";
 import { useResetOnChange } from "../../../ui/use-reset-on-change";
+import { ReactionsFrame } from "../../party/reactions/reactions-frame";
 import { OnlineScreenFrame } from "../../sessions/components/online-screen-frame";
 import { AwayLine } from "../../sessions/room/away-line";
 import { RoomClosedScreen } from "../../sessions/room/room-closed-screen";
@@ -117,6 +118,10 @@ function HitsterRoomLoaded({
 		if (phase === "reveal" || phase === "finished") haptics.answerRevealed();
 	}, [phase]);
 
+	const names = useMemo(
+		() => new Map(bundle.participants.map((p) => [p._id, p.displayName])),
+		[bundle.participants],
+	);
 	const modeLabel = copy.modes[live.mode].label;
 	const activeName = participantName(
 		bundle,
@@ -145,204 +150,214 @@ function HitsterRoomLoaded({
 			? plural(locale, view.myTokens, copy.bits.tokens.count)
 			: null;
 
+	const reacting = live.phase !== "lobby";
 	return (
-		<Screen>
-			<View style={styles.status} accessibilityLiveRegion="polite">
-				<AppText variant="heading" testID="hitster-status">
-					{status}
-				</AppText>
-				<AppText variant="caption">
-					{[
-						remaining !== null
-							? fmt(copy.stage.remainingSeconds, { count: remaining })
-							: null,
-						tokenLine,
-					]
-						.filter(Boolean)
-						.join(" · ")}
-				</AppText>
-				{live.phase === "lobby" ? null : (
-					<AwayLine players={bundle.participants} viewerId={viewerId} />
-				)}
-			</View>
+		<ReactionsFrame
+			sessionId={bundle.session._id}
+			seat={room.seat}
+			enabled={reacting}
+			secret={view.isHost && live.phase === "nowPlaying"}
+			names={names}
+		>
+			{/* The tray owns the bottom inset while it shows. */}
+			<Screen inTabs={reacting}>
+				<View style={styles.status} accessibilityLiveRegion="polite">
+					<AppText variant="heading" testID="hitster-status">
+						{status}
+					</AppText>
+					<AppText variant="caption">
+						{[
+							remaining !== null
+								? fmt(copy.stage.remainingSeconds, { count: remaining })
+								: null,
+							tokenLine,
+						]
+							.filter(Boolean)
+							.join(" · ")}
+					</AppText>
+					{live.phase === "lobby" ? null : (
+						<AwayLine players={bundle.participants} viewerId={viewerId} />
+					)}
+				</View>
 
-			{live.phase === "lobby" ? (
-				<LobbyPanel
-					bundle={bundle}
-					viewerId={viewerId}
-					config={config}
-					modeLabel={modeLabel}
-					target={live.targetCards}
-					isHost={view.isHost}
-					busy={room.busy}
-					onStart={() => void room.start()}
-				/>
-			) : null}
+				{live.phase === "lobby" ? (
+					<LobbyPanel
+						bundle={bundle}
+						viewerId={viewerId}
+						config={config}
+						modeLabel={modeLabel}
+						target={live.targetCards}
+						isHost={view.isHost}
+						busy={room.busy}
+						onStart={() => void room.start()}
+					/>
+				) : null}
 
-			{view.isHost ? (
-				<DjPanel
-					bundle={bundle}
-					state={live}
-					busy={room.busy}
-					onReveal={() => void room.reveal()}
-					onNextRound={() => void room.nextRound()}
-				/>
-			) : null}
+				{view.isHost ? (
+					<DjPanel
+						bundle={bundle}
+						state={live}
+						busy={room.busy}
+						onReveal={() => void room.reveal()}
+						onNextRound={() => void room.nextRound()}
+					/>
+				) : null}
 
-			{live.phase === "nowPlaying" ? (
-				<Card>
-					{view.isActive ? (
-						<View style={styles.section}>
-							<AppText variant="heading" accessibilityRole="header">
-								{copy.stage.yourTurnHeading}
-							</AppText>
-							{live.pendingGuess ? (
-								<>
-									<AppText variant="body" style={{ color: tokens.green }}>
-										{copy.stage.placementLocked}
-									</AppText>
-									<AppText variant="secondary">
-										{copy.stage.waitingForHostReveal}
-									</AppText>
-								</>
-							) : (
-								<PlacementForm
-									cards={myCards}
-									config={config}
-									askArtistTitle={hitsterAsksArtistTitle(config, false)}
-									submitLabel={copy.stage.lockPlacement}
-									submitTestID="hitster-lock"
-									busy={room.busy}
-									onSubmit={(answer) => {
-										haptics.moveMade();
-										void room.guess(answer);
-									}}
-								/>
-							)}
-						</View>
-					) : (
-						<View style={styles.section}>
-							<AppText variant="secondary" tone="default">
-								{fmt(
-									live.pendingGuess
-										? copy.stage.activePlacingSongLocked
-										: copy.stage.activePlacingSongListen,
-									{ name: activeName },
-								)}
-							</AppText>
-							{config.stealsEnabled && view.isPlaying ? (
-								view.hasClaimed ? (
-									<AppText variant="secondary">
-										{copy.stage.stealClaimLocked}
-									</AppText>
-								) : view.myTokens < 1 ? (
-									<AppText variant="caption">
-										{copy.stage.noTokensToSteal}
-									</AppText>
-								) : stealOpen ? (
+				{live.phase === "nowPlaying" ? (
+					<Card>
+						{view.isActive ? (
+							<View style={styles.section}>
+								<AppText variant="heading" accessibilityRole="header">
+									{copy.stage.yourTurnHeading}
+								</AppText>
+								{live.pendingGuess ? (
 									<>
-										<AppText variant="heading">
-											{copy.stage.stealFormHeading}
+										<AppText variant="body" style={{ color: tokens.green }}>
+											{copy.stage.placementLocked}
 										</AppText>
-										<PlacementForm
-											cards={myCards}
-											config={config}
-											askArtistTitle={hitsterAsksArtistTitle(config, true)}
-											submitLabel={copy.stage.stealSubmit}
-											submitTestID="hitster-lock-steal"
-											busy={room.busy}
-											onSubmit={(answer) => {
-												haptics.moveMade();
-												void room.steal(answer);
-											}}
-										/>
-										<Button
-											variant="plain"
-											label={t.common.actions.cancel}
-											onPress={() => setStealOpen(false)}
-										/>
+										<AppText variant="secondary">
+											{copy.stage.waitingForHostReveal}
+										</AppText>
 									</>
 								) : (
-									<Button
-										variant="secondary"
-										label={copy.stage.stealButton}
-										onPress={() => setStealOpen(true)}
-										testID="hitster-steal"
+									<PlacementForm
+										cards={myCards}
+										config={config}
+										askArtistTitle={hitsterAsksArtistTitle(config, false)}
+										submitLabel={copy.stage.lockPlacement}
+										submitTestID="hitster-lock"
+										busy={room.busy}
+										onSubmit={(answer) => {
+											haptics.moveMade();
+											void room.guess(answer);
+										}}
 									/>
+								)}
+							</View>
+						) : (
+							<View style={styles.section}>
+								<AppText variant="secondary" tone="default">
+									{fmt(
+										live.pendingGuess
+											? copy.stage.activePlacingSongLocked
+											: copy.stage.activePlacingSongListen,
+										{ name: activeName },
+									)}
+								</AppText>
+								{config.stealsEnabled && view.isPlaying ? (
+									view.hasClaimed ? (
+										<AppText variant="secondary">
+											{copy.stage.stealClaimLocked}
+										</AppText>
+									) : view.myTokens < 1 ? (
+										<AppText variant="caption">
+											{copy.stage.noTokensToSteal}
+										</AppText>
+									) : stealOpen ? (
+										<>
+											<AppText variant="heading">
+												{copy.stage.stealFormHeading}
+											</AppText>
+											<PlacementForm
+												cards={myCards}
+												config={config}
+												askArtistTitle={hitsterAsksArtistTitle(config, true)}
+												submitLabel={copy.stage.stealSubmit}
+												submitTestID="hitster-lock-steal"
+												busy={room.busy}
+												onSubmit={(answer) => {
+													haptics.moveMade();
+													void room.steal(answer);
+												}}
+											/>
+											<Button
+												variant="plain"
+												label={t.common.actions.cancel}
+												onPress={() => setStealOpen(false)}
+											/>
+										</>
+									) : (
+										<Button
+											variant="secondary"
+											label={copy.stage.stealButton}
+											onPress={() => setStealOpen(true)}
+											testID="hitster-steal"
+										/>
+									)
+								) : null}
+							</View>
+						)}
+					</Card>
+				) : null}
+
+				{live.phase === "reveal" || live.phase === "finished" ? (
+					<Card>
+						<View style={styles.section}>
+							{live.coopResult ? (
+								<AppText variant="title">
+									{live.coopResult === "won"
+										? copy.stage.coopWon
+										: copy.stage.coopLost}
+								</AppText>
+							) : null}
+							<RecapPanel bundle={bundle} state={live} />
+							{live.phase === "reveal" && !view.isHost ? (
+								<AppText variant="caption">
+									{copy.stage.waitingForNextRound}
+								</AppText>
+							) : null}
+							{live.phase === "finished" ? (
+								view.isHost ? (
+									<Button
+										label={t.common.actions.playAgain}
+										busy={room.busy}
+										onPress={() => void room.playAgain()}
+										testID="hitster-play-again"
+									/>
+								) : (
+									<AppText variant="caption">
+										{copy.stage.waitingForPlayAgain}
+									</AppText>
 								)
 							) : null}
 						</View>
-					)}
-				</Card>
-			) : null}
+					</Card>
+				) : null}
 
-			{live.phase === "reveal" || live.phase === "finished" ? (
-				<Card>
+				{live.phase === "finished" || live.phase === "reveal" ? (
+					<Card>
+						<Scoreboard bundle={bundle} state={live} />
+					</Card>
+				) : null}
+
+				<Notice
+					message={
+						room.error
+							? gameErrorMessage(
+									t,
+									room.error,
+									t.common.errors.somethingWentWrong,
+								)
+							: null
+					}
+				/>
+
+				{showsOwnTimeline(view, stealOpen) ? (
 					<View style={styles.section}>
-						{live.coopResult ? (
-							<AppText variant="title">
-								{live.coopResult === "won"
-									? copy.stage.coopWon
-									: copy.stage.coopLost}
-							</AppText>
-						) : null}
-						<RecapPanel bundle={bundle} state={live} />
-						{live.phase === "reveal" && !view.isHost ? (
-							<AppText variant="caption">
-								{copy.stage.waitingForNextRound}
-							</AppText>
-						) : null}
-						{live.phase === "finished" ? (
-							view.isHost ? (
-								<Button
-									label={t.common.actions.playAgain}
-									busy={room.busy}
-									onPress={() => void room.playAgain()}
-									testID="hitster-play-again"
-								/>
-							) : (
-								<AppText variant="caption">
-									{copy.stage.waitingForPlayAgain}
-								</AppText>
-							)
-						) : null}
+						<AppText variant="label" accessibilityRole="header">
+							{plural(
+								locale,
+								myCards.length,
+								config.shared
+									? copy.stage.teamTimelineHeading
+									: copy.stage.yourTimelineHeading,
+							).toUpperCase()}
+						</AppText>
+						<TimelineList cards={myCards} testID="hitster-timeline" />
 					</View>
-				</Card>
-			) : null}
-
-			{live.phase === "finished" || live.phase === "reveal" ? (
-				<Card>
-					<Scoreboard bundle={bundle} state={live} />
-				</Card>
-			) : null}
-
-			<Notice
-				message={
-					room.error
-						? gameErrorMessage(
-								t,
-								room.error,
-								t.common.errors.somethingWentWrong,
-							)
-						: null
-				}
-			/>
-
-			{showsOwnTimeline(view, stealOpen) ? (
-				<View style={styles.section}>
-					<AppText variant="label" accessibilityRole="header">
-						{plural(
-							locale,
-							myCards.length,
-							config.shared
-								? copy.stage.teamTimelineHeading
-								: copy.stage.yourTimelineHeading,
-						).toUpperCase()}
-					</AppText>
-					<TimelineList cards={myCards} testID="hitster-timeline" />
-				</View>
-			) : null}
-		</Screen>
+				) : null}
+			</Screen>
+		</ReactionsFrame>
 	);
 }
 

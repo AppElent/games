@@ -9,7 +9,18 @@ import { useQuery } from "../../../convex/query-cache";
 import { findSeat, rememberSeat } from "../../sessions/session-seats";
 import { HitsterRoomScreen } from "./hitster-room-screen";
 
+// The animation libraries need their native side; plain stand-ins do here.
+jest.mock(
+	"react-native-reanimated",
+	() => require("../../../../test/reanimated-mock").reanimatedMock,
+);
+jest.mock(
+	"react-native-worklets",
+	() => require("../../../../test/reanimated-mock").workletsMock,
+);
+
 const common = messages.en.common;
+const party = messages.en.party;
 const stage = messages.en.games.hitster.stage;
 
 const mockMutate = jest.fn((..._args: unknown[]) => Promise.resolve(null));
@@ -87,14 +98,12 @@ function openRoom({
 		hostPlayback: null,
 	};
 	const kicked = participants.some((p) => p._id === viewer && p.kickedAt);
-	jest
-		.mocked(useQuery)
-		.mockImplementation(((reference: never) =>
-			getFunctionName(reference) === "sessions:ownSeat"
-				? kicked
-					? null
-					: viewer
-				: bundle) as never);
+	jest.mocked(useQuery).mockImplementation(((reference: never) => {
+		const name = getFunctionName(reference);
+		if (name === "sessions:ownSeat") return kicked ? null : viewer;
+		if (name === "reactions:recent") return [];
+		return bundle;
+	}) as never);
 	rememberSeat({
 		sessionId: "session-1" as never,
 		participantId: viewer as never,
@@ -102,6 +111,9 @@ function openRoom({
 	});
 	return renderScreen(<HitsterRoomScreen sessionId="session-1" />);
 }
+
+/** Discs are hidden from the screen reader; the name beside them is read. */
+const HIDDEN = { includeHiddenElements: true };
 
 beforeEach(() => mockMutate.mockClear());
 
@@ -138,6 +150,42 @@ describe("HitsterRoomScreen", () => {
 			"sessions:transferHost",
 			expect.objectContaining({ targetParticipantId: "Bob" }),
 		);
+	});
+
+	it("lists the lobby's players on their discs and offers Show on TV", async () => {
+		await openRoom({ viewer: "Bob" });
+		// The room's own header, not the game entry's art band.
+		expect(screen.queryByTestId("header-hitster")).toBeNull();
+		expect(screen.getAllByTestId(/^room-avatar-/, HIDDEN)).toHaveLength(2);
+		expect(screen.getByText(`Ann · ${common.session.host}`)).toBeTruthy();
+		expect(screen.getByLabelText(party.showOnTv.buttonLabel)).toBeTruthy();
+		expect(screen.getByTestId("show-on-tv-line")).toHaveTextContent(
+			"Go to arcade-club.appelent.nl/tv and enter ABC DEF",
+		);
+		// Reactions start with the game.
+		expect(screen.queryByTestId("reaction-tray")).toBeNull();
+	});
+
+	it("keeps the DJ's tray off while the song plays, and lets players react", async () => {
+		const view = await openRoom({ viewer: "Ann", phase: "nowPlaying" });
+		expect(screen.getByText(party.reactions.secret)).toBeTruthy();
+		for (const key of screen.getAllByLabelText(/^React with/))
+			expect(key).toBeDisabled();
+		await view.unmount();
+
+		await openRoom({ viewer: "Bob", phase: "nowPlaying" });
+		expect(screen.queryByText(party.reactions.secret)).toBeNull();
+		await fireEvent.press(screen.getByLabelText("React with 🔥"));
+		expect(mockMutate).toHaveBeenCalledWith(
+			"reactions:send",
+			expect.objectContaining({ participantId: "Bob", emoji: "🔥" }),
+		);
+	});
+
+	it("lets the DJ react once the song is revealed", async () => {
+		await openRoom({ viewer: "Ann", phase: "reveal" });
+		expect(screen.getByTestId("reaction-tray")).toBeTruthy();
+		expect(screen.queryByText(party.reactions.secret)).toBeNull();
 	});
 
 	it("gives another player no room menu", async () => {
