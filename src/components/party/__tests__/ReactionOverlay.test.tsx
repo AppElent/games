@@ -118,4 +118,19 @@ describe("reaction overlay (APP-1234)", () => {
 		view.rerender(<Harness rows={rows} />);
 		expect(screen.getAllByTestId("reaction-bubble")).toHaveLength(6);
 	});
+
+	it("draws the bubbles on the page body, outside the room's blurred tray", () => {
+		render(
+			<div data-testid="tray" className="backdrop-blur-sm">
+				<ReactionOverlay
+					bubbles={[{ ...row("r1", Date.now()), left: 10 }]}
+					who={() => ({ name: "Noor", label: "Noor" })}
+					scale="room"
+				/>
+			</div>,
+		);
+		const bubble = screen.getByTestId("reaction-bubble");
+		expect(screen.getByTestId("tray").contains(bubble)).toBe(false);
+		expect(bubble.closest(".party-bubbles")?.parentElement).toBe(document.body);
+	});
 });
