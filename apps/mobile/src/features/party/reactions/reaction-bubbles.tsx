@@ -1,15 +1,19 @@
 /**
  * The reactions that just arrived, floating up over the room: each bubble has
  * the emoji and the sender's name on their disc. It rises for at most
- * `REACTION_RISE_MS` and is gone at `REACTION_SHOW_MS`. With Reduce Motion it
- * appears and fades in 150 ms without moving. Purely visual: the screen
- * reader hears reactions through the room's announcement instead.
+ * `REACTION_RISE_MS` and is gone when its time is up (`REACTION_SHOW_MS` after
+ * it was sent). With Reduce Motion it does not move, but still fades in and out
+ * in 150 ms and holds in between: the fades opt out of Reanimated's reduced
+ * motion, which would otherwise skip straight to the end of the sequence and
+ * never show the bubble. Purely visual: the screen reader hears reactions
+ * through the room's announcement instead.
  */
-import { REACTION_RISE_MS, REACTION_SHOW_MS } from "@arcadeclub/core/reactions";
+import { REACTION_RISE_MS } from "@arcadeclub/core/reactions";
 import { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, {
 	Easing,
+	ReduceMotion,
 	useAnimatedStyle,
 	useReducedMotion,
 	useSharedValue,
@@ -20,7 +24,7 @@ import Animated, {
 import { radius, spacing, type Tokens, useThemedStyles } from "../../../theme";
 import { AppText } from "../../../ui/text";
 import { RoomAvatar } from "../components/room-avatar";
-import type { ReactionRow } from "./use-party-reactions";
+import type { ReactionBubble } from "./use-party-reactions";
 
 const FADE_MS = 150;
 const RISE_PX = 140;
@@ -31,7 +35,7 @@ export function ReactionBubbles({
 	bubbles,
 	senderOf,
 }: {
-	bubbles: readonly ReactionRow[];
+	bubbles: readonly ReactionBubble[];
 	/** What the bubble says (You for this phone) and the name the disc draws from. */
 	senderOf: (participantId: string) => { label: string; name: string };
 }) {
@@ -46,6 +50,7 @@ export function ReactionBubbles({
 				<Bubble
 					key={row._id}
 					emoji={row.emoji}
+					showMs={row.showMs}
 					{...senderOf(row.participantId)}
 					lane={LANES[laneOf(row._id)]}
 				/>
@@ -65,8 +70,11 @@ function Bubble({
 	label,
 	name,
 	lane,
+	showMs,
 }: {
 	emoji: string;
+	/** How long until it is gone. */
+	showMs: number;
 	label: string;
 	name: string;
 	lane: number;
@@ -77,17 +85,23 @@ function Bubble({
 	const fade = useSharedValue(0);
 
 	useEffect(() => {
-		const hold = REACTION_SHOW_MS - 2 * FADE_MS;
+		// A late arrival gets shorter fades, so it still holds a moment.
+		const fadeMs = Math.min(FADE_MS, showMs / 4);
+		const fadeConfig = { duration: fadeMs, reduceMotion: ReduceMotion.Never };
 		fade.value = withSequence(
-			withTiming(1, { duration: FADE_MS }),
-			withDelay(hold, withTiming(0, { duration: FADE_MS })),
+			withTiming(1, fadeConfig),
+			withDelay(
+				showMs - 2 * fadeMs,
+				withTiming(0, fadeConfig),
+				ReduceMotion.Never,
+			),
 		);
 		if (!reduced)
 			rise.value = withTiming(1, {
-				duration: REACTION_RISE_MS,
+				duration: Math.min(REACTION_RISE_MS, showMs),
 				easing: Easing.out(Easing.cubic),
 			});
-	}, [fade, rise, reduced]);
+	}, [fade, rise, reduced, showMs]);
 
 	const style = useAnimatedStyle(() => ({
 		opacity: fade.value,

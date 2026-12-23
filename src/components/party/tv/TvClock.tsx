@@ -101,6 +101,8 @@ function ClockScreen({
 
 	if (view.screen === "lobby") {
 		const columns = Array.from({ length: state.teamCount }, (_, t) => t);
+		// A kicked or departed player can linger on a team until the next change.
+		const present = new Set(view.players.map((p) => p._id));
 		return (
 			<TvLobby
 				game="beat-the-clock"
@@ -123,7 +125,10 @@ function ClockScreen({
 							key={team}
 							team={team}
 							label={teamName(team)}
-							names={view.teamMembers(team).map(name)}
+							names={view
+								.teamMembers(team)
+								.filter((id) => present.has(id))
+								.map(name)}
 						/>
 					))}
 				</div>
@@ -146,7 +151,16 @@ function ClockScreen({
 
 	if (view.screen === "finished") {
 		const ranked = rankedTeams(state);
+		const tied = state.winners.length > 1;
 		const winner = state.winners[0];
+		const title = tied
+			? fmt(messages.games.beatTheClock.winner.tieTitle, {
+					score: ranked[0]?.score ?? 0,
+				})
+			: fmt(copy.winner, {
+					team: teamName(winner),
+					score: state.scores[winner ?? 0] ?? 0,
+				});
 		return (
 			<>
 				<header className="tv-head">
@@ -156,11 +170,11 @@ function ClockScreen({
 					className="flex flex-1 flex-col items-center justify-center text-center"
 					style={{ gap: tvSize(1.25) }}
 				>
-					<h1 className="tv-display" style={{ color: teamHue(winner) }}>
-						{fmt(copy.winner, {
-							team: teamName(winner),
-							score: state.scores[winner ?? 0] ?? 0,
-						})}
+					<h1
+						className="tv-display"
+						style={tied ? undefined : { color: teamHue(winner) }}
+					>
+						{title}
 					</h1>
 					<Scores ranked={ranked} teamName={teamName} />
 					<p className="tv-body tv-muted">
@@ -234,9 +248,12 @@ function ClockScreen({
 		);
 	}
 
-	// describing or timeUp: the clock runs. The words stay on the phones.
-	const seconds = secondsLeft(state, now);
-	const danger = state.phase === "timeUp" || seconds <= LAST_SECONDS;
+	// describing or timeUp: the clock runs. The words stay on the phones. Once
+	// time is up the deadline is the describer's grace to send the ticks in,
+	// which the room never sees as a countdown.
+	const timeUp = state.phase === "timeUp";
+	const seconds = timeUp ? 0 : secondsLeft(state, now);
+	const danger = timeUp || seconds <= LAST_SECONDS;
 	const ringHue = danger ? "var(--club-danger)" : teamHue(playing);
 	const fraction = state.turnSeconds > 0 ? seconds / state.turnSeconds : 0;
 	return (
@@ -279,13 +296,13 @@ function ClockScreen({
 						/>
 					</svg>
 					<span
-						className="tv-num absolute inset-0 flex items-center justify-center font-extrabold"
+						className="tv-num absolute inset-0 flex items-center justify-center text-center font-extrabold"
 						style={{
-							fontSize: tvSize(5),
+							fontSize: timeUp ? tvSize(2.25) : tvSize(5),
 							color: danger ? "var(--club-danger)" : undefined,
 						}}
 					>
-						{seconds}
+						{timeUp ? messages.games.beatTheClock.timer.up : seconds}
 					</span>
 				</div>
 				<section
@@ -295,14 +312,14 @@ function ClockScreen({
 					<span className="flex items-center" style={{ gap: tvSize(0.55) }}>
 						<RoomAvatar name={describer} size={tvSize(2.25)} ring />
 						<span className="tv-title">
-							{fmt(copy.describes, {
+							{fmt(timeUp ? copy.timeUp : copy.describes, {
 								name: describer,
 								team: teamName(playing),
 							})}
 						</span>
 					</span>
 					<Guessed ticks={view.turn?.ticks ?? []} hue={teamHue(playing)} />
-					{danger ? (
+					{danger && !timeUp ? (
 						<span
 							className="tv-chip self-start"
 							style={{ "--chip-hue": "var(--club-danger)" } as CSSProperties}

@@ -56,6 +56,18 @@ describe("party landing pages (APP-1234)", () => {
 		},
 	);
 
+	it("makes hosting the primary action for a signed-in player", () => {
+		auth.signedIn = true;
+		renderEn(<PartyLanding game="hitster" />);
+		const host = screen.getByRole("link", { name: "Host a room" });
+		const join = screen.getByRole("link", { name: "Join with a code" });
+		expect(host.className).toContain("bg-[var(--club-cyan)]");
+		expect(join.className).toContain("club-btn-outline");
+		expect(
+			host.compareDocumentPosition(join) & Node.DOCUMENT_POSITION_FOLLOWING,
+		).toBeTruthy();
+	});
+
 	it("asks a signed-out visitor to log in to host, returning to the room settings", () => {
 		auth.signedIn = false;
 		renderEn(<PartyLanding game="hitster" />);
@@ -63,6 +75,12 @@ describe("party landing pages (APP-1234)", () => {
 		expect(host.getAttribute("href")).toContain(
 			encodeURIComponent("/hitster/new"),
 		);
-		expect(screen.getByRole("link", { name: "Join with a code" })).toBeTruthy();
+		const join = screen.getByRole("link", { name: "Join with a code" });
+		// A guest most likely came to join: joining leads, hosting follows.
+		expect(join.className).toContain("bg-[var(--club-cyan)]");
+		expect(host.className).toContain("club-btn-outline");
+		expect(
+			join.compareDocumentPosition(host) & Node.DOCUMENT_POSITION_FOLLOWING,
+		).toBeTruthy();
 	});
 });

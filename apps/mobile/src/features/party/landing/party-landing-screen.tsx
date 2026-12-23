@@ -1,7 +1,8 @@
 /**
  * A party game's front door (Music Timeline, Beat the Clock): what the game
- * is, how a night goes in three steps, and the way in: join with a code, host
- * a room (its settings live at `<game>/new`), or log in to host. Built to fit
+ * is, how a night goes in three steps, and the way in. A guest's main action
+ * is joining with a code, with log in to host beside it; a signed-in player's
+ * is hosting a room (its settings live at `<game>/new`), with join beside it. Built to fit
  * an iPhone SE without scrolling at the default text size
  * (designs/party-night/landing_final.md).
  */
@@ -43,26 +44,38 @@ export function PartyLandingScreen({ id }: { id: PartyGame }) {
 				chips={[game.players, game.length]}
 				onRules={openRules}
 			>
+				{/* A guest most likely came to join a friend's room; a player who
+				    signed in, to host one. */}
 				<View style={styles.actions}>
 					{auth.isSignedIn ? (
-						<Button
-							label={copy.hostRoom}
-							onPress={() => router.push(NEW_ROOM[id])}
-							testID="landing-host"
-						/>
+						<>
+							<Button
+								label={copy.hostRoom}
+								onPress={() => router.push(NEW_ROOM[id])}
+								testID="landing-host"
+							/>
+							<Button
+								variant="secondary"
+								label={copy.joinWithCode}
+								onPress={() => router.push("/join")}
+								testID="landing-join"
+							/>
+						</>
 					) : (
-						<Button
-							label={copy.logInToHost}
-							onPress={() => router.push("/sign-in")}
-							testID="landing-log-in"
-						/>
+						<>
+							<Button
+								label={copy.joinWithCode}
+								onPress={() => router.push("/join")}
+								testID="landing-join"
+							/>
+							<Button
+								variant="secondary"
+								label={copy.logInToHost}
+								onPress={() => router.push("/sign-in")}
+								testID="landing-log-in"
+							/>
+						</>
 					)}
-					<Button
-						variant="secondary"
-						label={copy.joinWithCode}
-						onPress={() => router.push("/join")}
-						testID="landing-join"
-					/>
 				</View>
 				<View style={styles.steps}>
 					<View style={styles.stepsHead}>

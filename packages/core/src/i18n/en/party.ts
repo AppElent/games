@@ -102,6 +102,12 @@ export const party = {
 			rightSpotDetail: "Right spot · +1 card",
 			wrongSpot: "Not quite, {name}",
 			wrongSpotDetail: "Wrong spot · no card",
+			/** Pro and Expert: the spot was right, but the artist, title or year missed. */
+			answerMissed: "Right spot, {name}, but the answer missed",
+			answerMissedDetail: "Right spot · answer missed · no card",
+			/** Who took the card when the active player did not. */
+			cardTakenBy: "{name} took the card",
+			finalSong: "The last song",
 			nextUp: "{name} has {count} of {target} cards. Next: {next}.",
 			gameOver: "Music Timeline · game over",
 			winner: "{name} wins with {count} cards",
@@ -114,6 +120,7 @@ export const party = {
 			guessed: "{count} of 5 guessed",
 			refereeing: "{team} are refereeing",
 			lastSeconds: "Last seconds",
+			timeUp: "Time's up for the {team}",
 			score: "Score",
 			getReady: "{name} is up next for the {team}",
 			paused: "Paused",

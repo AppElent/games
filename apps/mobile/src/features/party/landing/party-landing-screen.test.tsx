@@ -2,7 +2,9 @@ import { messages } from "@arcadeclub/core/messages";
 import { useAuth } from "@clerk/expo";
 import { fireEvent, screen } from "@testing-library/react-native";
 import { useRouter } from "expo-router";
+import { StyleSheet } from "react-native";
 import { renderScreen } from "../../../../test/render-screen";
+import { darkColors, lightColors } from "../../../theme/tokens";
 import { PartyLandingScreen } from "./party-landing-screen";
 
 const party = messages.en.party.landing;
@@ -21,6 +23,19 @@ jest.mock("@clerk/expo", () => ({ useAuth: jest.fn() }));
 
 function signIn(isSignedIn: boolean) {
 	jest.mocked(useAuth).mockReturnValue({ isLoaded: true, isSignedIn } as never);
+}
+
+/** The landing's two actions, top first, and whether each is the filled primary. */
+function actions() {
+	return screen.getAllByTestId(/^landing-(join|host|log-in)$/).map((button) => {
+		const { backgroundColor } = StyleSheet.flatten(button.props.style) ?? {};
+		return {
+			id: button.props.testID,
+			primary: [darkColors.accent, lightColors.accent].includes(
+				backgroundColor as string,
+			),
+		};
+	});
 }
 
 beforeEach(() => {
@@ -43,9 +58,13 @@ describe("PartyLandingScreen", () => {
 		}
 	});
 
-	it("signed out: Log in to host, Join with a code and How to play", async () => {
+	it("signed out: Join with a code first, then Log in to host and How to play", async () => {
 		await renderScreen(<PartyLandingScreen id="hitster" />);
 		expect(screen.queryByText(party.hostRoom)).toBeNull();
+		expect(actions()).toEqual([
+			{ id: "landing-join", primary: true },
+			{ id: "landing-log-in", primary: false },
+		]);
 		await fireEvent.press(screen.getByText(party.logInToHost));
 		expect(push).toHaveBeenLastCalledWith("/sign-in");
 		await fireEvent.press(screen.getByText(party.joinWithCode));
@@ -64,6 +83,10 @@ describe("PartyLandingScreen", () => {
 		signIn(true);
 		await renderScreen(<PartyLandingScreen id="beat-the-clock" />);
 		expect(screen.queryByText(party.logInToHost)).toBeNull();
+		expect(actions()).toEqual([
+			{ id: "landing-host", primary: true },
+			{ id: "landing-join", primary: false },
+		]);
 		await fireEvent.press(screen.getByText(party.hostRoom));
 		expect(push).toHaveBeenLastCalledWith("/beat-the-clock/new");
 		expect(screen.getByText(party.joinWithCode)).toBeTruthy();

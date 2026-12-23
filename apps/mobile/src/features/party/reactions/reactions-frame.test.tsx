@@ -35,11 +35,17 @@ const names = new Map([
 	["ann", "Ann"],
 	["cy", "Cy"],
 ]);
-const row = (id: string, participantId = "ann", emoji = "😂"): ReactionRow => ({
+/** A reaction sent `age` ms ago (fake timers fake the clock too). */
+const row = (
+	id: string,
+	participantId = "ann",
+	emoji = "😂",
+	age = 0,
+): ReactionRow => ({
 	_id: id,
 	participantId,
 	emoji,
-	sentAt: 0,
+	sentAt: Date.now() - age,
 });
 
 function frame(secret = false) {
@@ -149,5 +155,20 @@ describe("reaction bubbles", () => {
 			queue: true,
 		});
 		expect(screen.getAllByTestId("reaction-bubble", HIDDEN)).toHaveLength(3);
+	});
+
+	it("drops a reaction a reconnect brings back too late, and cuts a late one short", async () => {
+		const announce = jest
+			.spyOn(AccessibilityInfo, "announceForAccessibilityWithOptions")
+			.mockClear();
+		await renderScreen(<Room />);
+		await answer([row("stale", "cy", "🎉", 60_000)]);
+		expect(screen.queryAllByTestId("reaction-bubble", HIDDEN)).toHaveLength(0);
+		expect(announce).not.toHaveBeenCalled();
+
+		await answer([row("late", "ann", "😂", 1_500), row("stale", "cy")]);
+		expect(screen.getAllByTestId("reaction-bubble", HIDDEN)).toHaveLength(1);
+		await act(async () => jest.advanceTimersByTime(500));
+		expect(screen.queryAllByTestId("reaction-bubble", HIDDEN)).toHaveLength(0);
 	});
 });

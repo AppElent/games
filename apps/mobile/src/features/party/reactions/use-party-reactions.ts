@@ -1,10 +1,12 @@
 /**
  * A party room's reactions from this phone's seat: the room's latest few, the
  * bubbles to show for the ones that just arrived, and `send` with the 2 s
- * cooldown. A reaction shows once, when it first arrives: the rows already
- * there on the first answer never become bubbles, so opening or reloading a
- * room never replays old ones. VoiceOver hears a new reaction politely, at
- * most once every 5 s.
+ * cooldown. A reaction shows once, when it first arrives, for what is left of
+ * its `REACTION_SHOW_MS` since it was sent: the rows already there on the first
+ * answer never become bubbles, and a row older than that (one a reconnect
+ * brings back) is dropped, so opening, reloading or reconnecting a room never
+ * replays old ones. VoiceOver hears a new reaction politely, at most once
+ * every 5 s.
  */
 import {
 	REACTION_COOLDOWN_MS,
@@ -26,6 +28,9 @@ export type ReactionRow = {
 	emoji: string;
 	sentAt: number;
 };
+
+/** A reaction on screen, with how long it has left. */
+export type ReactionBubble = ReactionRow & { showMs: number };
 
 /** The gap between two spoken reactions. */
 export const REACTION_ANNOUNCE_GAP_MS = 5000;
@@ -75,7 +80,11 @@ export function usePartyReactions({
 	return { bubbles, cooling, send };
 }
 
-/** The rows that arrived after the first answer, each for `REACTION_SHOW_MS`. */
+/**
+ * The rows that arrived after the first answer, each until `REACTION_SHOW_MS`
+ * after it was sent. A clock that runs behind the server's gives a row its full
+ * time, never more.
+ */
 function useArrivals(
 	rows: readonly ReactionRow[] | undefined,
 	viewerId: string | undefined,
@@ -84,7 +93,7 @@ function useArrivals(
 	const seen = useRef<Set<string> | null>(null);
 	const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
 	const lastSpoken = useRef(Number.NEGATIVE_INFINITY);
-	const [bubbles, setBubbles] = useState<ReactionRow[]>([]);
+	const [bubbles, setBubbles] = useState<ReactionBubble[]>([]);
 	const speak = useRef(announce);
 	speak.current = announce;
 
@@ -95,22 +104,30 @@ function useArrivals(
 			return;
 		}
 		const known = seen.current;
+		const now = Date.now();
 		// Newest first from the server; bubbles rise oldest first.
-		const fresh = rows.filter((row) => !known.has(row._id)).reverse();
-		if (fresh.length === 0) return;
-		for (const row of fresh) {
+		const fresh: ReactionBubble[] = [];
+		for (const row of [...rows].reverse()) {
+			if (known.has(row._id)) continue;
 			known.add(row._id);
+			const showMs = Math.min(
+				REACTION_SHOW_MS,
+				row.sentAt + REACTION_SHOW_MS - now,
+			);
+			if (showMs > 0) fresh.push({ ...row, showMs });
+		}
+		if (fresh.length === 0) return;
+		for (const bubble of fresh) {
 			const timer = setTimeout(() => {
 				timers.current.delete(timer);
-				setBubbles((current) => current.filter((b) => b._id !== row._id));
-			}, REACTION_SHOW_MS);
+				setBubbles((current) => current.filter((b) => b._id !== bubble._id));
+			}, bubble.showMs);
 			timers.current.add(timer);
 		}
 		setBubbles((current) =>
 			[...current, ...fresh].slice(-REACTION_MAX_ON_SCREEN),
 		);
 		const heard = fresh.filter((row) => row.participantId !== viewerId).at(-1);
-		const now = Date.now();
 		if (heard && now - lastSpoken.current >= REACTION_ANNOUNCE_GAP_MS) {
 			lastSpoken.current = now;
 			AccessibilityInfo.announceForAccessibilityWithOptions?.(

@@ -38,6 +38,7 @@ vi.mock("qrcode", () => ({
 	default: { toDataURL: () => Promise.resolve("data:image/png;base64,") },
 }));
 
+import { timelineCardWidth } from "../tv/TvHitster";
 import { TvScreen } from "../tv/TvScreen";
 
 const LONG = "Alexandria Konstantinopoulou-Vandenberg!"; // 40 characters
@@ -80,6 +81,72 @@ function hitster(state: Record<string, unknown> | null) {
 		},
 	};
 }
+
+const clockPlayers = [
+	...participants,
+	{ _id: "sam", displayName: "Sam", role: "player" },
+	{ _id: "lea", displayName: "Lea", role: "player" },
+];
+
+function clock(state: Record<string, unknown>) {
+	backend.answers["sessions:screenByCode"] = {
+		sessionId: "s1",
+		gameType: "beat-the-clock",
+	};
+	backend.answers["beatTheClock:getBundle"] = {
+		session,
+		participants: clockPlayers,
+		viewerId: null,
+		words: null,
+		state: {
+			packId: "en",
+			locale: "en",
+			turnSeconds: 45,
+			target: 30,
+			teamCount: 2,
+			phase: "describing",
+			members: [
+				{ participantId: "host", team: 0, order: 0 },
+				{ participantId: "noor", team: 0, order: 1 },
+				{ participantId: "sam", team: 1, order: 2 },
+				{ participantId: "lea", team: 1, order: 3 },
+			],
+			pending: [],
+			nextOrder: 4,
+			left: [],
+			scores: [12, 9],
+			cursors: [1, 1],
+			round: 2,
+			slot: 0,
+			turnNumber: 3,
+			turn: {
+				team: 0,
+				describerId: "noor",
+				ticks: [true, true, false, false, false],
+				flags: ["", "", "", "", ""],
+			},
+			roundOutcome: "none",
+			deadline: Date.now() + 3000,
+			paused: false,
+			winners: [],
+			described: [],
+			packWillRepeat: false,
+			deckLeft: 40,
+			packWillRunLow: false,
+			...state,
+		},
+	};
+}
+
+const recap = (extra: Record<string, unknown>) => ({
+	roundNumber: 3,
+	cardId: mystery.id,
+	activeParticipantId: "noor",
+	placementCorrect: true,
+	tokenChanges: [],
+	stealResults: [],
+	...extra,
+});
 
 function renderTv() {
 	return render(
@@ -153,61 +220,132 @@ describe("TV screen (APP-1234)", () => {
 	});
 
 	it("runs Beat the Clock without the words or any control", () => {
-		backend.answers["sessions:screenByCode"] = {
-			sessionId: "s1",
-			gameType: "beat-the-clock",
-		};
-		backend.answers["beatTheClock:getBundle"] = {
-			session,
-			participants: [
-				...participants,
-				{ _id: "sam", displayName: "Sam", role: "player" },
-				{ _id: "lea", displayName: "Lea", role: "player" },
-			],
-			viewerId: null,
-			words: null,
-			state: {
-				packId: "en",
-				locale: "en",
-				turnSeconds: 45,
-				target: 30,
-				teamCount: 2,
-				phase: "describing",
-				members: [
-					{ participantId: "host", team: 0, order: 0 },
-					{ participantId: "noor", team: 0, order: 1 },
-					{ participantId: "sam", team: 1, order: 2 },
-					{ participantId: "lea", team: 1, order: 3 },
-				],
-				pending: [],
-				nextOrder: 4,
-				left: [],
-				scores: [12, 9],
-				cursors: [1, 1],
-				round: 2,
-				slot: 0,
-				turnNumber: 3,
-				turn: {
-					team: 0,
-					describerId: "noor",
-					ticks: [true, true, false, false, false],
-					flags: ["", "", "", "", ""],
-				},
-				roundOutcome: "none",
-				deadline: Date.now() + 3000,
-				paused: false,
-				winners: [],
-				described: [],
-				packWillRepeat: false,
-				deckLeft: 40,
-				packWillRunLow: false,
-			},
-		};
+		clock({});
 		renderTv();
 		expect(screen.getByText("2 of 5 guessed")).toBeTruthy();
 		expect(screen.getByText("Last seconds")).toBeTruthy();
 		expect(screen.getByText("Rockets are refereeing")).toBeTruthy();
 		expectReadOnly();
+	});
+
+	it("says time is up instead of counting down the describer's grace period", () => {
+		clock({ phase: "timeUp", deadline: Date.now() + 10_000 });
+		renderTv();
+		expect(screen.getByRole("timer").textContent).toBe("Time's up");
+		expect(screen.getByText("Time's up for the Comets")).toBeTruthy();
+		expect(screen.queryByText("Last seconds")).toBeNull();
+		expect(screen.queryByText(/describes for/)).toBeNull();
+		expect(screen.queryByText("10")).toBeNull();
+	});
+
+	it("calls a level finish a tie, not a win for the first team", () => {
+		clock({ phase: "finished", scores: [5, 5], winners: [0, 1] });
+		renderTv();
+		expect(screen.getByText("Tied at 5")).toBeTruthy();
+		expect(screen.queryByText(/win with/)).toBeNull();
+	});
+
+	it("leaves a kicked player off the team columns in the clock lobby", () => {
+		clock({
+			phase: "lobby",
+			turn: undefined,
+			members: [
+				{ participantId: "host", team: 0, order: 0 },
+				{ participantId: "gone", team: 0, order: 1 },
+				{ participantId: "sam", team: 1, order: 2 },
+				{ participantId: "lea", team: 1, order: 3 },
+			],
+		});
+		renderTv();
+		expect(screen.getByText("Sam")).toBeTruthy();
+		expect(screen.queryByText("Kicked Kim")).toBeNull();
+	});
+
+	it("does not call a right spot with a wrong answer a win in Pro", () => {
+		backend.answers["hitster:getBundle"] = hitster({
+			mode: "pro",
+			phase: "reveal",
+			lastRecap: recap({ artistCorrect: false, titleCorrect: true }),
+		});
+		renderTv();
+		const name = LONG.slice(0, 20);
+		expect(
+			screen.getByText(`Right spot, ${name}, but the answer missed`),
+		).toBeTruthy();
+		expect(
+			screen.getByText("Right spot · answer missed · no card"),
+		).toBeTruthy();
+		expect(screen.queryByText(`${name} got it!`)).toBeNull();
+	});
+
+	it("celebrates only the card the player actually won", () => {
+		backend.answers["hitster:getBundle"] = hitster({
+			mode: "pro",
+			phase: "reveal",
+			timelines: [
+				{ participantId: "host", cardIds: [card1.id] },
+				{ participantId: "noor", cardIds: [card1.id, card2.id, mystery.id] },
+			],
+			lastRecap: recap({
+				artistCorrect: true,
+				titleCorrect: true,
+				cardWonByParticipantId: "noor",
+			}),
+		});
+		renderTv();
+		expect(screen.getByText(`${LONG.slice(0, 20)} got it!`)).toBeTruthy();
+		expect(screen.getByText("Right spot · +1 card")).toBeTruthy();
+	});
+
+	it("names the next player still in the room, skipping a kicked seat", () => {
+		backend.answers["hitster:getBundle"] = hitster({
+			phase: "reveal",
+			turnOrder: ["host", "gone", "noor"],
+			activeIndex: 0,
+			timelines: [
+				{ participantId: "host", cardIds: [card1.id] },
+				{ participantId: "gone", cardIds: [card1.id] },
+				{ participantId: "noor", cardIds: [card1.id, card2.id] },
+			],
+			lastRecap: recap({
+				activeParticipantId: "host",
+				placementCorrect: false,
+			}),
+		});
+		renderTv();
+		expect(
+			screen.getByText(`Eric has 1 of 10 cards. Next: ${LONG.slice(0, 20)}.`),
+		).toBeTruthy();
+	});
+
+	it("says a kicked player's turn is over instead of showing them choosing", () => {
+		backend.answers["hitster:getBundle"] = hitster({
+			phase: "nowPlaying",
+			turnOrder: ["host", "gone", "noor"],
+			activeIndex: 1,
+			timelines: [
+				{ participantId: "host", cardIds: [card1.id] },
+				{ participantId: "gone", cardIds: [card1.id] },
+				{ participantId: "noor", cardIds: [card1.id, card2.id] },
+			],
+		});
+		renderTv();
+		expect(
+			screen.getByText("Kicked Kim was removed from the room."),
+		).toBeTruthy();
+		expect(screen.queryByText("Kicked Kim is choosing…")).toBeNull();
+	});
+
+	it("shows the winning song at game over", () => {
+		backend.answers["hitster:getBundle"] = hitster({
+			phase: "finished",
+			winnerParticipantId: "noor",
+			lastRecap: recap({ cardWonByParticipantId: "noor" }),
+		});
+		renderTv();
+		expect(screen.getByText("The last song")).toBeTruthy();
+		expect(screen.getByText(mystery.title)).toBeTruthy();
+		expect(screen.getByText(String(mystery.releaseYear))).toBeTruthy();
 	});
 
 	it("says the room closed for a code with no room", () => {
@@ -219,5 +357,18 @@ describe("TV screen (APP-1234)", () => {
 				.getByRole("link", { name: "Show another room" })
 				.getAttribute("href"),
 		).toBe("/tv");
+	});
+
+	it("shrinks the year cards as a timeline grows, so 20 fit on the screen", () => {
+		const room = { width: 40, height: 19, gapShare: 0.6 };
+		expect(timelineCardWidth({ ...room, cards: 3 })).toBe(6.25);
+		const long = timelineCardWidth({ ...room, cards: 19 });
+		expect(long).toBeLessThan(6.25);
+		// However the 19 cards and the gap wrap, every row fits the width…
+		const perRow = Math.floor((40 + 0.5) / (long + 0.5));
+		const rows = Math.ceil(20 / perRow);
+		expect(rows).toBeLessThanOrEqual(3);
+		// …and the rows fit the height.
+		expect(rows * long * 1.25 + (rows - 1) * 0.5).toBeLessThanOrEqual(19);
 	});
 });

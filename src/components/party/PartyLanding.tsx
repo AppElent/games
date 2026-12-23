@@ -76,23 +76,27 @@ export function PartyLanding({ game }: { game: PartyGame }) {
 							</li>
 						))}
 					</ul>
+					{/* A signed-in player came to host; a guest most likely came to join. */}
 					<div className="mt-1 flex gap-3 sm:mt-3">
 						<Show when="signed-in">
 							<Link to={settings} className={primary}>
 								{landing.hostRoom}
 							</Link>
+							<Link to="/join" className={secondary}>
+								{landing.joinWithCode}
+							</Link>
 						</Show>
 						<Show when="signed-out">
+							<Link to="/join" className={primary}>
+								{landing.joinWithCode}
+							</Link>
 							<a
 								href={authPageHref(authConfig.paths.signIn, settings)}
-								className={primary}
+								className={secondary}
 							>
 								{landing.logInToHost}
 							</a>
 						</Show>
-						<Link to="/join" className={secondary}>
-							{landing.joinWithCode}
-						</Link>
 					</div>
 				</div>
 				<ArtTile

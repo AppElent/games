@@ -13,6 +13,7 @@ export const reanimatedMock = {
 	useSharedValue: <T>(value: T) => ({ value }),
 	useAnimatedStyle: (style: () => object) => style(),
 	useReducedMotion: () => true,
+	ReduceMotion: { System: "system", Always: "always", Never: "never" },
 	withTiming: instant,
 	withSpring: instant,
 	withDelay: (_delay: number, value: unknown) => value,

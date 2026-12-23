@@ -1,3 +1,4 @@
+import { listHitsterPacks } from "@arcadeclub/core/hitster-packs";
 import { messages } from "@arcadeclub/core/messages";
 import { SEAT_SILENT_AFTER_MS } from "@arcadeclub/core/presence";
 import { act, fireEvent, screen } from "@testing-library/react-native";
@@ -278,5 +279,87 @@ describe("HitsterRoomScreen", () => {
 		await act(async () => jest.advanceTimersByTime(1_500));
 		expect(screen.getByTestId("reconnecting")).toBeTruthy();
 		jest.useRealTimers();
+	});
+
+	describe("draws each stage", () => {
+		const pack = listHitsterPacks()[0];
+		const [first, second, third] = pack.cards;
+		const players = [row("Ann"), row("Bob"), row("Cy")];
+		const timelines = [
+			{ participantId: "Ann", cardIds: [first.id] },
+			{ participantId: "Bob", cardIds: [second.id] },
+			{ participantId: "Cy", cardIds: [] },
+		];
+		const recap = messages.en.games.hitster.bits.recap;
+		const board = messages.en.games.hitster.bits.scoreboard;
+
+		it("lobby: the host can start once enough players are in", async () => {
+			await openRoom({ viewer: "Ann", participants: players });
+			expect(screen.getAllByTestId(/^room-avatar-/, HIDDEN)).toHaveLength(3);
+			expect(screen.queryByTestId("hitster-timeline")).toBeNull();
+			expect(screen.queryByTestId("reaction-tray")).toBeNull();
+		});
+
+		it("turn: the player up places the song on their timeline, the others listen", async () => {
+			const turn = {
+				phase: "nowPlaying",
+				participants: players,
+				state: { packId: pack.id, activeIndex: 1, timelines },
+			};
+			const view = await openRoom({ viewer: "Bob", ...turn });
+			expect(screen.getByText(stage.yourTurnHeading)).toBeTruthy();
+			expect(screen.getByTestId("hitster-lock")).toBeTruthy();
+			// Their timeline, to place the song in.
+			expect(screen.getByTestId("hitster-placement")).toHaveTextContent(
+				new RegExp(second.title),
+			);
+			expect(screen.getByTestId("reaction-tray")).toBeTruthy();
+			await view.unmount();
+
+			await openRoom({ viewer: "Cy", ...turn });
+			expect(screen.queryByText(stage.yourTurnHeading)).toBeNull();
+			expect(
+				screen.getByText(
+					stage.activePlacingSongListen.replace("{name}", "Bob"),
+				),
+			).toBeTruthy();
+		});
+
+		it("reveal: the song, who won it and the standings", async () => {
+			await openRoom({
+				viewer: "Cy",
+				phase: "reveal",
+				participants: players,
+				state: {
+					packId: pack.id,
+					activeIndex: 1,
+					timelines: [
+						timelines[0],
+						{ participantId: "Bob", cardIds: [second.id, third.id] },
+						timelines[2],
+					],
+					lastRecap: {
+						roundNumber: 1,
+						cardId: third.id,
+						activeParticipantId: "Bob",
+						placementCorrect: true,
+						cardWonByParticipantId: "Bob",
+						tokenChanges: [],
+						stealResults: [],
+					},
+				},
+			});
+			expect(screen.getByTestId("hitster-revealed-card")).toHaveTextContent(
+				new RegExp(third.title),
+			);
+			expect(
+				screen.getByText(recap.wonByName.replace("{name}", "Bob")),
+			).toBeTruthy();
+			expect(screen.getByText(stage.waitingForNextRound)).toBeTruthy();
+			expect(
+				screen.getByText(new RegExp(board.standingsHeading.split("{")[0], "i")),
+			).toBeTruthy();
+			expect(screen.getByTestId("reaction-tray")).toBeTruthy();
+		});
 	});
 });

@@ -23,8 +23,18 @@ function spotOf(id: string) {
 }
 
 /**
+ * How much longer a reaction may stay on screen. A clock running behind the
+ * server never stretches it past the full show time.
+ */
+function lifeLeft(row: ReactionRow, now: number) {
+	return Math.min(REACTION_SHOW_MS, REACTION_SHOW_MS - (now - row.sentAt));
+}
+
+/**
  * The reactions to animate: each one once, when it first arrives. Rows already
- * there on the first answer (a reload, a TV that just opened) never play.
+ * there on the first answer (a reload, a TV that just opened) never play, nor
+ * does a row whose time on screen has already run out (a reconnect that brings
+ * back old reactions). A bubble leaves when its sender's two seconds are up.
  */
 export function useArrivingReactions(rows: readonly ReactionRow[] | undefined) {
 	const seen = useRef<Set<string> | null>(null);
@@ -38,21 +48,26 @@ export function useArrivingReactions(rows: readonly ReactionRow[] | undefined) {
 			return;
 		}
 		const known = seen.current;
+		const now = Date.now();
+		const unseen = rows.filter((row) => !known.has(row._id));
+		for (const row of unseen) known.add(row._id);
 		// Newest first from the server; play them in the order they were sent.
-		const fresh = rows.filter((row) => !known.has(row._id)).reverse();
+		const fresh = unseen
+			.map((row) => ({ row, remaining: lifeLeft(row, now) }))
+			.filter(({ remaining }) => remaining > 0)
+			.reverse();
 		if (fresh.length === 0) return;
-		for (const row of fresh) known.add(row._id);
 		setBubbles((current) =>
 			[
 				...current,
-				...fresh.map((row) => ({ ...row, left: spotOf(row._id) })),
+				...fresh.map(({ row }) => ({ ...row, left: spotOf(row._id) })),
 			].slice(-REACTION_MAX_ON_SCREEN),
 		);
-		for (const row of fresh) {
+		for (const { row, remaining } of fresh) {
 			timers.current.push(
 				window.setTimeout(() => {
 					setBubbles((current) => current.filter((b) => b._id !== row._id));
-				}, REACTION_SHOW_MS),
+				}, remaining),
 			);
 		}
 	}, [rows]);

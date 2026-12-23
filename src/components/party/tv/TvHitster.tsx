@@ -11,6 +11,7 @@ import {
 	getHitsterCard,
 	type HitsterCard,
 } from "@arcadeclub/core/hitster-packs";
+import { nextHitsterSeat } from "@arcadeclub/core/hitster-round";
 import { fmt } from "@arcadeclub/core/i18n/format";
 import { isRemovedParticipant } from "@arcadeclub/core/sessions";
 import { useQuery } from "convex/react";
@@ -128,13 +129,75 @@ function standings({ bundle, state }: ScreenProps) {
 		.sort((a, b) => b.cards - a.cards);
 }
 
-function YearCard({ card, dense }: { card: HitsterCard; dense: boolean }) {
+/** The space between two year cards, in TV units. */
+const CARD_GAP = 0.5;
+/** A year card's full width, in TV units; it is 1.25 times as tall. */
+const CARD_WIDTH = 6.25;
+const CARD_RATIO = 1.25;
+/** Below this width a card shows only its year: a title would be a few letters. */
+const TITLED_WIDTH = 4.25;
+/** The room each screen gives its timeline at 1920×1080, in TV units. */
+const TURN_ROOM = { height: 19, width: 55.5, besideStandings: 40 };
+const REVEAL_ROOM = { height: 21, width: 55.5 };
+/** The revealed card, which keeps its size whatever the timeline's length. */
+const BIG_CARD = { width: 9.4, height: 10.6 };
+
+/**
+ * The year-card width, in TV units, at which `cards` cards fit a box `width`
+ * by `height` units, wrapping onto up to three rows. The row may also hold the
+ * drop gap (`gapShare` of a card wide) or the revealed card (`big`, which
+ * keeps its size). A short timeline gets full-size cards.
+ */
+export function timelineCardWidth({
+	cards,
+	width,
+	height,
+	gapShare = 0,
+	big,
+}: {
+	cards: number;
+	width: number;
+	height: number;
+	gapShare?: number;
+	big?: { width: number; height: number };
+}) {
+	const extras = (gapShare > 0 ? 1 : 0) + (big ? 1 : 0);
+	let best = 0;
+	for (let rows = 1; rows <= 3; rows += 1) {
+		const perRow = Math.ceil((cards + extras) / rows);
+		// The fullest row also holds the gap or the revealed card.
+		const inRow = Math.max(perRow - extras, 0);
+		const across =
+			(width - (big?.width ?? 0) - (perRow - 1) * CARD_GAP) /
+			Math.max(inRow + gapShare, 1);
+		const down = big
+			? rows === 1
+				? height
+				: (height - big.height - (rows - 1) * CARD_GAP) / (rows - 1)
+			: (height - (rows - 1) * CARD_GAP) / rows;
+		best = Math.max(best, Math.min(across, down / CARD_RATIO));
+	}
+	// A hair under the exact fit, so rounding never wraps a card to a new row.
+	return Math.min(CARD_WIDTH, best - 0.02);
+}
+
+/** The row's style: its card width, for `.tv-ycard` and `.tv-gap`. */
+function cardRowStyle(cardWidth: number) {
+	return {
+		gap: tvSize(CARD_GAP),
+		"--yc-w": tvSize(cardWidth),
+	} as CSSProperties;
+}
+
+function YearCard({ card, titled }: { card: HitsterCard; titled: boolean }) {
 	return (
-		<div className="tv-ycard" data-dense={dense}>
-			<b style={dense ? { fontSize: tvSize(1.25) } : undefined}>
-				{card.releaseYear}
-			</b>
-			<span className="tv-caption tv-muted w-full truncate">{card.title}</span>
+		<div className="tv-ycard">
+			<b>{card.releaseYear}</b>
+			{titled ? (
+				<span className="tv-caption tv-muted w-full truncate">
+					{card.title}
+				</span>
+			) : null}
 		</div>
 	);
 }
@@ -174,9 +237,17 @@ function Turn({ bundle, state }: ScreenProps) {
 	const cards = timelineOf(state, activeId);
 	// The drop is public once locked in; the song stays hidden until the reveal.
 	const drop = state.pendingGuess?.dropIndex;
-	const dense = cards.length > 6;
+	// A removed player's turn waits for the host to reveal and move on.
+	const removed = isRemovedParticipant(bundle.participants, activeId);
+	const cardWidth = timelineCardWidth({
+		cards: cards.length,
+		width: shared ? TURN_ROOM.width : TURN_ROOM.besideStandings,
+		height: TURN_ROOM.height,
+		gapShare: 0.6,
+	});
+	const titled = cardWidth >= TITLED_WIDTH;
 	const row: React.ReactNode[] = cards.map((card) => (
-		<YearCard key={card.id} card={card} dense={dense} />
+		<YearCard key={card.id} card={card} titled={titled} />
 	));
 	if (drop !== undefined) {
 		row.splice(
@@ -185,7 +256,10 @@ function Turn({ bundle, state }: ScreenProps) {
 			<div key="gap" className="tv-gap" data-testid="tv-gap">
 				<Plus
 					aria-hidden="true"
-					style={{ width: tvSize(1.75), height: tvSize(1.75) }}
+					style={{
+						width: "calc(var(--yc-size) * 0.3)",
+						height: "calc(var(--yc-size) * 0.3)",
+					}}
 				/>
 			</div>,
 		);
@@ -245,8 +319,8 @@ function Turn({ bundle, state }: ScreenProps) {
 								})}
 					</span>
 					<div
-						className="flex min-w-0 items-center"
-						style={{ gap: tvSize(0.5) }}
+						className="flex min-w-0 flex-wrap items-center"
+						style={cardRowStyle(cardWidth)}
 					>
 						{row}
 					</div>
@@ -255,7 +329,7 @@ function Turn({ bundle, state }: ScreenProps) {
 						className="tv-body flex items-center"
 						style={{ gap: tvSize(0.45) }}
 					>
-						{drop === undefined ? (
+						{removed ? null : drop === undefined ? (
 							<span className="tv-spinner text-[var(--tv-hue)]" />
 						) : (
 							<Check
@@ -264,7 +338,13 @@ function Turn({ bundle, state }: ScreenProps) {
 								style={{ width: tvSize(1), height: tvSize(1) }}
 							/>
 						)}
-						{fmt(drop === undefined ? copy.choosing : copy.lockedIn, { name })}
+						{removed
+							? fmt(messages.games.hitster.bits.recap.activeRemovedLine, {
+									name,
+								})
+							: fmt(drop === undefined ? copy.choosing : copy.lockedIn, {
+									name,
+								})}
 					</p>
 				</section>
 				{shared ? null : (
@@ -298,6 +378,29 @@ function Turn({ bundle, state }: ScreenProps) {
 	);
 }
 
+type RevealOutcome = "won" | "answerMissed" | "wrong" | "removed";
+
+const OUTCOME_HUE: Record<Exclude<RevealOutcome, "removed">, string> = {
+	won: "var(--club-green)",
+	answerMissed: "var(--club-amber)",
+	wrong: "var(--club-danger)",
+};
+
+/**
+ * How the active player's round went, from who actually got the card: in Pro
+ * and Expert the right spot alone wins nothing when the artist, title or year
+ * missed.
+ */
+export function revealOutcome(state: HitsterState): RevealOutcome {
+	const recap = state.lastRecap;
+	if (!recap || recap.activeRemoved) return "removed";
+	const won = getHitsterModeConfig(state.mode).shared
+		? recap.cardWonByTeam === true
+		: recap.cardWonByParticipantId === recap.activeParticipantId;
+	if (won) return "won";
+	return recap.placementCorrect ? "answerMissed" : "wrong";
+}
+
 function Reveal({ bundle, state }: ScreenProps) {
 	const messages = useMessages();
 	const copy = messages.party.tv.hitster;
@@ -306,8 +409,8 @@ function Reveal({ bundle, state }: ScreenProps) {
 	if (!recap || !card) return null;
 	const name = tvNameOf(bundle.participants, recap.activeParticipantId);
 	const cards = timelineOf(state, recap.activeParticipantId);
-	const won = cards.some((entry) => entry.id === card.id);
-	const right = recap.placementCorrect && !recap.activeRemoved;
+	const outcome = revealOutcome(state);
+	const won = outcome === "won";
 	// A missed card shows where it belonged, then leaves with the next round.
 	const shown = won
 		? cards
@@ -318,17 +421,37 @@ function Reveal({ bundle, state }: ScreenProps) {
 				const index = at === -1 ? cards.length : at;
 				return [...cards.slice(0, index), card, ...cards.slice(index)];
 			})();
-	const dense = shown.length > 6;
-	const order = state.turnOrder.filter(
-		(id) => !isRemovedParticipant(bundle.participants, id),
-	);
+	const cardWidth = timelineCardWidth({
+		cards: shown.length - 1,
+		...REVEAL_ROOM,
+		big: BIG_CARD,
+	});
+	const titled = cardWidth >= TITLED_WIDTH;
+	// Whose turn the host's Next round starts: the next seat still in the room.
 	const next =
-		order.length > 0
-			? order[(order.indexOf(recap.activeParticipantId) + 1) % order.length]
+		state.turnOrder[
+			nextHitsterSeat(
+				state.turnOrder,
+				state.activeIndex,
+				tvPlayers(bundle.participants).map((p) => p._id),
+			)
+		];
+	const takenBy =
+		recap.cardWonByParticipantId !== undefined &&
+		recap.cardWonByParticipantId !== recap.activeParticipantId
+			? tvNameOf(bundle.participants, recap.cardWonByParticipantId)
 			: undefined;
-	const headline = recap.activeRemoved
-		? fmt(messages.games.hitster.bits.recap.activeRemovedLine, { name })
-		: fmt(right ? copy.rightSpot : copy.wrongSpot, { name });
+	const headline =
+		outcome === "removed"
+			? fmt(messages.games.hitster.bits.recap.activeRemovedLine, { name })
+			: fmt(
+					outcome === "won"
+						? copy.rightSpot
+						: outcome === "answerMissed"
+							? copy.answerMissed
+							: copy.wrongSpot,
+					{ name },
+				);
 	return (
 		<>
 			<TurnHeader
@@ -336,18 +459,16 @@ function Reveal({ bundle, state }: ScreenProps) {
 				name={name}
 				headline={headline}
 				aside={
-					recap.activeRemoved ? null : (
+					outcome === "removed" ? null : (
 						<span
 							className="tv-chip"
 							style={
 								{
-									"--chip-hue": right
-										? "var(--club-green)"
-										: "var(--club-danger)",
+									"--chip-hue": OUTCOME_HUE[outcome],
 								} as CSSProperties
 							}
 						>
-							{right ? (
+							{won ? (
 								<Check
 									aria-hidden="true"
 									style={{ width: tvSize(0.95), height: tvSize(0.95) }}
@@ -358,11 +479,11 @@ function Reveal({ bundle, state }: ScreenProps) {
 									style={{ width: tvSize(0.95), height: tvSize(0.95) }}
 								/>
 							)}
-							{won || !right
-								? won
-									? copy.rightSpotDetail
-									: copy.wrongSpotDetail
-								: null}
+							{won
+								? copy.rightSpotDetail
+								: outcome === "answerMissed"
+									? copy.answerMissedDetail
+									: copy.wrongSpotDetail}
 						</span>
 					)
 				}
@@ -372,8 +493,8 @@ function Reveal({ bundle, state }: ScreenProps) {
 				style={{ gap: tvSize(1.25) }}
 			>
 				<div
-					className="flex items-center justify-center"
-					style={{ gap: tvSize(0.5) }}
+					className="flex w-full min-w-0 flex-wrap items-center justify-center"
+					style={cardRowStyle(cardWidth)}
 				>
 					{shown.map((entry) =>
 						entry.id === card.id ? (
@@ -398,10 +519,15 @@ function Reveal({ bundle, state }: ScreenProps) {
 								)}
 							</div>
 						) : (
-							<YearCard key={entry.id} card={entry} dense={dense} />
+							<YearCard key={entry.id} card={entry} titled={titled} />
 						),
 					)}
 				</div>
+				{takenBy ? (
+					<p className="tv-title text-center">
+						{fmt(copy.cardTakenBy, { name: takenBy })}
+					</p>
+				) : null}
 				<p className="tv-body tv-muted text-center">
 					{fmt(copy.nextUp, {
 						name,
@@ -424,6 +550,10 @@ function GameOver({ bundle, state }: ScreenProps) {
 	const winner =
 		rows.find((row) => row.id === state.winnerParticipantId) ?? rows[0];
 	const rest = rows.filter((row) => row !== winner);
+	const recap = state.lastRecap;
+	const lastSong = recap
+		? getHitsterCard(state.packId, recap.cardId)
+		: undefined;
 	return (
 		<>
 			<header className="tv-head">
@@ -459,6 +589,23 @@ function GameOver({ bundle, state }: ScreenProps) {
 							))}
 						</ol>
 					</>
+				) : null}
+				{lastSong ? (
+					<section
+						className="tv-card flex items-center text-left"
+						style={{ gap: tvSize(1), padding: `${tvSize(0.6)} ${tvSize(1)}` }}
+					>
+						<span className="tv-title tv-num text-[var(--tv-hue)]">
+							{lastSong.releaseYear}
+						</span>
+						<span className="flex min-w-0 flex-col">
+							<span className="tv-kicker">{copy.finalSong}</span>
+							<span className="tv-body truncate">{lastSong.title}</span>
+							<span className="tv-caption tv-muted truncate">
+								{lastSong.artistNames.join(", ")}
+							</span>
+						</span>
+					</section>
 				) : null}
 				<p className="tv-body tv-muted">
 					{fmt(messages.party.tv.waitingForNewGame, { name: host })}
