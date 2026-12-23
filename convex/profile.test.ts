@@ -316,7 +316,12 @@ describe("profile.overview", () => {
 		);
 		const host = await as(t).query(api.profile.overview, {});
 		expect(host?.stats).toMatchObject({ gamesPlayed: 0, wins: 0 });
-		expect(host?.recent).toEqual([]);
+		// Still in recent games, so the host can open the quiz's report.
+		expect(host?.recent).toHaveLength(1);
+		expect(host?.recent[0]).toMatchObject({
+			result: "hosted",
+			otherPlayers: 1,
+		});
 		const player = await as(t, OTHER_USER).query(api.profile.overview, {});
 		expect(player?.stats).toMatchObject({ gamesPlayed: 1, wins: 1 });
 		expect(player?.recent[0]).toMatchObject({ players: [], otherPlayers: 0 });
@@ -413,6 +418,46 @@ describe("profile.overview", () => {
 			players: [{ name: null, botIndex: 0, avatar: null, hue: null }],
 			otherPlayers: 1,
 		});
+	});
+
+	it("leaves out a card or dice table joined without a seat", async () => {
+		const t = setup();
+		const { sessionId, hostId, joinCode } = await hostSession(
+			t,
+			"dice-games",
+			"room",
+		);
+		const late = await as(t, OTHER_USER).mutation(api.sessions.joinByCode, {
+			joinCode: joinCode ?? "",
+			displayName: "Daan",
+		});
+		expect(late.participantId).toBeTruthy();
+		await t.run(async (ctx) => {
+			const { createDiceGame, DICE_GAMES } = await import(
+				"@arcadeclub/core/dice/engine"
+			);
+			const game = createDiceGame(DICE_GAMES.mexen, [], 2);
+			await ctx.db.insert("cardGameStates", {
+				sessionId,
+				gameId: "mexen",
+				options: [],
+				seats: [
+					{ participantId: hostId, autopilot: false },
+					{ botIndex: 0, autopilot: true },
+				],
+				status: "finished",
+				game: { ...game, phase: "finished", winners: [1] },
+				version: 1,
+				createdAt: 0,
+				updatedAt: 0,
+			});
+			await ctx.db.patch(sessionId, { status: "completed", endedAt: 1 });
+		});
+		const late_ = await as(t, OTHER_USER).query(api.profile.overview, {});
+		expect(late_?.stats.gamesPlayed).toBe(0);
+		expect(late_?.recent).toEqual([]);
+		const host = await as(t).query(api.profile.overview, {});
+		expect(host?.stats.gamesPlayed).toBe(1);
 	});
 
 	it("leaves out watched games and games the host removed you from", async () => {
@@ -716,6 +761,43 @@ describe("profile.claimGuest", () => {
 		expect(await getDoc(t2, mine.hostId as ParticipantId)).toMatchObject({
 			avatar: "owl",
 			hue: "amber",
+		});
+	});
+
+	it("makes the account host of a game hosting was handed to the guest in", async () => {
+		const t = setup();
+		const room = await hostSession(t, "live-quiz", "room");
+		const guestSeat = await t.mutation(api.sessions.joinByCode, {
+			joinCode: room.joinCode ?? "",
+			displayName: "Noor",
+			guestId: GUEST,
+		});
+		await t.run((ctx) =>
+			ctx.db.patch(room.sessionId, {
+				hostParticipantId: guestSeat.participantId as ParticipantId,
+			}),
+		);
+		await claimAll(t, OTHER_USER);
+		expect(await getDoc(t, room.sessionId)).toMatchObject({
+			hostUserId: OTHER_USER,
+		});
+	});
+
+	it("leaves an old seat holding the account and a guest id to the account", async () => {
+		const t = setup();
+		const room = await hostSession(t, "hitster", "room");
+		await saveAvatar(t, "fox", "pink");
+		await t.run((ctx) =>
+			ctx.db.patch(room.hostId as ParticipantId, { guestId: GUEST }),
+		);
+		await t.mutation(api.profile.save, {
+			avatar: "owl",
+			hue: "amber",
+			guestId: GUEST,
+		});
+		expect(await getDoc(t, room.hostId as ParticipantId)).toMatchObject({
+			avatar: "fox",
+			hue: "pink",
 		});
 	});
 

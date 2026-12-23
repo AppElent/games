@@ -3,6 +3,7 @@
  * and everyone who played.
  */
 
+import { seatPlayed } from "@arcadeclub/core/sessions";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { StyleSheet, View } from "react-native";
 import { api, type Id } from "../../../convex/api";
@@ -42,8 +43,8 @@ export function ResultsScreen() {
 		);
 	}
 	const { session, participants } = bundle;
-	const players = participants.filter(
-		(participant) => participant.role !== "watcher" && !participant.kickedAt,
+	const players = participants.filter((participant) =>
+		seatPlayed(session.gameType, participant),
 	);
 	const winners = players.filter((participant) =>
 		session.winnerParticipantIds?.includes(participant._id),

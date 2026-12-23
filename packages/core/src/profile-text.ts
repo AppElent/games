@@ -75,10 +75,10 @@ export function recentPlayersLine(
 	return fmt(me.withPlayers, { names: joinNames(names, me.and) });
 }
 
-/** "Won", "Lost", "Solved 9:48" or "Finished". */
+/** "Won", "Lost", "Solved 9:48", "Finished" or "Hosted". */
 export function recentResult(
 	me: MeMessages,
-	result: "won" | "lost" | "solved" | "finished",
+	result: "won" | "lost" | "solved" | "finished" | "hosted",
 	seconds: number | null,
 ): string {
 	if (result === "solved" && seconds !== null) {

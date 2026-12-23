@@ -53,8 +53,9 @@ Indexes:
 | `by_user` | `["userId"]` | The account's profile (Profile, My games, stamping a new seat), export and deletion. |
 | `by_guest` | `["guestId"]` | A guest's profile; the claim moves it to the account. |
 
-A row has exactly one of `userId` and `guestId`; `profile.save` is the only writer
-and upserts by the one it has.
+A row has exactly one of `userId` and `guestId`. Two functions write it:
+`profile.save` upserts by the one it has, and `profile.claimGuest` moves a
+guest's row to the account (insert or patch) and deletes the guest's row.
 
 ### `sessionParticipants` (changed)
 
@@ -63,8 +64,10 @@ and upserts by the one it has.
 | `avatar` **(new)** | `literals(AVATAR_MOTIFS)` optional | no | Copied from the player's profile when the seat is made (`insertParticipant`), and by `profile.save` into their seats in open sessions. Absent: the initial. |
 | `hue` **(new)** | `literals(PLAYER_HUES)` optional | no | Same rule. |
 
-New index `by_guest` on `["guestId"]`. Account rows never carry a guest id
-(`insertParticipant` drops it), so the index holds guest seats only.
+New index `by_guest` on `["guestId"]`. New account rows never carry a guest id
+(`insertParticipant` drops it). Older rows may hold both; they are the account's,
+so the guest's avatar save and the claim's daily marking pass them by
+(`isGuestRowOf`).
 
 ### `sudokuStates` (changed)
 
@@ -102,8 +105,10 @@ erDiagram
    Sudoku sessions the `sudokuStates` row (solved time and difficulty), for completed
    Yatzy tables the `cardGameStates` row (the seat's total through the dice
    engine's view); the best daily streak from `sudokuDailyResults.by_user_streak`.
-   Watchers, seats the host removed and the live quiz's host, who runs it rather
-   than plays (`seatPlayed`, which the results scoreboard uses too), are left out.
+   Watchers, seats the host removed, a card or dice table joined without a seat,
+   and the live quiz's host, who runs it rather than plays (`seatPlayed`, which
+   both results screens use too), are left out of the stats. A hosted quiz is
+   still a recent game, marked "Hosted", so its report stays one tap away.
    `buildProfileStats` returns: games played, wins, played most, per game played /
    won, best Sudoku time per difficulty, best Yatzy score. Recent games are the 20 newest completed
    sessions with the other players' names and avatars. A guest gets nothing: the
@@ -111,7 +116,8 @@ erDiagram
 5. **Claim at sign-in (public mutation `profile.claimGuest`):** takes
    `expectedSubject` and the device's `guestId` (refused unless unguessable). In
    batches of 100 it gives the account every seat of that guest id: sets `userId`,
-   clears `guestId`, and sets the session's `hostUserId` when the seat hosts. A seat
+   clears `guestId`, and sets the session's `hostUserId` when the seat hosts, also
+   when hosting was handed to the guest. A seat
    in a session where the account already has a seat stays a guest seat, so no game
    counts twice. An unfinished daily board (`guestDaily`; the first call also marks
    the boards the browser lists as its dailies) stays the guest's while the date is

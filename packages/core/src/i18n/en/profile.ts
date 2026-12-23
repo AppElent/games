@@ -141,6 +141,7 @@ export const profile = {
 			lost: "Lost",
 			solved: "Solved {time}",
 			finished: "Finished",
+			hosted: "Hosted",
 		},
 		guestTitle: "Keep your wins and streaks",
 		guestBody:

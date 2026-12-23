@@ -27,7 +27,11 @@ import {
 } from "./_generated/server";
 import { getOptionalUserId, requireExpectedUserId } from "./lib/auth";
 import { gameError } from "./lib/errors";
-import { findGameState, listParticipants } from "./lib/gameSession";
+import {
+	findGameState,
+	isGuestRowOf,
+	listParticipants,
+} from "./lib/gameSession";
 import { findProfile, type ProfileOwner } from "./lib/profiles";
 import { dailyRow } from "./lib/sudokuDaily";
 import {
@@ -150,6 +154,8 @@ async function refreshOpenSeats(
 					.withIndex("by_guest", (q) => q.eq("guestId", owner.guestId));
 	for (const seat of await seats.order("desc").take(OPEN_SEATS_SCANNED)) {
 		if (seat.avatar === avatar && seat.hue === hue) continue;
+		// An old row may carry an account and a guest id: it is the account's.
+		if ("guestId" in owner && !isGuestRowOf(seat, owner.guestId)) continue;
 		const session = await ctx.db.get(seat.sessionId);
 		if (session?.status === "lobby" || session?.status === "active") {
 			await ctx.db.patch(seat._id, { avatar, hue });
@@ -201,7 +207,7 @@ async function markGuestDailies(
 		const session = id ? await ctx.db.get(id) : null;
 		if (session?.gameType !== "sudoku") continue;
 		const seats = await listParticipants(ctx, session._id);
-		if (!seats.some((seat) => seat.guestId === guestId)) continue;
+		if (!seats.some((seat) => isGuestRowOf(seat, guestId))) continue;
 		const state = await findGameState(ctx, "sudoku", session._id);
 		if (!state || state.guestDaily) continue;
 		if (dailyPuzzle(date)?.givens !== state.givens) continue;
@@ -249,6 +255,7 @@ const overviewValidator = v.union(
 					v.literal("lost"),
 					v.literal("solved"),
 					v.literal("finished"),
+					v.literal("hosted"),
 				),
 				/** A solved Sudoku's time. */
 				seconds: v.union(v.number(), v.null()),
@@ -311,8 +318,10 @@ async function seatExtras(
 
 /**
  * The account's stats and its 20 latest finished games, from its latest
- * 1,000 seats. Watchers and seats the host removed are left out. A guest
- * gets null: the profile asks them to sign in.
+ * 1,000 seats. Watchers, seats the host removed and who joined a card or dice
+ * table without a seat are left out. A live quiz the account hosted is a
+ * recent game (it opens the report) but not a game played. A guest gets
+ * null: the profile asks them to sign in.
  */
 export const overview = query({
 	args: {},
@@ -332,12 +341,24 @@ export const overview = query({
 		const played: Array<{
 			session: Doc<"gameSessions">;
 			seat: Doc<"sessionParticipants">;
+			table: TableState | null;
+			/** The live quiz's host: in recent games for its report, not in stats. */
+			hosted: boolean;
 		}> = [];
 		for (const seat of seats) {
+			if (seat.role === "watcher" || seat.kickedAt) continue;
 			const session = await ctx.db.get(seat.sessionId);
-			if (session && seatPlayed(session.gameType, seat)) {
-				played.push({ session, seat });
+			if (!session) continue;
+			const table = await tableOf(ctx, session);
+			// Who joined a table after the deal watched it: only a seat plays.
+			if (
+				table &&
+				!table.seats.some((entry) => entry.participantId === seat._id)
+			) {
+				continue;
 			}
+			const hosted = !seatPlayed(session.gameType, seat);
+			played.push({ session, seat, table, hosted });
 		}
 		// Newest finish first, not newest seat: a long game joined early and
 		// finished last is the latest one, and breaks a "played most" tie.
@@ -350,23 +371,29 @@ export const overview = query({
 		const recent: Array<{
 			session: Doc<"gameSessions">;
 			seat: Doc<"sessionParticipants">;
+			table: TableState | null;
 			won: boolean;
+			hosted: boolean;
 			seconds: number | null;
 		}> = [];
-		for (const { session, seat } of played) {
+		for (const { session, seat, table, hosted } of played) {
 			const won = Boolean(session.winnerParticipantIds?.includes(seat._id));
-			const extras = await seatExtras(ctx, session, seat);
-			rows.push({
-				gameType: session.gameType,
-				status: session.status,
-				won,
-				...extras,
-			});
+			const extras = hosted ? {} : await seatExtras(ctx, session, seat);
+			if (!hosted) {
+				rows.push({
+					gameType: session.gameType,
+					status: session.status,
+					won,
+					...extras,
+				});
+			}
 			if (session.status === "completed" && recent.length < RECENT_GAMES) {
 				recent.push({
 					session,
 					seat,
+					table,
 					won,
+					hosted,
 					seconds: extras.sudoku?.seconds ?? null,
 				});
 			}
@@ -380,8 +407,7 @@ export const overview = query({
 			since: first?._creationTime ?? null,
 			stats: buildProfileStats(rows, best?.streak ?? 0),
 			recent: await Promise.all(
-				recent.map(async ({ session, seat, won, seconds }) => {
-					const table = await tableOf(ctx, session);
+				recent.map(async ({ session, seat, table, won, hosted, seconds }) => {
 					const others = table
 						? await tablePlayers(ctx, table, seat)
 						: await sessionPlayers(ctx, session, seat);
@@ -390,7 +416,9 @@ export const overview = query({
 						gameType: session.gameType,
 						variant: table?.gameId ?? null,
 						endedAt: session.endedAt ?? session._creationTime,
-						result: resultOf(session, won, seconds, table),
+						result: hosted
+							? ("hosted" as const)
+							: resultOf(session, won, seconds, table),
 						seconds,
 						players: others.slice(0, RECENT_PLAYERS),
 						otherPlayers: others.length,
@@ -554,7 +582,8 @@ export const claimGuest = mutation({
 					? { avatar: winner.avatar, hue: winner.hue }
 					: {}),
 			});
-			if (session.hostParticipantId === seat._id && !session.hostUserId) {
+			// Also when hosting was handed to the guest: the account hosts now.
+			if (session.hostParticipantId === seat._id) {
 				await ctx.db.patch(session._id, { hostUserId: userId });
 			}
 			claimed += 1;
