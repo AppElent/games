@@ -1,5 +1,12 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { messages } from "@arcadeclub/core/messages";
+import {
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+} from "@testing-library/react";
 import { getFunctionName } from "convex/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "#/lib/i18n";
@@ -142,5 +149,25 @@ describe("FriendsSection", () => {
 		expect(
 			screen.getByRole("link", { name: "Join" }).getAttribute("href"),
 		).toBe("/join?code=QRST");
+	});
+
+	it("brings a dismissed invite back with an error when the dismiss fails", async () => {
+		mutation("friends:dismissInvite").mockRejectedValue(new Error("offline"));
+		show({ ...none, friends: [] }, [
+			{
+				inviteId: "i1",
+				from: { name: "Bo", avatar: null, hue: null },
+				gameType: "live-quiz",
+				joinCode: "QRST",
+				createdAt: NOW,
+			},
+		]);
+		fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+		expect(
+			await screen.findByText(messages.en.profile.friends.failed),
+		).toBeTruthy();
+		await waitFor(() =>
+			expect(screen.getByText(/Bo invites you to/)).toBeTruthy(),
+		);
 	});
 });

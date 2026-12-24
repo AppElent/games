@@ -59,7 +59,9 @@ export function FriendsSection() {
 				</button>
 			</div>
 			<ErrorNotice message={error} />
-			{invites && invites.length > 0 ? <InviteList invites={invites} /> : null}
+			{invites && invites.length > 0 ? (
+				<InviteList invites={invites} onError={setError} />
+			) : null}
 			{empty ? (
 				<EmptyFriends code={friends.code} />
 			) : (
@@ -405,10 +407,17 @@ function ShareTimes({
 	);
 }
 
-function InviteList({ invites }: { invites: Invites }) {
+function InviteList({
+	invites,
+	onError,
+}: {
+	invites: Invites;
+	onError: (message: string) => void;
+}) {
 	const messages = useMessages();
 	const copy = messages.profile.friends.invites;
 	const dismiss = useMutation(api.friends.dismissInvite);
+	const { run } = useAction(onError);
 	const [hidden, setHidden] = useState<Set<Id<"roomInvites">>>(new Set());
 	return (
 		<div className="space-y-2">
@@ -436,13 +445,16 @@ function InviteList({ invites }: { invites: Invites }) {
 								type="button"
 								onClick={() => {
 									setHidden((current) => new Set(current).add(invite.inviteId));
-									void dismiss({ inviteId: invite.inviteId }).catch(() => {
-										setHidden((current) => {
-											const next = new Set(current);
-											next.delete(invite.inviteId);
-											return next;
-										});
-									});
+									void run(() =>
+										dismiss({ inviteId: invite.inviteId }).catch((caught) => {
+											setHidden((current) => {
+												const next = new Set(current);
+												next.delete(invite.inviteId);
+												return next;
+											});
+											throw caught;
+										}),
+									);
 								}}
 								className={SECONDARY}
 							>
