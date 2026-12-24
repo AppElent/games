@@ -296,14 +296,14 @@ export const overview = query({
 			for (const link of await linksOf(ctx, userId, state)) {
 				const other = await personOf(ctx, link.otherUserId);
 				if (!other.profile) continue;
-				rows.push({ link, other });
+				rows.push({ link, other, playerId: other.profile._id });
 			}
 			return rows;
 		};
 		const friends = [];
-		for (const { other, link } of await rowsOf("friends")) {
+		for (const { other, link, playerId } of await rowsOf("friends")) {
 			friends.push({
-				playerId: other.profile!._id,
+				playerId,
 				name: other.name,
 				avatar: other.avatar,
 				hue: other.hue,
@@ -312,8 +312,8 @@ export const overview = query({
 		}
 		friends.sort((a, b) => a.name.localeCompare(b.name));
 		const requests = async (state: "incoming" | "outgoing") =>
-			(await rowsOf(state)).map(({ other }) => ({
-				playerId: other.profile!._id,
+			(await rowsOf(state)).map(({ other, playerId }) => ({
+				playerId,
 				name: other.name,
 				avatar: other.avatar,
 				hue: other.hue,

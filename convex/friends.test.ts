@@ -441,9 +441,9 @@ describe("recent players", () => {
 		});
 		await room(t, ANN, { players: [{ userId: "user_open" }] });
 		const recent = await as(t, ANN).query(api.friends.recentPlayers, {});
-		await as(t, ANN).mutation(api.friends.block, {
-			seatId: recent.find((r) => r.name === "user_blocked")!.seatId,
-		});
+		const blocked = recent.find((r) => r.name === "user_blocked");
+		if (!blocked) throw new Error("user_blocked is not a recent player");
+		await as(t, ANN).mutation(api.friends.block, { seatId: blocked.seatId });
 		expect(
 			(await as(t, ANN).query(api.friends.recentPlayers, {})).map(
 				(r) => r.name,

@@ -25,7 +25,7 @@ describe("friend codes", () => {
 	it("makes codes from the alphabet only", () => {
 		expect(makeFriendCode(() => 0)).toBe(FRIEND_CODE_ALPHABET[0].repeat(6));
 		expect(makeFriendCode(() => 0.9999)).toBe(
-			FRIEND_CODE_ALPHABET.at(-1)!.repeat(6),
+			FRIEND_CODE_ALPHABET.slice(-1).repeat(6),
 		);
 	});
 });
