@@ -5,6 +5,7 @@ import { spacing } from "../../../theme";
 import { Button } from "../../../ui/button";
 import { Card } from "../../../ui/card";
 import { AppText } from "../../../ui/text";
+import { InviteFriendButton } from "../../friends/invite/invite-friend-button";
 import { ShowOnTvButton, ShowOnTvLine } from "../../party/tv/show-on-tv";
 import { Avatar } from "../../profile/avatar/avatar";
 import { InviteQr } from "../../sessions/host/invite-qr";
@@ -49,6 +50,12 @@ export function LobbyRoster({
 							<ShowOnTvButton code={code} music />
 						</View>
 						<ShowOnTvLine code={code} />
+						{bundle.session.hostParticipantId === viewerId ? (
+							<InviteFriendButton
+								sessionId={bundle.session._id}
+								testID="hitster-invite-friend"
+							/>
+						) : null}
 					</View>
 				</Card>
 			) : null}

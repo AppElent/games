@@ -1,5 +1,6 @@
 import { addDays, dailyPuzzle } from "@arcadeclub/core/sudoku-daily";
 import { act, fireEvent, screen, within } from "@testing-library/react-native";
+import { getFunctionName } from "convex/server";
 import { AppState, Dimensions, Share, StyleSheet } from "react-native";
 import { renderScreen } from "../../../../test/render-screen";
 import { useQuery } from "../../../convex/query-cache";
@@ -57,7 +58,10 @@ jest.mock("expo-router", () => {
 			}, [effect]),
 	};
 });
-jest.mock("@clerk/expo", () => ({ useAuth: () => mockAuth }));
+jest.mock("@clerk/expo", () => ({
+	useAuth: () => mockAuth,
+	useUser: () => ({ user: null }),
+}));
 jest.mock("convex/react", () => ({
 	...jest.requireActual("convex/react"),
 	useConvexAuth: () => ({ isLoading: false, isAuthenticated: true }),
@@ -81,7 +85,13 @@ const solved = (date: string, over: object = {}) => ({
 function signIn(history: unknown) {
 	mockAuth.isSignedIn = true;
 	mockAuth.userId = ME;
-	jest.mocked(useQuery).mockReturnValue(history as never);
+	// The completion's Friends today card reads friends' times and the avatar.
+	jest.mocked(useQuery).mockImplementation(((fn: never) => {
+		const name = getFunctionName(fn);
+		if (name === "friends:friendsToday") return [];
+		if (name === "profile:get") return { avatar: null, hue: null };
+		return history;
+	}) as never);
 }
 
 const streakOf5 = {

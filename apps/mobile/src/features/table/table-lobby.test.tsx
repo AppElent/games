@@ -8,6 +8,7 @@ const words = messages.en.games.cards.lobby;
 function renderLobby(options: string[]) {
 	return renderScreen(
 		<TableLobby
+			sessionId="session_1"
 			name="Pesten"
 			players={{ min: 2, max: 4 }}
 			table={{

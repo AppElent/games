@@ -1,0 +1,269 @@
+/**
+ * Profile's Friends section for an account: requests to answer, requests
+ * sent, friends with the room they are playing in (Join while it still takes
+ * players), invites to rooms, and whether friends see this player's daily
+ * times. With nobody yet, it asks to share the friend link.
+ */
+import { gameErrorMessage } from "@arcadeclub/core/errors";
+import { liveFriendRoom } from "@arcadeclub/core/friends";
+import { recentGameName } from "@arcadeclub/core/profile-text";
+import { useMutation } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
+import { useRouter } from "expo-router";
+import { useState } from "react";
+import { Alert, Pressable, StyleSheet, View } from "react-native";
+import { api, type Id } from "../../../convex/api";
+import { fmt, useI18n } from "../../../i18n";
+import { metrics, spacing, useTokens } from "../../../theme";
+import { Button } from "../../../ui/button";
+import { Card } from "../../../ui/card";
+import { Icon } from "../../../ui/icon";
+import { Notice } from "../../../ui/notice";
+import { SwitchRow } from "../../../ui/switch-row";
+import { AppText } from "../../../ui/text";
+import { usePlayerIdentity } from "../../players/identity/use-player-identity";
+import { usePresenceNow } from "../../sessions/room/use-presence-now";
+import { useSessionAction } from "../../sessions/use-session-action";
+import { AddFriendSheet } from "../add/add-friend-sheet";
+import { PeopleList } from "../components/people-list";
+import { PersonRow } from "../components/person-row";
+import { shareFriendLink } from "../friend-links";
+import { useFriendsOverview } from "../use-friends-overview";
+import { InvitesList } from "./invites-list";
+
+type Overview = NonNullable<FunctionReturnType<typeof api.friends.overview>>;
+type PlayerId = Id<"playerProfiles">;
+
+export function FriendsSection() {
+	const { t } = useI18n();
+	const copy = t.profile.friends;
+	const tokens = useTokens();
+	const router = useRouter();
+	const overview = useFriendsOverview();
+	const now = usePresenceNow();
+	const { displayName } = usePlayerIdentity();
+	const action = useSessionAction();
+	const respond = useMutation(api.friends.respond);
+	const remove = useMutation(api.friends.remove);
+	const block = useMutation(api.friends.block);
+	const setShare = useMutation(api.friends.setShareDailyTimes);
+	const ensureCode = useMutation(api.friends.ensureCode);
+	const [adding, setAdding] = useState(false);
+
+	if (!overview) return null;
+	const { friends, incoming, outgoing } = overview;
+	const nobody =
+		friends.length === 0 && incoming.length === 0 && outgoing.length === 0;
+
+	const shareLink = () =>
+		void action.run(async () => {
+			const code = overview.code ?? (await ensureCode({ displayName }));
+			await shareFriendLink(t, code);
+		});
+
+	const openMenu = (friend: Overview["friends"][number]) =>
+		Alert.alert(fmt(copy.more, { name: friend.name }), undefined, [
+			{
+				text: copy.remove,
+				onPress: () =>
+					void action.run(() => remove({ playerId: friend.playerId })),
+			},
+			{
+				text: copy.block,
+				style: "destructive",
+				onPress: () => confirmBlock(friend.playerId, friend.name),
+			},
+			{ text: t.common.actions.cancel, style: "cancel" },
+		]);
+
+	const confirmBlock = (playerId: PlayerId, name: string) =>
+		Alert.alert(fmt(copy.blockConfirm, { name }), undefined, [
+			{ text: t.common.actions.cancel, style: "cancel" },
+			{
+				text: copy.block,
+				style: "destructive",
+				onPress: () => void action.run(() => block({ playerId })),
+			},
+		]);
+
+	return (
+		<View style={styles.section}>
+			<View style={styles.head}>
+				<AppText variant="label" accessibilityRole="header" style={styles.grow}>
+					{(friends.length > 0
+						? fmt(copy.titleCount, { count: friends.length })
+						: copy.title
+					).toUpperCase()}
+				</AppText>
+				<Button
+					variant="plain"
+					compact
+					label={copy.add}
+					icon={
+						<Icon
+							ios="person.badge.plus"
+							android="person_add"
+							size={18}
+							color={tokens.accent}
+						/>
+					}
+					onPress={() => setAdding(true)}
+					testID="friends-add"
+				/>
+			</View>
+			<InvitesList />
+			{nobody ? (
+				<Card>
+					<AppText variant="heading">{copy.emptyTitle}</AppText>
+					<AppText variant="secondary">{copy.emptyBody}</AppText>
+					<Button
+						variant="secondary"
+						label={copy.shareLink}
+						busy={action.busy}
+						onPress={shareLink}
+						testID="friends-share-link"
+					/>
+				</Card>
+			) : (
+				<PeopleList>
+					{incoming.map((person, index) => (
+						<PersonRow
+							key={person.playerId}
+							person={person}
+							detail={copy.wantsToBeFriends}
+							first={index === 0}
+							testID={`friends-incoming-${index}`}
+						>
+							<Button
+								compact
+								label={copy.accept}
+								disabled={action.busy}
+								onPress={() =>
+									void action.run(() =>
+										respond({
+											playerId: person.playerId,
+											accept: true,
+											displayName,
+										}),
+									)
+								}
+								testID={`friends-accept-${index}`}
+							/>
+							<Button
+								compact
+								variant="plain"
+								label={copy.decline}
+								disabled={action.busy}
+								onPress={() =>
+									void action.run(() =>
+										respond({
+											playerId: person.playerId,
+											accept: false,
+											displayName,
+										}),
+									)
+								}
+								testID={`friends-decline-${index}`}
+							/>
+						</PersonRow>
+					))}
+					{friends.map((friend, index) => {
+						const room = liveFriendRoom(friend.room, now);
+						const game = room ? recentGameName(t, room.gameType, null) : null;
+						const joinCode = room?.joinCode;
+						return (
+							<PersonRow
+								key={friend.playerId}
+								person={friend}
+								detail={game ? fmt(copy.playing, { game }) : copy.offline}
+								first={incoming.length === 0 && index === 0}
+								testID={`friends-friend-${index}`}
+							>
+								{joinCode ? (
+									<Button
+										compact
+										variant="secondary"
+										label={copy.join}
+										onPress={() =>
+											router.push({
+												pathname: "/join",
+												params: { code: joinCode },
+											})
+										}
+										testID={`friends-join-${index}`}
+									/>
+								) : null}
+								<Pressable
+									accessibilityRole="button"
+									accessibilityLabel={fmt(copy.more, { name: friend.name })}
+									onPress={() => openMenu(friend)}
+									hitSlop={4}
+									style={styles.more}
+									testID={`friends-more-${index}`}
+								>
+									<Icon
+										ios="ellipsis"
+										android="more_horiz"
+										size={18}
+										color={tokens.textMuted}
+									/>
+								</Pressable>
+							</PersonRow>
+						);
+					})}
+					{outgoing.map((person, index) => (
+						<PersonRow
+							key={person.playerId}
+							person={person}
+							detail={copy.requested}
+							first={
+								incoming.length === 0 && friends.length === 0 && index === 0
+							}
+							testID={`friends-outgoing-${index}`}
+						>
+							<Button
+								compact
+								variant="plain"
+								label={copy.cancelRequest}
+								disabled={action.busy}
+								onPress={() =>
+									void action.run(() => remove({ playerId: person.playerId }))
+								}
+								testID={`friends-cancel-${index}`}
+							/>
+						</PersonRow>
+					))}
+				</PeopleList>
+			)}
+			<Notice
+				message={
+					action.error ? gameErrorMessage(t, action.error, copy.failed) : null
+				}
+			/>
+			<SwitchRow
+				label={copy.shareTimes}
+				hint={copy.shareTimesBody}
+				value={overview.shareDailyTimes}
+				onChange={(share) => void action.run(() => setShare({ share }))}
+				testID="friends-share-times"
+			/>
+			<AddFriendSheet
+				open={adding}
+				code={overview.code}
+				onClose={() => setAdding(false)}
+			/>
+		</View>
+	);
+}
+
+const styles = StyleSheet.create({
+	section: { gap: spacing.md },
+	head: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+	grow: { flex: 1 },
+	more: {
+		minWidth: metrics.hitTarget,
+		minHeight: metrics.hitTarget,
+		alignItems: "center",
+		justifyContent: "center",
+	},
+});

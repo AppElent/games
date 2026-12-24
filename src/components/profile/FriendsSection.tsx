@@ -39,7 +39,10 @@ export function FriendsSection() {
 	const [error, setError] = useState("");
 	if (!friends) return null;
 	const count = friends.friends.length;
-	const empty = count === 0 && friends.incoming.length === 0;
+	const empty =
+		count === 0 &&
+		friends.incoming.length === 0 &&
+		friends.outgoing.length === 0;
 	return (
 		<section aria-labelledby="friends-heading" className="space-y-3">
 			<div className="flex items-center justify-between gap-3">
