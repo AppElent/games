@@ -4,6 +4,7 @@ import {
 	diceSeatName,
 	lastBust,
 	latestNews,
+	pushluckFinalRound,
 	pushluckPick,
 	pushluckStep,
 	standings,
@@ -71,9 +72,7 @@ export function PushluckTable({
 			{view.finalRoundBy !== null && view.phase === "playing" ? (
 				<p className="push-final" role="status">
 					<Flag className="h-4 w-4 shrink-0" aria-hidden="true" />
-					{fmt(words.finalRound, {
-						name: diceSeatName(dice, table, view.finalRoundBy),
-					})}
+					{pushluckFinalRound(dice, fmt, table, view.finalRoundBy)}
 				</p>
 			) : null}
 			<div className="dice-layout">

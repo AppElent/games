@@ -257,6 +257,8 @@ export const dice = {
 			notOnBoard: "Not on the board yet",
 			finalRound:
 				"Final round: everyone else gets one last turn to beat {name}.",
+			finalRoundYou:
+				"Final round: everyone else gets one last turn to beat you.",
 			lastBust: "{name} bust and lost {points}",
 			lastBustEmpty: "{name} bust",
 			lastBank: "{name} banked {points}, now {total}",
@@ -345,6 +347,13 @@ export const dice = {
 		lastLosePoint: "{name} takes a point",
 		lastLosePoints: "{name} takes {count} points",
 		lastOut: "{name} is out",
+		/** The same lines when the player is you: "You lose a life", not "You loses". */
+		lastStandYou: "You keep {throw}",
+		lastLoseLifeYou: "You lose a life",
+		lastLoseLivesYou: "You lose {count} lives",
+		lastLosePointYou: "You take a point",
+		lastLosePointsYou: "You take {count} points",
+		lastOutYou: "You're out",
 		throws: {
 			mex: "Mex",
 			littleMex: "Little Mex",
