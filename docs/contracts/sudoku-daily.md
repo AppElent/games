@@ -79,7 +79,9 @@ table its [data model](../../designs/sudoku/APP-1231-data-model.md).
 
 - **Friends' times.** Once the player solved a daily, its completion screen lists the
   times of friends who solved the same date and share their times
-  (`friends.friendsToday`); before that, and for blocked players, nothing.
+  (`friends.friendsToday`); before that, and for blocked players, nothing. Only a
+  solve on a board the server checked counts there: a guest's day merged at sign-in
+  stays in the player's own history but neither unlocks nor ranks.
 
 ## Downloads
 

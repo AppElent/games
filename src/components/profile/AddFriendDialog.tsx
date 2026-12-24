@@ -195,7 +195,7 @@ export function AddFriendDialog({
 					autoCapitalize="characters"
 					spellCheck={false}
 					maxLength={FRIEND_CODE_LENGTH + 1}
-					className="min-h-12 w-full rounded-xl border border-[var(--club-line)] bg-transparent px-4 text-center text-2xl font-bold tracking-widest text-[var(--club-text)] uppercase"
+					className="club-field min-h-12 w-full rounded-xl px-4 text-center text-2xl font-bold tracking-widest uppercase"
 				/>
 				<ErrorNotice message={error} />
 				<p

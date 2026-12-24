@@ -216,8 +216,9 @@ All rules live in `convex/friends.ts`; the shared numbers and code helpers in
   is no unblock yet.
 - **`roomInvites` (new):** `sessionId`, `fromUserId`, `toUserId`, `createdAt`,
   `dismissedAt` (dismissing hides the invite but keeps it); indexes `by_to`,
-  `by_from_time` and `by_session_to` (a repeat invite, dismissed or not, is a
-  no-op). Only the player in the session's host seat (`hostParticipantId`, not
+  `by_from_time`, `by_session_to` (a repeat invite, dismissed or not, is a
+  no-op) and `by_pair` (a block deletes up to 100 between two players; the block
+  hides any left). Only the player in the session's host seat (`hostParticipantId`, not
   `hostUserId`, which stays with an account when hosting passes to a guest)
   invites, to an unlocked lobby or active room with a code, and only a friend or
   someone they both played a finished game with. Someone already in the room gets
@@ -234,10 +235,20 @@ All rules live in `convex/friends.ts`; the shared numbers and code helpers in
   10, they were last seen at (Join only for an unlocked lobby, its code; the
   clients hide it once the seat's `lastSeen` goes silent). Recent players come
   from the account's latest 300 seats, read newest first until 20 are found and
-  skipping unfinished and solo games: the 20 latest people who played (`seatPlayed`, not removed
+  skipping unfinished and solo games: the 20 latest people on those games'
+  rosters (`profile.playedSeats`, the results page's: a card or dice table's
+  unseated joiner only watched), and an invite by seat must name one of them.
+  These are the people who played (`seatPlayed`, not removed
   during the game). Friends' daily times come from their `sudokuDailyResults`
-  row, only for unblocked friends with sharing on, and only once the caller's own
-  row for that date is solved.
+  row, only for unblocked friends with sharing on, a profile and the friendship
+  on both sides (an account part way through deleting its data shares nothing),
+  and only once the caller's own row for that date is solved. Only solves the
+  server checked count, on either side: a guest's solve merged at sign-in
+  (`mergedAt`) is the device's word.
+- **Caps:** every list reads at most 200 links per state, so a request or accept
+  that would pass 200 friends, sent or received requests is refused
+  (`friendListFull`). The invite list reads up to 200 invites to find 20 still
+  open.
 - **Export and deletion:** all five tables are `owned` by `userId` and deleted
   with the account; deletion also removes the other side's mirror rows (an
   optional `mirror` index on the `owned` treatment: `by_other`, `by_blocked`,

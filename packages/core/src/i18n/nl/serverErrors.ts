@@ -111,6 +111,8 @@ export const serverErrors = {
 		"Je gastprofiel op dit apparaat is ongeldig. Laad opnieuw en probeer het nog eens.",
 	friendCodeTooMany:
 		"Te veel vriendcodes geprobeerd. Probeer het over een uur opnieuw.",
+	friendListFull:
+		"Een vriendenlijst heeft plek voor 200 spelers, en elke lijst met verzoeken ook.",
 	friendNotFound: "Die speler staat niet meer in je vriendenlijst.",
 	inviteNotAllowed:
 		"Je kunt alleen vrienden uitnodigen en mensen met wie je speelde.",

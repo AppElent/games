@@ -20,10 +20,12 @@ freezeClock();
 const ANN = "user_ann";
 const BOB = "user_bob";
 const CAT = "user_cat";
+const DAN = "user_dan";
 const NAMES: Record<string, string> = {
 	[ANN]: "Ann",
 	[BOB]: "Bob",
 	[CAT]: "Cat",
+	[DAN]: "Dan",
 };
 const TODAY = "2026-01-01";
 
@@ -68,7 +70,13 @@ async function befriend(t: T, a: string, b: string) {
 	});
 }
 
-async function solveDaily(t: T, subject: string, seconds: number) {
+/** A solve of today's daily; `merged`, one a guest's device reported. */
+async function solveDaily(
+	t: T,
+	subject: string,
+	seconds: number,
+	merged = false,
+) {
 	await t.run((ctx) =>
 		ctx.db.insert("sudokuDailyResults", {
 			userId: subject,
@@ -78,6 +86,7 @@ async function solveDaily(t: T, subject: string, seconds: number) {
 			seconds,
 			counted: true,
 			updatedAt: Date.now(),
+			...(merged ? { mergedAt: Date.now() } : {}),
 		}),
 	);
 }
@@ -208,6 +217,30 @@ describe("friend requests", () => {
 		).toBe("sent");
 	});
 
+	it("refuses a request or an accept a full list could not show", async () => {
+		const t = setup();
+		await codeOf(t, BOB);
+		await t.run(async (ctx) => {
+			for (let i = 0; i < 200; i += 1) {
+				await ctx.db.insert("friendLinks", {
+					userId: BOB,
+					otherUserId: `user_${i}`,
+					state: "friends",
+					since: Date.now(),
+				});
+			}
+		});
+		await request(t, BOB, ANN);
+		await expectCode(
+			as(t, ANN).mutation(api.friends.respond, {
+				playerId: await playerIdOf(t, BOB),
+				accept: true,
+				displayName: "Ann",
+			}),
+			"friendListFull",
+		);
+	});
+
 	it("declining or removing ends the request or the friendship on both sides", async () => {
 		const t = setup();
 		await request(t, ANN, BOB);
@@ -316,6 +349,34 @@ describe("friends today", () => {
 			playerId: await playerIdOf(t, CAT),
 		});
 		expect(await timesSeenBy(t, CAT)).toEqual([]);
+	});
+
+	it("counts only solves the server checked, not a guest device's word", async () => {
+		const t = setup();
+		await befriend(t, ANN, BOB);
+		await befriend(t, ANN, CAT);
+		await solveDaily(t, BOB, 300);
+		await solveDaily(t, CAT, 1, true);
+		await solveDaily(t, ANN, 400, true);
+		expect(await timesSeenBy(t, ANN)).toEqual([]);
+		// Bob solved on the server; Cat's merged 1 second does not rank.
+		expect(await timesSeenBy(t, BOB)).toEqual([]);
+		await solveDaily(t, DAN, 500);
+		await befriend(t, DAN, BOB);
+		await befriend(t, DAN, CAT);
+		expect(await timesSeenBy(t, DAN)).toEqual(["Bob 300"]);
+	});
+
+	it("shares nothing of an account part way through deleting its data", async () => {
+		const t = setup();
+		await befriend(t, ANN, BOB);
+		await solveDaily(t, ANN, 400);
+		await solveDaily(t, BOB, 300);
+		await as(t, BOB).mutation(api.friends.setShareDailyTimes, { share: false });
+		// A deletion batch ended after Bob's profile went, before his links.
+		const bob = await playerIdOf(t, BOB);
+		await t.run((ctx) => ctx.db.delete(bob));
+		expect(await timesSeenBy(t, ANN)).toEqual([]);
 	});
 
 	it("shows nobody your times while sharing is off", async () => {

@@ -384,7 +384,8 @@ export default defineSchema({
 	})
 		.index("by_to", ["toUserId", "createdAt"])
 		.index("by_from_time", ["fromUserId", "createdAt"])
-		.index("by_session_to", ["sessionId", "toUserId"]),
+		.index("by_session_to", ["sessionId", "toUserId"])
+		.index("by_pair", ["fromUserId", "toUserId"]),
 
 	// One row per friend code entered, for the hourly limit; pruned after a day.
 	friendCodeTries: defineTable({
