@@ -13,6 +13,7 @@ import { useGameAction } from "#/lib/games/use-game-action";
 import { fmt, plural, useI18n } from "#/lib/i18n";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
+import { InviteFriendsButton } from "../profile/InviteFriends";
 import type { HitsterBundle } from "./HitsterBits";
 import { HitsterStage } from "./HitsterStage";
 
@@ -84,6 +85,14 @@ export function HitsterHostView({
 							className="club-btn-outline inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-bold text-[var(--club-text)]"
 						/>
 						<JoinCodePanel tone="hitster" joinCode={bundle.session.joinCode} />
+						<InviteFriendsButton
+							session={{
+								sessionId: bundle.session._id,
+								isHost: true,
+								status: bundle.session.status,
+								joinCode: bundle.session.joinCode,
+							}}
+						/>
 					</div>
 				</div>
 

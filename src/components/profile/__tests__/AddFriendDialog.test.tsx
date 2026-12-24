@@ -1,0 +1,87 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { getFunctionName } from "convex/server";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { LocaleProvider } from "#/lib/i18n";
+import { AddFriendDialog } from "../AddFriendDialog";
+
+const calls = { sendRequest: vi.fn(), ensureCode: vi.fn() };
+vi.mock("convex/react", () => ({
+	useMutation: (ref: never) =>
+		getFunctionName(ref) === "friends:sendRequest"
+			? calls.sendRequest
+			: calls.ensureCode,
+}));
+vi.mock("@clerk/react", () => ({
+	useUser: () => ({ user: { id: "user_ada", firstName: "Ada" } }),
+}));
+
+function open(code: string | null = "K7QM2X") {
+	render(
+		<LocaleProvider initialLocale="en">
+			<AddFriendDialog code={code} onClose={vi.fn()} />
+		</LocaleProvider>,
+	);
+}
+
+function send(code: string) {
+	fireEvent.change(screen.getByLabelText("Their code"), {
+		target: { value: code },
+	});
+	fireEvent.click(screen.getByRole("button", { name: "Send request" }));
+}
+
+describe("AddFriendDialog", () => {
+	afterEach(() => {
+		cleanup();
+		calls.sendRequest.mockReset();
+		calls.ensureCode.mockReset();
+	});
+
+	it("shows the account's code spaced for reading aloud", () => {
+		open();
+		expect(screen.getByText("K7Q M2X")).toBeTruthy();
+		expect(calls.ensureCode).not.toHaveBeenCalled();
+	});
+
+	it("makes a code for an account that has none", async () => {
+		calls.ensureCode.mockResolvedValue("ABCDEF");
+		open(null);
+		await screen.findByText("ABC DEF");
+		expect(calls.ensureCode).toHaveBeenCalledWith({ displayName: "Ada" });
+	});
+
+	it("sends a typed code however it was written", async () => {
+		calls.sendRequest.mockResolvedValue("sent");
+		open();
+		send("wx2-yz3");
+		await screen.findByText("Request sent to WX2 YZ3.");
+		expect(calls.sendRequest).toHaveBeenCalledWith({
+			code: "WX2YZ3",
+			displayName: "Ada",
+		});
+	});
+
+	it("says when nobody has the code, and refuses a short one without asking", async () => {
+		calls.sendRequest.mockResolvedValue("unknown");
+		open();
+		send("WX2YZ3");
+		await screen.findByText("No player has that code. Check it and try again.");
+		send("WX2");
+		expect(
+			screen.getByText("A friend code has 6 letters or numbers."),
+		).toBeTruthy();
+		expect(calls.sendRequest).toHaveBeenCalledTimes(1);
+	});
+
+	it("shows the hourly limit from the server", async () => {
+		calls.sendRequest.mockRejectedValue(
+			Object.assign(new Error("x"), { data: { code: "friendCodeTooMany" } }),
+		);
+		open();
+		send("WX2YZ3");
+		await screen.findByText(
+			"Too many friend codes tried. Try again in an hour.",
+		);
+	});
+});

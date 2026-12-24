@@ -1,0 +1,449 @@
+/**
+ * My games' friends: requests to answer, friends with the room they're in
+ * (Join while its lobby still takes players), the switch for sharing daily
+ * times, and invites to rooms. An account with no friends and no requests
+ * sees why to add some and its friend link.
+ */
+import { liveFriendRoom } from "@arcadeclub/core/friends";
+import { recentGameName } from "@arcadeclub/core/profile-text";
+import { buildInviteUrl } from "@arcadeclub/core/sessions";
+import { useMutation, useQuery } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
+import { Ellipsis, UserPlus } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { useErrorMessage } from "#/lib/games/errors";
+import { useAccountName } from "#/lib/games/use-host-session";
+import { usePresenceNow } from "#/lib/games/use-presence-now";
+import { fmt, useMessages } from "#/lib/i18n";
+import { api } from "../../../convex/_generated/api";
+import type { Id } from "../../../convex/_generated/dataModel";
+import { ErrorNotice } from "../beat-the-clock/ClockBits";
+import { AddFriendDialog, useFriendLink } from "./AddFriendDialog";
+import { Avatar } from "./Avatar";
+
+type Friends = NonNullable<FunctionReturnType<typeof api.friends.overview>>;
+type Invites = FunctionReturnType<typeof api.friends.invites>;
+
+const ROW = "club-panel flex items-center gap-3 rounded-xl px-4 py-3";
+const PRIMARY =
+	"min-h-11 shrink-0 rounded-full bg-[var(--club-cyan)] px-4 text-sm font-extrabold text-[var(--club-on-accent)] no-underline disabled:opacity-45 inline-flex items-center";
+const SECONDARY =
+	"min-h-11 shrink-0 rounded-full px-3 text-sm font-bold text-[var(--club-muted)] hover:text-[var(--club-text)] disabled:opacity-45";
+
+export function FriendsSection() {
+	const friends = useQuery(api.friends.overview, {});
+	const invites = useQuery(api.friends.invites, {});
+	const messages = useMessages();
+	const copy = messages.profile.friends;
+	const [adding, setAdding] = useState(false);
+	const [error, setError] = useState("");
+	if (!friends) return null;
+	const count = friends.friends.length;
+	const empty = count === 0 && friends.incoming.length === 0;
+	return (
+		<section aria-labelledby="friends-heading" className="space-y-3">
+			<div className="flex items-center justify-between gap-3">
+				<h2 id="friends-heading" className="club-panel-heading">
+					{count > 0 ? fmt(copy.titleCount, { count }) : copy.title}
+				</h2>
+				<button
+					type="button"
+					onClick={() => setAdding(true)}
+					className="club-btn-outline inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-bold text-[var(--club-text)]"
+				>
+					<UserPlus className="h-4 w-4" aria-hidden="true" />
+					{copy.add}
+				</button>
+			</div>
+			<ErrorNotice message={error} />
+			{invites && invites.length > 0 ? <InviteList invites={invites} /> : null}
+			{empty ? (
+				<EmptyFriends code={friends.code} />
+			) : (
+				<ul className="space-y-2">
+					{friends.incoming.map((person) => (
+						<RequestRow
+							key={person.playerId}
+							person={person}
+							onError={setError}
+						/>
+					))}
+					{friends.friends.map((friend) => (
+						<FriendRow
+							key={friend.playerId}
+							friend={friend}
+							onError={setError}
+						/>
+					))}
+					{friends.outgoing.map((person) => (
+						<OutgoingRow
+							key={person.playerId}
+							person={person}
+							onError={setError}
+						/>
+					))}
+				</ul>
+			)}
+			<ShareTimes share={friends.shareDailyTimes} onError={setError} />
+			{adding ? (
+				<AddFriendDialog code={friends.code} onClose={() => setAdding(false)} />
+			) : null}
+		</section>
+	);
+}
+
+/** Runs a friends mutation, showing a failure above the list. */
+function useAction(onError: (message: string) => void) {
+	const errorMessage = useErrorMessage();
+	const failed = useMessages().profile.friends.failed;
+	const [busy, setBusy] = useState(false);
+	return {
+		busy,
+		run: async (action: () => Promise<unknown>) => {
+			setBusy(true);
+			onError("");
+			try {
+				await action();
+			} catch (caught) {
+				onError(errorMessage(caught, failed));
+			} finally {
+				setBusy(false);
+			}
+		},
+	};
+}
+
+function Person({
+	person,
+	detail,
+}: {
+	person: Friends["incoming"][number];
+	detail: string;
+}) {
+	return (
+		<>
+			<Avatar
+				name={person.name}
+				avatar={person.avatar}
+				hue={person.hue}
+				size={40}
+			/>
+			<span className="min-w-0 flex-1">
+				<span className="block truncate font-bold text-[var(--club-text)]">
+					{person.name}
+				</span>
+				<span className="block truncate text-sm text-[var(--club-muted)]">
+					{detail}
+				</span>
+			</span>
+		</>
+	);
+}
+
+function RequestRow({
+	person,
+	onError,
+}: {
+	person: Friends["incoming"][number];
+	onError: (message: string) => void;
+}) {
+	const copy = useMessages().profile.friends;
+	const respond = useMutation(api.friends.respond);
+	const displayName = useAccountName() ?? "";
+	const { busy, run } = useAction(onError);
+	const answer = (accept: boolean) =>
+		run(() => respond({ playerId: person.playerId, accept, displayName }));
+	return (
+		<li className={ROW}>
+			<Person person={person} detail={copy.wantsToBeFriends} />
+			<button
+				type="button"
+				disabled={busy}
+				onClick={() => answer(false)}
+				className={SECONDARY}
+			>
+				{copy.decline}
+			</button>
+			<button
+				type="button"
+				disabled={busy}
+				onClick={() => answer(true)}
+				className={PRIMARY}
+			>
+				{copy.accept}
+			</button>
+		</li>
+	);
+}
+
+function OutgoingRow({
+	person,
+	onError,
+}: {
+	person: Friends["outgoing"][number];
+	onError: (message: string) => void;
+}) {
+	const copy = useMessages().profile.friends;
+	const remove = useMutation(api.friends.remove);
+	const { busy, run } = useAction(onError);
+	return (
+		<li className={ROW}>
+			<Person person={person} detail={copy.requested} />
+			<button
+				type="button"
+				disabled={busy}
+				onClick={() => run(() => remove({ playerId: person.playerId }))}
+				className={SECONDARY}
+			>
+				{copy.cancelRequest}
+			</button>
+		</li>
+	);
+}
+
+function FriendRow({
+	friend,
+	onError,
+}: {
+	friend: Friends["friends"][number];
+	onError: (message: string) => void;
+}) {
+	const messages = useMessages();
+	const copy = messages.profile.friends;
+	const now = usePresenceNow();
+	const room = liveFriendRoom(friend.room, now);
+	return (
+		<li className={ROW}>
+			<Person
+				person={friend}
+				detail={
+					room
+						? fmt(copy.playing, {
+								game: recentGameName(messages, room.gameType, null),
+							})
+						: copy.offline
+				}
+			/>
+			{room?.joinCode ? (
+				<a
+					href={buildInviteUrl("", { code: room.joinCode })}
+					className={PRIMARY}
+				>
+					{copy.join}
+				</a>
+			) : null}
+			<FriendMenu friend={friend} onError={onError} />
+		</li>
+	);
+}
+
+/** Remove or block one friend; blocking asks first, inside the menu. */
+function FriendMenu({
+	friend,
+	onError,
+}: {
+	friend: Friends["friends"][number];
+	onError: (message: string) => void;
+}) {
+	const copy = useMessages().profile.friends;
+	const remove = useMutation(api.friends.remove);
+	const block = useMutation(api.friends.block);
+	const { busy, run } = useAction(onError);
+	const [open, setOpen] = useState(false);
+	const [confirming, setConfirming] = useState(false);
+	const menu = useRef<HTMLDivElement>(null);
+	const id = useId();
+	useEffect(() => {
+		if (!open) {
+			setConfirming(false);
+			return;
+		}
+		const close = (event: PointerEvent) => {
+			if (!menu.current?.contains(event.target as Node)) setOpen(false);
+		};
+		const onKey = (event: KeyboardEvent) => {
+			if (event.key === "Escape") setOpen(false);
+		};
+		document.addEventListener("pointerdown", close);
+		document.addEventListener("keydown", onKey);
+		return () => {
+			document.removeEventListener("pointerdown", close);
+			document.removeEventListener("keydown", onKey);
+		};
+	}, [open]);
+	return (
+		<div ref={menu} className="relative">
+			<button
+				type="button"
+				aria-label={fmt(copy.more, { name: friend.name })}
+				aria-expanded={open}
+				aria-controls={id}
+				onClick={() => setOpen((value) => !value)}
+				className="flex h-11 w-11 items-center justify-center rounded-full text-[var(--club-muted)] hover:text-[var(--club-text)]"
+			>
+				<Ellipsis className="h-5 w-5" aria-hidden="true" />
+			</button>
+			{open ? (
+				<div
+					id={id}
+					className="absolute right-0 z-10 mt-1 flex min-w-44 flex-col rounded-xl border border-[var(--club-line)] bg-[var(--club-surface)] p-1 shadow-lg"
+				>
+					<button
+						type="button"
+						disabled={busy}
+						onClick={() => run(() => remove({ playerId: friend.playerId }))}
+						className="min-h-11 rounded-lg px-3 text-left text-sm font-bold text-[var(--club-text)] hover:bg-white/5"
+					>
+						{copy.remove}
+					</button>
+					{confirming ? (
+						<div className="space-y-2 p-2">
+							<p className="max-w-60 text-sm text-[var(--club-text)]">
+								{fmt(copy.blockConfirm, { name: friend.name })}
+							</p>
+							<button
+								type="button"
+								disabled={busy}
+								onClick={() => run(() => block({ playerId: friend.playerId }))}
+								className="min-h-11 w-full rounded-lg bg-[var(--club-danger-dim)] px-3 text-sm font-bold text-[var(--club-danger)]"
+							>
+								{copy.block}
+							</button>
+						</div>
+					) : (
+						<button
+							type="button"
+							onClick={() => setConfirming(true)}
+							className="min-h-11 rounded-lg px-3 text-left text-sm font-bold text-[var(--club-danger)] hover:bg-white/5"
+						>
+							{copy.block}
+						</button>
+					)}
+				</div>
+			) : null}
+		</div>
+	);
+}
+
+function EmptyFriends({ code }: { code: string | null }) {
+	const copy = useMessages().profile.friends;
+	const { share, status } = useFriendLink(code);
+	return (
+		<div className="club-panel rounded-xl px-4 py-6 text-center">
+			<p className="font-bold text-[var(--club-text)]">{copy.emptyTitle}</p>
+			<p className="mt-1 text-sm text-[var(--club-muted)]">{copy.emptyBody}</p>
+			<button
+				type="button"
+				onClick={() => void share()}
+				className={`${PRIMARY} mt-4`}
+			>
+				{copy.shareLink}
+			</button>
+			<p role="status" className="mt-2 text-sm text-[var(--club-muted)]">
+				{status}
+			</p>
+		</div>
+	);
+}
+
+function ShareTimes({
+	share,
+	onError,
+}: {
+	share: boolean;
+	onError: (message: string) => void;
+}) {
+	const copy = useMessages().profile.friends;
+	const set = useMutation(api.friends.setShareDailyTimes);
+	const { busy, run } = useAction(onError);
+	const id = useId();
+	return (
+		<div className="club-panel flex items-center gap-3 rounded-xl px-4 py-3">
+			<span className="min-w-0 flex-1">
+				<span
+					id={`${id}-label`}
+					className="block font-bold text-[var(--club-text)]"
+				>
+					{copy.shareTimes}
+				</span>
+				<span
+					id={`${id}-body`}
+					className="block text-sm text-[var(--club-muted)]"
+				>
+					{copy.shareTimesBody}
+				</span>
+			</span>
+			<button
+				type="button"
+				role="switch"
+				aria-checked={share}
+				aria-labelledby={`${id}-label`}
+				aria-describedby={`${id}-body`}
+				disabled={busy}
+				onClick={() => run(() => set({ share: !share }))}
+				className="relative h-8 w-14 shrink-0 rounded-full bg-[var(--club-line)] transition-colors aria-checked:bg-[var(--club-cyan)] disabled:opacity-45"
+			>
+				<span
+					aria-hidden="true"
+					className={`absolute top-1 h-6 w-6 rounded-full bg-white transition-[left] ${share ? "left-7" : "left-1"}`}
+				/>
+			</button>
+		</div>
+	);
+}
+
+function InviteList({ invites }: { invites: Invites }) {
+	const messages = useMessages();
+	const copy = messages.profile.friends.invites;
+	const dismiss = useMutation(api.friends.dismissInvite);
+	const [hidden, setHidden] = useState<Set<Id<"roomInvites">>>(new Set());
+	return (
+		<div className="space-y-2">
+			<h3 className="text-sm font-bold text-[var(--club-muted)]">
+				{copy.title}
+			</h3>
+			<ul className="space-y-2">
+				{invites
+					.filter((invite) => !hidden.has(invite.inviteId))
+					.map((invite) => (
+						<li key={invite.inviteId} className={ROW}>
+							<Avatar
+								name={invite.from.name}
+								avatar={invite.from.avatar}
+								hue={invite.from.hue}
+								size={40}
+							/>
+							<span className="min-w-0 flex-1 font-bold text-[var(--club-text)]">
+								{fmt(copy.from, {
+									name: invite.from.name,
+									game: recentGameName(messages, invite.gameType, null),
+								})}
+							</span>
+							<button
+								type="button"
+								onClick={() => {
+									setHidden((current) => new Set(current).add(invite.inviteId));
+									void dismiss({ inviteId: invite.inviteId }).catch(() => {
+										setHidden((current) => {
+											const next = new Set(current);
+											next.delete(invite.inviteId);
+											return next;
+										});
+									});
+								}}
+								className={SECONDARY}
+							>
+								{copy.dismiss}
+							</button>
+							<a
+								href={buildInviteUrl("", { code: invite.joinCode })}
+								className={PRIMARY}
+							>
+								{copy.join}
+							</a>
+						</li>
+					))}
+			</ul>
+		</div>
+	);
+}

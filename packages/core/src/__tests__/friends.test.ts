@@ -3,6 +3,7 @@ import {
 	FRIEND_CODE_ALPHABET,
 	formatFriendCode,
 	friendLinkPath,
+	friendsTodayBoard,
 	isFriendCode,
 	liveFriendRoom,
 	makeFriendCode,
@@ -40,5 +41,23 @@ describe("liveFriendRoom", () => {
 	it("drops a room gone quiet, and no room stays none", () => {
 		expect(liveFriendRoom(room, 1_001 + SEAT_SILENT_AFTER_MS)).toBeNull();
 		expect(liveFriendRoom(null, 0)).toBeNull();
+	});
+});
+
+describe("friendsTodayBoard", () => {
+	it("puts you among friends by time, ahead of a tie", () => {
+		const board = friendsTodayBoard(
+			[
+				{ name: "Ann", seconds: 100 },
+				{ name: "Bo", seconds: 200 },
+			],
+			200,
+		);
+		expect(board.map((row) => (row.you ? "you" : row.name))).toEqual([
+			"Ann",
+			"you",
+			"Bo",
+		]);
+		expect(friendsTodayBoard([], 50)).toEqual([{ you: true, seconds: 50 }]);
 	});
 });

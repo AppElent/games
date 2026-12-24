@@ -166,7 +166,7 @@ export const profile = {
 		},
 		invites: {
 			title: "Invites",
-			badge: "{count} invites",
+			badge: "Invites: {count}",
 			from: "{name} invites you to {game}",
 			join: "Join",
 			dismiss: "Dismiss",

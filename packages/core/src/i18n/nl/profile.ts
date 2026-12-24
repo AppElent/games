@@ -134,7 +134,7 @@ export const profile = {
 		remove: "Vriend verwijderen",
 		block: "Blokkeren",
 		blockConfirm:
-			"{name} blokkeren? Jullie zijn dan geen vrienden meer, en {name} kan je geen verzoeken of uitnodigingen meer sturen.",
+			"{name} blokkeren? Jullie zijn dan geen vrienden meer, en die persoon kan je geen verzoeken of uitnodigingen meer sturen.",
 		shareTimes: "Deel mijn dagtijden",
 		shareTimesBody:
 			"Vrienden die de dagpuzzel van vandaag af hebben, zien jouw tijd.",
@@ -172,7 +172,7 @@ export const profile = {
 		},
 		invites: {
 			title: "Uitnodigingen",
-			badge: "{count} uitnodigingen",
+			badge: "Uitnodigingen: {count}",
 			from: "{name} nodigt je uit voor {game}",
 			join: "Meedoen",
 			dismiss: "Negeren",

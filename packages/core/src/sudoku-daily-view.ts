@@ -273,6 +273,8 @@ export function dailyShareText(
 
 export type DailyCompletionView = {
 	subtitle: string;
+	/** The solve's time, for friends' times beside it. */
+	seconds: number;
 	stats: { label: string; value: string }[];
 	/** The streak card; null for a solve that did not count. */
 	streak: {
@@ -299,6 +301,7 @@ export function dailyCompletion(
 	const { seconds = 0, mistakes = 0, hints = 0, counted } = day;
 	const streak = counted ? (day.streak ?? 1) : null;
 	return {
+		seconds,
 		subtitle: counted
 			? dailyTitle(copy, date)
 			: `${dailyTitle(copy, date)} · ${daily.fromArchive}`,

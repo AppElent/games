@@ -63,7 +63,14 @@ function CardTable({
 	}
 	const game = getCardGame(table.gameId);
 	if (table.status === "lobby" || !table.view) {
-		return <Lobby game={game} table={table} controls={controls} />;
+		return (
+			<Lobby
+				sessionId={sessionId}
+				game={game}
+				table={table}
+				controls={controls}
+			/>
+		);
 	}
 	switch (table.view.family) {
 		case "shedding":

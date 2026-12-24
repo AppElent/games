@@ -3,6 +3,7 @@ import { Gamepad2 } from "lucide-react";
 import { HeaderUser } from "#/lib/auth";
 import { useMessages } from "#/lib/i18n";
 import LanguageToggle from "./LanguageToggle";
+import { InvitesBadge } from "./profile/InvitesBadge";
 import ThemeToggle from "./ThemeToggle";
 
 export default function Header() {
@@ -48,6 +49,7 @@ export default function Header() {
 						activeProps={{ className: "club-nav-link is-active" }}
 					>
 						{messages.common.header.dashboard}
+						<InvitesBadge />
 					</Link>
 				</div>
 

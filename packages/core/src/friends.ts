@@ -65,3 +65,18 @@ export function liveFriendRoom<R extends { lastSeen: number }>(
 ): R | null {
 	return room && !isSilent(room.lastSeen, now) ? room : null;
 }
+
+/**
+ * Friends' times for a daily with your own among them, fastest first; you
+ * come before a friend with the same time.
+ */
+export function friendsTodayBoard<F extends { seconds: number }>(
+	friends: readonly F[],
+	seconds: number,
+): ({ you: true; seconds: number } | ({ you: false } & F))[] {
+	const rows: ({ you: true; seconds: number } | ({ you: false } & F))[] =
+		friends.map((friend) => ({ ...friend, you: false as const }));
+	const at = rows.findIndex((row) => row.seconds >= seconds);
+	rows.splice(at === -1 ? rows.length : at, 0, { you: true, seconds });
+	return rows;
+}
