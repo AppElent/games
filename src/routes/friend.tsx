@@ -74,12 +74,18 @@ function SendRequest({ code }: { code: string }) {
 					{copy.link.invalid}
 				</p>
 			) : message === null ? (
-				<>
-					<p className="text-lg text-[var(--club-text)]">
-						{fmt(copy.link.confirm, {
-							code: formatFriendCode(code),
-						})}
-					</p>
+				<p className="text-lg text-[var(--club-text)]">
+					{fmt(copy.link.confirm, {
+						code: formatFriendCode(code),
+					})}
+				</p>
+			) : (
+				<p role="status" className="text-lg text-[var(--club-text)]">
+					{message}
+				</p>
+			)}
+			<div className="flex flex-wrap gap-3">
+				{valid && message === null ? (
 					<button
 						type="button"
 						onClick={send}
@@ -88,18 +94,14 @@ function SendRequest({ code }: { code: string }) {
 					>
 						{copy.link.send}
 					</button>
-				</>
-			) : (
-				<p role="status" className="text-lg text-[var(--club-text)]">
-					{message}
-				</p>
-			)}
-			<Link
-				to="/dashboard"
-				className="club-btn-outline inline-flex min-h-11 items-center rounded-full px-5 font-bold text-[var(--club-text)] no-underline"
-			>
-				{copy.link.toFriends}
-			</Link>
+				) : null}
+				<Link
+					to="/dashboard"
+					className="club-btn-outline inline-flex min-h-11 items-center rounded-full px-5 font-bold text-[var(--club-text)] no-underline"
+				>
+					{copy.link.toFriends}
+				</Link>
+			</div>
 		</div>
 	);
 }
