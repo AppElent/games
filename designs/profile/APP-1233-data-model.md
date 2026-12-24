@@ -235,7 +235,9 @@ All rules live in `convex/friends.ts`; the shared numbers and code helpers in
   `friendCodeTooMany`. Rows older than a day are pruned by the same mutation.
 - **Derived, not stored:** a friend's room is the open seat, among their latest
   10, they were last seen at (Join only for an unlocked lobby, its code; the
-  clients hide it once the seat's `lastSeen` goes silent). Recent players come
+  clients hide it once the seat's `lastSeen` goes silent). Only games whose
+  screens send heartbeats count (`GAMES_WITH_HEARTBEAT`); in Live Quiz and
+  Signal Words `lastSeen` is only the join time. Recent players come
   from the account's latest 300 seats, their finished games sorted by when they
   ended (a game joined early can finish last), skipping solo games: the 20
   latest people on those games' rosters (`profile.playedSeats`, the results
@@ -247,8 +249,8 @@ All rules live in `convex/friends.ts`; the shared numbers and code helpers in
   on both sides (an account part way through deleting its data shares nothing),
   and only once the caller's own row for that date is solved. Only solves the
   server checked count, on either side: a guest's solve merged at sign-in
-  (`mergedAt`) is the device's word, and a checked solve it replaced keeps its
-  time in `checkedSeconds`. The query returns the caller's own checked time
+  (`mergedAt`) is the device's word, and a checked solve it replaced, or the
+  first one after the merge, keeps its time in `checkedSeconds`. The query returns the caller's own checked time
   with them, so both sides rank the same times; until there is one it returns
   null, and the clients show nothing.
 - **Caps:** every list reads at most 200 links per state, so a request or accept

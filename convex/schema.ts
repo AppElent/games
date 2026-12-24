@@ -517,8 +517,9 @@ export default defineSchema({
 		streak: v.optional(v.number()),
 		// When the solve came from a guest's device at sign-in.
 		mergedAt: v.optional(v.number()),
-		// The time of a solve the server checked that a merged guest solve
-		// replaced: friends' times still compare it (APP-1233).
+		// On merged rows: the time of a solve the server checked, either one the
+		// merged guest solve replaced or the first one after the merge.
+		// Friends' times compare it (APP-1233).
 		checkedSeconds: v.optional(v.number()),
 		updatedAt: v.number(),
 	})

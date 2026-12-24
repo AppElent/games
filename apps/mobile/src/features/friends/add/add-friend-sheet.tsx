@@ -4,7 +4,6 @@
  */
 import { gameErrorMessage } from "@arcadeclub/core/errors";
 import {
-	FRIEND_CODE_LENGTH,
 	formatFriendCode,
 	isFriendCode,
 	normalizeFriendCode,
@@ -140,7 +139,6 @@ export function AddFriendSheet({
 					}}
 					autoCapitalize="characters"
 					autoCorrect={false}
-					maxLength={FRIEND_CODE_LENGTH}
 					returnKeyType="send"
 					onSubmitEditing={() => void send()}
 					testID="add-friend-code"

@@ -83,7 +83,8 @@ table its [data model](../../designs/sudoku/APP-1231-data-model.md).
   solve on a board the server checked counts there: a guest's day merged at sign-in
   stays in the player's own history but neither unlocks nor ranks. When a merged
   guest solve replaces a checked one (a later day's solve the guest's on the day
-  beats), the row keeps the checked time in `checkedSeconds` for friends' times.
+  beats), the row keeps the checked time in `checkedSeconds` for friends' times; a
+  merged row with none takes the time of the first checked solve after the merge.
 
 ## Downloads
 

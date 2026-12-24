@@ -13,6 +13,7 @@ import {
 	normalizeFriendCode,
 	RECENT_PLAYERS_LIMIT,
 } from "@arcadeclub/core/friends";
+import { GAMES_WITH_HEARTBEAT } from "@arcadeclub/core/presence";
 import {
 	MAX_PLAYER_NAME_LENGTH,
 	trimToLength,
@@ -206,7 +207,8 @@ async function userOfPlayer(ctx: ReadCtx, playerId: PlayerId) {
 /**
  * A friend's open room, from their latest seats: the lobby or game they
  * still sit in and were last seen at. The client decides from `lastSeen`
- * whether they are there.
+ * whether they are there, so only games that keep `lastSeen` fresh count
+ * (`GAMES_WITH_HEARTBEAT`).
  */
 async function liveRoomOf(ctx: ReadCtx, userId: string) {
 	const seats = await ctx.db
@@ -218,7 +220,11 @@ async function liveRoomOf(ctx: ReadCtx, userId: string) {
 	for (const seat of seats) {
 		if (seat.kickedAt || (room && room.lastSeen >= seat.lastSeen)) continue;
 		const session = await ctx.db.get(seat.sessionId);
-		if (!session || (session.status !== "lobby" && session.status !== "active"))
+		if (
+			!session ||
+			(session.status !== "lobby" && session.status !== "active") ||
+			!GAMES_WITH_HEARTBEAT.has(session.gameType)
+		)
 			continue;
 		room = {
 			gameType: session.gameType,
@@ -488,8 +494,8 @@ export const recentPlayers = query({
  * The time of a daily solved on a board the server checked, or undefined.
  * A guest's solve merged at sign-in (`mergedAt`) is the device's word, so
  * it neither unlocks nor ranks friends' times; it still counts for the
- * player's own history. A checked solve it replaced keeps its time in
- * `checkedSeconds`.
+ * player's own history. A checked solve it replaced, or the first one after
+ * it, keeps its time in `checkedSeconds`.
  */
 function checkedTime(row: Doc<"sudokuDailyResults"> | null) {
 	if (row?.solvedAt === undefined) return undefined;

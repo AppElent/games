@@ -103,6 +103,7 @@ async function room(
 	host: string,
 	options: {
 		status?: Doc<"gameSessions">["status"];
+		gameType?: Doc<"gameSessions">["gameType"];
 		locked?: boolean;
 		players?: {
 			userId: string;
@@ -113,7 +114,7 @@ async function room(
 ) {
 	return await t.run(async (ctx) => {
 		const sessionId = await ctx.db.insert("gameSessions", {
-			gameType: "hitster",
+			gameType: options.gameType ?? "hitster",
 			status: options.status ?? "lobby",
 			joinMode: "room",
 			authPolicy: "signedInRequired",
@@ -289,6 +290,13 @@ describe("friend requests", () => {
 		);
 		await t.run((ctx) => ctx.db.patch(sessionId, { status: "active" }));
 		expect((await overview(t, ANN)).friends[0].room?.joinCode).toBeNull();
+	});
+
+	it("leaves out a room in a game whose screens send no heartbeat", async () => {
+		const t = setup();
+		await befriend(t, ANN, BOB);
+		await room(t, BOB, { gameType: "live-quiz" });
+		expect((await overview(t, ANN)).friends[0].room).toBeNull();
 	});
 });
 

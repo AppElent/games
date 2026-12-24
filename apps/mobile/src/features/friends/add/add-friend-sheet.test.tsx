@@ -62,6 +62,24 @@ describe("AddFriendSheet", () => {
 		expect(mockSend).not.toHaveBeenCalled();
 	});
 
+	it("takes a pasted code in its shown form", async () => {
+		mockSend.mockResolvedValue("sent");
+		await renderScreen(
+			<AddFriendSheet open code="K7QM2X" onClose={jest.fn()} />,
+		);
+		// A native length limit would cut "K7Q M2X" before it is normalized.
+		expect(
+			screen.getByTestId("add-friend-code").props.maxLength,
+		).toBeUndefined();
+		await sendCode(" K7Q M2X ");
+		await waitFor(() =>
+			expect(mockSend).toHaveBeenCalledWith({
+				code: "K7QM2X",
+				displayName: "Eric",
+			}),
+		);
+	});
+
 	it.each([
 		["sent", sheet.sent.replace("{code}", "ABC 234")],
 		["friends", sheet.nowFriends],

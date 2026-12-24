@@ -128,7 +128,6 @@ export const profile = {
 		cancelRequest: "Verzoek intrekken",
 		playing: "Speelt {game}",
 		join: "Meedoen",
-		online: "Online",
 		offline: "Speelt niet",
 		more: "Meer voor {name}",
 		remove: "Vriend verwijderen",
@@ -151,7 +150,6 @@ export const profile = {
 			codePlaceholder: "6 letters of cijfers",
 			send: "Verzoek sturen",
 			sending: "Versturen…",
-			scan: "Scan hun code",
 			sent: "Verzoek verstuurd naar {code}.",
 			nowFriends: "Jullie zijn nu vrienden.",
 			unknown:
