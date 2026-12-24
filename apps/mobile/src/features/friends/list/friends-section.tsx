@@ -204,7 +204,7 @@ export function FriendsSection() {
 							<PersonRow
 								key={friend.playerId}
 								person={friend}
-								detail={game ? fmt(copy.playing, { game }) : copy.offline}
+								detail={game ? fmt(copy.playing, { game }) : copy.noRoom}
 								first={incoming.length === 0 && index === 0}
 								testID={`friends-friend-${index}`}
 							>

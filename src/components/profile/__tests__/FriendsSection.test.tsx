@@ -105,7 +105,7 @@ describe("FriendsSection", () => {
 		const joins = screen.getAllByRole("link", { name: "Join" });
 		expect(joins).toHaveLength(1);
 		expect(joins[0]?.getAttribute("href")).toBe("/join?code=ABCD");
-		expect(screen.getByText("Not playing")).toBeTruthy();
+		expect(screen.getByText("No open room")).toBeTruthy();
 	});
 
 	it("blocks only after the confirm inside the menu", () => {

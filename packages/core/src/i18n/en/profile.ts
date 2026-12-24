@@ -124,7 +124,7 @@ export const profile = {
 		cancelRequest: "Cancel request",
 		playing: "Playing {game}",
 		join: "Join",
-		offline: "Not playing",
+		noRoom: "No open room",
 		more: "More for {name}",
 		remove: "Remove friend",
 		block: "Block",

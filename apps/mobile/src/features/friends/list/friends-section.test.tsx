@@ -116,7 +116,7 @@ describe("FriendsSection", () => {
 				),
 			),
 		).toBeTruthy();
-		expect(screen.getByText(copy.offline)).toBeTruthy();
+		expect(screen.getByText(copy.noRoom)).toBeTruthy();
 		// Only the friend in an open room can be joined.
 		expect(screen.getAllByText(copy.join)).toHaveLength(1);
 		await fireEvent.press(screen.getByText(copy.join));
@@ -137,7 +137,7 @@ describe("FriendsSection", () => {
 			],
 		});
 		await renderScreen(<FriendsSection />);
-		expect(screen.getByText(copy.offline)).toBeTruthy();
+		expect(screen.getByText(copy.noRoom)).toBeTruthy();
 		expect(screen.queryByText(copy.join)).toBeNull();
 	});
 

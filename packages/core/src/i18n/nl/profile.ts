@@ -128,7 +128,7 @@ export const profile = {
 		cancelRequest: "Verzoek intrekken",
 		playing: "Speelt {game}",
 		join: "Meedoen",
-		offline: "Speelt niet",
+		noRoom: "Geen open kamer",
 		more: "Meer voor {name}",
 		remove: "Vriend verwijderen",
 		block: "Blokkeren",

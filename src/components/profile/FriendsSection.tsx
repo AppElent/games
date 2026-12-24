@@ -229,7 +229,7 @@ function FriendRow({
 						? fmt(copy.playing, {
 								game: recentGameName(messages, room.gameType, null),
 							})
-						: copy.offline
+						: copy.noRoom
 				}
 			/>
 			{room?.joinCode ? (

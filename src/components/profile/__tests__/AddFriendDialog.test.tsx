@@ -62,6 +62,21 @@ describe("AddFriendDialog", () => {
 		});
 	});
 
+	it("takes a pasted code with spaces around it", async () => {
+		calls.sendRequest.mockResolvedValue("sent");
+		open();
+		// A browser length limit would cut " K7Q M2X " before it is normalized.
+		expect(screen.getByLabelText("Their code").hasAttribute("maxlength")).toBe(
+			false,
+		);
+		send(" WX2 YZ3 ");
+		await screen.findByText("Request sent to WX2 YZ3.");
+		expect(calls.sendRequest).toHaveBeenCalledWith({
+			code: "WX2YZ3",
+			displayName: "Ada",
+		});
+	});
+
 	it("says when nobody has the code, and refuses a short one without asking", async () => {
 		calls.sendRequest.mockResolvedValue("unknown");
 		open();

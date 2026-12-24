@@ -4,7 +4,6 @@
  * and counts toward the hourly limit, which the server enforces.
  */
 import {
-	FRIEND_CODE_LENGTH,
 	formatFriendCode,
 	friendLinkPath,
 	isFriendCode,
@@ -195,7 +194,6 @@ export function AddFriendDialog({
 					autoComplete="off"
 					autoCapitalize="characters"
 					spellCheck={false}
-					maxLength={FRIEND_CODE_LENGTH + 1}
 					className="club-field min-h-12 w-full rounded-xl px-4 text-center text-2xl font-bold tracking-widest uppercase"
 				/>
 				<ErrorNotice message={error} />
