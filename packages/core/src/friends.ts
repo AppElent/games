@@ -3,6 +3,7 @@
  * The rules the server enforces and the clients show share these numbers.
  * designs/profile/APP-1233-data-model.md.
  */
+import { isSilent } from "./presence";
 import { JOIN_CODE_ALPHABET } from "./sessions";
 
 /** The same alphabet as room codes: no 0/O or 1/I, which read alike. */
@@ -52,4 +53,15 @@ export function makeFriendCode(random: () => number) {
 			FRIEND_CODE_ALPHABET[Math.floor(random() * FRIEND_CODE_ALPHABET.length)];
 	}
 	return code;
+}
+
+/**
+ * A friend's room as the list shows it: only while their screen is still
+ * there, since a closed tab leaves the seat behind (`isSilent`).
+ */
+export function liveFriendRoom<R extends { lastSeen: number }>(
+	room: R | null,
+	now: number,
+): R | null {
+	return room && !isSilent(room.lastSeen, now) ? room : null;
 }

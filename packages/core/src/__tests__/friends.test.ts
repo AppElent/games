@@ -4,9 +4,11 @@ import {
 	formatFriendCode,
 	friendLinkPath,
 	isFriendCode,
+	liveFriendRoom,
 	makeFriendCode,
 	normalizeFriendCode,
 } from "../friends";
+import { SEAT_SILENT_AFTER_MS } from "../presence";
 
 describe("friend codes", () => {
 	it("reads a typed code however it was spaced or cased", () => {
@@ -27,5 +29,16 @@ describe("friend codes", () => {
 		expect(makeFriendCode(() => 0.9999)).toBe(
 			FRIEND_CODE_ALPHABET.slice(-1).repeat(6),
 		);
+	});
+});
+
+describe("liveFriendRoom", () => {
+	const room = { gameType: "quiz", lastSeen: 1_000 };
+	it("keeps a room whose screen is still there", () => {
+		expect(liveFriendRoom(room, 1_000 + SEAT_SILENT_AFTER_MS)).toBe(room);
+	});
+	it("drops a room gone quiet, and no room stays none", () => {
+		expect(liveFriendRoom(room, 1_001 + SEAT_SILENT_AFTER_MS)).toBeNull();
+		expect(liveFriendRoom(null, 0)).toBeNull();
 	});
 });
