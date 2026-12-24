@@ -258,6 +258,8 @@ export const dice = {
 			notOnBoard: "Nog niet op het bord",
 			finalRound:
 				"Laatste ronde: de rest krijgt nog één beurt om {name} in te halen.",
+			finalRoundYou:
+				"Laatste ronde: de rest krijgt nog één beurt om jou in te halen.",
 			lastBust: "{name} gooide mis en verloor {points}",
 			lastBustEmpty: "{name} gooide mis",
 			lastBank: "{name} zette {points} vast, nu {total}",
@@ -347,6 +349,12 @@ export const dice = {
 		lastLosePoint: "{name} krijgt een punt",
 		lastLosePoints: "{name} krijgt {count} punten",
 		lastOut: "{name} ligt eruit",
+		lastStandYou: "Je houdt {throw}",
+		lastLoseLifeYou: "Je verliest een leven",
+		lastLoseLivesYou: "Je verliest {count} levens",
+		lastLosePointYou: "Je krijgt een punt",
+		lastLosePointsYou: "Je krijgt {count} punten",
+		lastOutYou: "Je ligt eruit",
 		throws: {
 			mex: "Mex",
 			littleMex: "Kleine mex",

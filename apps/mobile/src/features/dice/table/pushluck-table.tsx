@@ -9,6 +9,7 @@ import {
 	diceSeatName,
 	lastBust,
 	latestNews,
+	pushluckFinalRound,
 	pushluckPick,
 	pushluckStep,
 	standings,
@@ -63,7 +64,6 @@ export function PushluckTable({
 }: Props & { game: PushluckGame }) {
 	const { t, locale } = useI18n();
 	const dice = t.games.dice;
-	const words = dice.pushluck.table;
 	const text = dice.games[game.id];
 	const tokens = useTokens();
 	const styles = useThemedStyles(createStyles);
@@ -93,9 +93,7 @@ export function PushluckTable({
 						accessibilityRole="alert"
 					>
 						<AppText variant="body" style={{ color: tokens.accent }}>
-							{fmt(words.finalRound, {
-								name: diceSeatName(dice, table, view.finalRoundBy),
-							})}
+							{pushluckFinalRound(dice, fmt, table, view.finalRoundBy)}
 						</AppText>
 					</View>
 				) : null}

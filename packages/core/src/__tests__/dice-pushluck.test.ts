@@ -19,6 +19,7 @@ import {
 import {
 	lastBust,
 	latestNews,
+	pushluckFinalRound,
 	pushluckPick,
 	pushluckRuleLines,
 	pushluckStep,
@@ -643,6 +644,21 @@ describe("10.000 table view", () => {
 			dice(2, 2, 3, 4, 6, 6),
 		);
 		expect(latestNews(words, seats, firstRoll.events)?.text).toBe("You bust");
+	});
+
+	it("tells the final round to you or about the other player", () => {
+		expect(pushluckFinalRound(en.games.dice, fmt, seats, 0)).toBe(
+			"Final round: everyone else gets one last turn to beat you.",
+		);
+		expect(pushluckFinalRound(en.games.dice, fmt, seats, 1)).toBe(
+			`Final round: everyone else gets one last turn to beat ${en.games.dice.bots.bot0}.`,
+		);
+		expect(pushluckFinalRound(nl.games.dice, fmt, seats, 0)).toBe(
+			"Laatste ronde: de rest krijgt nog één beurt om jou in te halen.",
+		);
+		expect(pushluckFinalRound(nl.games.dice, fmt, seats, 1)).toBe(
+			`Laatste ronde: de rest krijgt nog één beurt om ${nl.games.dice.bots.bot0} in te halen.`,
+		);
 	});
 
 	it("ranks seats by banked score", () => {

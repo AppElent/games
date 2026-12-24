@@ -14,6 +14,7 @@ import {
 	type MexenState,
 	readThrow,
 } from "../dice/mexen";
+import type { DiceEvent } from "../dice/table";
 import {
 	latestNews,
 	mexenLivesPerRow,
@@ -24,6 +25,7 @@ import {
 import { GameRuleError } from "../errors";
 import { en } from "../i18n/en";
 import { fmt } from "../i18n/format";
+import { nl } from "../i18n/nl";
 import { mulberry32 } from "../random";
 
 const mexen = DICE_GAMES.mexen;
@@ -430,6 +432,67 @@ describe("Mexen views and news", () => {
 		state = playRound(state, [[[2, 1]]]);
 		expect(latestNews({ dice, fmt }, table, state.events)?.text).toBe(
 			"Bo keeps Mex. Ann loses 2 lives",
+		);
+	});
+
+	it("speaks to you in the second person and names everyone else", () => {
+		const table = {
+			seats: [
+				{ botIndex: null, name: "Ann" },
+				{ botIndex: null, name: "Bo" },
+			],
+			you: 0,
+		};
+		const told = (
+			dice: typeof en.games.dice,
+			...events: Omit<DiceEvent, "seq">[]
+		) =>
+			latestNews(
+				{ dice, fmt },
+				table,
+				events.map((event, seq) => ({ ...event, seq }) as DiceEvent),
+			)?.text;
+		const stand = (seat: number) =>
+			({
+				type: "mexenStand",
+				seat,
+				dice: [6, 3],
+				kind: "plain",
+			}) as const;
+		const lose = (
+			seat: number,
+			amount: number,
+			unit: "lives" | "points",
+			out = false,
+		) => ({ type: "mexenLose", seat, amount, unit, out }) as const;
+		const cases: [Omit<DiceEvent, "seq">, string, string][] = [
+			[stand(0), "You keep 63", "Je houdt 63"],
+			[stand(1), "Bo keeps 63", "Bo houdt 63"],
+			[lose(0, 1, "lives"), "You lose a life", "Je verliest een leven"],
+			[lose(1, 1, "lives"), "Bo loses a life", "Bo verliest een leven"],
+			[lose(0, 2, "lives"), "You lose 2 lives", "Je verliest 2 levens"],
+			[lose(1, 2, "lives"), "Bo loses 2 lives", "Bo verliest 2 levens"],
+			[lose(0, 1, "points"), "You take a point", "Je krijgt een punt"],
+			[lose(1, 1, "points"), "Bo takes a point", "Bo krijgt een punt"],
+			[lose(0, 2, "points"), "You take 2 points", "Je krijgt 2 punten"],
+			[lose(1, 2, "points"), "Bo takes 2 points", "Bo krijgt 2 punten"],
+			[
+				lose(0, 1, "lives", true),
+				"You lose a life. You're out",
+				"Je verliest een leven. Je ligt eruit",
+			],
+			[
+				lose(1, 1, "lives", true),
+				"Bo loses a life. Bo is out",
+				"Bo verliest een leven. Bo ligt eruit",
+			],
+		];
+		for (const [event, english, dutch] of cases) {
+			expect(told(en.games.dice, event)).toBe(english);
+			expect(told(nl.games.dice, event)).toBe(dutch);
+		}
+		expect(told(en.games.dice, stand(1), lose(0, 2, "lives", true))).toBe(
+			"Bo keeps 63. You lose 2 lives. You're out",
 		);
 	});
 });

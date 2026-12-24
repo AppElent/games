@@ -124,6 +124,19 @@ export function winnerTitle(
 		: fill(dice.table.winner, { name: diceSeatName(dice, table, winners[0]) });
 }
 
+/** The push-your-luck final-round banner: "…to beat Anna", or "…to beat you". */
+export function pushluckFinalRound(
+	dice: DiceMessages,
+	fmt: Fmt,
+	table: TableSeats,
+	seat: number,
+) {
+	const words = dice.pushluck.table;
+	return seat === table.you
+		? words.finalRoundYou
+		: fmt(words.finalRound, { name: diceSeatName(dice, table, seat) });
+}
+
 /** A Mexen throw in words: "Mex", "Double 4", "63". */
 export function mexenThrowLabel(
 	dice: DiceMessages,
@@ -192,9 +205,11 @@ function mexenNews(
 ) {
 	const words = dice.mexen;
 	const name = (seat: number) => diceSeatName(dice, table, seat);
+	// "You" takes its own verb form: "You lose a life", never "You loses".
+	const mine = (seat: number) => seat === table.you;
 	switch (event.type) {
 		case "mexenStand":
-			return fmt(words.lastStand, {
+			return fmt(mine(event.seat) ? words.lastStandYou : words.lastStand, {
 				name: name(event.seat),
 				throw: mexenThrowLabel(dice, fmt, {
 					kind: event.kind,
@@ -206,20 +221,22 @@ function mexenNews(
 				names: event.seats.map(name).join(", "),
 			});
 		case "mexenLose": {
+			const you = mine(event.seat);
+			const pick = (other: string, self: string) => (you ? self : other);
 			const template =
 				event.unit === "lives"
 					? event.amount === 1
-						? words.lastLoseLife
-						: words.lastLoseLives
+						? pick(words.lastLoseLife, words.lastLoseLifeYou)
+						: pick(words.lastLoseLives, words.lastLoseLivesYou)
 					: event.amount === 1
-						? words.lastLosePoint
-						: words.lastLosePoints;
+						? pick(words.lastLosePoint, words.lastLosePointYou)
+						: pick(words.lastLosePoints, words.lastLosePointsYou);
 			const text = fmt(template, {
 				name: name(event.seat),
 				count: event.amount,
 			});
 			return event.out
-				? `${text}. ${fmt(words.lastOut, { name: name(event.seat) })}`
+				? `${text}. ${fmt(pick(words.lastOut, words.lastOutYou), { name: name(event.seat) })}`
 				: text;
 		}
 		default:
