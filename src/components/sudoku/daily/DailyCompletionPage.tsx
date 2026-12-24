@@ -102,11 +102,7 @@ export function DailyCompletionPage({ date }: { date: string }) {
 				</section>
 			)}
 
-			{signedIn ? (
-				<FriendsToday date={date} seconds={view.seconds} />
-			) : (
-				<GuestNotice />
-			)}
+			{signedIn ? <FriendsToday date={date} /> : <GuestNotice />}
 
 			<ShareText text={view.shareText} />
 

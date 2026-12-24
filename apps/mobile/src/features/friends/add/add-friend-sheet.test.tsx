@@ -67,6 +67,7 @@ describe("AddFriendSheet", () => {
 		["friends", sheet.nowFriends],
 		["unknown", sheet.unknown],
 		["own", sheet.own],
+		["full", sheet.full],
 	])("says what %s means", async (answer, text) => {
 		mockSend.mockResolvedValue(answer);
 		await renderScreen(

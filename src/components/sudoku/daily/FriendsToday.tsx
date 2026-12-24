@@ -7,19 +7,15 @@ import { api } from "../../../../convex/_generated/api";
 import { CARD } from "./parts";
 
 /**
- * Friends' times for a solved daily beside your own, fastest first. The
- * server shows them only once you solved it, and only friends who share.
+ * Friends' times for a solved daily beside your own checked time, fastest
+ * first. The server shows them only once you solved it, and only friends
+ * who share.
  */
-export function FriendsToday({
-	date,
-	seconds,
-}: {
-	date: string;
-	seconds: number;
-}) {
+export function FriendsToday({ date }: { date: string }) {
 	const copy = useMessages().profile.friends.today;
-	const friends = useQuery(api.friends.friendsToday, { date });
-	if (!friends) return null;
+	const today = useQuery(api.friends.friendsToday, { date });
+	if (!today) return null;
+	const { friends, seconds } = today;
 	return (
 		<section aria-labelledby="friends-today" className={CARD}>
 			<h3 id="friends-today" className="m-0 text-[17px] font-bold text-white">

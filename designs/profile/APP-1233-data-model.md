@@ -215,8 +215,9 @@ All rules live in `convex/friends.ts`; the shared numbers and code helpers in
   invites, recent players and daily times are refused or hidden either way. There
   is no unblock yet.
 - **`roomInvites` (new):** `sessionId`, `fromUserId`, `toUserId`, `createdAt`,
-  `dismissedAt` (dismissing hides the invite but keeps it); indexes `by_to`,
-  `by_to_open` (the recipient's undismissed invites, newest first), `by_from_time`, `by_session_to` (a repeat invite, dismissed or not, is a
+  `dismissedAt` (dismissing hides the invite but keeps it); indexes
+  `by_to_open` (the recipient's undismissed invites, newest first; deletion's
+  mirror reads it by `toUserId` alone), `by_from_time`, `by_session_to` (a repeat invite, dismissed or not, is a
   no-op) and `by_pair` (a block deletes up to 100 between two players; the block
   hides any left). Only the player in the session's host seat (`hostParticipantId`, not
   `hostUserId`, which stays with an account when hosting passes to a guest)
@@ -247,8 +248,9 @@ All rules live in `convex/friends.ts`; the shared numbers and code helpers in
   and only once the caller's own row for that date is solved. Only solves the
   server checked count, on either side: a guest's solve merged at sign-in
   (`mergedAt`) is the device's word, and a checked solve it replaced keeps its
-  time in `checkedSeconds`. Until the caller's own checked solve the query
-  returns null, and the clients show nothing.
+  time in `checkedSeconds`. The query returns the caller's own checked time
+  with them, so both sides rank the same times; until there is one it returns
+  null, and the clients show nothing.
 - **Caps:** every list reads at most 200 links per state, so a request or accept
   that would pass 200 friends, sent or received requests is refused (`full` from
   `sendRequest`, so the try counts; `friendListFull` from `respond`). The invite
@@ -256,7 +258,7 @@ All rules live in `convex/friends.ts`; the shared numbers and code helpers in
 - **Export and deletion:** all five tables are `owned` by `userId` and deleted
   with the account; deletion also removes the other side's mirror rows (an
   optional `mirror` index on the `owned` treatment: `by_other`, `by_blocked`,
-  `by_to`). Deleting data while keeping the sign-in (`account.deleteMyData`, the
+  `by_to_open`). Deleting data while keeping the sign-in (`account.deleteMyData`, the
   portal) is not the same as a deleted Clerk user (`purgeDeletedUser`): the
   account plays on, so other players' blocks on it stay, and its tries and invite
   sends of the last hour stay until `friends.pruneRateLogs` removes them an hour

@@ -80,8 +80,8 @@ export const summary = query({
 				};
 			}),
 		);
-		// After a deletion, the last hour's rate-limit rows and the account's
-		// blocks stay (`Fate` in lib/accountDeletion), so this is not null.
+		// After a deletion, the last hour's rate-limit rows stay (`Fate` in
+		// lib/accountDeletion), so this is not null until they are pruned.
 		if (counts.every(({ count }) => count === 0)) return null;
 		return { contract: CONTRACT, lastActiveAt: null, counts };
 	},

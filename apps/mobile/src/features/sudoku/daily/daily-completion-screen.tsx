@@ -102,7 +102,7 @@ export function DailyCompletionScreen({ date }: { date: string }) {
 					</Card>
 				)}
 				{loaded.signedIn ? (
-					<FriendsTodayCard date={date} seconds={view.seconds} />
+					<FriendsTodayCard date={date} />
 				) : (
 					<Notice
 						tone="info"

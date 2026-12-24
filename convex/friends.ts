@@ -497,21 +497,25 @@ function checkedTime(row: Doc<"sudokuDailyResults"> | null) {
 }
 
 /**
- * Friends' times for one daily Sudoku, fastest first: only friends who
- * share their times and solved it too. Null until the caller solved that
- * daily themselves, so nothing shows instead of "no friends finished".
+ * The caller's checked time for one daily Sudoku, the one friends see, and
+ * friends' times for it, fastest first: only friends who share their times
+ * and solved it too. Null until the caller solved that daily themselves, so
+ * nothing shows instead of "no friends finished".
  */
 export const friendsToday = query({
 	args: { date: v.string() },
 	returns: v.union(
 		v.null(),
-		v.array(v.object({ ...person, seconds: v.number() })),
+		v.object({
+			seconds: v.number(),
+			friends: v.array(v.object({ ...person, seconds: v.number() })),
+		}),
 	),
 	handler: async (ctx, { date }) => {
 		const userId = await getOptionalUserId(ctx);
 		if (!userId || date.length > MAX_DATE_LENGTH) return null;
-		if (checkedTime(await dailyRow(ctx, userId, date)) === undefined)
-			return null;
+		const own = checkedTime(await dailyRow(ctx, userId, date));
+		if (own === undefined) return null;
 		const rows = [];
 		for (const link of await linksOf(ctx, userId, "friends")) {
 			if (await blockedEitherWay(ctx, userId, link.otherUserId)) continue;
@@ -530,7 +534,10 @@ export const friendsToday = query({
 				seconds,
 			});
 		}
-		return rows.sort((a, b) => a.seconds - b.seconds);
+		return {
+			seconds: own,
+			friends: rows.sort((a, b) => a.seconds - b.seconds),
+		};
 	},
 });
 

@@ -716,6 +716,10 @@ describe("mergeGuestDays", () => {
 		await complete(t, sessionId, TODAY);
 		const [row] = await rows(t);
 		expect(row).toMatchObject({ sessionId, seconds: 300, streak: 1 });
+		// The guest's solve stays in the history; the checked one is kept
+		// for friends' times.
+		expect(row?.checkedSeconds).toBeTypeOf("number");
+		expect(row?.mergedAt).toBeDefined();
 	});
 });
 

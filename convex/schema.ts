@@ -382,7 +382,6 @@ export default defineSchema({
 		createdAt: v.number(),
 		dismissedAt: v.optional(v.number()),
 	})
-		.index("by_to", ["toUserId", "createdAt"])
 		.index("by_to_open", ["toUserId", "dismissedAt", "createdAt"])
 		.index("by_from_time", ["fromUserId", "createdAt"])
 		.index("by_session_to", ["sessionId", "toUserId"])

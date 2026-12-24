@@ -74,6 +74,15 @@ describe("AddFriendDialog", () => {
 		expect(calls.sendRequest).toHaveBeenCalledTimes(1);
 	});
 
+	it("says when a friends list is full", async () => {
+		calls.sendRequest.mockResolvedValue("full");
+		open();
+		send("WX2YZ3");
+		await screen.findByText(
+			"Your list or theirs is full: a list holds up to 200 friends and 200 requests.",
+		);
+	});
+
 	it("shows the hourly limit from the server", async () => {
 		calls.sendRequest.mockRejectedValue(
 			Object.assign(new Error("x"), { data: { code: "friendCodeTooMany" } }),

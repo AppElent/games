@@ -200,9 +200,9 @@ every Convex call. The UI in `src/lib/auth` is copied from the shared
 - `POST /clerk/webhook` (`convex/http.ts`) purges the data of a Clerk user deleted
   anywhere (another AppElent app, the Clerk dashboard) with the same
   `deleteAccountData` as `deleteMyData`, through `account.purgeDeletedUser`, which
-  schedules itself until `done`. Unlike `deleteMyData`, which keeps the blocks the
-  account made and its last hour of rate-limit rows while the login stays, the purge
-  deletes those too. It checks the Svix signature against
+  schedules itself until `done`. Unlike `deleteMyData`, which keeps the blocks other
+  players placed on the account and its last hour of rate-limit rows while the login
+  stays, the purge deletes those too. It checks the Svix signature against
   `CLERK_WEBHOOK_SECRET` within five minutes of the delivery's timestamp
   (`convex/lib/clerkWebhook.ts`): missing headers get 400, a bad or stale signature
   401, an unset secret 500, all with no side effects. Other event types and repeat

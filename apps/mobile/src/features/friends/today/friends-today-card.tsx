@@ -1,6 +1,7 @@
 /**
- * On a solved daily: friends' times for it beside this player's own, fastest
- * first. Only for an account; the server answers once the player solved it.
+ * On a solved daily: friends' times for it beside this player's own checked
+ * time, fastest first. Only for an account; the server answers once the
+ * player solved it.
  */
 import { formatElapsed } from "@arcadeclub/core/elapsed";
 import { friendsTodayBoard } from "@arcadeclub/core/friends";
@@ -15,24 +16,18 @@ import { useBackendAuthReady } from "../../sessions/use-backend-auth-ready";
 import { PeopleList } from "../components/people-list";
 import { type Person, PersonRow } from "../components/person-row";
 
-export function FriendsTodayCard({
-	date,
-	seconds,
-}: {
-	date: string;
-	/** This player's time for the daily. */
-	seconds: number;
-}) {
+export function FriendsTodayCard({ date }: { date: string }) {
 	const { t } = useI18n();
 	const copy = t.profile.friends.today;
 	const { ready } = useBackendAuthReady();
 	const identity = usePlayerIdentity();
-	const friends = useQuery(api.friends.friendsToday, ready ? { date } : "skip");
+	const today = useQuery(api.friends.friendsToday, ready ? { date } : "skip");
 	const own = useQuery(
 		api.profile.get,
 		ready ? { guestId: identity.guestId } : "skip",
 	);
-	if (!ready || !friends) return null;
+	if (!ready || !today) return null;
+	const { friends, seconds } = today;
 	const you: Person = {
 		name: identity.displayName,
 		avatar: own?.avatar ?? null,

@@ -16,12 +16,13 @@ jest.mock("convex/react", () => ({
 	useConvexAuth: () => ({ isLoading: false, isAuthenticated: true }),
 }));
 
-function answer(friends: unknown[]) {
+/** `friends:friendsToday` answers `friends` beside your 420 s, or null. */
+function answer(friends: unknown[] | null) {
 	jest
 		.mocked(useQuery)
 		.mockImplementation(((fn: never) =>
 			getFunctionName(fn) === "friends:friendsToday"
-				? friends
+				? friends && { seconds: 420, friends }
 				: { avatar: null, hue: null }) as never);
 }
 
@@ -35,7 +36,7 @@ const friend = (name: string, seconds: number) => ({
 describe("FriendsTodayCard", () => {
 	it("ranks friends' times with yours, fastest first", async () => {
 		answer([friend("Mila", 300), friend("Noor", 600)]);
-		await renderScreen(<FriendsTodayCard date="2026-12-24" seconds={420} />);
+		await renderScreen(<FriendsTodayCard date="2026-12-24" />);
 		expect(screen.getByText(today.title.toUpperCase())).toBeTruthy();
 		expect(screen.getByTestId("friends-today-0")).toHaveTextContent("Mila5:00");
 		expect(screen.getByTestId("friends-today-1")).toHaveTextContent(
@@ -48,7 +49,13 @@ describe("FriendsTodayCard", () => {
 
 	it("says when no friend finished yet", async () => {
 		answer([]);
-		await renderScreen(<FriendsTodayCard date="2026-12-24" seconds={420} />);
+		await renderScreen(<FriendsTodayCard date="2026-12-24" />);
 		expect(screen.getByText(today.none)).toBeTruthy();
+	});
+
+	it("shows nothing until your own solve is checked", async () => {
+		answer(null);
+		await renderScreen(<FriendsTodayCard date="2026-12-24" />);
+		expect(screen.queryByText(today.title.toUpperCase())).toBeNull();
 	});
 });

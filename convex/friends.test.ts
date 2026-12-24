@@ -93,9 +93,9 @@ async function solveDaily(
 
 /** Friends' times `subject` sees, or null while theirs is not checked. */
 const timesSeenBy = async (t: T, subject: string) =>
-	(await as(t, subject).query(api.friends.friendsToday, { date: TODAY }))?.map(
-		(row) => `${row.name} ${row.seconds}`,
-	) ?? null;
+	(
+		await as(t, subject).query(api.friends.friendsToday, { date: TODAY })
+	)?.friends.map((row) => `${row.name} ${row.seconds}`) ?? null;
 
 /** A room `host` hosts, still open, and a seat for each of `players`. */
 async function room(
@@ -396,6 +396,11 @@ describe("friends today", () => {
 		);
 		expect(await timesSeenBy(t, ANN)).toEqual(["Bob 300"]);
 		expect(await timesSeenBy(t, BOB)).toEqual(["Ann 400"]);
+		// Ann ranks herself by the same checked time Bob sees.
+		const own = await as(t, ANN).query(api.friends.friendsToday, {
+			date: TODAY,
+		});
+		expect(own?.seconds).toBe(400);
 	});
 
 	it("shares nothing of an account part way through deleting its data", async () => {

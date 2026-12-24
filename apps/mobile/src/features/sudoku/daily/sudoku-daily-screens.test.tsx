@@ -88,7 +88,7 @@ function signIn(history: unknown) {
 	// The completion's friends card reads friends' times and the avatar.
 	jest.mocked(useQuery).mockImplementation(((fn: never) => {
 		const name = getFunctionName(fn);
-		if (name === "friends:friendsToday") return [];
+		if (name === "friends:friendsToday") return { seconds: 0, friends: [] };
 		if (name === "profile:get") return { avatar: null, hue: null };
 		return history;
 	}) as never);

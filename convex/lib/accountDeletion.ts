@@ -125,7 +125,7 @@ const DELETION: { [T in TableNames]: Treatment<T> } = {
 		mirror: (db, userId) =>
 			db
 				.query("roomInvites")
-				.withIndex("by_to", (q) => q.eq("toUserId", userId)),
+				.withIndex("by_to_open", (q) => q.eq("toUserId", userId)),
 	},
 	friendCodeTries: {
 		owned: (db, userId, fate) => rateRows(db, "friendCodeTries", userId, fate),
@@ -316,7 +316,8 @@ export const DELETION_BATCH = 500;
  * refuses another account than `expectedSubject` (`accountChanged`) and a
  * seat in a game others are playing (`accountInActiveGame`), then deletes
  * one `DELETION_BATCH`. Returns whether it is done. Keeps the last hour of
- * the account's rate-limit rows and the blocks it made (`Fate`), schedules
+ * the account's rate-limit rows and the blocks other players placed on it
+ * (`Fate`), schedules
  * `friends.pruneRateLogs` an hour after the last batch, and never touches
  * the Clerk login.
  */
