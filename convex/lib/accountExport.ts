@@ -170,6 +170,13 @@ export const EXPORT: { [T in TableNames]: ExportTreatment<T> } = {
 				.withIndex("by_user_at", (q) => q.eq("userId", userId)),
 		view: ({ at }) => ({ at }),
 	},
+	inviteSends: {
+		owned: (db, userId) =>
+			db
+				.query("inviteSends")
+				.withIndex("by_user_at", (q) => q.eq("userId", userId)),
+		view: ({ at }) => ({ at }),
+	},
 	contentDrafts: {
 		owned: (db, userId) =>
 			db

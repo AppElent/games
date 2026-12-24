@@ -43,6 +43,7 @@ export const COUNT_KEYS: Partial<Record<TableNames, string>> = {
 	blocks: "blocks",
 	roomInvites: "invites",
 	friendCodeTries: "friendCodeTries",
+	inviteSends: "inviteSends",
 };
 
 const countValidator = v.object({

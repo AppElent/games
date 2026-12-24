@@ -10,6 +10,7 @@ import {
 	type SessionGameType,
 } from "@arcadeclub/core/games";
 import type { NamedTableInfo, Query } from "convex/server";
+import { internal } from "../_generated/api";
 import type { DataModel, Doc, Id, TableNames } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { requireExpectedUserId } from "./auth";
@@ -20,15 +21,45 @@ export type Db = QueryCtx["db"];
 type SessionId = Id<"gameSessions">;
 export type Rows<T extends TableNames> = Query<NamedTableInfo<DataModel, T>>;
 
+/**
+ * Why the account's data goes. `"data"`: the player deletes their data and
+ * keeps their sign-in, so the same account plays on. `"login"`: the Clerk
+ * user is gone and never comes back.
+ */
+export type Fate = { kind: "data" | "login"; now: number };
+
+/**
+ * A rate-limit log's rows: all of them once the login is gone; while it
+ * stays, only those older than the hour the limit counts, so deleting data
+ * never resets a limit. `scheduleRateLogPrune` takes the rest later.
+ */
+function rateRows<T extends "friendCodeTries" | "inviteSends">(
+	db: Db,
+	table: T,
+	userId: string,
+	fate: Fate,
+): Rows<T> {
+	return db
+		.query(table as "friendCodeTries")
+		.withIndex("by_user_at", (q) =>
+			fate.kind === "login"
+				? q.eq("userId", userId)
+				: q.eq("userId", userId).lt("at", fate.now - RATE_WINDOW_MS),
+		) as Rows<T>;
+}
+
+/** The window every rate limit counts in (`convex/friends.ts`). */
+export const RATE_WINDOW_MS = 60 * 60_000;
+
 type Treatment<T extends TableNames> =
 	/**
 	 * Rows only this account owns: deleted. `mirror` reads the rows other
 	 * accounts hold about this one (the other side of a friendship, a block
-	 * or an invite), which go with it.
+	 * or an invite), which go with it; null leaves them for that `fate`.
 	 */
 	| {
-			owned: (db: Db, userId: string) => Rows<T>;
-			mirror?: (db: Db, userId: string) => Rows<T>;
+			owned: (db: Db, userId: string, fate: Fate) => Rows<T>;
+			mirror?: (db: Db, userId: string, fate: Fate) => Rows<T> | null;
 	  }
 	/** The account's seats: see `eraseSeat`. */
 	| { seats: (db: Db, userId: string) => Rows<T> }
@@ -77,10 +108,14 @@ const DELETION: { [T in TableNames]: Treatment<T> } = {
 	blocks: {
 		owned: (db, userId) =>
 			db.query("blocks").withIndex("by_pair", (q) => q.eq("userId", userId)),
-		mirror: (db, userId) =>
-			db
-				.query("blocks")
-				.withIndex("by_blocked", (q) => q.eq("blockedUserId", userId)),
+		// Others' blocks on an account that plays on stay theirs: deleting
+		// data must not lift them.
+		mirror: (db, userId, fate) =>
+			fate.kind === "login"
+				? db
+						.query("blocks")
+						.withIndex("by_blocked", (q) => q.eq("blockedUserId", userId))
+				: null,
 	},
 	roomInvites: {
 		owned: (db, userId) =>
@@ -93,10 +128,10 @@ const DELETION: { [T in TableNames]: Treatment<T> } = {
 				.withIndex("by_to", (q) => q.eq("toUserId", userId)),
 	},
 	friendCodeTries: {
-		owned: (db, userId) =>
-			db
-				.query("friendCodeTries")
-				.withIndex("by_user_at", (q) => q.eq("userId", userId)),
+		owned: (db, userId, fate) => rateRows(db, "friendCodeTries", userId, fate),
+	},
+	inviteSends: {
+		owned: (db, userId, fate) => rateRows(db, "inviteSends", userId, fate),
 	},
 	contentDrafts: {
 		owned: (db, userId) =>
@@ -288,12 +323,24 @@ export async function deleteOwnDataBatch(
 	expectedSubject: string,
 ) {
 	const userId = await requireExpectedUserId(ctx, expectedSubject);
-	if (await inActiveGame(ctx, userId, Date.now())) {
+	const now = Date.now();
+	if (await inActiveGame(ctx, userId, now)) {
 		throw gameError("accountInActiveGame", {
 			minutes: ACTIVE_GAME_WINDOW_MINUTES,
 		});
 	}
-	return await deleteAccountData(ctx, userId, DELETION_BATCH);
+	const done = await deleteAccountData(ctx, userId, DELETION_BATCH, {
+		kind: "data",
+		now,
+	});
+	if (done) {
+		await ctx.scheduler.runAfter(
+			RATE_WINDOW_MS,
+			internal.friends.pruneRateLogs,
+			{ userId },
+		);
+	}
+	return done;
 }
 
 /**
@@ -305,10 +352,13 @@ export async function deleteAccountData(
 	ctx: MutationCtx,
 	userId: string,
 	budget: number,
+	fate: Fate,
 ) {
 	let remaining = budget;
 	for (const rows of OWNED) {
-		const batch = await rows(ctx.db, userId).take(remaining + 1);
+		const query = rows(ctx.db, userId, fate);
+		if (!query) continue;
+		const batch = await query.take(remaining + 1);
 		for (const row of batch.slice(0, remaining)) await ctx.db.delete(row._id);
 		if (batch.length > remaining) return false;
 		remaining -= batch.length;

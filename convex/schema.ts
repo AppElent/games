@@ -373,12 +373,14 @@ export default defineSchema({
 		.index("by_pair", ["userId", "blockedUserId"])
 		.index("by_blocked", ["blockedUserId"]),
 
-	// A host's invite to a room; counted per host per hour.
+	// A host's invite to a room. Dismissing hides it but keeps it, so the
+	// host cannot send the same room again.
 	roomInvites: defineTable({
 		sessionId: v.id("gameSessions"),
 		fromUserId: v.string(),
 		toUserId: v.string(),
 		createdAt: v.number(),
+		dismissedAt: v.optional(v.number()),
 	})
 		.index("by_to", ["toUserId", "createdAt"])
 		.index("by_from_time", ["fromUserId", "createdAt"])
@@ -386,6 +388,13 @@ export default defineSchema({
 
 	// One row per friend code entered, for the hourly limit; pruned after a day.
 	friendCodeTries: defineTable({
+		userId: v.string(),
+		at: v.number(),
+	}).index("by_user_at", ["userId", "at"]),
+
+	// One row per invite a host sent, for the hourly limit; pruned after a
+	// day. Apart from `roomInvites`, so dismissing an invite frees no quota.
+	inviteSends: defineTable({
 		userId: v.string(),
 		at: v.number(),
 	}).index("by_user_at", ["userId", "at"]),

@@ -252,7 +252,12 @@ describe("account.deleteMyData", () => {
 		const results: boolean[] = [];
 		let done = false;
 		while (!done) {
-			done = await t.run((ctx) => deleteAccountData(ctx, HOST_USER, 2));
+			done = await t.run((ctx) =>
+				deleteAccountData(ctx, HOST_USER, 2, {
+					kind: "login",
+					now: Date.now(),
+				}),
+			);
 			results.push(done);
 		}
 		expect(results.length).toBeGreaterThan(2);

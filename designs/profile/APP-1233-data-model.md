@@ -214,30 +214,41 @@ All rules live in `convex/friends.ts`; the shared numbers and code helpers in
   way; afterwards the blocked player's code reads as unknown, and requests,
   invites, recent players and daily times are refused or hidden either way. There
   is no unblock yet.
-- **`roomInvites` (new):** `sessionId`, `fromUserId`, `toUserId`, `createdAt`;
-  indexes `by_to`, `by_from_time` (at most 10 per host per hour, counted from these
-  rows) and `by_session_to` (a repeat invite is a no-op). Only the session's host
-  (`hostUserId`) invites, to a lobby or active room with a code, and only a friend
-  or someone they both played a finished game with. The list shows invites to
-  rooms still open.
+- **`roomInvites` (new):** `sessionId`, `fromUserId`, `toUserId`, `createdAt`,
+  `dismissedAt` (dismissing hides the invite but keeps it); indexes `by_to`,
+  `by_from_time` and `by_session_to` (a repeat invite, dismissed or not, is a
+  no-op). Only the player in the session's host seat (`hostParticipantId`, not
+  `hostUserId`, which stays with an account when hosting passes to a guest)
+  invites, to an unlocked lobby or active room with a code, and only a friend or
+  someone they both played a finished game with. Someone already in the room gets
+  nothing; someone removed from it is refused. The list shows undismissed invites
+  to rooms still open that the recipient has no seat in.
+- **`inviteSends` (new):** `userId`, `at`; index `by_user_at`. One row per invite
+  sent, apart from `roomInvites` so dismissing or blocking frees no quota; the
+  11th in an hour throws `inviteTooMany`. Pruned after a day, like the tries.
 - **`friendCodeTries` (new):** `userId`, `at`; index `by_user_at`. Every entered
   code writes one row before it is checked, and a wrong code returns `unknown`
   instead of throwing, so the try is kept; the 11th in an hour throws
   `friendCodeTooMany`. Rows older than a day are pruned by the same mutation.
-- **Derived, not stored:** a friend's room is their latest open seat (Join only
-  for an unlocked lobby, its code; the clients hide it once the seat's
-  `lastSeen` goes silent). Recent players come from the account's latest 50
-  finished seats, the 20 latest people who played (`seatPlayed`, not removed
+- **Derived, not stored:** a friend's room is the open seat, among their latest
+  10, they were last seen at (Join only for an unlocked lobby, its code; the
+  clients hide it once the seat's `lastSeen` goes silent). Recent players come
+  from the account's latest 300 seats, read newest first until 20 are found and
+  skipping unfinished and solo games: the 20 latest people who played (`seatPlayed`, not removed
   during the game). Friends' daily times come from their `sudokuDailyResults`
   row, only for unblocked friends with sharing on, and only once the caller's own
   row for that date is solved.
-- **Export and deletion:** all four tables are `owned` by `userId` and deleted
+- **Export and deletion:** all five tables are `owned` by `userId` and deleted
   with the account; deletion also removes the other side's mirror rows (an
   optional `mirror` index on the `owned` treatment: `by_other`, `by_blocked`,
-  `by_to`). Exports never name the other person: friend links keep `state` and
+  `by_to`). Deleting data while keeping the sign-in (`account.deleteMyData`, the
+  portal) is not the same as a deleted Clerk user (`purgeDeletedUser`): the
+  account plays on, so other players' blocks on it stay, and its tries and invite
+  sends of the last hour stay until `friends.pruneRateLogs` removes them an hour
+  later. Otherwise deleting data would lift blocks and reset the limits. Exports never name the other person: friend links keep `state` and
   `since`, blocks `createdAt`, sent invites `sessionId` and `createdAt`, tries
-  `at`. The account portal counts them as `friends`, `blocks`, `invites` and
-  `friendCodeTries`.
+  `at`, invite sends `at`. The account portal counts them as `friends`, `blocks`,
+  `invites`, `friendCodeTries` and `inviteSends`.
 
 ## Choices made, alternatives left out
 

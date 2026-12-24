@@ -22,11 +22,13 @@ import {
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import {
+	internalMutation,
 	type MutationCtx,
 	mutation,
 	type QueryCtx,
 	query,
 } from "./_generated/server";
+import { RATE_WINDOW_MS } from "./lib/accountDeletion";
 import { getOptionalUserId, requireUserId } from "./lib/auth";
 import { gameError } from "./lib/errors";
 import { listParticipants } from "./lib/gameSession";
@@ -41,13 +43,14 @@ import {
 type ReadCtx = QueryCtx | MutationCtx;
 type PlayerId = Id<"playerProfiles">;
 
-const HOUR = 60 * 60_000;
+const HOUR = RATE_WINDOW_MS;
 const DAY = 24 * HOUR;
 /** More friends than anyone keeps; bounds every list read. */
 const MAX_FRIENDS = 200;
-/** The latest seats a friend's live room and recent players are looked for in. */
+/** The latest seats a friend's live room is looked for in. */
 const LIVE_SEATS = 10;
-const RECENT_SEATS = 50;
+/** The latest seats recent players are looked for in, solo games included. */
+const RECENT_SEATS = 300;
 /** Invites shown to their recipient. */
 const INVITES_SHOWN = 20;
 /** Bounds what a caller may send. */
@@ -146,6 +149,20 @@ async function linksOf(
 		.take(MAX_FRIENDS);
 }
 
+/** The account's seat in a session, kicked or not, or null. */
+async function seatIn(
+	ctx: ReadCtx,
+	sessionId: Id<"gameSessions">,
+	userId: string,
+) {
+	return await ctx.db
+		.query("sessionParticipants")
+		.withIndex("by_session_user", (q) =>
+			q.eq("sessionId", sessionId).eq("userId", userId),
+		)
+		.first();
+}
+
 /** The account behind a player id, or null for a guest's or a missing profile. */
 async function userOfPlayer(ctx: ReadCtx, playerId: PlayerId) {
 	const profile = await ctx.db.get(playerId);
@@ -153,8 +170,9 @@ async function userOfPlayer(ctx: ReadCtx, playerId: PlayerId) {
 }
 
 /**
- * A friend's open room, from their latest seats: a lobby or a game they
- * still sit in. The client decides from `lastSeen` whether they are there.
+ * A friend's open room, from their latest seats: the lobby or game they
+ * still sit in and were last seen at. The client decides from `lastSeen`
+ * whether they are there.
  */
 async function liveRoomOf(ctx: ReadCtx, userId: string) {
 	const seats = await ctx.db
@@ -162,12 +180,13 @@ async function liveRoomOf(ctx: ReadCtx, userId: string) {
 		.withIndex("by_user", (q) => q.eq("userId", userId))
 		.order("desc")
 		.take(LIVE_SEATS);
+	let room = null;
 	for (const seat of seats) {
-		if (seat.kickedAt) continue;
+		if (seat.kickedAt || (room && room.lastSeen >= seat.lastSeen)) continue;
 		const session = await ctx.db.get(seat.sessionId);
 		if (!session || (session.status !== "lobby" && session.status !== "active"))
 			continue;
-		return {
+		room = {
 			gameType: session.gameType,
 			joinCode:
 				session.status === "lobby" && !session.locked && session.joinCode
@@ -176,7 +195,7 @@ async function liveRoomOf(ctx: ReadCtx, userId: string) {
 			lastSeen: seat.lastSeen,
 		};
 	}
-	return null;
+	return room;
 }
 
 // ---------------------------------------------------------------------------
@@ -202,6 +221,32 @@ async function ownProfile(
 		await ctx.db.patch(profile._id, { displayName: name });
 	}
 	return profile;
+}
+
+/**
+ * Spends one of the caller's tries in a rate-limit log, or throws `error`
+ * when `limit` were spent in the last hour. Prunes the caller's rows older
+ * than a day.
+ */
+async function spendTry(
+	ctx: MutationCtx,
+	table: "friendCodeTries" | "inviteSends",
+	userId: string,
+	limit: number,
+	error: "friendCodeTooMany" | "inviteTooMany",
+	now: number,
+) {
+	const recent = await ctx.db
+		.query(table)
+		.withIndex("by_user_at", (q) => q.eq("userId", userId).gt("at", now - HOUR))
+		.take(limit);
+	if (recent.length >= limit) throw gameError(error);
+	await ctx.db.insert(table, { userId, at: now });
+	const stale = await ctx.db
+		.query(table)
+		.withIndex("by_user_at", (q) => q.eq("userId", userId).lt("at", now - DAY))
+		.take(limit);
+	for (const row of stale) await ctx.db.delete(row._id);
 }
 
 async function codeTaken(ctx: MutationCtx, code: string) {
@@ -345,15 +390,16 @@ export const recentPlayers = query({
 	handler: async (ctx) => {
 		const userId = await getOptionalUserId(ctx);
 		if (!userId) return [];
-		const seats = await ctx.db
+		const seats = ctx.db
 			.query("sessionParticipants")
 			.withIndex("by_user", (q) => q.eq("userId", userId))
-			.order("desc")
-			.take(RECENT_SEATS);
+			.order("desc");
 		const seen = new Set<string>([userId]);
 		const rows = [];
-		for (const seat of seats) {
-			if (rows.length >= RECENT_PLAYERS_LIMIT) break;
+		let scanned = 0;
+		for await (const seat of seats) {
+			if (rows.length >= RECENT_PLAYERS_LIMIT || ++scanned > RECENT_SEATS)
+				break;
 			const session = await ctx.db.get(seat.sessionId);
 			if (session?.status !== "completed") continue;
 			const played = (p: Doc<"sessionParticipants">) =>
@@ -429,6 +475,7 @@ export const invites = query({
 			.query("roomInvites")
 			.withIndex("by_to", (q) => q.eq("toUserId", userId))
 			.order("desc")
+			.filter((q) => q.eq(q.field("dismissedAt"), undefined))
 			.take(INVITES_SHOWN);
 		const shown = [];
 		for (const invite of rows) {
@@ -438,6 +485,8 @@ export const invites = query({
 				(session.status !== "lobby" && session.status !== "active")
 			)
 				continue;
+			// Already in the room, or removed from it: nothing to join.
+			if (await seatIn(ctx, session._id, userId)) continue;
 			if (await blockedEitherWay(ctx, userId, invite.fromUserId)) continue;
 			const from = await personOf(ctx, invite.fromUserId);
 			shown.push({
@@ -484,23 +533,14 @@ export const sendRequest = mutation({
 	handler: async (ctx, { code, displayName }) => {
 		const userId = await requireUserId(ctx);
 		const now = Date.now();
-		const tries = await ctx.db
-			.query("friendCodeTries")
-			.withIndex("by_user_at", (q) =>
-				q.eq("userId", userId).gt("at", now - HOUR),
-			)
-			.take(FRIEND_CODE_TRIES_PER_HOUR);
-		if (tries.length >= FRIEND_CODE_TRIES_PER_HOUR) {
-			throw gameError("friendCodeTooMany");
-		}
-		await ctx.db.insert("friendCodeTries", { userId, at: now });
-		const stale = await ctx.db
-			.query("friendCodeTries")
-			.withIndex("by_user_at", (q) =>
-				q.eq("userId", userId).lt("at", now - DAY),
-			)
-			.take(FRIEND_CODE_TRIES_PER_HOUR);
-		for (const row of stale) await ctx.db.delete(row._id);
+		await spendTry(
+			ctx,
+			"friendCodeTries",
+			userId,
+			FRIEND_CODE_TRIES_PER_HOUR,
+			"friendCodeTooMany",
+			now,
+		);
 
 		if (code.length > MAX_CODE_INPUT || !isFriendCode(code)) return "unknown";
 		const own = await ownProfile(ctx, userId, displayName);
@@ -622,7 +662,7 @@ export const setShareDailyTimes = mutation({
  * Invites a friend (`playerId`) or someone the caller finished a game with
  * (`seatId`, that game's seat) to a room the caller hosts and others can
  * still join. At most `INVITES_PER_HOUR` per host; inviting the same player
- * to the same room again sends nothing new.
+ * to the same room again, or someone already in it, sends nothing new.
  */
 export const invite = mutation({
 	args: {
@@ -634,14 +674,20 @@ export const invite = mutation({
 	handler: async (ctx, { sessionId, playerId, seatId }) => {
 		const userId = await requireUserId(ctx);
 		const session = await ctx.db.get(sessionId);
+		// The host seat, not `hostUserId`: that stays with an account when
+		// hosting passes to a guest.
+		const hostSeat = session?.hostParticipantId
+			? await ctx.db.get(session.hostParticipantId)
+			: null;
 		if (
 			!session ||
-			session.hostUserId !== userId ||
+			hostSeat?.userId !== userId ||
 			!session.joinCode ||
 			(session.status !== "lobby" && session.status !== "active")
 		) {
 			throw gameError("inviteNotHost");
 		}
+		if (session.locked) throw gameError("roomLocked");
 		const toUserId = playerId
 			? await friendUser(ctx, userId, playerId)
 			: seatId
@@ -650,21 +696,24 @@ export const invite = mutation({
 		if (!toUserId || (await blockedEitherWay(ctx, userId, toUserId))) {
 			throw gameError("inviteNotAllowed");
 		}
+		const seat = await seatIn(ctx, sessionId, toUserId);
+		if (seat?.kickedAt) throw gameError("inviteNotAllowed");
 		const again = await ctx.db
 			.query("roomInvites")
 			.withIndex("by_session_to", (q) =>
 				q.eq("sessionId", sessionId).eq("toUserId", toUserId),
 			)
 			.first();
-		if (again) return null;
+		if (seat || again) return null;
 		const now = Date.now();
-		const sent = await ctx.db
-			.query("roomInvites")
-			.withIndex("by_from_time", (q) =>
-				q.eq("fromUserId", userId).gt("createdAt", now - HOUR),
-			)
-			.take(INVITES_PER_HOUR);
-		if (sent.length >= INVITES_PER_HOUR) throw gameError("inviteTooMany");
+		await spendTry(
+			ctx,
+			"inviteSends",
+			userId,
+			INVITES_PER_HOUR,
+			"inviteTooMany",
+			now,
+		);
 		await ctx.db.insert("roomInvites", {
 			sessionId,
 			fromUserId: userId,
@@ -705,14 +754,37 @@ async function recentUser(
 	return mine && played(mine) ? seat.userId : null;
 }
 
-/** Removes an invite the caller received. */
+/** Hides an invite the caller received; the host cannot send it again. */
 export const dismissInvite = mutation({
 	args: { inviteId: v.id("roomInvites") },
 	returns: v.null(),
 	handler: async (ctx, { inviteId }) => {
 		const userId = await requireUserId(ctx);
 		const invite = await ctx.db.get(inviteId);
-		if (invite?.toUserId === userId) await ctx.db.delete(inviteId);
+		if (invite?.toUserId === userId && invite.dismissedAt === undefined) {
+			await ctx.db.patch(inviteId, { dismissedAt: Date.now() });
+		}
+		return null;
+	},
+});
+
+/**
+ * Removes an account's rate-limit rows older than the hour the limits
+ * count in: scheduled an hour after the player deleted their data, which
+ * kept the newer ones (`deleteOwnDataBatch`).
+ */
+export const pruneRateLogs = internalMutation({
+	args: { userId: v.string() },
+	returns: v.null(),
+	handler: async (ctx, { userId }) => {
+		const before = Date.now() - HOUR;
+		for (const table of ["friendCodeTries", "inviteSends"] as const) {
+			const rows = await ctx.db
+				.query(table)
+				.withIndex("by_user_at", (q) => q.eq("userId", userId).lt("at", before))
+				.take(INVITES_PER_HOUR * 24);
+			for (const row of rows) await ctx.db.delete(row._id);
+		}
 		return null;
 	},
 });

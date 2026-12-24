@@ -56,7 +56,10 @@ export const purgeDeletedUser = internalMutation({
 	args: { userId: v.string() },
 	returns: v.object({ done: v.boolean() }),
 	handler: async (ctx, { userId }): Promise<{ done: boolean }> => {
-		const done = await deleteAccountData(ctx, userId, DELETION_BATCH);
+		const done = await deleteAccountData(ctx, userId, DELETION_BATCH, {
+			kind: "login",
+			now: Date.now(),
+		});
 		if (!done) {
 			await ctx.scheduler.runAfter(0, internal.account.purgeDeletedUser, {
 				userId,
