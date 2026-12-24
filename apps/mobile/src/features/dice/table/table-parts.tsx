@@ -10,10 +10,12 @@ import { Stack, useRouter } from "expo-router";
 import { useEffect, useMemo } from "react";
 import { AccessibilityInfo, StyleSheet, View } from "react-native";
 import { fmt, useI18n } from "../../../i18n";
-import { spacing } from "../../../theme";
+import { spacing, useTokens } from "../../../theme";
 import { Button, HeaderButton } from "../../../ui/button";
+import { Icon } from "../../../ui/icon";
 import { Sheet } from "../../../ui/sheet";
 import { AppText } from "../../../ui/text";
+import { Avatar } from "../../profile/avatar/avatar";
 import { useBotStrengthLabel } from "../../table/bot-strength-label";
 import type { DiceTableBundle, DiceTableControls } from "./use-dice-table";
 
@@ -90,6 +92,40 @@ export function StrengthNote({ table }: { table: DiceTableBundle }) {
 			{strength}
 		</AppText>
 	) : null;
+}
+
+/** A seat's avatar, or the computer's chip while the computer plays for a person. */
+export function SeatAvatar({
+	table,
+	seat,
+	size = 24,
+}: {
+	table: DiceTableBundle;
+	seat: number;
+	size?: number;
+}) {
+	const tokens = useTokens();
+	const dice = useI18n().t.games.dice;
+	const entry = table.seats[seat];
+	if (entry.autopilot && entry.botIndex === null) {
+		return (
+			<Icon
+				ios="cpu"
+				android="smart_toy"
+				size={size * 0.7}
+				color={tokens.textMuted}
+			/>
+		);
+	}
+	return (
+		<Avatar
+			name={diceSeatName(dice, table, seat)}
+			avatar={entry.avatar}
+			hue={entry.hue}
+			size={size}
+			testID={`dice-avatar-${seat}`}
+		/>
+	);
 }
 
 /** Who may hand a seat to the computer: the host, or anyone once it goes quiet. */

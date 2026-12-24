@@ -10,6 +10,7 @@ import type { Doc, Id, TableNames } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { getOptionalUserId } from "./auth";
 import { gameError } from "./errors";
+import { avatarFields, findProfile, seatOwner } from "./profiles";
 
 type ReadCtx = QueryCtx | MutationCtx;
 type SessionId = Id<"gameSessions">;
@@ -343,7 +344,11 @@ export async function cancelSession(
 	});
 }
 
-/** Reverts a completed session back to active play (in-place rematch). */
+/**
+ * Reverts a completed session back to active play (in-place rematch). The
+ * finished game kept the avatars it was played with; the rematch takes each
+ * returning player's current one.
+ */
 export async function reopenSession(ctx: MutationCtx, sessionId: SessionId) {
 	await ctx.db.patch(sessionId, {
 		status: "active",
@@ -351,9 +356,22 @@ export async function reopenSession(ctx: MutationCtx, sessionId: SessionId) {
 		completedReason: undefined,
 		winnerParticipantIds: undefined,
 	});
+	for (const seat of await listParticipants(ctx, sessionId)) {
+		const owner = seatOwner(seat.userId, seat.guestId);
+		const profile = owner ? await findProfile(ctx, owner) : null;
+		if (
+			profile &&
+			(profile.avatar !== seat.avatar || profile.hue !== seat.hue)
+		) {
+			await ctx.db.patch(seat._id, avatarFields(profile));
+		}
+	}
 }
 
-/** The one shape of a new participant row. A signed-in caller stores no guest id. */
+/**
+ * The one shape of a new participant row. A signed-in caller stores no guest
+ * id. The seat starts with its player's avatar and hue (APP-1233).
+ */
 export async function insertParticipant(
 	ctx: MutationCtx,
 	row: {
@@ -365,8 +383,11 @@ export async function insertParticipant(
 		seat?: string;
 	},
 ) {
+	const owner = seatOwner(row.userId, row.guestId);
+	const profile = owner ? await findProfile(ctx, owner) : null;
 	return await ctx.db.insert("sessionParticipants", {
 		...row,
+		...avatarFields(profile),
 		displayName: trimToLength(row.displayName, MAX_PLAYER_NAME_LENGTH),
 		guestId: row.userId ? undefined : row.guestId,
 		connected: true,
@@ -382,12 +403,20 @@ export async function markConnected(
 	await ctx.db.patch(participantId, { connected: true, lastSeen: Date.now() });
 }
 
-/** Every kick looks the same on the row, whatever else the game does about it. */
+/**
+ * Every kick looks the same on the row, whatever else the game does about it.
+ * A second kick keeps the first time: whether a removal came before a game's
+ * end decides its result (`removedBefore`).
+ */
 export async function kickParticipant(
 	ctx: MutationCtx,
 	participantId: ParticipantId,
 ) {
-	await ctx.db.patch(participantId, { kickedAt: Date.now(), connected: false });
+	const row = await ctx.db.get(participantId);
+	await ctx.db.patch(participantId, {
+		kickedAt: row?.kickedAt ?? Date.now(),
+		connected: false,
+	});
 }
 
 /**

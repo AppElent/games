@@ -352,6 +352,85 @@ describe("advancePhase", () => {
 		expect(session.participantCount).toBe(4);
 	});
 
+	it("names no winner the host removed during the quiz", async () => {
+		const t = setup();
+		const { host, sessionId, hostId, joinCode, player, stateId } =
+			await quizWithPlayer(t);
+		const second = await joinWithCode(t, joinCode, guestIdOf("second"));
+		await advancePhase(t, sessionId);
+		await answer(t, sessionId, player, ["a"]);
+		await answer(t, sessionId, second.participantId, ["a"]);
+		await host.mutation(api.sessions.kickParticipant, {
+			sessionId,
+			hostParticipantId: hostId,
+			targetParticipantId: player,
+		});
+		await arrange(t, stateId, {
+			phase: "scoreboard",
+			currentQuestionIndex: 1,
+		});
+		await expect(advancePhase(t, sessionId)).resolves.toBe("finished");
+		const { session } = await bundle(t, sessionId);
+		expect(session.winnerParticipantIds).toEqual([second.participantId]);
+		const { answers, quizState } = await bundle(t, sessionId);
+		// Off every screen: the host's end screen and scoreboard too.
+		expect(answers.map((entry) => entry.participantId)).toEqual([
+			second.participantId,
+		]);
+		expect(quizState?.players).toEqual([second.participantId]);
+		// A second removal after the end keeps the first time, so the result stands.
+		const kickedAt = (await getDoc(t, player))?.kickedAt;
+		advance(60_000);
+		await host.mutation(api.sessions.kickParticipant, {
+			sessionId,
+			hostParticipantId: hostId,
+			targetParticipantId: player,
+		});
+		expect((await getDoc(t, player))?.kickedAt).toBe(kickedAt);
+		const results = await t.query(api.profile.results, { sessionId });
+		expect(results?.map((entry) => entry.participantId)).toEqual([
+			second.participantId,
+		]);
+		const ended = await bundle(t, sessionId);
+		expect(ended.players).toEqual([second.participantId]);
+		expect(ended.winners).toEqual([second.participantId]);
+	});
+
+	it("names an older quiz's players and winners without the removed one", async () => {
+		const t = setup();
+		const { host, sessionId, hostId, joinCode, player, stateId } =
+			await quizWithPlayer(t);
+		const second = await joinWithCode(t, joinCode, guestIdOf("second"));
+		await advancePhase(t, sessionId);
+		await answer(t, sessionId, player, ["a"]);
+		advance(5000);
+		await answer(t, sessionId, second.participantId, ["a"]);
+		await host.mutation(api.sessions.kickParticipant, {
+			sessionId,
+			hostParticipantId: hostId,
+			targetParticipantId: player,
+		});
+		await arrange(t, stateId, {
+			phase: "scoreboard",
+			currentQuestionIndex: 1,
+		});
+		await advancePhase(t, sessionId);
+		// Stored before quizzes kept their players: the removed top scorer won.
+		await t.run(async (ctx) => {
+			await ctx.db.patch(stateId, { players: undefined });
+			await ctx.db.patch(sessionId, { winnerParticipantIds: [player] });
+		});
+		// Read without its answers: who held a player's seat, and no winner
+		// rather than the removed one.
+		const ended = await bundle(t, sessionId);
+		expect(ended.players).toEqual([second.participantId]);
+		expect(ended.winners).toEqual([]);
+		const results = await t.query(api.profile.results, { sessionId });
+		expect(
+			results?.map(({ participantId, won }) => ({ participantId, won })),
+		).toEqual([{ participantId: second.participantId, won: false }]);
+	});
+
 	it("answers quizNotPrepared without a state", async () => {
 		const t = setup();
 		const { sessionId } = await hostSession(t, "live-quiz", "room");
@@ -475,7 +554,7 @@ describe("submitAnswer", () => {
 });
 
 describe("getBundle", () => {
-	it("returns the five fields clients read, nulls ahead of the state", async () => {
+	it("returns the fields clients read, nulls ahead of the state", async () => {
 		const t = setup();
 		const { sessionId } = await hostSession(t, "live-quiz", "room");
 		const result = (await t.query(api.quiz.getBundle, {
@@ -484,13 +563,17 @@ describe("getBundle", () => {
 		expect(Object.keys(result).sort()).toEqual([
 			"answers",
 			"participants",
+			"players",
 			"quizSet",
 			"quizState",
 			"session",
+			"winners",
 		]);
 		expect(result.quizState).toBeNull();
 		expect(result.quizSet).toBeNull();
 		expect(result.answers).toEqual([]);
+		expect(result.players).toEqual([]);
+		expect(result.winners).toEqual([]);
 		expect(result.participants).toHaveLength(1);
 	});
 

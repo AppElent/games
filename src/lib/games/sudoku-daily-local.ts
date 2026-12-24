@@ -95,6 +95,23 @@ function subscribe(listener: () => void) {
 	};
 }
 
+/**
+ * The guest boards of a daily this browser knows: those still to move and
+ * those that moved to an account. The guest claim leaves them to the move.
+ */
+export function localDailyBoards() {
+	const { days, boards } = read();
+	return [
+		...Object.entries(days).flatMap(([date, day]) =>
+			day.saveId ? [{ sessionId: day.saveId, date }] : [],
+		),
+		...Object.entries(boards).map(([sessionId, board]) => ({
+			sessionId,
+			date: board.date,
+		})),
+	];
+}
+
 export function useLocalDailies(): LocalDailies {
 	return useSyncExternalStore(subscribe, read, () => NOTHING);
 }

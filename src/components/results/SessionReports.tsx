@@ -1,43 +1,105 @@
+import type { AvatarMotif, PlayerHue } from "@arcadeclub/core/avatars";
 import { useQuery } from "convex/react";
-import { Download } from "lucide-react";
+import { Download, Trophy } from "lucide-react";
+import { Avatar } from "#/components/profile/Avatar";
 import { downloadCsv, toCsv } from "#/lib/games/csv";
 import {
 	buildQuestionStats,
 	buildQuizResultsCsv,
 	buildScoreboard,
+	countedAnswers,
 	type ResultParticipant,
 } from "#/lib/games/quiz-report";
 import { fmt, useMessages } from "#/lib/i18n";
 import { api } from "../../../convex/_generated/api";
 import type { Doc, Id } from "../../../convex/_generated/dataModel";
 
+/** Who played, as `profile.results` lists them, the computer named. */
+export type ReportPlayer = {
+	participantId: string | null;
+	name: string;
+	avatar: AvatarMotif | null;
+	hue: PlayerHue | null;
+	won: boolean;
+};
+
 /**
  * A finished session's report under the results header. Only the live quiz
- * keeps scores; every other game lists its players at zero points.
+ * keeps scores, from its answers, and ranks them; every other game lists who
+ * played in seat order, the computer at a card or dice table too, and marks
+ * who won.
  */
 export function SessionReport({
 	session,
 	participants,
+	players,
 }: {
-	session: Pick<Doc<"gameSessions">, "_id" | "gameType">;
+	session: Pick<Doc<"gameSessions">, "_id" | "gameType" | "endedAt">;
 	participants: ResultParticipant[];
+	players: ReportPlayer[];
 }) {
 	return session.gameType === "live-quiz" ? (
-		<QuizReport sessionId={session._id} participants={participants} />
-	) : (
-		<ScoreboardSection
+		<QuizReport
 			sessionId={session._id}
-			scoreboard={buildScoreboard(participants, [])}
+			endedAt={session.endedAt}
+			participants={participants}
 		/>
+	) : (
+		<PlayersSection players={players} />
+	);
+}
+
+/** Who played a game that keeps no scores, unranked, its winners marked. */
+function PlayersSection({ players }: { players: ReportPlayer[] }) {
+	const messages = useMessages();
+	if (players.length === 0) {
+		return (
+			<section className="club-panel rounded-lg p-5 text-[var(--club-muted)]">
+				{messages.common.results.noScores}
+			</section>
+		);
+	}
+	return (
+		<section className="club-panel rounded-lg p-5">
+			<h2 className="mb-3 club-panel-heading">
+				{messages.common.results.players}
+			</h2>
+			<ul className="space-y-2">
+				{players.map((player, index) => (
+					<li
+						key={player.participantId ?? `bot-${index}`}
+						className="flex items-center justify-between gap-3 rounded-md bg-[var(--club-line)] px-4 py-2.5"
+					>
+						<span className="flex min-w-0 items-center gap-2 font-bold text-[var(--club-text)]">
+							<Avatar
+								name={player.name}
+								avatar={player.avatar}
+								hue={player.hue}
+								size={24}
+							/>
+							<span className="truncate">{player.name}</span>
+						</span>
+						{player.won ? (
+							<span className="inline-flex shrink-0 items-center gap-1.5 text-sm font-bold text-[var(--club-amber)]">
+								<Trophy className="h-4 w-4" aria-hidden />
+								{messages.profile.me.result.won}
+							</span>
+						) : null}
+					</li>
+				))}
+			</ul>
+		</section>
 	);
 }
 
 /** The quiz's scores from its answers, then each question's accuracy. */
 function QuizReport({
 	sessionId,
+	endedAt,
 	participants,
 }: {
 	sessionId: Id<"gameSessions">;
+	endedAt: number | undefined;
 	participants: ResultParticipant[];
 }) {
 	const messages = useMessages();
@@ -46,7 +108,11 @@ function QuizReport({
 		return null;
 	}
 	const quizSet = quizBundle?.quizSet ?? null;
-	const answers = quizBundle?.answers ?? [];
+	const answers = countedAnswers(
+		participants,
+		quizBundle?.answers ?? [],
+		endedAt,
+	);
 	const questionStats = quizSet
 		? buildQuestionStats(answers, quizSet.questions)
 		: [];
@@ -162,8 +228,15 @@ function ScoreboardSection({
 						key={entry.participantId}
 						className="flex items-center justify-between rounded-md bg-[var(--club-line)] px-4 py-2.5"
 					>
-						<span className="font-bold text-[var(--club-text)]">
-							{index + 1}. {entry.displayName}
+						<span className="flex min-w-0 items-center gap-2 font-bold text-[var(--club-text)]">
+							<span className="tabular-nums">{index + 1}.</span>
+							<Avatar
+								name={entry.displayName}
+								avatar={entry.avatar}
+								hue={entry.hue}
+								size={24}
+							/>
+							<span className="truncate">{entry.displayName}</span>
 						</span>
 						<span className="tabular-nums text-[var(--club-muted)]">
 							{fmt(messages.common.results.points, { count: entry.score })}

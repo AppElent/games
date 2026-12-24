@@ -1,10 +1,14 @@
 // The live quiz's host report: ranked totals, the per-question CSV and
 // per-question accuracy, from the session's participants and answers.
+import type { AvatarMotif, PlayerHue } from "@arcadeclub/core/avatars";
+import { removedBefore } from "@arcadeclub/core/sessions";
 import { toCsv } from "#/lib/games/csv";
 
 export type ResultParticipant = {
 	_id: string;
 	displayName: string;
+	avatar?: AvatarMotif;
+	hue?: PlayerHue;
 	role: "host" | "player" | "watcher";
 	kickedAt?: number;
 };
@@ -24,7 +28,27 @@ type ResultQuestion = {
 	correctChoiceIds: string[];
 };
 
-/** Ranked totals per participant (watchers and kicked players excluded). */
+/**
+ * The answers a quiz's report counts: not those of a player the host removed
+ * during it, who is off the quiz and its winners (`removedBefore`).
+ */
+export function countedAnswers<A extends { participantId: string }>(
+	participants: ResultParticipant[],
+	answers: A[],
+	endedAt: number | undefined,
+) {
+	const removed = new Set(
+		participants
+			.filter((participant) => removedBefore(participant, endedAt))
+			.map((participant) => participant._id),
+	);
+	return answers.filter((answer) => !removed.has(answer.participantId));
+}
+
+/**
+ * The quiz's ranked totals for who answered (pass `countedAnswers`): its host
+ * only asked, also when the hosting moved during the quiz.
+ */
 export function buildScoreboard(
 	participants: ResultParticipant[],
 	answers: ResultAnswer[],
@@ -37,12 +61,12 @@ export function buildScoreboard(
 		totals.set(answer.participantId, entry);
 	}
 	return participants
-		.filter(
-			(participant) => participant.role === "player" && !participant.kickedAt,
-		)
+		.filter((participant) => totals.has(participant._id))
 		.map((participant) => ({
 			participantId: participant._id,
 			displayName: participant.displayName,
+			avatar: participant.avatar ?? null,
+			hue: participant.hue ?? null,
 			score: totals.get(participant._id)?.score ?? 0,
 			correct: totals.get(participant._id)?.correct ?? 0,
 		}))

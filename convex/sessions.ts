@@ -337,6 +337,10 @@ export const transferHost = mutation({
 	},
 	handler: async (ctx, args) => {
 		const session = await requireHost(ctx, hostSeat(args));
+		// A finished quiz never reopens: its host is the one who ran it.
+		if (session.gameType === "live-quiz" && session.status === "completed") {
+			throw gameError("gameAlreadyFinished");
+		}
 		const target = await ctx.db.get(args.targetParticipantId);
 		if (
 			!target ||

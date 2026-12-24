@@ -1,7 +1,9 @@
+import type { AvatarMotif, PlayerHue } from "@arcadeclub/core/avatars";
 import { houseRuleOptions } from "@arcadeclub/core/bot-strength";
 import { buildInviteUrl } from "@arcadeclub/core/sessions";
 import { Bot, Plus, X } from "lucide-react";
 import { QrSharePanel } from "#/components/games/QrSharePanel";
+import { Avatar } from "#/components/profile/Avatar";
 import { sessionInviteUrl } from "#/lib/games/invite";
 import { fmt, plural, useI18n, useMessages } from "#/lib/i18n";
 import type { Id } from "../../../convex/_generated/dataModel";
@@ -30,6 +32,8 @@ type LobbyTable = {
 	seats: ReadonlyArray<{
 		participantId: Id<"sessionParticipants"> | null;
 		botIndex: number | null;
+		avatar: AvatarMotif | null;
+		hue: PlayerHue | null;
 		isHost: boolean;
 	}>;
 	you: number | null;
@@ -123,7 +127,14 @@ export function TableLobby({
 											className="h-4 w-4 flex-none opacity-75"
 											aria-hidden="true"
 										/>
-									) : null}
+									) : (
+										<Avatar
+											name={seatLabel}
+											avatar={seat.avatar}
+											hue={seat.hue}
+											size={24}
+										/>
+									)}
 									<span className="min-w-0 flex-1 truncate font-semibold">
 										{seatLabel}
 									</span>

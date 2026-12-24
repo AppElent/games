@@ -58,8 +58,11 @@ function intercept(
  * tables are left alone, since their seat secret is the proof. `impostor(t)` calls with
  * no proof at all.
  */
-export function setup() {
-	const backend = convexTest(schema, modules);
+export function setup(
+	/** Convex's per-transaction limits to enforce, lowered to keep a test small. */
+	transactionLimits?: { documentsRead?: number; databaseQueries?: number },
+) {
+	const backend = convexTest({ schema, modules, transactionLimits });
 	const t = intercept(backend, async (fn, args) => {
 		const named = args.participantId ?? args.hostParticipantId;
 		if (

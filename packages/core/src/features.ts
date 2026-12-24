@@ -171,12 +171,18 @@ export const FEATURES = defineFeatures([
 		routes: { web: ["whats-new"], mobile: ["(tabs)/profile/whats-new"] },
 	},
 	{
-		id: "dashboard",
+		// Avatar, stats and recent games (APP-1233). Web: "My games" at
+		// /dashboard, whose results also export CSV reports for hosts. Mobile:
+		// the top of Profile, a route the account feature owns, and a finished
+		// game's results.
+		id: "profile",
 		kind: "product",
-		status: "exclusive",
-		platforms: ["web"],
-		reason: `Host admin is desk work: account stats, past results with CSV reports, and links to quiz sets and the workbench. Players on the app find their open games under Continue instead (${ADR}).`,
-		routes: { web: ["dashboard/**"] },
+		status: "parity",
+		platforms: ["web", "mobile"],
+		routes: {
+			web: ["dashboard/**"],
+			mobile: ["(tabs)/profile/results/*"],
+		},
 	},
 	{
 		id: "workbench",

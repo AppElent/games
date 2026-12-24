@@ -176,6 +176,22 @@ export function summarizeScores<P extends string>(
 }
 
 /**
+ * A quiz's players and winners from the answers it counts (`summarizeScores`'s
+ * caller leaves out who the host removed during it): who answered, in join
+ * order, and the top scorers.
+ */
+export function quizOutcome<P extends string>(
+	participantIds: readonly P[],
+	counted: readonly { participantId: P; score: number }[],
+) {
+	const answered = new Set(counted.map((answer) => answer.participantId));
+	return {
+		players: participantIds.filter((id) => answered.has(id)),
+		winners: summarizeScores(counted).winners,
+	};
+}
+
+/**
  * What changes when the host moves the quiz on, or `null` when it is over. The
  * scoreboard after the last question leads to the end.
  */

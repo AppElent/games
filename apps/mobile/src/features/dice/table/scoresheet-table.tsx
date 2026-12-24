@@ -49,6 +49,7 @@ import { DieFace } from "./die-face";
 import {
 	AutopilotNote,
 	DiceTableHeader,
+	SeatAvatar,
 	SeatMenu,
 	SpectatorNote,
 	StrengthNote,
@@ -462,6 +463,7 @@ function ScoreSheet({ game, table, view, controls }: Props) {
 							const { silent, canManage } = seatManagement(table, seat, now);
 							const label = (
 								<>
+									<SeatAvatar table={table} seat={seat} size={20} />
 									<AppText
 										variant="caption"
 										tone="default"

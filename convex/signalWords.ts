@@ -135,7 +135,7 @@ export const joinTeam = mutation({
 		if (state.phase !== "lobby") {
 			throw gameError("gameAlreadyStarted");
 		}
-		await requireOwnParticipant(ctx, args);
+		const participant = await requireOwnParticipant(ctx, args);
 		const seat = signalSeat(args.team, args.clueGiver);
 		if (args.clueGiver) {
 			const participants = await listParticipants(ctx, args.sessionId);
@@ -147,7 +147,11 @@ export const joinTeam = mutation({
 				throw gameError(TEAM_ERRORS[args.team].hasClueGiver);
 			}
 		}
-		await ctx.db.patch(args.participantId, { seat });
+		// A watcher who picks a team plays; the host keeps their role.
+		await ctx.db.patch(args.participantId, {
+			seat,
+			...(participant.role === "watcher" && { role: "player" as const }),
+		});
 	},
 });
 

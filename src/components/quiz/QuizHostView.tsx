@@ -1,3 +1,4 @@
+import { joinNames } from "@arcadeclub/core/i18n/format";
 import { summarizeScores } from "@arcadeclub/core/quiz";
 import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -42,12 +43,22 @@ export function QuizHostView({ bundle }: { bundle: QuizBundle }) {
 		bundle.session.hostParticipantId === participantId;
 
 	const finished = state?.phase === "finished";
-	const leader = summarizeScores(bundle.answers).ranking[0];
-	const winner = leader
-		? bundle.participants.find(
-				(participant) => participant._id === leader.participantId,
-			)
-		: undefined;
+	// Who played and won, as the results and the profile show them: ties too,
+	// none on a zero score, never who the host removed during the quiz.
+	const winners = bundle.winners.flatMap(
+		(id) =>
+			bundle.participants.find((participant) => participant._id === id) ?? [],
+	);
+	const winnerScore =
+		summarizeScores(bundle.answers).ranking.find(
+			(entry) => entry.participantId === winners[0]?._id,
+		)?.score ?? 0;
+	const form = (forms: { one: string; other: string }) =>
+		winners.length > 1 ? forms.other : forms.one;
+	const winnerNames = joinNames(
+		winners.map((participant) => participant.displayName),
+		messages.profile.me.and,
+	);
 	const phaseLabel = state ? messages.games.quiz.phase[state.phase] : "";
 
 	return (
@@ -152,28 +163,28 @@ export function QuizHostView({ bundle }: { bundle: QuizBundle }) {
 				{finished ? (
 					<GameEndScreen
 						heading={
-							winner
-								? fmt(messages.games.quiz.hostView.winnerHeading, {
-										name: winner.displayName,
+							winners.length
+								? fmt(form(messages.games.quiz.hostView.winnerHeading), {
+										name: winnerNames,
 									})
 								: messages.games.quiz.hostView.quizComplete
 						}
 						subtitle={
-							winner
+							winners.length
 								? fmt(messages.games.quiz.hostView.pointsWon, {
-										points: leader.score,
+										points: winnerScore,
 									})
 								: messages.games.quiz.hostView.thanksForPlaying
 						}
 						shareText={
-							winner
-								? fmt(messages.games.quiz.hostView.shareTextWinner, {
-										name: winner.displayName,
-										points: leader.score,
-										count: playerCount,
+							winners.length
+								? fmt(form(messages.games.quiz.hostView.shareTextWinner), {
+										name: winnerNames,
+										points: winnerScore,
+										count: bundle.players.length,
 									})
 								: fmt(messages.games.quiz.hostView.shareTextNoWinner, {
-										count: playerCount,
+										count: bundle.players.length,
 									})
 						}
 						newGameRoute={getGameRoute("live-quiz")}
@@ -194,11 +205,15 @@ export function QuizHostView({ bundle }: { bundle: QuizBundle }) {
 							? (participant) => (
 									<ModerationActions
 										participant={participant}
-										onTransferHost={() =>
-											run(
-												() => moderation.transferHost(participant._id),
-												actionFailed,
-											)
+										// A finished quiz's hosting stays: it named who played.
+										onTransferHost={
+											finished
+												? undefined
+												: () =>
+														run(
+															() => moderation.transferHost(participant._id),
+															actionFailed,
+														)
 										}
 										onKick={() =>
 											run(() => moderation.kick(participant._id), actionFailed)
@@ -211,6 +226,7 @@ export function QuizHostView({ bundle }: { bundle: QuizBundle }) {
 				<Scoreboard
 					participants={bundle.participants}
 					answers={bundle.answers}
+					finished={finished}
 				/>
 			</aside>
 		</div>

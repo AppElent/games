@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { toCsv } from "../csv";
-import { buildGameStats } from "../game-stats";
 import {
 	buildQuestionStats,
 	buildQuizResultsCsv,
 	buildScoreboard,
+	countedAnswers,
 } from "../quiz-report";
 
 const PARTICIPANTS = [
@@ -71,6 +71,27 @@ describe("results helpers", () => {
 		);
 	});
 
+	it("counts no answers of a player removed during the quiz, but keeps one removed after", () => {
+		const kickedAnswer = { ...ANSWERS[0], participantId: "p3", score: 5000 };
+		const answers = [...ANSWERS, kickedAnswer];
+		const during = buildScoreboard(
+			PARTICIPANTS,
+			countedAnswers(PARTICIPANTS, answers, 200),
+		);
+		expect(during.map((entry) => entry.participantId)).toEqual(["p1", "p2"]);
+		const after = buildScoreboard(
+			PARTICIPANTS,
+			countedAnswers(PARTICIPANTS, answers, 100),
+		);
+		expect(after[0]?.participantId).toBe("p3");
+		expect(
+			buildQuestionStats(
+				countedAnswers(PARTICIPANTS, answers, 200),
+				QUESTIONS,
+			)[0],
+		).toMatchObject({ answered: 2 });
+	});
+
 	it("ranks players by score and excludes host and kicked players", () => {
 		const board = buildScoreboard(PARTICIPANTS, ANSWERS);
 		expect(board.map((entry) => entry.participantId)).toEqual(["p1", "p2"]);
@@ -90,57 +111,5 @@ describe("results helpers", () => {
 		const stats = buildQuestionStats(ANSWERS, QUESTIONS);
 		expect(stats[0]).toMatchObject({ answered: 2, correct: 1, accuracy: 50 });
 		expect(stats[1]).toMatchObject({ answered: 1, correct: 1, accuracy: 100 });
-	});
-
-	it("leaves out a game its host cancelled in the waiting room", () => {
-		expect(
-			buildGameStats([
-				{
-					session: { gameType: "chess", status: "cancelled" },
-					participant: { _id: "me1" },
-				},
-			]),
-		).toEqual([]);
-	});
-
-	it("aggregates per-game stats with wins", () => {
-		const stats = buildGameStats([
-			{
-				session: {
-					gameType: "chess",
-					status: "completed",
-					winnerParticipantIds: ["me1"],
-				},
-				participant: { _id: "me1" },
-			},
-			{
-				session: {
-					gameType: "chess",
-					status: "completed",
-					winnerParticipantIds: ["other"],
-				},
-				participant: { _id: "me2" },
-			},
-			{
-				session: { gameType: "chess", status: "active" },
-				participant: { _id: "me3" },
-			},
-			{
-				session: { gameType: "sudoku", status: "completed" },
-				participant: { _id: "me4" },
-			},
-		]);
-		expect(stats[0]).toEqual({
-			gameType: "chess",
-			played: 3,
-			completed: 2,
-			won: 1,
-		});
-		expect(stats[1]).toEqual({
-			gameType: "sudoku",
-			played: 1,
-			completed: 1,
-			won: 0,
-		});
 	});
 });

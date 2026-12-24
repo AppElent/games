@@ -1,4 +1,5 @@
 import { fmt } from "./i18n/format";
+import { signalSeatTeam } from "./signal-words";
 
 export const SESSION_STATUSES = [
 	"lobby",
@@ -6,6 +7,7 @@ export const SESSION_STATUSES = [
 	"completed",
 	"cancelled",
 ] as const;
+export type SessionStatus = (typeof SESSION_STATUSES)[number];
 
 export const COMPLETED_REASONS = [
 	"finished",
@@ -249,4 +251,35 @@ export function createSeatSecret(randomUUID: () => string) {
  */
 export function isSeatSecret(secret: string) {
 	return SEAT_SECRET.test(secret);
+}
+
+/**
+ * Whether a seat played a game that keeps no lineup: in Signal Words, whoever
+ * is on a team (who joined without picking one only watched, and a row that
+ * kept a watcher's role from before it picked one still played); elsewhere,
+ * not a watcher. The live quiz goes by who answered instead, and removal by
+ * `removedBefore` (`convex/profile.ts`).
+ */
+export function seatPlayed(
+	gameType: string,
+	seat: { role: string; seat?: string },
+) {
+	if (gameType === "signal-words")
+		return signalSeatTeam(seat.seat) !== undefined;
+	return seat.role !== "watcher";
+}
+
+/**
+ * Whether the host removed a seat before its game ended, which takes it off
+ * the game. One removed after the end keeps its result: the host cannot
+ * rewrite a finished game. `endedAt` is unset while the game is on.
+ */
+export function removedBefore(
+	seat: { kickedAt?: number },
+	endedAt: number | undefined,
+) {
+	return (
+		seat.kickedAt !== undefined &&
+		(endedAt === undefined || seat.kickedAt <= endedAt)
+	);
 }

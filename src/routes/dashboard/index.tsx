@@ -1,14 +1,20 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "convex/react";
-import type { FunctionReturnType } from "convex/server";
+import { formatElapsed } from "@arcadeclub/core/elapsed";
 import {
-	BarChart3,
-	ChevronRight,
-	FlaskConical,
-	ListChecks,
-} from "lucide-react";
-import { RequireSignedIn } from "#/components/RequireSignedIn";
-import { buildGameStats } from "#/lib/games/game-stats";
+	namedRecentPlayers,
+	recentGameName,
+	recentPlayersLine,
+	recentResult,
+} from "@arcadeclub/core/profile-text";
+import { SUDOKU_DIFFICULTIES } from "@arcadeclub/core/sudoku";
+import { Show } from "@clerk/react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useConvexAuth, useQuery } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
+import { ChevronRight, FlaskConical, ListChecks } from "lucide-react";
+import { Avatar } from "#/components/profile/Avatar";
+import { GuestProfile } from "#/components/profile/GuestProfile";
+import { ProfileCard } from "#/components/profile/ProfileCard";
+import { useAccountName } from "#/lib/games/use-host-session";
 import { fmt, useI18n, useMessages } from "#/lib/i18n";
 import { pageHead } from "#/lib/page-title";
 import { api } from "../../../convex/_generated/api";
@@ -19,19 +25,24 @@ export const Route = createFileRoute("/dashboard/")({
 		pageHead(matches, (m) => m.common.pageTitles.dashboard),
 });
 
+/**
+ * My games: an account's avatar, stats and recent games. A guest picks the
+ * avatar other players see, which signing in keeps, and is asked to sign in
+ * for the rest.
+ */
 function DashboardPage() {
 	const messages = useMessages();
 	return (
-		<RequireSignedIn>
-			<main className="club-wrap py-10">
-				<p className="club-kicker mb-2">{messages.common.dashboard.kicker}</p>
-				<h1 className="club-title mb-2 text-4xl font-bold text-[var(--club-text)]">
-					{messages.common.dashboard.heading}
-				</h1>
-				<p className="mb-6 max-w-2xl text-[var(--club-muted)]">
-					{messages.common.dashboard.intro}
-				</p>
-				<div className="mb-8 flex flex-wrap gap-3">
+		<main className="club-wrap py-10">
+			<h1 className="club-title mb-6 text-4xl font-bold text-[var(--club-text)]">
+				{messages.common.dashboard.heading}
+			</h1>
+			<Show when="signed-out">
+				<GuestProfile />
+			</Show>
+			<Show when="signed-in">
+				<MyGames />
+				<div className="mt-10 flex flex-wrap gap-3">
 					<Link
 						to="/quiz/sets"
 						className="inline-flex items-center gap-2 rounded-md club-btn-outline bg-white/5 px-4 py-2 text-sm font-bold text-[var(--club-text)] no-underline hover:bg-white/10"
@@ -47,101 +58,211 @@ function DashboardPage() {
 						{messages.common.dashboard.contentWorkbench}
 					</Link>
 				</div>
-				<Participation />
-			</main>
-		</RequireSignedIn>
+			</Show>
+		</main>
 	);
 }
 
-type ParticipationRow = NonNullable<
-	FunctionReturnType<typeof api.sessions.listParticipation>
->[number];
+type Overview = NonNullable<FunctionReturnType<typeof api.profile.overview>>;
 
-/** The account's stats and recent games, both from its participation rows. */
-function Participation() {
-	const rows = useQuery(api.sessions.listParticipation);
-	if (!rows?.length) {
-		return null;
-	}
-	return (
-		<>
-			<PlayerStats rows={rows} />
-			<RecentGames rows={rows} />
-		</>
+/** The account's avatar, stats and recent games, in two columns when wide. */
+function MyGames() {
+	// Clerk says signed in; the account's data waits for Convex to agree.
+	const { isAuthenticated, isLoading } = useConvexAuth();
+	const overview = useQuery(
+		api.profile.overview,
+		isAuthenticated ? {} : "skip",
 	);
-}
-
-function PlayerStats({ rows }: { rows: ParticipationRow[] }) {
-	const messages = useMessages();
-	const stats = buildGameStats(rows);
-	return (
-		<section className="mb-8">
-			<h2 className="mb-3 flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-[var(--club-muted)]">
-				<BarChart3 className="h-4 w-4 text-cyan-300" />
-				{messages.common.dashboard.yourStats}
-			</h2>
-			<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-				{stats.slice(0, 4).map((stat) => {
-					return (
-						<div key={stat.gameType} className="club-panel rounded-lg p-4">
-							<p className="text-sm font-bold text-[var(--club-text)]">
-								{messages.catalog[stat.gameType].title}
-							</p>
-							<p className="mt-1 text-2xl font-bold text-[var(--club-text)]">
-								{stat.played}
-								<span className="ml-1 text-sm font-normal text-[var(--club-muted)]">
-									{messages.common.dashboard.played}
-								</span>
-							</p>
-							<p className="text-sm text-[var(--club-muted)]">
-								{fmt(messages.common.dashboard.finished, {
-									count: stat.completed,
-								})}
-								{stat.won > 0
-									? ` ${fmt(messages.common.dashboard.won, { count: stat.won })}`
-									: ""}
-							</p>
-						</div>
-					);
-				})}
+	const choice = useQuery(api.profile.get, isAuthenticated ? {} : "skip");
+	const name = useAccountName() ?? "";
+	const { messages, locale } = useI18n();
+	if (!isLoading && !isAuthenticated) {
+		return (
+			<div role="alert" className="space-y-3">
+				<p className="club-error">{messages.profile.me.loadFailed}</p>
+				<button
+					type="button"
+					className="rounded-md club-btn-outline bg-white/5 px-4 py-2 text-sm font-bold text-[var(--club-text)] hover:bg-white/10"
+					onClick={() => window.location.reload()}
+				>
+					{messages.profile.me.retry}
+				</button>
 			</div>
+		);
+	}
+	if (overview === undefined || choice === undefined) {
+		return (
+			<p className="text-[var(--club-muted)]">{messages.profile.loading}</p>
+		);
+	}
+	if (overview === null) return null;
+	return (
+		<div className="grid gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+			<div className="space-y-6">
+				<ProfileCard
+					name={name}
+					subtitle={
+						overview.since === null
+							? messages.profile.me.playingSinceToday
+							: fmt(messages.profile.me.playingSince, {
+									date: new Date(overview.since).toLocaleDateString(locale, {
+										month: "long",
+										year: "numeric",
+									}),
+								})
+					}
+					avatar={choice.avatar}
+					hue={choice.hue}
+					guestId={undefined}
+				/>
+				<StatTiles stats={overview.stats} />
+				<PerGame stats={overview.stats} />
+			</div>
+			<RecentGames recent={overview.recent} />
+		</div>
+	);
+}
+
+function StatTiles({ stats }: { stats: Overview["stats"] }) {
+	const { messages } = useI18n();
+	const me = messages.profile.me;
+	const tiles = [
+		{ label: me.gamesPlayed, value: String(stats.gamesPlayed) },
+		{ label: me.wins, value: String(stats.wins) },
+		{ label: me.bestStreak, value: String(stats.bestStreak) },
+		{
+			label: me.playedMost,
+			value: stats.playedMost
+				? messages.catalog[stats.playedMost].title
+				: me.nothingYet,
+		},
+	];
+	return (
+		<section>
+			<dl className="grid grid-cols-2 gap-3">
+				{tiles.map((tile) => (
+					<div key={tile.label} className="club-panel rounded-xl p-4">
+						<dt className="text-sm text-[var(--club-muted)]">{tile.label}</dt>
+						<dd className="mt-1 truncate text-2xl font-bold text-[var(--club-text)]">
+							{tile.value}
+						</dd>
+					</div>
+				))}
+			</dl>
 		</section>
 	);
 }
 
-function RecentGames({ rows }: { rows: ParticipationRow[] }) {
-	const { messages, locale } = useI18n();
-	// A game called off in its waiting room was never played.
-	const recent = rows
-		.filter(({ session }) => session.status !== "cancelled")
-		.slice(0, 8);
+/** Played and won per game, with the best Sudoku times and Yatzy score. */
+function PerGame({ stats }: { stats: Overview["stats"] }) {
+	const { messages } = useI18n();
+	const me = messages.profile.me;
+	const sudokuTimes = SUDOKU_DIFFICULTIES.flatMap((difficulty) => {
+		const seconds = stats.bestSudoku[difficulty];
+		return seconds === undefined
+			? []
+			: [
+					`${messages.games.sudoku.difficulty[difficulty]} ${formatElapsed(seconds)}`,
+				];
+	});
+	if (stats.games.length === 0) return null;
 	return (
-		<section className="mb-8">
-			<h2 className="mb-3 text-sm font-bold uppercase tracking-wide text-[var(--club-muted)]">
-				{messages.common.dashboard.recentGames}
-			</h2>
+		<section>
+			<h2 className="club-panel-heading mb-3">{me.perGame}</h2>
+			<ul className="club-panel divide-y divide-[var(--club-line)] rounded-xl">
+				{stats.games.map((game) => (
+					<li
+						key={game.gameType}
+						className="flex items-center justify-between gap-3 px-4 py-3"
+					>
+						<span className="min-w-0 truncate font-bold text-[var(--club-text)]">
+							{messages.catalog[game.gameType].title}
+						</span>
+						<span className="shrink-0 text-sm text-[var(--club-muted)]">
+							{fmt(me.playedWon, { played: game.played, won: game.won })}
+						</span>
+					</li>
+				))}
+				{sudokuTimes.length > 0 ? (
+					<li className="flex items-center justify-between gap-3 px-4 py-3">
+						<span className="font-bold text-[var(--club-text)]">
+							{me.bestSudoku}
+						</span>
+						<span className="text-right text-sm text-[var(--club-muted)]">
+							{sudokuTimes.join(" · ")}
+						</span>
+					</li>
+				) : null}
+				{stats.bestYatzy !== null ? (
+					<li className="flex items-center justify-between gap-3 px-4 py-3">
+						<span className="font-bold text-[var(--club-text)]">
+							{me.bestYatzy}
+						</span>
+						<span className="text-sm text-[var(--club-muted)]">
+							{stats.bestYatzy}
+						</span>
+					</li>
+				) : null}
+			</ul>
+		</section>
+	);
+}
+
+function RecentGames({ recent }: { recent: Overview["recent"] }) {
+	const { messages, locale } = useI18n();
+	const me = messages.profile.me;
+	if (recent.length === 0) {
+		return (
+			<section>
+				<h2 className="club-panel-heading mb-3">{me.recentGames}</h2>
+				<p className="club-panel rounded-xl px-4 py-6 text-[var(--club-muted)]">
+					{me.empty}
+				</p>
+			</section>
+		);
+	}
+	return (
+		<section>
+			<h2 className="club-panel-heading mb-3">{me.recentGames}</h2>
 			<ul className="space-y-2">
-				{recent.map(({ session, participant }) => {
-					const won = session.winnerParticipantIds?.includes(participant._id);
+				{recent.map((game) => {
+					const players = namedRecentPlayers(messages, game.players);
 					return (
-						<li key={session._id}>
+						<li key={game.sessionId}>
 							<Link
 								to="/dashboard/results/$sessionId"
-								params={{ sessionId: session._id }}
-								className="club-panel flex items-center justify-between gap-3 rounded-lg px-4 py-3 no-underline hover:bg-white/5"
+								params={{ sessionId: game.sessionId }}
+								className="club-panel flex items-center gap-3 rounded-xl px-4 py-3 no-underline hover:bg-white/5"
 							>
-								<div className="min-w-0">
-									<p className="truncate font-bold text-[var(--club-text)]">
-										{session.title}
-									</p>
-									<p className="truncate text-sm text-[var(--club-muted)]">
-										{messages.catalog[session.gameType].title} —{" "}
-										{messages.common.dashboard.status[session.status]}
-										{won ? ` ${messages.common.dashboard.youWon}` : ""}
-										{" — "}
-										{new Date(session._creationTime).toLocaleDateString(locale)}
-									</p>
-								</div>
+								<span className="flex shrink-0 -space-x-2">
+									{players.slice(0, 3).map((player, index) => (
+										<Avatar
+											// biome-ignore lint/suspicious/noArrayIndexKey: a finished game's players never reorder
+											key={index}
+											name={player.name}
+											avatar={player.avatar}
+											hue={player.hue}
+											size={28}
+											className="ring-2 ring-[var(--club-surface)]"
+										/>
+									))}
+								</span>
+								<span className="min-w-0 flex-1">
+									<span className="block truncate font-bold text-[var(--club-text)]">
+										{recentGameName(messages, game.gameType, game.variant)}
+									</span>
+									<span className="block truncate text-sm text-[var(--club-muted)]">
+										{recentPlayersLine(me, locale, players, game.otherPlayers)}
+										{" · "}
+										{new Date(game.endedAt).toLocaleDateString(locale, {
+											day: "numeric",
+											month: "long",
+										})}
+									</span>
+								</span>
+								<span className="shrink-0 text-sm font-bold text-[var(--club-text)]">
+									{recentResult(me, game.result, game.seconds)}
+								</span>
 								<ChevronRight className="h-4 w-4 shrink-0 text-[var(--club-muted)]" />
 							</Link>
 						</li>

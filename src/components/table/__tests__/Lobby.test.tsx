@@ -16,8 +16,20 @@ function renderLobby(options: string[]) {
 				table={{
 					session: { joinCode: "ABCD" },
 					seats: [
-						{ participantId: null, botIndex: null, isHost: true },
-						{ participantId: null, botIndex: 0, isHost: false },
+						{
+							participantId: null,
+							botIndex: null,
+							avatar: "fox",
+							hue: "pink",
+							isHost: true,
+						},
+						{
+							participantId: null,
+							botIndex: 0,
+							avatar: null,
+							hue: null,
+							isHost: false,
+						},
 					],
 					you: 0,
 					isHost: true,
@@ -52,5 +64,16 @@ describe("table lobby house rules line", () => {
 		renderLobby(["stacking", "strength:easy"]);
 		const line = screen.getByText(new RegExp(words.houseRulesOn));
 		expect(line.textContent).toBe(`${words.houseRulesOn}: Stacking`);
+	});
+});
+
+describe("table lobby seats", () => {
+	afterEach(cleanup);
+
+	it("shows a player's avatar and the computer's chip", () => {
+		const { container } = renderLobby([]);
+		const rows = container.querySelectorAll("li");
+		expect(rows[0].querySelector("img")).not.toBeNull();
+		expect(rows[1].querySelector("img")).toBeNull();
 	});
 });

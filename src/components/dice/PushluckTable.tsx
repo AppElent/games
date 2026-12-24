@@ -12,6 +12,7 @@ import {
 import { Bot, Flag, MoreHorizontal } from "lucide-react";
 import { useState } from "react";
 import { Toast } from "#/components/games/Toast";
+import { Avatar } from "#/components/profile/Avatar";
 import { usePresenceNow } from "#/lib/games/use-presence-now";
 import { fmt, plural, useI18n, useMessages } from "#/lib/i18n";
 import { DicePage } from "./Chrome";
@@ -338,7 +339,14 @@ function Scoreboard({ table, view, controls }: Props) {
 								<span className="push-name" aria-hidden="true">
 									{entry.autopilot && human ? (
 										<Bot className="h-3.5 w-3.5" aria-hidden="true" />
-									) : null}
+									) : (
+										<Avatar
+											name={name}
+											avatar={entry.avatar}
+											hue={entry.hue}
+											size={20}
+										/>
+									)}
 									{view.finalRoundBy === seat ? (
 										<Flag className="h-3.5 w-3.5" aria-hidden="true" />
 									) : null}

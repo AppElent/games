@@ -1,4 +1,6 @@
+import type { AvatarMotif, PlayerHue } from "@arcadeclub/core/avatars";
 import type { ReactNode } from "react";
+import { Avatar } from "#/components/profile/Avatar";
 import { useMessages } from "#/lib/i18n";
 import type { Id } from "../../../convex/_generated/dataModel";
 
@@ -8,6 +10,8 @@ export type ListedParticipant = {
 	role: "host" | "player" | "watcher";
 	seat?: string;
 	kickedAt?: number;
+	avatar?: AvatarMotif;
+	hue?: PlayerHue;
 };
 
 /**
@@ -48,8 +52,16 @@ export function ParticipantList({
 						key={participant._id}
 						className="flex items-center justify-between gap-2 rounded-md bg-white/5 px-3 py-2 text-sm"
 					>
-						<span className="min-w-0 truncate font-semibold text-white">
-							{participant.displayName}
+						<span className="flex min-w-0 items-center gap-2">
+							<Avatar
+								name={participant.displayName}
+								avatar={participant.avatar}
+								hue={participant.hue}
+								size={28}
+							/>
+							<span className="min-w-0 truncate font-semibold text-white">
+								{participant.displayName}
+							</span>
 						</span>
 						<span className="flex shrink-0 items-center gap-2 text-slate-400">
 							{participant.seat && participant.seat !== "host"

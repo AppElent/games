@@ -5,8 +5,8 @@ import { spacing } from "../../../theme";
 import { Button } from "../../../ui/button";
 import { Card } from "../../../ui/card";
 import { AppText } from "../../../ui/text";
-import { RoomAvatar } from "../../party/components/room-avatar";
 import { ShowOnTvButton, ShowOnTvLine } from "../../party/tv/show-on-tv";
+import { Avatar } from "../../profile/avatar/avatar";
 import { InviteQr } from "../../sessions/host/invite-qr";
 import { shareInvite } from "../../sessions/host/share-invite";
 import { useAwayIds } from "../../sessions/room/away-line";
@@ -59,7 +59,13 @@ export function LobbyRoster({
 					</AppText>
 					{players.map((player) => (
 						<View key={player._id} style={styles.player}>
-							<RoomAvatar name={player.displayName} />
+							<Avatar
+								name={player.displayName}
+								avatar={player.avatar}
+								hue={player.hue}
+								size={28}
+								testID={`player-avatar-${player._id}`}
+							/>
 							<AppText variant="body" style={styles.grow}>
 								{player.displayName}
 								{player.role === "host" ? ` · ${t.common.session.host}` : ""}

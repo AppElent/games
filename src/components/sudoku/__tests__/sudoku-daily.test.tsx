@@ -106,6 +106,7 @@ import { DailyArchivePage } from "../daily/DailyArchivePage";
 import { DailyCard } from "../daily/DailyCard";
 import { DailyCompletionPage } from "../daily/DailyCompletionPage";
 import { useDailyPlay } from "../daily/use-daily-play";
+import { GuestDailiesMove } from "../daily/use-sudoku-daily";
 import { SoloPuzzle } from "../SoloPuzzle";
 import { SudokuNewPage } from "../SudokuNewPage";
 import type { PuzzleStateDoc } from "../useSoloPuzzleSession";
@@ -392,6 +393,23 @@ describe("signing in with guest days", () => {
 		cleanup();
 		show(<DailyCard />);
 		expect(screen.queryByText("Streak kept")).toBeNull();
+	});
+
+	it("moves them from any page, not only a daily screen", async () => {
+		guestPlayed({ [YESTERDAY]: solved() });
+		convex.signedIn = true;
+		convex.history = history;
+		show(<GuestDailiesMove />);
+		await waitFor(() =>
+			expect(named("sudokuDaily:mergeGuestDays")).toEqual([
+				{
+					expectedSubject: "user_sam",
+					days: [{ date: YESTERDAY, ...solved() }],
+				},
+			]),
+		);
+		await act(async () => {});
+		expect(localStorage.getItem(DAYS_KEY)).toBeNull();
 	});
 
 	it("keeps them when the move fails", async () => {

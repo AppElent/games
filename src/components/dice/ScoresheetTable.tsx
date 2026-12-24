@@ -11,6 +11,7 @@ import { Bot, MoreHorizontal } from "lucide-react";
 import { useState } from "react";
 import { CoachTip } from "#/components/games/CoachTip";
 import { Toast } from "#/components/games/Toast";
+import { Avatar } from "#/components/profile/Avatar";
 import { useCoach } from "#/lib/games/coach";
 import { usePresenceNow } from "#/lib/games/use-presence-now";
 import { fmt, plural, useI18n, useMessages } from "#/lib/i18n";
@@ -342,7 +343,14 @@ function ScoreSheet({ game, table, view, controls }: Props) {
 										<span className="score-name">
 											{entry.autopilot && human ? (
 												<Bot className="h-3.5 w-3.5" aria-hidden="true" />
-											) : null}
+											) : (
+												<Avatar
+													name={name(seat)}
+													avatar={entry.avatar}
+													hue={entry.hue}
+													size={20}
+												/>
+											)}
 											{name(seat)}
 										</span>
 										{silent ? (

@@ -88,6 +88,8 @@ export const serverErrors = {
 		"Je bent van account gewisseld. Log in met het account waarmee je begon en probeer het opnieuw.",
 	accountInActiveGame:
 		"Je zit nu in een spel met andere spelers. Maak het eerst af, of probeer het over {minutes} minuten opnieuw.",
+	guestClaimCursorInvalid:
+		"Je gastspellen konden niet naar je account. Log opnieuw in om het nog eens te proberen.",
 	accountExportCursorInvalid:
 		"Deze export kan niet verder. Begin de download opnieuw.",
 	accountSignInFirst:

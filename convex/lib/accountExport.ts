@@ -116,7 +116,17 @@ export const EXPORT: { [T in TableNames]: ExportTreatment<T> } = {
 			seat: seat.seat,
 			lastSeen: seat.lastSeen,
 			kickedAt: seat.kickedAt,
+			avatar: seat.avatar,
+			hue: seat.hue,
 		}),
+	},
+	playerProfiles: {
+		// Guest profiles have no account; the claim deletes them at sign-in.
+		owned: (db, userId) =>
+			db
+				.query("playerProfiles")
+				.withIndex("by_user", (q) => q.eq("userId", userId)),
+		view: ({ avatar, hue, updatedAt }) => ({ avatar, hue, updatedAt }),
 	},
 	contentDrafts: {
 		owned: (db, userId) =>

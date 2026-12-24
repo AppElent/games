@@ -10,8 +10,8 @@ import { radius, spacing, type Tokens, useThemedStyles } from "../../../theme";
 import { Button } from "../../../ui/button";
 import { Card } from "../../../ui/card";
 import { AppText } from "../../../ui/text";
-import { RoomAvatar } from "../../party/components/room-avatar";
 import { ShowOnTvButton, ShowOnTvLine } from "../../party/tv/show-on-tv";
+import { Avatar } from "../../profile/avatar/avatar";
 import { InviteQr } from "../../sessions/host/invite-qr";
 import { shareInvite } from "../../sessions/host/share-invite";
 import { useAwayIds } from "../../sessions/room/away-line";
@@ -222,14 +222,24 @@ function TeamCards({ bundle, view, room }: ClockScreenProps) {
 									{plural(locale, ids.length, copy.lobby.teamCount)}
 								</AppText>
 							</View>
-							{names.map((name, index) => (
-								<View key={ids[index]} style={styles.player}>
-									<RoomAvatar name={view.name(ids[index])} size={28} />
-									<AppText variant="body" style={styles.grow}>
-										{name}
-									</AppText>
-								</View>
-							))}
+							{names.map((name, index) => {
+								const player = bundle.participants.find(
+									(p) => p._id === ids[index],
+								);
+								return (
+									<View key={ids[index]} style={styles.player}>
+										<Avatar
+											name={player?.displayName ?? name}
+											avatar={player?.avatar}
+											hue={player?.hue}
+											size={28}
+										/>
+										<AppText variant="body" style={styles.grow}>
+											{name}
+										</AppText>
+									</View>
+								);
+							})}
 							{canPick && !selected ? (
 								<AppText variant="control" style={s.join}>
 									{room.pending === `team-${team}`

@@ -381,6 +381,32 @@ describe("players coming and going", () => {
 	});
 });
 
+describe("who played", () => {
+	it("keeps who played, also after leaving, but not who left the lobby", () => {
+		let lobby = createClockState(SETTINGS);
+		for (const [id, team] of [
+			["sam", 0],
+			["noor", 0],
+			["daan", 1],
+			["mila", 1],
+			["lou", 1],
+		] as const) {
+			lobby = pickTeam(lobby, id, team);
+		}
+		lobby = leave(lobby, "lou", 0);
+		let state = startGame(lobby, PLAYERS, PACK, mulberry32(1), 0);
+		expect(state.played).toEqual(["sam", "noor", "daan", "mila"]);
+		state = pickTeam(state, "zoe", 0);
+		state = playTurn(state, 0);
+		state = leave(state, "zoe", 9000);
+		expect(state.played).toEqual(["sam", "noor", "daan", "mila", "zoe"]);
+		const finished = endGame(state);
+		expect(
+			rematch(finished, PLAYERS, PACK, mulberry32(9), 0, true).played,
+		).toEqual([]);
+	});
+});
+
 describe("after the game", () => {
 	it("plays again with the same teams, keeping used words out", () => {
 		const finished = endGame(playTurn(started(), 2));

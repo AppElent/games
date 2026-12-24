@@ -2,14 +2,17 @@ import { Crown, UserX } from "lucide-react";
 import type { ListedParticipant } from "#/components/games/ParticipantList";
 import { fmt, useMessages } from "#/lib/i18n";
 
-/** A participant row's host buttons: hand over hosting, remove. None for the host. */
+/**
+ * A participant row's host buttons: hand over hosting (left out without
+ * `onTransferHost`), remove. None for the host.
+ */
 export function ModerationActions({
 	participant,
 	onTransferHost,
 	onKick,
 }: {
 	participant: ListedParticipant;
-	onTransferHost: () => void;
+	onTransferHost?: () => void;
 	onKick: () => void;
 }) {
 	const messages = useMessages();
@@ -24,15 +27,17 @@ export function ModerationActions({
 	});
 	return (
 		<>
-			<button
-				type="button"
-				title={makeHost}
-				aria-label={makeHost}
-				className="rounded p-1 text-slate-400 hover:bg-white/10 hover:text-amber-300"
-				onClick={onTransferHost}
-			>
-				<Crown className="h-4 w-4" />
-			</button>
+			{onTransferHost ? (
+				<button
+					type="button"
+					title={makeHost}
+					aria-label={makeHost}
+					className="rounded p-1 text-slate-400 hover:bg-white/10 hover:text-amber-300"
+					onClick={onTransferHost}
+				>
+					<Crown className="h-4 w-4" />
+				</button>
+			) : null}
 			<button
 				type="button"
 				title={remove}

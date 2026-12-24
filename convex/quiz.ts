@@ -2,7 +2,7 @@ import {
 	calculateAnswerScore,
 	getNextQuizPhase,
 	isCorrectAnswer,
-	summarizeScores,
+	quizOutcome,
 } from "@arcadeclub/core/quiz";
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
@@ -13,6 +13,7 @@ import { gameError } from "./lib/errors";
 import {
 	findGameState,
 	finishSession,
+	listParticipants,
 	loadBundle,
 	loadSession,
 	requireHost,
@@ -26,6 +27,7 @@ import {
 	hostedSessionArgs,
 	hostGame,
 } from "./lib/hostedSession";
+import { countedQuizAnswers, finishedQuizOutcome } from "./lib/liveQuiz";
 import { quizQuestionValidator } from "./schema";
 
 const SAMPLE_QUESTIONS = [
@@ -236,14 +238,20 @@ export const advancePhase = mutation({
 			);
 		}
 		if (next.phase === "finished") {
-			const answers = await ctx.db
-				.query("liveQuizAnswers")
-				.withIndex("by_session", (q) => q.eq("sessionId", args.sessionId))
-				.collect();
-			await finishSession(ctx, quizState, next, {
-				now,
-				winners: summarizeScores(answers).winners,
-			});
+			// Who the host removed is off the quiz: no win, as in its report.
+			const session = await loadSession(ctx, "live-quiz", args.sessionId);
+			const participants = await listParticipants(ctx, args.sessionId);
+			const outcome = quizOutcome(
+				participants.map((participant) => participant._id),
+				await countedQuizAnswers(ctx, session, participants),
+			);
+			await finishSession(
+				ctx,
+				quizState,
+				// Its players for the profile, in join order, read in one go.
+				{ ...next, players: outcome.players },
+				{ now, winners: outcome.winners },
+			);
 		} else {
 			await ctx.db.patch(quizState._id, next);
 		}
@@ -327,10 +335,24 @@ export const getBundle = query({
 		const quizSet = quizState?.quizSetId
 			? await ctx.db.get(quizState.quizSetId)
 			: null;
-		const answers = await ctx.db
-			.query("liveQuizAnswers")
-			.withIndex("by_session", (q) => q.eq("sessionId", args.sessionId))
-			.collect();
-		return { session, participants, quizState, quizSet, answers };
+		// A player the host removed during the quiz is off it, on every screen.
+		const answers = await countedQuizAnswers(ctx, session, participants);
+		// Who played and won, as the results and the profile show them.
+		const { players, winners } =
+			session.status === "completed"
+				? await finishedQuizOutcome(ctx, session, quizState)
+				: quizOutcome(
+						participants.map((participant) => participant._id),
+						answers,
+					);
+		return {
+			session,
+			participants,
+			quizState,
+			quizSet,
+			answers,
+			players,
+			winners,
+		};
 	},
 });

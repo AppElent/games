@@ -51,6 +51,12 @@ const DELETION: { [T in TableNames]: Treatment<T> } = {
 			"The parent of every seat: `hostUserId` is cleared with the host's seat, and a session only this account played is deleted with it.",
 	},
 	sessionParticipants: { seats: seatsOf },
+	playerProfiles: {
+		owned: (db, userId) =>
+			db
+				.query("playerProfiles")
+				.withIndex("by_user", (q) => q.eq("userId", userId)),
+	},
 	contentDrafts: {
 		owned: (db, userId) =>
 			db
@@ -302,6 +308,8 @@ async function eraseSeat(
 				userId: undefined,
 				guestId: undefined,
 				displayName: DELETED_PLAYER_NAME,
+				avatar: undefined,
+				hue: undefined,
 				connected: false,
 			});
 		}

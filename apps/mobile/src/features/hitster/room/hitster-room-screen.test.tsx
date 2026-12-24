@@ -160,7 +160,7 @@ describe("HitsterRoomScreen", () => {
 		await openRoom({ viewer: "Bob" });
 		// The room's own header, not the game entry's art band.
 		expect(screen.queryByTestId("header-hitster")).toBeNull();
-		expect(screen.getAllByTestId(/^room-avatar-/, HIDDEN)).toHaveLength(2);
+		expect(screen.getAllByTestId(/^player-avatar-/, HIDDEN)).toHaveLength(2);
 		expect(screen.getByText(`Ann · ${common.session.host}`)).toBeTruthy();
 		expect(screen.getByLabelText(party.showOnTv.buttonLabel)).toBeTruthy();
 		expect(screen.getByTestId("show-on-tv-line")).toHaveTextContent(
@@ -298,7 +298,7 @@ describe("HitsterRoomScreen", () => {
 
 		it("lobby: the host can start once enough players are in", async () => {
 			await openRoom({ viewer: "Ann", participants: players });
-			expect(screen.getAllByTestId(/^room-avatar-/, HIDDEN)).toHaveLength(3);
+			expect(screen.getAllByTestId(/^player-avatar-/, HIDDEN)).toHaveLength(3);
 			expect(screen.queryByTestId("hitster-timeline")).toBeNull();
 			expect(screen.queryByTestId("reaction-tray")).toBeNull();
 		});

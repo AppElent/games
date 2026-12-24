@@ -42,7 +42,7 @@ import { usePresenceNow } from "../../sessions/room/use-presence-now";
 import { DiceRulesSheet } from "../rules/dice-rules-sheet";
 import { DiceEndPanel } from "./dice-end-panel";
 import { DieFace } from "./die-face";
-import { StrengthNote } from "./table-parts";
+import { SeatAvatar, StrengthNote } from "./table-parts";
 import type { DiceTableBundle, DiceTableControls } from "./use-dice-table";
 
 type Props = {
@@ -398,6 +398,7 @@ function MexenSeats({ table, view, controls }: Omit<Props, "game">) {
 					.join(" · ");
 				const content = (
 					<>
+						<SeatAvatar table={table} seat={seat} />
 						<View style={styles.flex}>
 							<AppText
 								variant="body"

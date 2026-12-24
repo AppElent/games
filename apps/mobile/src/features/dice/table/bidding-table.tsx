@@ -44,6 +44,7 @@ import { DieFace } from "./die-face";
 import {
 	AutopilotNote,
 	DiceTableHeader,
+	SeatAvatar,
 	SeatMenu,
 	SpectatorNote,
 	StrengthNote,
@@ -365,6 +366,7 @@ function BidBoard({ table, view, controls }: PanelProps) {
 				}`;
 				const content = (
 					<>
+						<SeatAvatar table={table} seat={seat} />
 						<View style={styles.flex}>
 							<AppText
 								variant="body"

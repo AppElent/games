@@ -4,6 +4,7 @@ import {
 	CHESS_PHASES,
 	CHESS_TIME_CONTROL_IDS,
 } from "@arcadeclub/chess/enums";
+import { AVATAR_MOTIFS, PLAYER_HUES } from "@arcadeclub/core/avatars";
 import {
 	BACKGAMMON_COLORS,
 	BACKGAMMON_MOVE_TYPES,
@@ -54,6 +55,10 @@ import { literals } from "./lib/validators";
 
 export const gameTypeValidator = literals(GAME_TYPES);
 
+export const avatarMotifValidator = literals(AVATAR_MOTIFS);
+
+export const playerHueValidator = literals(PLAYER_HUES);
+
 /**
  * Beat the Clock's state, field for field `ClockState` from core. Participant
  * ids are plain strings there, so they are here too.
@@ -82,6 +87,8 @@ export const clockStateFields = {
 	),
 	nextOrder: v.number(),
 	left: v.array(v.string()),
+	// Unset on games stored before it was kept.
+	played: v.optional(v.array(v.string())),
 	scores: v.array(v.number()),
 	cursors: v.array(v.number()),
 	round: v.number(),
@@ -310,9 +317,27 @@ export default defineSchema({
 		connected: v.boolean(),
 		lastSeen: v.number(),
 		kickedAt: v.optional(v.number()),
+		// The player's avatar and hue, copied from `playerProfiles` (APP-1233).
+		avatar: v.optional(avatarMotifValidator),
+		hue: v.optional(playerHueValidator),
 	})
 		.index("by_session", ["sessionId"])
-		.index("by_user", ["userId"]),
+		.index("by_session_user", ["sessionId", "userId"])
+		.index("by_user", ["userId"])
+		.index("by_guest", ["guestId"]),
+
+	// A player's avatar and hue: an account's (`userId`) or a guest's
+	// (`guestId`), never both (designs/profile/APP-1233-data-model.md).
+	playerProfiles: defineTable({
+		userId: v.optional(v.string()),
+		// A guest's proof of their seats: never returned by a query.
+		guestId: v.optional(v.string()),
+		avatar: v.optional(avatarMotifValidator),
+		hue: v.optional(playerHueValidator),
+		updatedAt: v.number(),
+	})
+		.index("by_user", ["userId"])
+		.index("by_guest", ["guestId"]),
 
 	contentDrafts: defineTable({
 		ownerUserId: v.string(),
@@ -345,6 +370,8 @@ export default defineSchema({
 		currentQuestionIndex: v.number(),
 		questionStartedAt: v.optional(v.number()),
 		showCorrectAnswer: v.boolean(),
+		// Who answered, set as the quiz ends; unset on quizzes from before it.
+		players: v.optional(v.array(v.id("sessionParticipants"))),
 	}).index("by_session", ["sessionId"]),
 
 	liveQuizAnswers: defineTable({
@@ -396,6 +423,10 @@ export default defineSchema({
 		colors: v.array(v.number()),
 		autoCleanup: v.boolean(),
 		elapsedSeconds: v.number(),
+		// The daily (YYYY-MM-DD) a guest started this board as; absent on an
+		// account's daily, a replay and any other puzzle. The guest claim
+		// leaves such a board to the daily's own transfer.
+		guestDaily: v.optional(v.string()),
 		// Mistakes and hints so far, counted on a daily's board only.
 		mistakes: v.optional(v.number()),
 		hints: v.optional(v.number()),

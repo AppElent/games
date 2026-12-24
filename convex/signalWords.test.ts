@@ -193,6 +193,18 @@ describe("joining", () => {
 });
 
 describe("joinTeam", () => {
+	it("makes a watcher who picks a team a player, and the host keeps hosting", async () => {
+		const t = setup();
+		const room = await newRoom(t);
+		const watcher = await joinWithCode(t, room.joinCode, guestIdOf("watch"), {
+			asSpectator: true,
+		});
+		await joinTeam(t, room.sessionId, watcher.participantId, "blue", false);
+		await joinTeam(t, room.sessionId, room.hostId, "red", true);
+		expect((await getDoc(t, watcher.participantId))?.role).toBe("player");
+		expect((await getDoc(t, room.hostId))?.role).toBe("host");
+	});
+
 	it("seats guessers on the team and clue givers on its clue seat", async () => {
 		const t = setup();
 		const { sessionId, seats } = await seatedRoom(t);

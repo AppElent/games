@@ -1,4 +1,5 @@
 /** The opponents around the top of the table, in the order play reaches them. */
+import type { AvatarMotif, PlayerHue } from "@arcadeclub/core/avatars";
 import { opponentOrder, seatName } from "@arcadeclub/core/cards/table-view";
 import { seatIsSilent } from "@arcadeclub/core/table-engine";
 import { useEffect } from "react";
@@ -16,6 +17,7 @@ import Animated, {
 import { fmt, plural, useI18n } from "../../../i18n";
 import { cardColors, spacing } from "../../../theme";
 import { Icon } from "../../../ui/icon";
+import { Avatar } from "../../profile/avatar/avatar";
 import { usePresenceNow } from "../../sessions/room/use-presence-now";
 import { FeltText } from "./felt-ui";
 import type { CardZones } from "./flights";
@@ -23,13 +25,11 @@ import type { CardTableBundle, CardTableControls } from "./use-card-table";
 
 const FAN_SLOTS = [0, 1, 2, 3, 4];
 
-function initialOf(name: string) {
-	return [...name.trim()][0]?.toUpperCase() ?? "?";
-}
-
 function Seat({
 	seat,
 	name,
+	avatar,
+	hue,
 	count,
 	active,
 	flash,
@@ -44,6 +44,8 @@ function Seat({
 }: {
 	seat: number;
 	name: string;
+	avatar: AvatarMotif | null;
+	hue: PlayerHue | null;
 	count: number;
 	active: boolean;
 	flash: boolean;
@@ -152,9 +154,7 @@ function Seat({
 							color={cardColors.ivory}
 						/>
 					) : (
-						<FeltText variant="seatInitial" maxFontSizeMultiplier={1}>
-							{initialOf(name)}
-						</FeltText>
+						<Avatar name={name} avatar={avatar} hue={hue} size={size - 6} />
 					)}
 				</View>
 				<View style={styles.count}>
@@ -258,6 +258,8 @@ export function SeatRow({
 						key={seat}
 						seat={seat}
 						name={name}
+						avatar={entry.avatar}
+						hue={entry.hue}
 						count={handCounts[seat] ?? 0}
 						active={turn === seat}
 						flash={flash === seat}

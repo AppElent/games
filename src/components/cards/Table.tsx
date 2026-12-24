@@ -27,6 +27,7 @@ import {
 } from "react";
 import { FullscreenGameShell } from "#/components/games/FullscreenGameShell";
 import { Toast } from "#/components/games/Toast";
+import { Avatar } from "#/components/profile/Avatar";
 import { useBotStrengthLabel } from "#/lib/games/bot-strength-label";
 import { usePresenceNow } from "#/lib/games/use-presence-now";
 import { fmt, plural, useI18n, useMessages } from "#/lib/i18n";
@@ -49,10 +50,6 @@ const SEAT_TONES = [
 	["#3a9fc4", "#104d66"],
 	["#8d8fa3", "#3b3c4e"],
 ];
-
-function initialOf(name: string) {
-	return [...name.trim()][0]?.toUpperCase() ?? "?";
-}
 
 /** The opponents around the top of the table. */
 export function SeatRow({
@@ -142,7 +139,13 @@ export function SeatRow({
 								{entry.autopilot && human ? (
 									<Bot className="h-1/2 w-1/2" aria-hidden="true" />
 								) : (
-									<span aria-hidden="true">{initialOf(name)}</span>
+									<Avatar
+										name={name}
+										avatar={entry.avatar}
+										hue={entry.hue}
+										size={48}
+										className="h-full w-full"
+									/>
 								)}
 								<span className="seat-count">
 									<span className="sr-only">

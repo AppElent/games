@@ -190,7 +190,7 @@ describe("joining", () => {
 		).toBeUndefined();
 	});
 
-	it("pins that a returning watcher takes the seat but keeps the watcher role", async () => {
+	it("seats a returning watcher as a player", async () => {
 		const t = setup();
 		const { sessionId } = await newMatch(t);
 		const token = await shareTokenOf(t, sessionId);
@@ -200,7 +200,7 @@ describe("joining", () => {
 		await joinWithToken(t, token, guestIdOf("watch"));
 		const row = await getDoc(t, first.participantId);
 		expect(row?.seat).toBe("yellow");
-		expect(row?.role).toBe("watcher");
+		expect(row?.role).toBe("player");
 	});
 
 	it("pins that a room-code join never seats the joiner", async () => {
@@ -463,6 +463,34 @@ describe("rematch", () => {
 		expect(session.startedAt).toBe(finished.session.startedAt);
 		await expectCode(drop(t, sessionId, red, 0), "notYourTurn");
 		await drop(t, sessionId, yellow, 0);
+	});
+
+	it("gives the rematch each player's current avatar", async () => {
+		const t = setup();
+		const { sessionId, red, yellow } = await fullMatch(t);
+		await redWinsVertically(t, sessionId, red, yellow);
+		// Red picked a new avatar after the game, which kept the old one.
+		await t.run(async (ctx) => {
+			const seat = await ctx.db.get(red);
+			await ctx.db.insert("playerProfiles", {
+				userId: seat?.userId,
+				guestId: seat?.userId ? undefined : seat?.guestId,
+				avatar: "fox",
+				hue: "pink",
+				updatedAt: T0,
+			});
+		});
+		expect((await getDoc(t, red))?.avatar).toBeUndefined();
+		await t.mutation(api.connectFour.rematch, {
+			sessionId,
+			participantId: yellow,
+		});
+		const seat = await getDoc(t, red);
+		expect({ avatar: seat?.avatar, hue: seat?.hue }).toEqual({
+			avatar: "fox",
+			hue: "pink",
+		});
+		expect((await getDoc(t, yellow))?.avatar).toBeUndefined();
 	});
 
 	it("answers currentGameNotFinished during play", async () => {

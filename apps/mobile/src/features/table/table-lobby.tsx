@@ -2,6 +2,7 @@
  * A table game before it starts: invite people, fill seats, and the host
  * starts. Each game's lobby screen passes its own words and rules sheet.
  */
+import type { AvatarMotif, PlayerHue } from "@arcadeclub/core/avatars";
 import { houseRuleOptions } from "@arcadeclub/core/bot-strength";
 import { Stack, useRouter } from "expo-router";
 import { type ReactNode, useMemo } from "react";
@@ -15,6 +16,7 @@ import { Icon } from "../../ui/icon";
 import { Notice } from "../../ui/notice";
 import { Screen } from "../../ui/screen";
 import { AppText } from "../../ui/text";
+import { Avatar } from "../profile/avatar/avatar";
 import { InviteQr } from "../sessions/host/invite-qr";
 import { shareInvite } from "../sessions/host/share-invite";
 import { ReconnectingBanner } from "../sessions/room/reconnecting-banner";
@@ -44,6 +46,8 @@ type LobbyTable = {
 	seats: ReadonlyArray<{
 		participantId: Id<"sessionParticipants"> | null;
 		botIndex: number | null;
+		avatar: AvatarMotif | null;
+		hue: PlayerHue | null;
 		isHost: boolean;
 	}>;
 	you: number | null;
@@ -152,7 +156,15 @@ export function TableLobby({
 											size={16}
 											color={tokens.textMuted}
 										/>
-									) : null}
+									) : (
+										<Avatar
+											name={seatLabel}
+											avatar={seat.avatar}
+											hue={seat.hue}
+											size={24}
+											testID={`${testPrefix}-avatar-${index}`}
+										/>
+									)}
 									<AppText variant="body" numberOfLines={1} style={styles.name}>
 										{seatLabel}
 									</AppText>
