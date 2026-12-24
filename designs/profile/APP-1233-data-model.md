@@ -194,32 +194,50 @@ aggregate table can replace the derived read later without a client change.
 - **Guest profiles:** a guest row is not tied to an account. The claim deletes it; a
   guest who never signs in leaves one small row (motif and hue only).
 
-## Part 2: friends (draft for the friends PR)
+## Part 2: friends
 
-- **`playerProfiles` gains** `friendCode` (6 characters from an alphabet without
-  look-alikes, unique, index `by_friend_code`, made on first need) and
-  `shareDailyTimes` (`v.optional(v.boolean())`, absent = on).
+All rules live in `convex/friends.ts`; the shared numbers and code helpers in
+`packages/core/src/friends.ts`.
+
+- **`playerProfiles` gains** `friendCode` (6 characters from the room-code
+  alphabet, no look-alikes, unique, index `by_friend_code`, made by
+  `friends.ensureCode` on first need), `displayName` (the account name the
+  client last sent with a friends call; friends see it, else the latest seat's
+  name) and `shareDailyTimes` (`v.optional(v.boolean())`, absent = on).
 - **`friendLinks` (new):** two rows per pair, one per side: `userId`,
   `otherUserId`, `state` (`outgoing`, `incoming`, `friends`), `since`. Indexes
-  `by_user_state` and `by_pair` (`["userId", "otherUserId"]`). Accept, decline and
-  remove write both rows in one transaction.
-- **`blocks` (new):** `userId`, `blockedUserId`, `createdAt`; indexes `by_pair` and
-  `by_user`. Blocking deletes both friend links and refuses requests and invites
-  either way.
-- **`roomInvites` (new):** `sessionId`, `fromUserId`, `toUserId`, `createdAt`,
-  `seenAt?`; indexes `by_to` and `by_from_time` (at most 10 per host per hour,
-  counted from these rows).
-- **`friendCodeTries` (new):** `userId`, `at`; index `by_user_at`. Entering a code
-  writes one row; more than 10 in the last hour is refused. Rows older than a day are
-  pruned by the same mutation.
-- **Recent players and friends today are derived:** recent players from the
-  account's latest finished seats (watchers and kicked players left out); friends'
-  daily times from their `sudokuDailyResults` row for today, only for accepted,
-  unblocked friends with sharing on, and only once the caller's own row for today is
-  solved. All of this is enforced in Convex queries.
-- Export and deletion: friend links, blocks, invites and tries are `owned` by
-  `userId` and deleted with the account, and the other side's mirror rows go too;
-  exports name the other person only by display name.
+  `by_user_state`, `by_pair` (`["userId", "otherUserId"]`) and `by_other` (the
+  mirror rows, for deletion). Request, accept, decline and remove write both rows
+  in one transaction; a request to someone who already asked you accepts at once.
+- **`blocks` (new):** `userId`, `blockedUserId`, `createdAt`; indexes `by_pair`
+  and `by_blocked`. Blocking deletes both friend links and pending invites either
+  way; afterwards the blocked player's code reads as unknown, and requests,
+  invites, recent players and daily times are refused or hidden either way. There
+  is no unblock yet.
+- **`roomInvites` (new):** `sessionId`, `fromUserId`, `toUserId`, `createdAt`;
+  indexes `by_to`, `by_from_time` (at most 10 per host per hour, counted from these
+  rows) and `by_session_to` (a repeat invite is a no-op). Only the session's host
+  (`hostUserId`) invites, to a lobby or active room with a code, and only a friend
+  or someone they both played a finished game with. The list shows invites to
+  rooms still open.
+- **`friendCodeTries` (new):** `userId`, `at`; index `by_user_at`. Every entered
+  code writes one row before it is checked, and a wrong code returns `unknown`
+  instead of throwing, so the try is kept; the 11th in an hour throws
+  `friendCodeTooMany`. Rows older than a day are pruned by the same mutation.
+- **Derived, not stored:** a friend's room is their latest open seat (Join only
+  for an unlocked lobby, its code; the clients hide it once the seat's
+  `lastSeen` goes silent). Recent players come from the account's latest 50
+  finished seats, the 20 latest people who played (`seatPlayed`, not removed
+  during the game). Friends' daily times come from their `sudokuDailyResults`
+  row, only for unblocked friends with sharing on, and only once the caller's own
+  row for that date is solved.
+- **Export and deletion:** all four tables are `owned` by `userId` and deleted
+  with the account; deletion also removes the other side's mirror rows (an
+  optional `mirror` index on the `owned` treatment: `by_other`, `by_blocked`,
+  `by_to`). Exports never name the other person: friend links keep `state` and
+  `since`, blocks `createdAt`, sent invites `sessionId` and `createdAt`, tries
+  `at`. The account portal counts them as `friends`, `blocks`, `invites` and
+  `friendCodeTries`.
 
 ## Choices made, alternatives left out
 
