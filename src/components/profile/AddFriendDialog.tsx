@@ -103,6 +103,7 @@ export function AddFriendDialog({
 			const outcome = await sendRequest({ code: normalized, displayName });
 			if (outcome === "unknown") setError(copy.sheet.unknown);
 			else if (outcome === "own") setError(copy.sheet.own);
+			else if (outcome === "full") setError(copy.sheet.full);
 			else {
 				setResult(
 					outcome === "friends"

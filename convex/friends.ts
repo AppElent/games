@@ -45,14 +45,17 @@ const HOUR = RATE_WINDOW_MS;
 const DAY = 24 * HOUR;
 /**
  * More friends than anyone keeps; bounds every list read, so a request or
- * accept that would pass it is refused (`friendListFull`).
+ * accept that would pass it is refused (`full`, `friendListFull`).
  */
 const MAX_FRIENDS = 200;
 /** The latest seats a friend's live room is looked for in. */
 const LIVE_SEATS = 10;
-/** The latest seats recent players are looked for in, solo games included. */
+/**
+ * The latest seats recent players are looked for in, solo games included:
+ * someone who played 300 games alone since has no recent players.
+ */
 const RECENT_SEATS = 300;
-/** Invites shown to their recipient, from at most `INVITES_READ` of theirs. */
+/** Open invites shown to their recipient, from at most `INVITES_READ` of theirs. */
 const INVITES_SHOWN = 20;
 const INVITES_READ = 200;
 /** Invites between two players a block deletes in one go. */
@@ -176,7 +179,7 @@ async function listFull(
 	return (await linksOf(ctx, userId, state)).length >= MAX_FRIENDS;
 }
 
-/** Makes two accounts friends, unless either list is full. */
+/** Makes two accounts friends and returns true, or false when either list is full. */
 async function befriend(
 	ctx: MutationCtx,
 	userId: string,
@@ -187,10 +190,11 @@ async function befriend(
 		(await listFull(ctx, userId, "friends")) ||
 		(await listFull(ctx, otherUserId, "friends"))
 	) {
-		throw gameError("friendListFull");
+		return false;
 	}
 	await setLink(ctx, userId, otherUserId, "friends", now);
 	await setLink(ctx, otherUserId, userId, "friends", now);
+	return true;
 }
 
 /** The account behind a player id, or null for a guest's or a missing profile. */
@@ -406,29 +410,41 @@ export const overview = query({
 });
 
 /**
- * The last people the caller finished a game with, newest first: who played
- * it (`playedSeats`: never watchers, a table's unseated joiners or players
- * removed during it), and nobody either side blocked. Each comes with the
- * seat they had in the latest such game, which names them for an invite.
+ * The last people the caller finished a game with, the latest finished
+ * game first: who played it (`playedSeats`: never watchers, a table's
+ * unseated joiners or players removed during it), not removed since, and
+ * nobody either side blocked. Each comes with the seat they had in the
+ * latest such game, which names them for an invite.
  */
 async function recentPeople(ctx: ReadCtx, userId: string) {
-	const seats = ctx.db
+	const seats = await ctx.db
 		.query("sessionParticipants")
 		.withIndex("by_user", (q) => q.eq("userId", userId))
-		.order("desc");
+		.order("desc")
+		.take(RECENT_SEATS);
+	type Game = {
+		seat: Doc<"sessionParticipants">;
+		session: Doc<"gameSessions">;
+	};
+	const games: Game[] = [];
+	for (const seat of seats) {
+		const session = await ctx.db.get(seat.sessionId);
+		if (session?.status === "completed") games.push({ seat, session });
+	}
+	// Seats are in the order they were taken; a game joined early can
+	// finish last.
+	const finished = ({ session }: Game) =>
+		session.endedAt ?? session._creationTime;
+	games.sort((a, b) => finished(b) - finished(a));
 	const seen = new Set<string>([userId]);
 	const people = [];
-	let scanned = 0;
-	for await (const seat of seats) {
-		if (people.length >= RECENT_PLAYERS_LIMIT || ++scanned > RECENT_SEATS)
-			break;
-		const session = await ctx.db.get(seat.sessionId);
-		if (session?.status !== "completed") continue;
+	for (const { seat, session } of games) {
+		if (people.length >= RECENT_PLAYERS_LIMIT) break;
 		const played = await playedSeats(ctx, session);
 		if (!played.some((p) => p._id === seat._id)) continue;
 		for (const other of played) {
 			if (people.length >= RECENT_PLAYERS_LIMIT) break;
-			if (!other.userId || seen.has(other.userId)) continue;
+			if (!other.userId || other.kickedAt || seen.has(other.userId)) continue;
 			seen.add(other.userId);
 			if (await blockedEitherWay(ctx, userId, other.userId)) continue;
 			people.push({ seat: other, userId: other.userId });
@@ -469,26 +485,33 @@ export const recentPlayers = query({
 });
 
 /**
- * A daily solved on a board the server checked. A guest's solve merged at
- * sign-in (`mergedAt`) is the device's word, so it neither unlocks nor
- * ranks friends' times; it still counts for the player's own history.
+ * The time of a daily solved on a board the server checked, or undefined.
+ * A guest's solve merged at sign-in (`mergedAt`) is the device's word, so
+ * it neither unlocks nor ranks friends' times; it still counts for the
+ * player's own history. A checked solve it replaced keeps its time in
+ * `checkedSeconds`.
  */
-function verifiedSolve(row: Doc<"sudokuDailyResults"> | null) {
-	return row?.solvedAt !== undefined && row.mergedAt === undefined;
+function checkedTime(row: Doc<"sudokuDailyResults"> | null) {
+	if (row?.solvedAt === undefined) return undefined;
+	return row.mergedAt === undefined ? row.seconds : row.checkedSeconds;
 }
 
 /**
- * Friends' times for one daily Sudoku, fastest first. Empty until the
- * caller solved that daily themselves, and only friends who share their
- * times and solved it too.
+ * Friends' times for one daily Sudoku, fastest first: only friends who
+ * share their times and solved it too. Null until the caller solved that
+ * daily themselves, so nothing shows instead of "no friends finished".
  */
 export const friendsToday = query({
 	args: { date: v.string() },
-	returns: v.array(v.object({ ...person, seconds: v.number() })),
+	returns: v.union(
+		v.null(),
+		v.array(v.object({ ...person, seconds: v.number() })),
+	),
 	handler: async (ctx, { date }) => {
 		const userId = await getOptionalUserId(ctx);
-		if (!userId || date.length > MAX_DATE_LENGTH) return [];
-		if (!verifiedSolve(await dailyRow(ctx, userId, date))) return [];
+		if (!userId || date.length > MAX_DATE_LENGTH) return null;
+		if (checkedTime(await dailyRow(ctx, userId, date)) === undefined)
+			return null;
 		const rows = [];
 		for (const link of await linksOf(ctx, userId, "friends")) {
 			if (await blockedEitherWay(ctx, userId, link.otherUserId)) continue;
@@ -498,20 +521,23 @@ export const friendsToday = query({
 			const other = await personOf(ctx, link.otherUserId);
 			if (back?.state !== "friends" || !other.profile) continue;
 			if (other.profile.shareDailyTimes === false) continue;
-			const result = await dailyRow(ctx, link.otherUserId, date);
-			if (!verifiedSolve(result) || result?.seconds === undefined) continue;
+			const seconds = checkedTime(await dailyRow(ctx, link.otherUserId, date));
+			if (seconds === undefined) continue;
 			rows.push({
 				name: other.name,
 				avatar: other.avatar,
 				hue: other.hue,
-				seconds: result.seconds,
+				seconds,
 			});
 		}
 		return rows.sort((a, b) => a.seconds - b.seconds);
 	},
 });
 
-/** Invites to rooms that are still open, newest first, from nobody blocked. */
+/**
+ * Open invites to rooms that still take players, newest first, from nobody
+ * blocked. A locked room's invite shows again once the host unlocks it.
+ */
 export const invites = query({
 	args: {},
 	returns: v.array(
@@ -526,18 +552,21 @@ export const invites = query({
 	handler: async (ctx) => {
 		const userId = await getOptionalUserId(ctx);
 		if (!userId) return [];
+		// Dismissed invites stay for the limits; they are not read here.
 		const rows = ctx.db
 			.query("roomInvites")
-			.withIndex("by_to", (q) => q.eq("toUserId", userId))
+			.withIndex("by_to_open", (q) =>
+				q.eq("toUserId", userId).eq("dismissedAt", undefined),
+			)
 			.order("desc");
 		const shown = [];
 		let read = 0;
 		for await (const invite of rows) {
 			if (shown.length >= INVITES_SHOWN || ++read > INVITES_READ) break;
-			if (invite.dismissedAt !== undefined) continue;
 			const session = await ctx.db.get(invite.sessionId);
 			if (
 				!session?.joinCode ||
+				session.locked ||
 				(session.status !== "lobby" && session.status !== "active")
 			)
 				continue;
@@ -574,9 +603,9 @@ export const ensureCode = mutation({
 /**
  * Sends a request to the owner of `code`, or accepts theirs when they
  * already asked. Each call counts towards the hourly limit, also for a code
- * that matches nobody, so a wrong code is an answer, not an error (an error
- * would undo the count). A blocked player's code reads as unknown, so a
- * block never shows.
+ * that matches nobody or a full list, so those are answers, not errors (an
+ * error would undo the count). A blocked player's code reads as unknown, so
+ * a block never shows.
  */
 export const sendRequest = mutation({
 	args: { code: v.string(), displayName: v.string() },
@@ -585,6 +614,7 @@ export const sendRequest = mutation({
 		v.literal("friends"),
 		v.literal("unknown"),
 		v.literal("own"),
+		v.literal("full"),
 	),
 	handler: async (ctx, { code, displayName }) => {
 		const userId = await requireUserId(ctx);
@@ -613,15 +643,16 @@ export const sendRequest = mutation({
 		const mine = await linkOf(ctx, userId, otherUserId);
 		if (mine?.state === "friends") return "friends";
 		if (mine?.state === "incoming") {
-			await befriend(ctx, userId, otherUserId, now);
-			return "friends";
+			return (await befriend(ctx, userId, otherUserId, now))
+				? "friends"
+				: "full";
 		}
 		if (
 			mine?.state !== "outgoing" &&
 			((await listFull(ctx, userId, "outgoing")) ||
 				(await listFull(ctx, otherUserId, "incoming")))
 		) {
-			throw gameError("friendListFull");
+			return "full";
 		}
 		await setLink(ctx, userId, otherUserId, "outgoing", now);
 		await setLink(ctx, otherUserId, userId, "incoming", now);
@@ -649,7 +680,9 @@ export const respond = mutation({
 			return null;
 		}
 		await ownProfile(ctx, userId, displayName);
-		await befriend(ctx, userId, otherUserId, Date.now());
+		if (!(await befriend(ctx, userId, otherUserId, Date.now()))) {
+			throw gameError("friendListFull");
+		}
 		return null;
 	},
 });
@@ -722,7 +755,8 @@ export const setShareDailyTimes = mutation({
  * Invites a friend (`playerId`) or someone the caller finished a game with
  * (`seatId`, that game's seat) to a room the caller hosts and others can
  * still join. At most `INVITES_PER_HOUR` per host; inviting the same player
- * to the same room again, or someone already in it, sends nothing new.
+ * to the same room again sends nothing new (`sent`), and someone already in
+ * it gets nothing (`inRoom`).
  */
 export const invite = mutation({
 	args: {
@@ -730,7 +764,7 @@ export const invite = mutation({
 		playerId: v.optional(v.id("playerProfiles")),
 		seatId: v.optional(v.id("sessionParticipants")),
 	},
-	returns: v.null(),
+	returns: v.union(v.literal("sent"), v.literal("inRoom")),
 	handler: async (ctx, { sessionId, playerId, seatId }) => {
 		const userId = await requireUserId(ctx);
 		const session = await ctx.db.get(sessionId);
@@ -757,14 +791,15 @@ export const invite = mutation({
 			throw gameError("inviteNotAllowed");
 		}
 		const seat = await seatIn(ctx, sessionId, toUserId);
-		if (seat?.kickedAt) throw gameError("inviteNotAllowed");
+		if (seat?.kickedAt) throw gameError("inviteRemoved");
+		if (seat) return "inRoom";
 		const again = await ctx.db
 			.query("roomInvites")
 			.withIndex("by_session_to", (q) =>
 				q.eq("sessionId", sessionId).eq("toUserId", toUserId),
 			)
 			.first();
-		if (seat || again) return null;
+		if (again) return "sent";
 		const now = Date.now();
 		await spendTry(
 			ctx,
@@ -780,7 +815,7 @@ export const invite = mutation({
 			toUserId,
 			createdAt: now,
 		});
-		return null;
+		return "sent";
 	},
 });
 

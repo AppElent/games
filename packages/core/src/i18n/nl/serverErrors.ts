@@ -112,10 +112,11 @@ export const serverErrors = {
 	friendCodeTooMany:
 		"Te veel vriendcodes geprobeerd. Probeer het over een uur opnieuw.",
 	friendListFull:
-		"Een vriendenlijst heeft plek voor 200 spelers, en elke lijst met verzoeken ook.",
+		"Jouw lijst of die van de ander is vol: er passen 200 vrienden en 200 verzoeken in.",
 	friendNotFound: "Die speler staat niet meer in je vriendenlijst.",
 	inviteNotAllowed:
 		"Je kunt alleen vrienden uitnodigen en mensen met wie je speelde.",
+	inviteRemoved: "Die speler is uit deze kamer verwijderd.",
 	inviteTooMany: "Je stuurde dit uur al 10 uitnodigingen. Probeer het later.",
 	inviteNotHost: "Alleen de host kan spelers voor deze kamer uitnodigen.",
 	signInToJoin: "Log in om mee te doen met dit spel.",

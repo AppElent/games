@@ -20,7 +20,7 @@ import { usePlayerIdentity } from "../../players/identity/use-player-identity";
 import { useBackendAuthReady } from "../../sessions/use-backend-auth-ready";
 import { useSessionAction } from "../../sessions/use-session-action";
 
-type Answer = "sent" | "friends" | "unknown" | "own";
+type Answer = "sent" | "friends" | "unknown" | "own" | "full";
 
 export function FriendLinkScreen({ code }: { code: string | undefined }) {
 	const { t } = useI18n();

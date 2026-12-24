@@ -107,9 +107,10 @@ export const serverErrors = {
 		"Your guest profile on this device is invalid. Reload and try again.",
 	friendCodeTooMany: "Too many friend codes tried. Try again in an hour.",
 	friendListFull:
-		"A friends list holds up to 200 players, and so does each list of requests.",
+		"Your list or theirs is full: a list holds up to 200 friends and 200 requests.",
 	friendNotFound: "That player isn't on your friends list any more.",
 	inviteNotAllowed: "You can only invite friends and people you played with.",
+	inviteRemoved: "That player was removed from this room.",
 	inviteTooMany: "You sent 10 invites this hour. Try again later.",
 	inviteNotHost: "Only the host can invite players to this room.",
 	signInToJoin: "Sign in to join this game.",

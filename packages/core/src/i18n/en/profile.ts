@@ -151,6 +151,7 @@ export const profile = {
 			nowFriends: "You're friends now.",
 			unknown: "No player has that code. Check it and try again.",
 			own: "That's your own code.",
+			full: "Your list or theirs is full: a list holds up to 200 friends and 200 requests.",
 			invalid: "A friend code has 6 letters or numbers.",
 		},
 		link: {
@@ -162,6 +163,7 @@ export const profile = {
 			nowFriends: "You're friends now.",
 			unknown: "This friend link doesn't work any more.",
 			own: "This is your own friend link. Share it with a friend.",
+			full: "Your list or theirs is full: a list holds up to 200 friends and 200 requests.",
 			invalid: "This friend link isn't complete.",
 			signIn: "Sign in to add a friend",
 			toFriends: "Go to my friends",
@@ -181,6 +183,7 @@ export const profile = {
 			none: "Add friends or finish a game with someone to invite them here.",
 			send: "Invite",
 			sent: "Invited",
+			inRoom: "In your room",
 			close: "Close",
 		},
 		today: {

@@ -32,7 +32,7 @@ export function FriendsTodayCard({
 		api.profile.get,
 		ready ? { guestId: identity.guestId } : "skip",
 	);
-	if (!ready || friends === undefined) return null;
+	if (!ready || !friends) return null;
 	const you: Person = {
 		name: identity.displayName,
 		avatar: own?.avatar ?? null,

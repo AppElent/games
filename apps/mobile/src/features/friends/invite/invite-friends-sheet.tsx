@@ -37,7 +37,10 @@ export function InviteFriendsSheet({
 	const recent = useQuery(api.friends.recentPlayers, ready ? {} : "skip");
 	const invite = useMutation(api.friends.invite);
 	const action = useSessionAction();
-	const [invited, setInvited] = useState<ReadonlySet<string>>(new Set());
+	// What each invite answered: sent, or already in the room.
+	const [invited, setInvited] = useState<
+		ReadonlyMap<string, "sent" | "inRoom">
+	>(new Map());
 	const [sending, setSending] = useState<string | null>(null);
 
 	const friends: Invitee[] = (overview?.friends ?? []).map((friend) => ({
@@ -60,37 +63,41 @@ export function InviteFriendsSheet({
 
 	const send = async (person: Invitee) => {
 		setSending(person.key);
-		const done = await action.run(async () => {
-			await invite({ sessionId, ...person.target });
-			return true;
-		});
+		const answer = await action.run(() =>
+			invite({ sessionId, ...person.target }),
+		);
 		setSending(null);
-		if (done) setInvited((before) => new Set(before).add(person.key));
+		if (answer) {
+			setInvited((before) => new Map(before).set(person.key, answer));
+		}
 	};
 
 	const rows = (people: Invitee[], prefix: string) =>
-		people.map((person, index) => (
-			<PersonRow
-				key={person.key}
-				person={person}
-				first={index === 0}
-				testID={`${prefix}-${index}`}
-			>
-				{invited.has(person.key) ? (
-					<AppText variant="secondary">{words.sent}</AppText>
-				) : (
-					<Button
-						compact
-						variant="secondary"
-						label={words.send}
-						busy={sending === person.key}
-						disabled={sending !== null}
-						onPress={() => void send(person)}
-						testID={`${prefix}-send-${index}`}
-					/>
-				)}
-			</PersonRow>
-		));
+		people.map((person, index) => {
+			const answer = invited.get(person.key);
+			return (
+				<PersonRow
+					key={person.key}
+					person={person}
+					first={index === 0}
+					testID={`${prefix}-${index}`}
+				>
+					{answer ? (
+						<AppText variant="secondary">{words[answer]}</AppText>
+					) : (
+						<Button
+							compact
+							variant="secondary"
+							label={words.send}
+							busy={sending === person.key}
+							disabled={sending !== null}
+							onPress={() => void send(person)}
+							testID={`${prefix}-send-${index}`}
+						/>
+					)}
+				</PersonRow>
+			);
+		});
 
 	return (
 		<Sheet

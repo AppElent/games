@@ -116,6 +116,7 @@ export async function recordDailySolve(
 			hints: onDay?.hints ?? state.hints ?? 0,
 			counted,
 			mergedAt: undefined,
+			checkedSeconds: undefined,
 		},
 		now,
 	);
@@ -127,7 +128,10 @@ export async function storeSolve(
 	ctx: MutationCtx,
 	userId: string,
 	row: Doc<"sudokuDailyResults"> | null,
-	{ date, ...solve }: DailySolve & { mergedAt?: number },
+	{
+		date,
+		...solve
+	}: DailySolve & { mergedAt?: number; checkedSeconds?: number },
 	now: number,
 ) {
 	const merged = { ...solve, updatedAt: now };

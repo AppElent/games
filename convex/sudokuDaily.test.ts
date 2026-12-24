@@ -642,6 +642,13 @@ describe("mergeGuestDays", () => {
 			[TODAY, 300],
 		]);
 		expect(current).toBe(3);
+		// The checked solve the guest's replaced keeps its time for friends.
+		const yesterday = (await rows(t)).find((row) => row.date === YESTERDAY);
+		expect(yesterday?.mergedAt).toBeDefined();
+		expect(yesterday?.checkedSeconds).toBeTypeOf("number");
+		expect(
+			(await rows(t)).find((row) => row.date === TODAY)?.checkedSeconds,
+		).toBeUndefined();
 	});
 
 	it("changes nothing when it is sent twice", async () => {

@@ -19,7 +19,7 @@ export function FriendsToday({
 }) {
 	const copy = useMessages().profile.friends.today;
 	const friends = useQuery(api.friends.friendsToday, { date });
-	if (friends === undefined) return null;
+	if (!friends) return null;
 	return (
 		<section aria-labelledby="friends-today" className={CARD}>
 			<h3 id="friends-today" className="m-0 text-[17px] font-bold text-white">

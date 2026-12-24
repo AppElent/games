@@ -315,8 +315,10 @@ export const DELETION_BATCH = 500;
  * in-app `account.deleteMyData` and the portal's `accountPortal.deleteAppData`:
  * refuses another account than `expectedSubject` (`accountChanged`) and a
  * seat in a game others are playing (`accountInActiveGame`), then deletes
- * one `DELETION_BATCH`. Returns whether nothing is left. Writes nothing for
- * an account without data, and never touches the Clerk login.
+ * one `DELETION_BATCH`. Returns whether it is done. Keeps the last hour of
+ * the account's rate-limit rows and the blocks it made (`Fate`), schedules
+ * `friends.pruneRateLogs` an hour after the last batch, and never touches
+ * the Clerk login.
  */
 export async function deleteOwnDataBatch(
 	ctx: MutationCtx,

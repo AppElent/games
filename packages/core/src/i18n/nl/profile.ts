@@ -157,6 +157,7 @@ export const profile = {
 			unknown:
 				"Geen speler heeft die code. Controleer hem en probeer het opnieuw.",
 			own: "Dat is je eigen code.",
+			full: "Jouw lijst of die van de ander is vol: er passen 200 vrienden en 200 verzoeken in.",
 			invalid: "Een vriendencode heeft 6 letters of cijfers.",
 		},
 		link: {
@@ -168,6 +169,7 @@ export const profile = {
 			nowFriends: "Jullie zijn nu vrienden.",
 			unknown: "Deze vriendenlink werkt niet meer.",
 			own: "Dit is je eigen vriendenlink. Deel hem met een vriend.",
+			full: "Jouw lijst of die van de ander is vol: er passen 200 vrienden en 200 verzoeken in.",
 			invalid: "Deze vriendenlink is niet compleet.",
 			signIn: "Log in om een vriend toe te voegen",
 			toFriends: "Naar mijn vrienden",
@@ -187,6 +189,7 @@ export const profile = {
 			none: "Voeg vrienden toe of speel een potje met iemand om ze hier uit te nodigen.",
 			send: "Uitnodigen",
 			sent: "Uitgenodigd",
+			inRoom: "Zit in je kamer",
 			close: "Sluiten",
 		},
 		today: {

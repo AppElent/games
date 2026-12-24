@@ -216,39 +216,43 @@ All rules live in `convex/friends.ts`; the shared numbers and code helpers in
   is no unblock yet.
 - **`roomInvites` (new):** `sessionId`, `fromUserId`, `toUserId`, `createdAt`,
   `dismissedAt` (dismissing hides the invite but keeps it); indexes `by_to`,
-  `by_from_time`, `by_session_to` (a repeat invite, dismissed or not, is a
+  `by_to_open` (the recipient's undismissed invites, newest first), `by_from_time`, `by_session_to` (a repeat invite, dismissed or not, is a
   no-op) and `by_pair` (a block deletes up to 100 between two players; the block
   hides any left). Only the player in the session's host seat (`hostParticipantId`, not
   `hostUserId`, which stays with an account when hosting passes to a guest)
   invites, to an unlocked lobby or active room with a code, and only a friend or
   someone they both played a finished game with. Someone already in the room gets
-  nothing; someone removed from it is refused. The list shows undismissed invites
-  to rooms still open that the recipient has no seat in.
+  nothing (`inRoom`); someone removed from it is refused (`inviteRemoved`). The
+  list shows undismissed invites to unlocked rooms still open that the recipient
+  has no seat in; a locked room's invite shows again once it is unlocked.
 - **`inviteSends` (new):** `userId`, `at`; index `by_user_at`. One row per invite
   sent, apart from `roomInvites` so dismissing or blocking frees no quota; the
   11th in an hour throws `inviteTooMany`. Pruned after a day, like the tries.
 - **`friendCodeTries` (new):** `userId`, `at`; index `by_user_at`. Every entered
   code writes one row before it is checked, and a wrong code returns `unknown`
-  instead of throwing, so the try is kept; the 11th in an hour throws
+  and a full list `full` instead of throwing, so the try is kept; the 11th in an hour throws
   `friendCodeTooMany`. Rows older than a day are pruned by the same mutation.
 - **Derived, not stored:** a friend's room is the open seat, among their latest
   10, they were last seen at (Join only for an unlocked lobby, its code; the
   clients hide it once the seat's `lastSeen` goes silent). Recent players come
-  from the account's latest 300 seats, read newest first until 20 are found and
-  skipping unfinished and solo games: the 20 latest people on those games'
-  rosters (`profile.playedSeats`, the results page's: a card or dice table's
-  unseated joiner only watched), and an invite by seat must name one of them.
-  These are the people who played (`seatPlayed`, not removed
-  during the game). Friends' daily times come from their `sudokuDailyResults`
+  from the account's latest 300 seats, their finished games sorted by when they
+  ended (a game joined early can finish last), skipping solo games: the 20
+  latest people on those games' rosters (`profile.playedSeats`, the results
+  page's: a card or dice table's unseated joiner only watched), and an invite by
+  seat must name one of them. These are the people who played (`seatPlayed`, not
+  removed during the game) and were not removed afterwards. Someone who played
+  300 games alone since has no recent players. Friends' daily times come from their `sudokuDailyResults`
   row, only for unblocked friends with sharing on, a profile and the friendship
   on both sides (an account part way through deleting its data shares nothing),
   and only once the caller's own row for that date is solved. Only solves the
   server checked count, on either side: a guest's solve merged at sign-in
-  (`mergedAt`) is the device's word.
+  (`mergedAt`) is the device's word, and a checked solve it replaced keeps its
+  time in `checkedSeconds`. Until the caller's own checked solve the query
+  returns null, and the clients show nothing.
 - **Caps:** every list reads at most 200 links per state, so a request or accept
-  that would pass 200 friends, sent or received requests is refused
-  (`friendListFull`). The invite list reads up to 200 invites to find 20 still
-  open.
+  that would pass 200 friends, sent or received requests is refused (`full` from
+  `sendRequest`, so the try counts; `friendListFull` from `respond`). The invite
+  list reads up to 200 undismissed invites to find 20 still open.
 - **Export and deletion:** all five tables are `owned` by `userId` and deleted
   with the account; deletion also removes the other side's mirror rows (an
   optional `mirror` index on the `owned` treatment: `by_other`, `by_blocked`,

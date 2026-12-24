@@ -91,10 +91,11 @@ async function solveDaily(
 	);
 }
 
+/** Friends' times `subject` sees, or null while theirs is not checked. */
 const timesSeenBy = async (t: T, subject: string) =>
-	(await as(t, subject).query(api.friends.friendsToday, { date: TODAY })).map(
+	(await as(t, subject).query(api.friends.friendsToday, { date: TODAY }))?.map(
 		(row) => `${row.name} ${row.seconds}`,
-	);
+	) ?? null;
 
 /** A room `host` hosts, still open, and a seat for each of `players`. */
 async function room(
@@ -239,6 +240,15 @@ describe("friend requests", () => {
 			}),
 			"friendListFull",
 		);
+		// Accepting by code answers instead, so the try still counts.
+		expect(await request(t, ANN, BOB)).toBe("full");
+		const tries = await t.run((ctx) =>
+			ctx.db
+				.query("friendCodeTries")
+				.withIndex("by_user_at", (q) => q.eq("userId", ANN))
+				.collect(),
+		);
+		expect(tries).toHaveLength(1);
 	});
 
 	it("declining or removing ends the request or the friendship on both sides", async () => {
@@ -318,7 +328,7 @@ describe("friends today", () => {
 		const t = setup();
 		await befriend(t, ANN, BOB);
 		await solveDaily(t, BOB, 300);
-		expect(await timesSeenBy(t, ANN)).toEqual([]);
+		expect(await timesSeenBy(t, ANN)).toBeNull();
 		await solveDaily(t, ANN, 400);
 		expect(await timesSeenBy(t, ANN)).toEqual(["Bob 300"]);
 	});
@@ -358,13 +368,34 @@ describe("friends today", () => {
 		await solveDaily(t, BOB, 300);
 		await solveDaily(t, CAT, 1, true);
 		await solveDaily(t, ANN, 400, true);
-		expect(await timesSeenBy(t, ANN)).toEqual([]);
+		expect(await timesSeenBy(t, ANN)).toBeNull();
 		// Bob solved on the server; Cat's merged 1 second does not rank.
 		expect(await timesSeenBy(t, BOB)).toEqual([]);
 		await solveDaily(t, DAN, 500);
 		await befriend(t, DAN, BOB);
 		await befriend(t, DAN, CAT);
 		expect(await timesSeenBy(t, DAN)).toEqual(["Bob 300"]);
+	});
+
+	it("keeps a checked time that a merged guest solve replaced", async () => {
+		const t = setup();
+		await befriend(t, ANN, BOB);
+		await solveDaily(t, BOB, 300);
+		await t.run((ctx) =>
+			ctx.db.insert("sudokuDailyResults", {
+				userId: ANN,
+				date: TODAY,
+				startedAt: Date.now(),
+				solvedAt: Date.now(),
+				seconds: 90,
+				counted: true,
+				mergedAt: Date.now(),
+				checkedSeconds: 400,
+				updatedAt: Date.now(),
+			}),
+		);
+		expect(await timesSeenBy(t, ANN)).toEqual(["Bob 300"]);
+		expect(await timesSeenBy(t, BOB)).toEqual(["Ann 400"]);
 	});
 
 	it("shares nothing of an account part way through deleting its data", async () => {
@@ -516,7 +547,8 @@ describe("invites", () => {
 				sessionId: open.sessionId,
 				playerId: await playerIdOf(t, subject),
 			});
-		await invite(BOB);
+		expect(await invite(BOB)).toBe("sent");
+		expect(await invite(BOB)).toBe("sent");
 		expect(await as(t, BOB).query(api.friends.invites, {})).toHaveLength(1);
 		// Bob joins: his invite is done with.
 		const seat = await t.run((ctx) =>
@@ -540,11 +572,11 @@ describe("invites", () => {
 				lastSeen: Date.now(),
 			}),
 		);
-		await invite(CAT);
+		expect(await invite(CAT)).toBe("inRoom");
 		expect(await as(t, CAT).query(api.friends.invites, {})).toEqual([]);
 		// Removed by the host: no way back in through an invite.
 		await t.run((ctx) => ctx.db.patch(seat, { kickedAt: Date.now() }));
-		await expectCode(invite(BOB), "inviteNotAllowed");
+		await expectCode(invite(BOB), "inviteRemoved");
 		expect(await as(t, BOB).query(api.friends.invites, {})).toEqual([]);
 	});
 
@@ -585,6 +617,20 @@ describe("invites", () => {
 		await t.run((ctx) => ctx.db.patch(open.sessionId, { status: "completed" }));
 		expect(await as(t, BOB).query(api.friends.invites, {})).toEqual([]);
 	});
+
+	it("hides an invite while its room is locked, and shows it again after", async () => {
+		const t = setup();
+		await befriend(t, ANN, BOB);
+		const open = await room(t, ANN);
+		await as(t, ANN).mutation(api.friends.invite, {
+			sessionId: open.sessionId,
+			playerId: await playerIdOf(t, BOB),
+		});
+		await t.run((ctx) => ctx.db.patch(open.sessionId, { locked: true }));
+		expect(await as(t, BOB).query(api.friends.invites, {})).toEqual([]);
+		await t.run((ctx) => ctx.db.patch(open.sessionId, { locked: false }));
+		expect(await as(t, BOB).query(api.friends.invites, {})).toHaveLength(1);
+	});
 });
 
 describe("recent players", () => {
@@ -611,6 +657,39 @@ describe("recent players", () => {
 				(r) => r.name,
 			),
 		).toEqual(["Bob"]);
+	});
+
+	it("leaves out a player removed after the game, and puts the last game finished first", async () => {
+		const t = setup();
+		const early = await room(t, ANN, {
+			status: "lobby",
+			players: [{ userId: BOB }],
+		});
+		advance(60_000);
+		await room(t, ANN, {
+			status: "completed",
+			players: [{ userId: CAT }, { userId: "user_kicked" }],
+		});
+		advance(60_000);
+		// The room joined first finishes last.
+		await t.run((ctx) =>
+			ctx.db.patch(early.sessionId, {
+				status: "completed",
+				endedAt: Date.now(),
+			}),
+		);
+		await t.run(async (ctx) => {
+			const kicked = await ctx.db
+				.query("sessionParticipants")
+				.withIndex("by_user", (q) => q.eq("userId", "user_kicked"))
+				.first();
+			if (kicked) await ctx.db.patch(kicked._id, { kickedAt: Date.now() });
+		});
+		expect(
+			(await as(t, ANN).query(api.friends.recentPlayers, {})).map(
+				(r) => r.name,
+			),
+		).toEqual(["Bob", "Cat"]);
 	});
 });
 
@@ -668,9 +747,7 @@ describe("signed out", () => {
 		expect(await t.query(api.friends.overview, {})).toBeNull();
 		expect(await t.query(api.friends.recentPlayers, {})).toEqual([]);
 		expect(await t.query(api.friends.invites, {})).toEqual([]);
-		expect(await t.query(api.friends.friendsToday, { date: TODAY })).toEqual(
-			[],
-		);
+		expect(await t.query(api.friends.friendsToday, { date: TODAY })).toBeNull();
 	});
 });
 

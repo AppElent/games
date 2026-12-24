@@ -383,6 +383,7 @@ export default defineSchema({
 		dismissedAt: v.optional(v.number()),
 	})
 		.index("by_to", ["toUserId", "createdAt"])
+		.index("by_to_open", ["toUserId", "dismissedAt", "createdAt"])
 		.index("by_from_time", ["fromUserId", "createdAt"])
 		.index("by_session_to", ["sessionId", "toUserId"])
 		.index("by_pair", ["fromUserId", "toUserId"]),
@@ -517,6 +518,9 @@ export default defineSchema({
 		streak: v.optional(v.number()),
 		// When the solve came from a guest's device at sign-in.
 		mergedAt: v.optional(v.number()),
+		// The time of a solve the server checked that a merged guest solve
+		// replaced: friends' times still compare it (APP-1233).
+		checkedSeconds: v.optional(v.number()),
 		updatedAt: v.number(),
 	})
 		.index("by_user_date", ["userId", "date"])

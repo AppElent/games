@@ -6,7 +6,7 @@ import { LocaleProvider } from "#/lib/i18n";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { InviteFriendsButton, type InviteSession } from "../InviteFriends";
 
-const invite = vi.fn().mockResolvedValue(null);
+const invite = vi.fn().mockResolvedValue("sent");
 let authenticated = true;
 vi.mock("convex/react", () => ({
 	useConvexAuth: () => ({ isLoading: false, isAuthenticated: authenticated }),
@@ -79,5 +79,14 @@ describe("InviteFriendsButton", () => {
 			sessionId: "session-1",
 			seatId: "s_cy",
 		});
+	});
+
+	it("says when the player is already in the room", async () => {
+		invite.mockResolvedValueOnce("inRoom");
+		show();
+		fireEvent.click(screen.getByRole("button", { name: "Invite a friend" }));
+		const buttons = screen.getAllByRole("button", { name: "Invite" });
+		fireEvent.click(buttons[0] as HTMLElement);
+		await screen.findByRole("button", { name: "In your room" });
 	});
 });

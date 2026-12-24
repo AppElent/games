@@ -71,7 +71,8 @@ function InviteFriendsDialog({
 	const friends = useQuery(api.friends.overview, {});
 	const recent = useQuery(api.friends.recentPlayers, {});
 	const invite = useMutation(api.friends.invite);
-	const [sent, setSent] = useState<Set<string>>(new Set());
+	// What each invite answered: sent, or already in the room.
+	const [sent, setSent] = useState<Map<string, "sent" | "inRoom">>(new Map());
 	const [busy, setBusy] = useState<string | null>(null);
 	const [error, setError] = useState("");
 
@@ -79,12 +80,12 @@ function InviteFriendsDialog({
 		setBusy(target.key);
 		setError("");
 		try {
-			await invite(
+			const answer = await invite(
 				"playerId" in target
 					? { sessionId, playerId: target.playerId }
 					: { sessionId, seatId: target.seatId },
 			);
-			setSent((current) => new Set(current).add(target.key));
+			setSent((current) => new Map(current).set(target.key, answer));
 		} catch (caught) {
 			setError(errorMessage(caught, copy.failed));
 		} finally {
@@ -125,7 +126,7 @@ function InviteFriendsDialog({
 				<h3 className="club-panel-heading mb-2">{title}</h3>
 				<ul className="space-y-2">
 					{rows.map((row) => {
-						const done = sent.has(row.target.key);
+						const done = sent.get(row.target.key);
 						return (
 							<li key={row.target.key} className="flex items-center gap-3">
 								<Avatar
@@ -139,11 +140,11 @@ function InviteFriendsDialog({
 								</span>
 								<button
 									type="button"
-									disabled={done || busy !== null}
+									disabled={done !== undefined || busy !== null}
 									onClick={() => void send(row.target)}
 									className="min-h-11 shrink-0 rounded-full bg-[var(--club-cyan)] px-4 text-sm font-extrabold text-[var(--club-on-accent)] disabled:opacity-45"
 								>
-									{done ? copy.invite.sent : copy.invite.send}
+									{done ? copy.invite[done] : copy.invite.send}
 								</button>
 							</li>
 						);
