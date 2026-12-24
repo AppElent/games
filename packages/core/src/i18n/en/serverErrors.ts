@@ -105,6 +105,11 @@ export const serverErrors = {
 	signInToHost: "Sign in to host a game.",
 	guestIdInvalid:
 		"Your guest profile on this device is invalid. Reload and try again.",
+	friendCodeTooMany: "Too many friend codes tried. Try again in an hour.",
+	friendNotFound: "That player isn't on your friends list any more.",
+	inviteNotAllowed: "You can only invite friends and people you played with.",
+	inviteTooMany: "You sent 10 invites this hour. Try again later.",
+	inviteNotHost: "Only the host can invite players to this room.",
 	signInToJoin: "Sign in to join this game.",
 	sessionNotFound: "This game no longer exists.",
 	gameNotFound: "Game not found.",

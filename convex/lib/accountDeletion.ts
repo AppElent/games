@@ -21,8 +21,15 @@ type SessionId = Id<"gameSessions">;
 export type Rows<T extends TableNames> = Query<NamedTableInfo<DataModel, T>>;
 
 type Treatment<T extends TableNames> =
-	/** Rows only this account owns and nobody else reads: deleted. */
-	| { owned: (db: Db, userId: string) => Rows<T> }
+	/**
+	 * Rows only this account owns: deleted. `mirror` reads the rows other
+	 * accounts hold about this one (the other side of a friendship, a block
+	 * or an invite), which go with it.
+	 */
+	| {
+			owned: (db: Db, userId: string) => Rows<T>;
+			mirror?: (db: Db, userId: string) => Rows<T>;
+	  }
 	/** The account's seats: see `eraseSeat`. */
 	| { seats: (db: Db, userId: string) => Rows<T> }
 	/**
@@ -56,6 +63,40 @@ const DELETION: { [T in TableNames]: Treatment<T> } = {
 			db
 				.query("playerProfiles")
 				.withIndex("by_user", (q) => q.eq("userId", userId)),
+	},
+	friendLinks: {
+		owned: (db, userId) =>
+			db
+				.query("friendLinks")
+				.withIndex("by_pair", (q) => q.eq("userId", userId)),
+		mirror: (db, userId) =>
+			db
+				.query("friendLinks")
+				.withIndex("by_other", (q) => q.eq("otherUserId", userId)),
+	},
+	blocks: {
+		owned: (db, userId) =>
+			db.query("blocks").withIndex("by_pair", (q) => q.eq("userId", userId)),
+		mirror: (db, userId) =>
+			db
+				.query("blocks")
+				.withIndex("by_blocked", (q) => q.eq("blockedUserId", userId)),
+	},
+	roomInvites: {
+		owned: (db, userId) =>
+			db
+				.query("roomInvites")
+				.withIndex("by_from_time", (q) => q.eq("fromUserId", userId)),
+		mirror: (db, userId) =>
+			db
+				.query("roomInvites")
+				.withIndex("by_to", (q) => q.eq("toUserId", userId)),
+	},
+	friendCodeTries: {
+		owned: (db, userId) =>
+			db
+				.query("friendCodeTries")
+				.withIndex("by_user_at", (q) => q.eq("userId", userId)),
 	},
 	contentDrafts: {
 		owned: (db, userId) =>
@@ -169,7 +210,9 @@ const DELETION: { [T in TableNames]: Treatment<T> } = {
 };
 
 const TREATMENTS: Treatment<TableNames>[] = Object.values(DELETION);
-const OWNED = TREATMENTS.flatMap((t) => ("owned" in t ? [t.owned] : []));
+const OWNED = TREATMENTS.flatMap((t) =>
+	"owned" in t ? [t.owned, ...(t.mirror ? [t.mirror] : [])] : [],
+);
 const IN_SESSION = TREATMENTS.flatMap((t) =>
 	"inSession" in t ? [t.inSession] : [],
 );

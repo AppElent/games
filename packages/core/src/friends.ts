@@ -1,0 +1,55 @@
+/**
+ * Friends (APP-1233 part 2): a 6-character code is the only way to connect.
+ * The rules the server enforces and the clients show share these numbers.
+ * designs/profile/APP-1233-data-model.md.
+ */
+import { JOIN_CODE_ALPHABET } from "./sessions";
+
+/** The same alphabet as room codes: no 0/O or 1/I, which read alike. */
+export const FRIEND_CODE_ALPHABET = JOIN_CODE_ALPHABET;
+export const FRIEND_CODE_LENGTH = 6;
+
+/** Codes an account may enter per hour. */
+export const FRIEND_CODE_TRIES_PER_HOUR = 10;
+/** Invites a host may send per hour. */
+export const INVITES_PER_HOUR = 10;
+/** The people you last finished a game with. */
+export const RECENT_PLAYERS_LIMIT = 20;
+
+/** Upper case, without spaces, dashes or anything outside the alphabet. */
+export function normalizeFriendCode(value: string) {
+	return value
+		.toUpperCase()
+		.split("")
+		.filter((char) => FRIEND_CODE_ALPHABET.includes(char))
+		.join("")
+		.slice(0, FRIEND_CODE_LENGTH);
+}
+
+/** Whether a typed value is a whole code. */
+export function isFriendCode(value: string) {
+	return normalizeFriendCode(value).length === FRIEND_CODE_LENGTH;
+}
+
+/** `K7QM2X` as `K7Q M2X`, easier to read aloud. */
+export function formatFriendCode(code: string) {
+	const normalized = normalizeFriendCode(code);
+	return normalized.length <= 3
+		? normalized
+		: `${normalized.slice(0, 3)} ${normalized.slice(3)}`;
+}
+
+/** The web path a friend link opens; both apps read the same `code`. */
+export function friendLinkPath(code: string) {
+	return `/friend?code=${normalizeFriendCode(code)}`;
+}
+
+/** A new random code from `random` (n values in [0, 1)). */
+export function makeFriendCode(random: () => number) {
+	let code = "";
+	for (let index = 0; index < FRIEND_CODE_LENGTH; index += 1) {
+		code +=
+			FRIEND_CODE_ALPHABET[Math.floor(random() * FRIEND_CODE_ALPHABET.length)];
+	}
+	return code;
+}

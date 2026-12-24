@@ -109,6 +109,13 @@ export const serverErrors = {
 	signInToHost: "Log in om een spel te hosten.",
 	guestIdInvalid:
 		"Je gastprofiel op dit apparaat is ongeldig. Laad opnieuw en probeer het nog eens.",
+	friendCodeTooMany:
+		"Te veel vriendcodes geprobeerd. Probeer het over een uur opnieuw.",
+	friendNotFound: "Die speler staat niet meer in je vriendenlijst.",
+	inviteNotAllowed:
+		"Je kunt alleen vrienden uitnodigen en mensen met wie je speelde.",
+	inviteTooMany: "Je stuurde dit uur al 10 uitnodigingen. Probeer het later.",
+	inviteNotHost: "Alleen de host kan spelers voor deze kamer uitnodigen.",
 	signInToJoin: "Log in om mee te doen met dit spel.",
 	sessionNotFound: "Dit spel bestaat niet meer.",
 	gameNotFound: "Spel niet gevonden.",
