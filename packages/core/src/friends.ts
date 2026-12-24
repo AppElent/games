@@ -19,12 +19,26 @@ export const RECENT_PLAYERS_LIMIT = 20;
 
 /** Upper case, without spaces, dashes or anything outside the alphabet. */
 export function normalizeFriendCode(value: string) {
+	return codeChars(value).slice(0, FRIEND_CODE_LENGTH);
+}
+
+function codeChars(value: string) {
 	return value
 		.toUpperCase()
 		.split("")
 		.filter((char) => FRIEND_CODE_ALPHABET.includes(char))
-		.join("")
-		.slice(0, FRIEND_CODE_LENGTH);
+		.join("");
+}
+
+/**
+ * A code field's new value after an edit: the edit normalized, or the code
+ * as it was when the edit would make it longer than a code. A field can't
+ * use a length limit for this, since a pasted code may carry spaces.
+ */
+export function editFriendCode(previous: string, typed: string) {
+	return codeChars(typed).length > FRIEND_CODE_LENGTH
+		? previous
+		: normalizeFriendCode(typed);
 }
 
 /** Whether a typed value is a whole code. */

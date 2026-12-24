@@ -4,6 +4,7 @@
  * and counts toward the hourly limit, which the server enforces.
  */
 import {
+	editFriendCode,
 	formatFriendCode,
 	friendLinkPath,
 	isFriendCode,
@@ -188,7 +189,7 @@ export function AddFriendDialog({
 					id={`${id}-code`}
 					value={formatFriendCode(theirs)}
 					onChange={(event) =>
-						setTheirs(normalizeFriendCode(event.target.value))
+						setTheirs((current) => editFriendCode(current, event.target.value))
 					}
 					placeholder={copy.sheet.codePlaceholder}
 					autoComplete="off"

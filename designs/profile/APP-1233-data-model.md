@@ -237,7 +237,7 @@ All rules live in `convex/friends.ts`; the shared numbers and code helpers in
   10, they were last seen at (Join only for an unlocked lobby, its code; the
   clients hide it once the seat's `lastSeen` goes silent). Only games whose
   screens send heartbeats count (`GAMES_WITH_HEARTBEAT`); in the other games
-  `lastSeen` is only the join time. Recent players come
+  `lastSeen` is only the most recent join or rejoin. Recent players come
   from the account's latest 300 seats, their finished games sorted by when they
   ended (a game joined early can finish last), skipping solo games: the 20
   latest people on those games' rosters (`profile.playedSeats`, the results

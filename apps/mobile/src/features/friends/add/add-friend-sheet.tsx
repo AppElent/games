@@ -4,6 +4,7 @@
  */
 import { gameErrorMessage } from "@arcadeclub/core/errors";
 import {
+	editFriendCode,
 	formatFriendCode,
 	isFriendCode,
 	normalizeFriendCode,
@@ -134,7 +135,7 @@ export function AddFriendSheet({
 					value={theirs}
 					placeholder={sheet.codePlaceholder}
 					onChangeText={(text) => {
-						setTheirs(normalizeFriendCode(text));
+						setTheirs((current) => editFriendCode(current, text));
 						setResult(null);
 					}}
 					autoCapitalize="characters"

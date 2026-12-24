@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+	editFriendCode,
 	FRIEND_CODE_ALPHABET,
 	formatFriendCode,
 	friendLinkPath,
@@ -59,5 +60,21 @@ describe("friendsTodayBoard", () => {
 			"Bo",
 		]);
 		expect(friendsTodayBoard([], 50)).toEqual([{ you: true, seconds: 50 }]);
+	});
+});
+
+describe("editFriendCode", () => {
+	it("takes a pasted code with spaces and lower case", () => {
+		expect(editFriendCode("", " k7q m2x ")).toBe("K7QM2X");
+	});
+
+	it("keeps a whole code when a seventh character is typed into it", () => {
+		expect(editFriendCode("WX2YZ3", "AWX2 YZ3")).toBe("WX2YZ3");
+		expect(editFriendCode("WX2YZ3", "WX2 YZ3A")).toBe("WX2YZ3");
+	});
+
+	it("follows edits that keep it a code or shorter", () => {
+		expect(editFriendCode("WX2YZ3", "WX2 YZ")).toBe("WX2YZ");
+		expect(editFriendCode("WX2YZ", "AWX2YZ")).toBe("AWX2YZ");
 	});
 });
