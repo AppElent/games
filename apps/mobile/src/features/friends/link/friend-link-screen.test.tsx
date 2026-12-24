@@ -1,6 +1,7 @@
 import { messages } from "@arcadeclub/core/messages";
 import { fireEvent, screen } from "@testing-library/react-native";
 import { renderScreen } from "../../../../test/render-screen";
+import { takeReturnTarget } from "../../../auth/return-target";
 import { FriendLinkScreen } from "./friend-link-screen";
 
 const link = messages.en.profile.friends.link;
@@ -30,9 +31,14 @@ describe("FriendLinkScreen", () => {
 		mockRouter.replace.mockClear();
 	});
 
-	it("sends the request once and offers the friends list", async () => {
+	it("asks first, then sends the request once and offers the friends list", async () => {
 		mockSend.mockResolvedValue("sent");
 		await renderScreen(<FriendLinkScreen code="abc234" />);
+		expect(
+			screen.getByText(link.confirm.replace("{code}", "ABC 234")),
+		).toBeTruthy();
+		expect(mockSend).not.toHaveBeenCalled();
+		await fireEvent.press(screen.getByText(link.send));
 		expect(await screen.findByText(link.sent)).toBeTruthy();
 		expect(mockSend).toHaveBeenCalledTimes(1);
 		expect(mockSend).toHaveBeenCalledWith({
@@ -50,6 +56,7 @@ describe("FriendLinkScreen", () => {
 	])("says what %s means", async (answer, text) => {
 		mockSend.mockResolvedValue(answer);
 		await renderScreen(<FriendLinkScreen code="ABC234" />);
+		await fireEvent.press(screen.getByText(link.send));
 		expect(await screen.findByText(text)).toBeTruthy();
 	});
 
@@ -59,12 +66,16 @@ describe("FriendLinkScreen", () => {
 		expect(mockSend).not.toHaveBeenCalled();
 	});
 
-	it("asks someone signed out to sign in", async () => {
+	it("asks someone signed out to sign in, and comes back to the link", async () => {
 		mockSignedIn = false;
 		await renderScreen(<FriendLinkScreen code="ABC234" />);
 		expect(screen.getByText(link.signIn)).toBeTruthy();
 		await fireEvent.press(screen.getByText(messages.en.profile.me.signIn));
 		expect(mockRouter.push).toHaveBeenCalledWith("/sign-in");
 		expect(mockSend).not.toHaveBeenCalled();
+		expect(takeReturnTarget("user_new")).toEqual({
+			pathname: "/friend",
+			params: { code: "ABC234" },
+		});
 	});
 });

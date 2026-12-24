@@ -32,7 +32,7 @@ describe("FriendsToday", () => {
 		friends = [];
 		show();
 		expect(
-			screen.getByText("None of your friends finished today's daily yet."),
+			screen.getByText("None of your friends finished this daily yet."),
 		).toBeTruthy();
 	});
 });

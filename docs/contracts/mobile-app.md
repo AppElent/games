@@ -89,6 +89,11 @@ the [mobile runbook](../runbooks/mobile.md).
   module (Android, or an older iOS build on a newer update) hides the entry and
   sends `/sudoku/scan` back to Sudoku.
 
+- **Friends.** Friends, requests, friend links (`/friend?code=…`), host invites in
+  every lobby and friends' daily times ship on the phone as on the web, from the same
+  `convex/friends.ts` queries. A friend link asks before it sends a request, and one
+  opened signed out returns to its screen after sign-in (`src/auth/return-target.ts`).
+
 ## Acceptance
 
 - `scripts/app-links.test.ts` and `apps/mobile/src/lib/app-links-config.test.ts`

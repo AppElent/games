@@ -51,10 +51,13 @@ shared app-links standard. Production and Preview builds claim
 `https://arcade-club.appelent.nl/join` (`?token=` or `?code=`); Development builds
 claim nothing. `apps/mobile/src/lib/app-links.ts` is the one list of claimed links:
 `app.config.ts` takes `ios.associatedDomains` from it, `app/+native-intent.tsx` routes
-through it (only a valid share token or room code reaches the join tab; any other web
-link opens home), and `scripts/app-links.test.ts` keeps
-`public/.well-known/apple-app-site-association` in step with it. Joining works signed
-out, so no link has to wait for sign-in. When the app meets a game it cannot play, it
+through it (only a valid share token or room code reaches the join tab, and only a
+valid friend code the friend screen; any other web link opens home), and
+`scripts/app-links.test.ts` keeps `public/.well-known/apple-app-site-association` in
+step with it. Joining works signed out, so a join link never waits for sign-in. A
+friend link does: its screen names itself as the return target
+(`src/auth/return-target.ts`) before sending the player to sign in, and asks before
+it sends the request. When the app meets a game it cannot play, it
 opens the web join page in an in-app browser (`openWebPage`), never through
 `Linking.openURL`, which would hand the claimed link straight back to the app.
 

@@ -130,7 +130,7 @@ export const profile = {
 		remove: "Remove friend",
 		block: "Block",
 		blockConfirm:
-			"Block {name}? You stop being friends, and they can't send you requests or invites.",
+			"Block {name}? You won't be friends, and they can't send you requests or invites.",
 		shareTimes: "Share my daily times",
 		shareTimesBody: "Friends who finished today's daily see your time.",
 		failed: "That didn't work. Check your connection and try again.",
@@ -155,6 +155,8 @@ export const profile = {
 		},
 		link: {
 			title: "Add a friend",
+			confirm: "Send a friend request to the player with code {code}?",
+			send: "Send friend request",
 			sending: "Sending your friend request…",
 			sent: "Friend request sent. You're friends as soon as they accept.",
 			nowFriends: "You're friends now.",
@@ -182,9 +184,9 @@ export const profile = {
 			close: "Close",
 		},
 		today: {
-			title: "Friends today",
+			title: "Friends on this daily",
 			you: "You",
-			none: "None of your friends finished today's daily yet.",
+			none: "None of your friends finished this daily yet.",
 		},
 	},
 	me: {

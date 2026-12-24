@@ -134,7 +134,7 @@ export const profile = {
 		remove: "Vriend verwijderen",
 		block: "Blokkeren",
 		blockConfirm:
-			"{name} blokkeren? Jullie zijn dan geen vrienden meer, en die persoon kan je geen verzoeken of uitnodigingen meer sturen.",
+			"{name} blokkeren? Jullie zijn dan geen vrienden, en die persoon kan je geen verzoeken of uitnodigingen meer sturen.",
 		shareTimes: "Deel mijn dagtijden",
 		shareTimesBody:
 			"Vrienden die de dagpuzzel van vandaag af hebben, zien jouw tijd.",
@@ -161,6 +161,8 @@ export const profile = {
 		},
 		link: {
 			title: "Vriend toevoegen",
+			confirm: "Een vriendschapsverzoek sturen naar de speler met code {code}?",
+			send: "Vriendschapsverzoek sturen",
 			sending: "Je vriendschapsverzoek wordt verstuurd…",
 			sent: "Vriendschapsverzoek verstuurd. Jullie zijn vrienden zodra het geaccepteerd is.",
 			nowFriends: "Jullie zijn nu vrienden.",
@@ -188,9 +190,9 @@ export const profile = {
 			close: "Sluiten",
 		},
 		today: {
-			title: "Vrienden vandaag",
+			title: "Vrienden op deze dagpuzzel",
 			you: "Jij",
-			none: "Nog geen van je vrienden heeft de dagpuzzel van vandaag af.",
+			none: "Nog geen van je vrienden heeft deze dagpuzzel af.",
 		},
 	},
 	me: {

@@ -157,7 +157,7 @@ function RequestRow({
 	const answer = (accept: boolean) =>
 		run(() => respond({ playerId: person.playerId, accept, displayName }));
 	return (
-		<li className={ROW}>
+		<li className={`${ROW} relative has-[[aria-expanded=true]]:z-20`}>
 			<Person person={person} detail={copy.wantsToBeFriends} />
 			<button
 				type="button"
@@ -175,6 +175,7 @@ function RequestRow({
 			>
 				{copy.accept}
 			</button>
+			<PersonMenu person={person} onError={onError} />
 		</li>
 	);
 }
@@ -237,17 +238,22 @@ function FriendRow({
 					{copy.join}
 				</a>
 			) : null}
-			<FriendMenu friend={friend} onError={onError} />
+			<PersonMenu person={friend} removable onError={onError} />
 		</li>
 	);
 }
 
-/** Remove or block one friend; blocking asks first, inside the menu. */
-function FriendMenu({
-	friend,
+/**
+ * Block one friend or requester, or remove a friend (`removable`); blocking
+ * asks first, inside the menu.
+ */
+function PersonMenu({
+	person,
+	removable = false,
 	onError,
 }: {
-	friend: Friends["friends"][number];
+	person: { playerId: Id<"playerProfiles">; name: string };
+	removable?: boolean;
 	onError: (message: string) => void;
 }) {
 	const copy = useMessages().profile.friends;
@@ -280,7 +286,7 @@ function FriendMenu({
 		<div ref={menu} className="relative">
 			<button
 				type="button"
-				aria-label={fmt(copy.more, { name: friend.name })}
+				aria-label={fmt(copy.more, { name: person.name })}
 				aria-expanded={open}
 				aria-controls={id}
 				onClick={() => setOpen((value) => !value)}
@@ -293,23 +299,25 @@ function FriendMenu({
 					id={id}
 					className="absolute right-0 z-10 mt-1 flex min-w-44 flex-col rounded-xl border border-[var(--club-line)] bg-[var(--club-surface)] p-1 shadow-lg"
 				>
-					<button
-						type="button"
-						disabled={busy}
-						onClick={() => run(() => remove({ playerId: friend.playerId }))}
-						className="min-h-11 rounded-lg px-3 text-left text-sm font-bold text-[var(--club-text)] hover:bg-white/5"
-					>
-						{copy.remove}
-					</button>
+					{removable ? (
+						<button
+							type="button"
+							disabled={busy}
+							onClick={() => run(() => remove({ playerId: person.playerId }))}
+							className="min-h-11 rounded-lg px-3 text-left text-sm font-bold text-[var(--club-text)] hover:bg-white/5"
+						>
+							{copy.remove}
+						</button>
+					) : null}
 					{confirming ? (
 						<div className="space-y-2 p-2">
 							<p className="max-w-60 text-sm text-[var(--club-text)]">
-								{fmt(copy.blockConfirm, { name: friend.name })}
+								{fmt(copy.blockConfirm, { name: person.name })}
 							</p>
 							<button
 								type="button"
 								disabled={busy}
-								onClick={() => run(() => block({ playerId: friend.playerId }))}
+								onClick={() => run(() => block({ playerId: person.playerId }))}
 								className="min-h-11 w-full rounded-lg bg-[var(--club-danger-dim)] px-3 text-sm font-bold text-[var(--club-danger)]"
 							>
 								{copy.block}

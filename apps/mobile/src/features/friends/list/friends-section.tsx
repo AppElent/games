@@ -8,7 +8,6 @@ import { gameErrorMessage } from "@arcadeclub/core/errors";
 import { liveFriendRoom } from "@arcadeclub/core/friends";
 import { recentGameName } from "@arcadeclub/core/profile-text";
 import { useMutation } from "convex/react";
-import type { FunctionReturnType } from "convex/server";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Alert, Pressable, StyleSheet, View } from "react-native";
@@ -31,7 +30,6 @@ import { shareFriendLink } from "../friend-links";
 import { useFriendsOverview } from "../use-friends-overview";
 import { InvitesList } from "./invites-list";
 
-type Overview = NonNullable<FunctionReturnType<typeof api.friends.overview>>;
 type PlayerId = Id<"playerProfiles">;
 
 export function FriendsSection() {
@@ -61,20 +59,50 @@ export function FriendsSection() {
 			await shareFriendLink(t, code);
 		});
 
-	const openMenu = (friend: Overview["friends"][number]) =>
-		Alert.alert(fmt(copy.more, { name: friend.name }), undefined, [
-			{
-				text: copy.remove,
-				onPress: () =>
-					void action.run(() => remove({ playerId: friend.playerId })),
-			},
+	/** Block a friend or requester, or remove a friend (`removable`). */
+	const openMenu = (
+		person: { playerId: PlayerId; name: string },
+		removable: boolean,
+	) =>
+		Alert.alert(fmt(copy.more, { name: person.name }), undefined, [
+			...(removable
+				? [
+						{
+							text: copy.remove,
+							onPress: () =>
+								void action.run(() => remove({ playerId: person.playerId })),
+						},
+					]
+				: []),
 			{
 				text: copy.block,
 				style: "destructive",
-				onPress: () => confirmBlock(friend.playerId, friend.name),
+				onPress: () => confirmBlock(person.playerId, person.name),
 			},
 			{ text: t.common.actions.cancel, style: "cancel" },
 		]);
+
+	const more = (
+		person: { playerId: PlayerId; name: string },
+		removable: boolean,
+		testID: string,
+	) => (
+		<Pressable
+			accessibilityRole="button"
+			accessibilityLabel={fmt(copy.more, { name: person.name })}
+			onPress={() => openMenu(person, removable)}
+			hitSlop={4}
+			style={styles.more}
+			testID={testID}
+		>
+			<Icon
+				ios="ellipsis"
+				android="more_horiz"
+				size={18}
+				color={tokens.textMuted}
+			/>
+		</Pressable>
+	);
 
 	const confirmBlock = (playerId: PlayerId, name: string) =>
 		Alert.alert(fmt(copy.blockConfirm, { name }), undefined, [
@@ -165,6 +193,7 @@ export function FriendsSection() {
 								}
 								testID={`friends-decline-${index}`}
 							/>
+							{more(person, false, `friends-incoming-more-${index}`)}
 						</PersonRow>
 					))}
 					{friends.map((friend, index) => {
@@ -193,21 +222,7 @@ export function FriendsSection() {
 										testID={`friends-join-${index}`}
 									/>
 								) : null}
-								<Pressable
-									accessibilityRole="button"
-									accessibilityLabel={fmt(copy.more, { name: friend.name })}
-									onPress={() => openMenu(friend)}
-									hitSlop={4}
-									style={styles.more}
-									testID={`friends-more-${index}`}
-								>
-									<Icon
-										ios="ellipsis"
-										android="more_horiz"
-										size={18}
-										color={tokens.textMuted}
-									/>
-								</Pressable>
+								{more(friend, true, `friends-more-${index}`)}
 							</PersonRow>
 						);
 					})}

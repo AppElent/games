@@ -1,15 +1,20 @@
 /**
- * A friend link (`/friend?code=…`, the web page or its app form): sends a
- * friend request to the code's owner once, then says how it went. Someone
- * signed out is asked to sign in first.
+ * A friend link (`/friend?code=…`, the web page or its app form): asks
+ * before sending a friend request to the code's owner, then says how it
+ * went. Someone signed out is asked to sign in first and comes back here.
  */
 import { gameErrorMessage } from "@arcadeclub/core/errors";
-import { isFriendCode, normalizeFriendCode } from "@arcadeclub/core/friends";
+import {
+	formatFriendCode,
+	isFriendCode,
+	normalizeFriendCode,
+} from "@arcadeclub/core/friends";
 import { useMutation } from "convex/react";
 import { Stack, useRouter } from "expo-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
+import { returnAfterSignIn } from "../../../auth/return-target";
 import { api } from "../../../convex/api";
-import { useI18n } from "../../../i18n";
+import { fmt, useI18n } from "../../../i18n";
 import { CenteredState } from "../../../ui/centered-state";
 import { usePlayerIdentity } from "../../players/identity/use-player-identity";
 import { useBackendAuthReady } from "../../sessions/use-backend-auth-ready";
@@ -28,19 +33,18 @@ export function FriendLinkScreen({ code }: { code: string | undefined }) {
 	const action = useSessionAction();
 	const { run } = action;
 	const [answer, setAnswer] = useState<Answer | null>(null);
-	const sent = useRef(false);
 	const valid = code !== undefined && isFriendCode(code);
 	const headerOptions = useMemo(() => ({ title: link.title }), [link.title]);
 
-	useEffect(() => {
-		if (!ready || !valid || sent.current) return;
-		sent.current = true;
+	// Opening a link never sends it: the player chooses to.
+	const send = () => {
+		if (!valid) return;
 		void run(() =>
 			sendRequest({ code: normalizeFriendCode(code), displayName }),
 		).then((next) => {
 			if (next) setAnswer(next);
 		});
-	}, [ready, valid, code, displayName, run, sendRequest]);
+	};
 
 	const toFriends = {
 		label: link.toFriends,
@@ -56,7 +60,11 @@ export function FriendLinkScreen({ code }: { code: string | undefined }) {
 					title={link.signIn}
 					action={{
 						label: t.profile.me.signIn,
-						onPress: () => router.push("/sign-in"),
+						onPress: () => {
+							if (valid)
+								returnAfterSignIn({ pathname: "/friend", params: { code } });
+							router.push("/sign-in");
+						},
 					}}
 				/>
 			</>
@@ -89,8 +97,15 @@ export function FriendLinkScreen({ code }: { code: string | undefined }) {
 					title={answer === "friends" ? link.nowFriends : link[answer]}
 					action={toFriends}
 				/>
-			) : (
+			) : action.busy || !ready ? (
 				<CenteredState loading title={link.sending} />
+			) : (
+				<CenteredState
+					title={fmt(link.confirm, {
+						code: formatFriendCode(code),
+					})}
+					action={{ label: link.send, onPress: send }}
+				/>
 			)}
 		</>
 	);

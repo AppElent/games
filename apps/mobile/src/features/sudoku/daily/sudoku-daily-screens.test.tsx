@@ -85,7 +85,7 @@ const solved = (date: string, over: object = {}) => ({
 function signIn(history: unknown) {
 	mockAuth.isSignedIn = true;
 	mockAuth.userId = ME;
-	// The completion's Friends today card reads friends' times and the avatar.
+	// The completion's friends card reads friends' times and the avatar.
 	jest.mocked(useQuery).mockImplementation(((fn: never) => {
 		const name = getFunctionName(fn);
 		if (name === "friends:friendsToday") return [];

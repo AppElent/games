@@ -1,13 +1,17 @@
-import { isFriendCode, normalizeFriendCode } from "@arcadeclub/core/friends";
+import {
+	formatFriendCode,
+	isFriendCode,
+	normalizeFriendCode,
+} from "@arcadeclub/core/friends";
 import { Show } from "@clerk/react";
 import { createFileRoute, Link, useRouterState } from "@tanstack/react-router";
 import { useConvexAuth, useMutation } from "convex/react";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { authPageHref, returnTarget } from "#/lib/auth";
 import { authConfig } from "#/lib/auth-config";
 import { useErrorMessage } from "#/lib/games/errors";
 import { useAccountName } from "#/lib/games/use-host-session";
-import { useMessages } from "#/lib/i18n";
+import { fmt, useMessages } from "#/lib/i18n";
 import { pageHead } from "#/lib/page-title";
 import { api } from "../../convex/_generated/api";
 
@@ -19,8 +23,8 @@ export const Route = createFileRoute("/friend")({
 });
 
 /**
- * A friend link: signed in, it sends the request once and says how it went;
- * signed out, it asks to sign in first and comes back here.
+ * A friend link: signed in, it asks before sending the request, then says
+ * how it went; signed out, it asks to sign in first and comes back here.
  */
 function FriendLinkPage() {
 	const copy = useMessages().profile.friends.link;
@@ -53,32 +57,43 @@ function SendRequest({ code }: { code: string }) {
 	const sendRequest = useMutation(api.friends.sendRequest);
 	const displayName = useAccountName() ?? "";
 	const valid = isFriendCode(code);
-	const [message, setMessage] = useState(
-		valid ? copy.link.sending : copy.link.invalid,
-	);
-	const sent = useRef(false);
-	useEffect(() => {
-		if (!valid || !isAuthenticated || sent.current) return;
-		sent.current = true;
+	// Null until the player chose to send: opening a link never sends it.
+	const [message, setMessage] = useState<string | null>(null);
+	const send = () => {
+		setMessage(copy.link.sending);
 		sendRequest({ code: normalizeFriendCode(code), displayName }).then(
 			(outcome) =>
 				setMessage(copy.link[outcome === "friends" ? "nowFriends" : outcome]),
 			(caught) => setMessage(errorMessage(caught, copy.failed)),
 		);
-	}, [
-		valid,
-		isAuthenticated,
-		code,
-		displayName,
-		sendRequest,
-		copy,
-		errorMessage,
-	]);
+	};
 	return (
 		<div className="space-y-5">
-			<p role="status" className="text-lg text-[var(--club-text)]">
-				{message}
-			</p>
+			{!valid ? (
+				<p role="status" className="text-lg text-[var(--club-text)]">
+					{copy.link.invalid}
+				</p>
+			) : message === null ? (
+				<>
+					<p className="text-lg text-[var(--club-text)]">
+						{fmt(copy.link.confirm, {
+							code: formatFriendCode(code),
+						})}
+					</p>
+					<button
+						type="button"
+						onClick={send}
+						disabled={!isAuthenticated}
+						className="inline-flex min-h-11 items-center rounded-full bg-[var(--club-cyan)] px-5 font-extrabold text-[var(--club-on-accent)] disabled:opacity-60"
+					>
+						{copy.link.send}
+					</button>
+				</>
+			) : (
+				<p role="status" className="text-lg text-[var(--club-text)]">
+					{message}
+				</p>
+			)}
 			<Link
 				to="/dashboard"
 				className="club-btn-outline inline-flex min-h-11 items-center rounded-full px-5 font-bold text-[var(--club-text)] no-underline"
