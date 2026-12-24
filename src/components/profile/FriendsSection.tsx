@@ -216,7 +216,9 @@ function FriendRow({
 	const now = usePresenceNow();
 	const room = liveFriendRoom(friend.room, now);
 	return (
-		<li className={ROW}>
+		// Rows are their own stacking contexts: lift this one over the cards
+		// below while its menu is open.
+		<li className={`${ROW} relative has-[[aria-expanded=true]]:z-20`}>
 			<Person
 				person={friend}
 				detail={
