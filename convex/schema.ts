@@ -328,8 +328,8 @@ export default defineSchema({
 		.index("by_guest", ["guestId"]),
 
 	// A room a guest hosts without an account, for the guest limits
-	// (designs/guest-hosting/APP-1285-data-model.md). The cap counts rows by
-	// the built-in `by_creation_time` index.
+	// (designs/guest-hosting/APP-1285-data-model.md). The cap counts opened
+	// rooms by `by_opened`; the sweep walks the built-in `by_creation_time`.
 	guestRooms: defineTable({
 		// The host's proof of their seat: never returned by a query.
 		guestId: v.string(),

@@ -44,7 +44,7 @@ describe("useGuestHosting", () => {
 		expect(result.current).toBe("full");
 		act(() => vi.advanceTimersByTime(299_000));
 		expect(result.current).toBe("full");
-		act(() => vi.advanceTimersByTime(1_000));
+		act(() => vi.advanceTimersByTime(1_001));
 		expect(result.current).toBe("open");
 	});
 });

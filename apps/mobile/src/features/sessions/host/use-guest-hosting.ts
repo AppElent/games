@@ -24,7 +24,8 @@ export function useGuestHosting(
 		if (fullUntil === null) return;
 		const wait = fullUntil - Date.now();
 		if (wait <= 0) return;
-		const timer = setTimeout(() => redraw((n) => n + 1), wait);
+		// One more millisecond, so a timer that fires early never finds it full.
+		const timer = setTimeout(() => redraw((n) => n + 1), wait + 1);
 		return () => clearTimeout(timer);
 	}, [fullUntil]);
 	return guestHostingState(allowed, hosting, Date.now());

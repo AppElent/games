@@ -507,6 +507,24 @@ describe("handing over hosting", () => {
 		const joined = await joinWithCode(t, room.joinCode as string, GUEST);
 		await handOver(t, room.sessionId, room.participantId, joined.participantId);
 		expect((await t.query(api.guestRooms.hosting, {})).fullUntil).toBeNull();
+		// Play again on a finished guest room, whose row the sweep forgot.
+		await t.run(async (ctx) => {
+			await ctx.db.patch(room.sessionId, { status: "completed" });
+			const state = await ctx.db
+				.query("beatTheClockStates")
+				.withIndex("by_session", (q) => q.eq("sessionId", room.sessionId))
+				.unique();
+			if (state) await ctx.db.patch(state._id, { phase: "finished" });
+			for (const row of await ctx.db.query("guestRooms").collect()) {
+				if (row.sessionId === room.sessionId) await ctx.db.delete(row._id);
+			}
+		});
+		await t.mutation(api.beatTheClock.playAgain, {
+			sessionId: room.sessionId,
+			participantId: joined.participantId,
+			newTeams: true,
+		});
+		expect((await t.query(api.guestRooms.hosting, {})).fullUntil).toBeNull();
 		await hostClock(t, guestIdOf("last"));
 		expect(
 			(await t.query(api.guestRooms.hosting, {})).fullUntil,
