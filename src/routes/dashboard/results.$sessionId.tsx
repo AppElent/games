@@ -97,12 +97,7 @@ function SessionResultsPage() {
 			</div>
 
 			<ResultScreen
-				result={historyResult(
-					messages,
-					session.gameType,
-					players,
-					details.coopResult,
-				)}
+				result={historyResult(messages, session.gameType, players, details)}
 			>
 				<SessionReport
 					session={session}

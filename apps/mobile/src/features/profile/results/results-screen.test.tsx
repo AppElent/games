@@ -32,18 +32,43 @@ function player(
 	};
 }
 
-function answer(bundle: unknown, roster: unknown) {
+function answer(
+	bundle: unknown,
+	roster: unknown,
+	details: Record<string, unknown> = {},
+) {
 	jest
 		.mocked(useQuery)
 		.mockImplementation(((fn: never) =>
 			getFunctionName(fn) === "profile:resultDetails"
 				? roster === null
 					? null
-					: { players: roster }
+					: { players: roster, ...details }
 				: bundle) as never);
 }
 
 describe("ResultsScreen", () => {
+	it.each([
+		["sudoku", { elapsedSeconds: 588 }, /9:48/],
+		["backgammon", { off: { white: 15, black: 9 } }, /15 – 9/],
+		["beat-the-clock", { teamScores: [24, 31] }, /Rockets 31.*Comets 24/],
+		["hitster", { sharedCards: 17, coopResult: "lost" }, /17/],
+	] as const)("shows the saved %s result", async (game, details, score) => {
+		answer(session(game, "Friday"), [], details);
+		await renderScreen(<ResultsScreen />);
+		expect(screen.getByText(score)).toBeTruthy();
+	});
+	it("shows Music Timeline scores in placement order", async () => {
+		answer(session("hitster", "Music"), [
+			{ ...player("Ann"), rank: 2, score: 7 },
+			{ ...player("Bob", true), rank: 1, score: 10 },
+		]);
+		await renderScreen(<ResultsScreen />);
+		expect(
+			screen.getAllByText(/^(10|7)$/).map((node) => node.props.children),
+		).toEqual([10, 7]);
+	});
+
 	it("shares a solved puzzle even without a winner seat", async () => {
 		answer(session("sudoku", "Sudoku"), []);
 		await renderScreen(<ResultsScreen />);

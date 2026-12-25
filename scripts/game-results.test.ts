@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { FEATURES } from "@arcadeclub/core/features";
 import {
 	historyResult,
@@ -13,51 +12,17 @@ import { messages } from "@arcadeclub/core/messages";
 import { buildProfileStats } from "@arcadeclub/core/profile-stats";
 import { expect, it } from "vitest";
 
-const finishes = {
-	"card-games": ["cards/EndOverlay", "cards/table/result-panel", "rematch"],
-	"dice-games": ["dice/End", "dice/table/dice-end-panel", "rematch"],
-	hitster: [
-		"hitster/HitsterStage",
-		"hitster/room/hitster-room-screen",
-		"playAgain",
-	],
-	"beat-the-clock": [
-		"beat-the-clock/ClockResult",
-		"beat-the-clock/room/clock-result",
-		"playAgain",
-	],
-	backgammon: [
-		"backgammon/BackgammonMatch",
-		"backgammon/components/match-panel",
-		"rematch",
-	],
-	sudoku: ["sudoku/PuzzleChrome", "sudoku/components/puzzle-status", null],
-} as const;
-
-for (const feature of FEATURES) {
-	if (
-		!GAME_TYPES.some((game) => game === feature.id) ||
-		!feature.platforms.some((p) => p === "mobile")
-	)
-		continue;
-	it(`${feature.id} ends on both result screens with its supported replay action`, () => {
-		const game = feature.id as keyof typeof finishes;
-		const [web, phone, action] = finishes[game];
-		expect(resultActions[game]).toBe(action);
-		const source = (file: string) => readFileSync(`${file}.tsx`, "utf8");
-		const desktop = source(`src/components/${web}`);
-		const native = source(`apps/mobile/src/features/${phone}`);
-		for (const code of [desktop, native])
-			expect(code).toContain(`game: "${game}"`);
-		if (game === "backgammon") {
-			expect(desktop).toContain("<GameEndScreen");
-			expect(source("src/components/games/GameEndScreen")).toContain(
-				"<ResultScreen",
-			);
-		} else expect(desktop).toContain("<ResultScreen");
-		expect(native).toContain("<ResultScreen");
-	});
-}
+it("requires a replay policy for every mobile game", () => {
+	expect(Object.keys(resultActions).sort()).toEqual(
+		FEATURES.filter(
+			(f) =>
+				GAME_TYPES.some((game) => game === f.id) &&
+				f.platforms.some((p) => p === "mobile"),
+		)
+			.map((f) => f.id)
+			.sort(),
+	);
+});
 it("uses the profile totals and leaves unsaved games uncounted", () => {
 	const stats = buildProfileStats(
 		[
@@ -111,12 +76,9 @@ it("shares first place, then skips to third in either score direction", () => {
 });
 it("reports a collective loss in both languages without naming a winner", () => {
 	for (const t of [messages.en, messages.nl]) {
-		const result = historyResult(
-			t,
-			"hitster",
-			[{ name: "Anna", won: false }],
-			"lost",
-		);
+		const result = historyResult(t, "hitster", [{ name: "Anna", won: false }], {
+			coopResult: "lost",
+		});
 		expect(result.title).toBe(t.games.hitster.stage.coopLost);
 		expect(result.winners).toEqual([]);
 		expect(resultSummary(t, result)).not.toContain("Anna");

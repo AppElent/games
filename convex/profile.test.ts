@@ -283,6 +283,13 @@ describe("profile.overview", () => {
 				endedAt: Date.now(),
 			}),
 		);
+		expect(
+			(
+				await t.query(api.profile.resultDetails, {
+					sessionId: puzzle.sessionId,
+				})
+			)?.elapsedSeconds,
+		).toBe(588);
 		const overview = await as(t).query(api.profile.overview, {});
 		expect(overview?.stats).toMatchObject({
 			gamesPlayed: 2,
@@ -662,6 +669,9 @@ describe("profile.overview", () => {
 					winnerParticipantIds: [],
 				});
 			});
+			expect(
+				await t.query(api.profile.resultDetails, { sessionId }),
+			).toMatchObject({ coopResult, sharedCards: expect.any(Number) });
 		}
 		const daan = await as(t, OTHER_USER).query(api.profile.overview, {});
 		expect(daan?.stats).toMatchObject({ gamesPlayed: 2, wins: 1 });
@@ -714,6 +724,7 @@ describe("profile.overview", () => {
 			// Stored before `played` was kept: who left the lobby is in `left`.
 			await ctx.db.patch(state._id, {
 				phase: "finished",
+				scores: [31, 24],
 				members: [
 					{ participantId: host._id, team: 0, order: 0 },
 					{ participantId: daan._id, team: 1, order: 1 },
@@ -742,6 +753,10 @@ describe("profile.overview", () => {
 		const daan = await as(t, OTHER_USER).query(api.profile.overview, {});
 		expect(daan?.stats).toMatchObject({ gamesPlayed: 2, wins: 0 });
 		expect(daan?.recent.map((game) => game.otherPlayers)).toEqual([1, 1]);
+		expect(
+			(await t.query(api.profile.resultDetails, { sessionId: clock.sessionId }))
+				?.teamScores,
+		).toEqual([31, 24]);
 		for (const { sessionId } of [clock, signal]) {
 			const results = await t.query(api.profile.results, { sessionId });
 			expect(results?.map((player) => player.name)).toEqual(["Host", "Daan"]);

@@ -347,6 +347,9 @@ type Lineup = {
 	winners: number[];
 	decided: boolean;
 	coopResult?: "won" | "lost";
+	timelineScores?: { participantId?: string; score: number }[];
+	teamScores?: number[];
+	off?: { white: number; black: number };
 	/** The card or dice table, for its game and Yatzy totals. */
 	table: Doc<"cardGameStates"> | null;
 };
@@ -391,16 +394,22 @@ async function lineupOf(
 			const state = await findGameState(ctx, "hitster", session._id);
 			if (!state) return null;
 			// A co-op team names no winner: its result is the whole team's.
-			return state.coopResult
-				? {
-						coopResult: state.coopResult,
-						...ofPlayers(
-							state.turnOrder,
-							() => state.coopResult === "won",
-							state.coopResult === "lost",
-						),
-					}
-				: ofPlayers(state.turnOrder, namedWinner);
+			return {
+				timelineScores: state.timelines.map((row) => ({
+					participantId: row.participantId,
+					score: row.cardIds.length,
+				})),
+				...(state.coopResult
+					? {
+							coopResult: state.coopResult,
+							...ofPlayers(
+								state.turnOrder,
+								() => state.coopResult === "won",
+								state.coopResult === "lost",
+							),
+						}
+					: ofPlayers(state.turnOrder, namedWinner)),
+			};
 		}
 		case "backgammon":
 		case "chess":
@@ -410,10 +419,13 @@ async function lineupOf(
 				duel && (await findGameState(ctx, duel.gameType, session._id));
 			if (!duel || !state) return null;
 			const columns = state as unknown as Record<string, string | undefined>;
-			return ofPlayers(
-				duel.seats.flatMap((seat) => columns[`${seat}ParticipantId`] ?? []),
-				namedWinner,
-			);
+			return {
+				off: "off" in state ? state.off : undefined,
+				...ofPlayers(
+					duel.seats.flatMap((seat) => columns[`${seat}ParticipantId`] ?? []),
+					namedWinner,
+				),
+			};
 		}
 		case "live-quiz": {
 			// Who answered: its host only asks, also when the hosting moved.
@@ -433,14 +445,16 @@ async function lineupOf(
 			// `played` keeps who left mid-game; a game stored before it was kept
 			// has only who was still on a team at the end.
 			return (
-				state &&
-				ofPlayers(
-					[
-						...(state.played ?? []),
-						...state.members.map((member) => member.participantId),
-					],
-					namedWinner,
-				)
+				state && {
+					teamScores: state.scores,
+					...ofPlayers(
+						[
+							...(state.played ?? []),
+							...state.members.map((member) => member.participantId),
+						],
+						namedWinner,
+					),
+				}
 			);
 		}
 		default:
@@ -624,6 +638,7 @@ async function resultDetailsOf(ctx: QueryCtx, sessionId: Id<"gameSessions">) {
 	if (session?.status !== "completed") return null;
 	const lineup = await lineupOf(ctx, session);
 	return {
+		session,
 		lineup,
 		players: await rosterOf(ctx, session, lineup),
 	};
@@ -636,6 +651,10 @@ export const resultDetails = query({
 		v.object({
 			variant: v.union(v.string(), v.null()),
 			coopResult: v.union(v.literal("won"), v.literal("lost"), v.null()),
+			elapsedSeconds: v.optional(v.number()),
+			off: v.optional(v.object({ white: v.number(), black: v.number() })),
+			teamScores: v.optional(v.array(v.number())),
+			sharedCards: v.optional(v.number()),
 			players: v.array(
 				v.object({
 					...rosterPlayerValidator.fields,
@@ -648,19 +667,38 @@ export const resultDetails = query({
 	handler: async (ctx, { sessionId }) => {
 		const details = await resultDetailsOf(ctx, sessionId);
 		if (!details) return null;
-		const { players, lineup } = details;
+		const { players, lineup, session } = details;
+		const board =
+			session.gameType === "sudoku"
+				? await findGameState(ctx, "sudoku", sessionId)
+				: null;
+		const timelines = rankedResults(
+			(lineup?.timelineScores ?? []).filter((row) =>
+				players.some((player) => player.participantId === row.participantId),
+			),
+		);
 		const standings = tableStandings(lineup?.table ?? null);
 		return {
 			variant: lineup?.table?.gameId ?? null,
 			coopResult: lineup?.coopResult ?? null,
+			elapsedSeconds:
+				board?.status === "completed" ? board.elapsedSeconds : undefined,
+			off: lineup?.off,
+			teamScores: lineup?.teamScores,
+			sharedCards: lineup?.timelineScores?.find((row) => !row.participantId)
+				?.score,
 			players: players.map(
 				(player): RosterPlayer & { rank?: number; score?: number } => {
-					const place = standings.find(({ seat }) => {
-						const entry = lineup?.seats[seat];
-						return player.participantId
-							? entry?.participantId === player.participantId
-							: entry?.botIndex === player.botIndex;
-					});
+					const place =
+						timelines.find(
+							(row) => row.participantId === player.participantId,
+						) ??
+						standings.find(({ seat }) => {
+							const entry = lineup?.seats[seat];
+							return player.participantId
+								? entry?.participantId === player.participantId
+								: entry?.botIndex === player.botIndex;
+						});
 					return place
 						? { ...player, rank: place.rank, score: place.score }
 						: player;

@@ -1,4 +1,5 @@
 import type { AvatarChoice } from "./avatars";
+import { formatElapsed } from "./elapsed";
 import type { GameType } from "./games";
 import { fmt } from "./i18n/format";
 import type { Messages } from "./messages";
@@ -98,7 +99,19 @@ export function historyResult(
 	t: Messages,
 	game: GameType,
 	players: readonly (ResultPlayer & { won: boolean })[],
-	coopResult?: "won" | "lost" | null,
+	{
+		coopResult,
+		off,
+		elapsedSeconds,
+		teamScores,
+		sharedCards,
+	}: {
+		coopResult?: "won" | "lost" | null;
+		off?: { white: number; black: number };
+		elapsedSeconds?: number;
+		teamScores?: number[];
+		sharedCards?: number;
+	} = {},
 ): GameResult {
 	const winners = players.flatMap((player, index) =>
 		player.won ? [{ ...player, id: String(index) }] : [],
@@ -114,5 +127,22 @@ export function historyResult(
 						names: winners.map((w) => w.name).join(", "),
 					})
 				: t.common.results.kicker;
-	return { game, title, winners };
+	let finalScore: string | undefined;
+	if (elapsedSeconds !== undefined)
+		finalScore = fmt(t.games.sudoku.game.completedIn, {
+			time: formatElapsed(elapsedSeconds),
+		});
+	else if (off) finalScore = backgammonScore(t, off);
+	else if (sharedCards !== undefined)
+		finalScore = `${t.games.hitster.bits.scoreboard.teamProgress} · ${sharedCards}`;
+	else if (teamScores)
+		finalScore = rankedResults(
+			teamScores.map((score, team) => ({ team, score })),
+		)
+			.map(
+				({ rank, team, score }) =>
+					`${rank}. ${t.games.beatTheClock.teams[team]} ${score}`,
+			)
+			.join(" · ");
+	return { game, title, winners, finalScore };
 }

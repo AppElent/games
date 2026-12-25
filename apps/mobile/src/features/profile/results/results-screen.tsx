@@ -82,7 +82,7 @@ export function ResultsScreen() {
 				</AppText>
 			</View>
 			<ResultScreen
-				result={historyResult(t, session.gameType, players, details.coopResult)}
+				result={historyResult(t, session.gameType, players, details)}
 			>
 				<Card>
 					{players.map((player, index) => (
