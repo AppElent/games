@@ -15,6 +15,8 @@ import Storage from "expo-sqlite/kv-store";
 export const STORAGE_KEYS = {
 	locale: "arcade:locale",
 	appearance: "arcade:appearance",
+	/** Sound effects on or off; Clerk `unsafeMetadata.sound` syncs it. */
+	sound: "arcade:sound",
 	guest: "arcade:guest",
 	displayName: "arcade:display-name",
 	seats: "arcade:seats",

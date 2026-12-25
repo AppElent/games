@@ -12,7 +12,7 @@ export type DiceTableBundle = TableBundle<typeof api.diceGames>;
 /** This device's view of a dice table: the seat it holds, live state, and every move it can make. */
 export function useDiceTable(sessionId: Id<"gameSessions">) {
 	const dice = useMessages().games.dice;
-	return useTableGame(api.diceGames, sessionId, {
+	return useTableGame(api.diceGames, "dice", sessionId, {
 		seatError: dice.lobby.seatError,
 		couldNotChange: dice.lobby.couldNotChange,
 		couldNotStart: dice.lobby.couldNotStart,

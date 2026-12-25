@@ -29,6 +29,10 @@ verify the app with the [mobile runbook](../../docs/runbooks/mobile.md).
   instead of throwing.
 - `src/feedback/haptics.ts` names haptics by meaning (`moveMade`, `gameWon`, `answerRevealed`).
   Screens do not call `expo-haptics` directly.
+- A game moment from `@arcadeclub/core/sound` (your turn, a word guessed, a win) goes
+  through `src/feedback/cue.ts` (`cue`, `useSoundCues`, `useCountdownCue`), which plays
+  its sound and its one haptic. Screens do not call `expo-audio` or `haptics.gameWon`
+  for those moments directly.
 
 ## Project decisions
 

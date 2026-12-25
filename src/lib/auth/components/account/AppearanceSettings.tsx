@@ -1,5 +1,6 @@
+import { patchUserMetadata } from "@arcadeclub/core/user-metadata";
 import { useUser } from "@clerk/react";
-import { Monitor, Moon, Sun } from "lucide-react";
+import { Monitor, Moon, Sun, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAuthConfig } from "#/lib/auth/components/auth/AuthConfigProvider";
 import {
@@ -10,6 +11,7 @@ import {
 } from "#/lib/auth/lib/theme";
 import { cn } from "#/lib/auth/lib/utils";
 import { fmt, useMessages } from "#/lib/i18n";
+import { useSoundToggle } from "#/lib/sound";
 
 const OPTIONS: {
 	mode: ThemeMode;
@@ -26,6 +28,7 @@ export function AppearanceSettings() {
 	const copy = useMessages().profile;
 	const [mode, setMode] = useState<ThemeMode>("auto");
 	const { user } = useUser();
+	const [sound, chooseSound] = useSoundToggle();
 
 	useEffect(() => {
 		setMode(getInitialMode());
@@ -49,11 +52,9 @@ export function AppearanceSettings() {
 		setMode(next);
 		setThemeMode(next);
 		if (user) {
-			user
-				.update({ unsafeMetadata: { ...user.unsafeMetadata, theme: next } })
-				.catch(() => {
-					// non-fatal: local theme already applied
-				});
+			patchUserMetadata(user, { theme: next }).catch(() => {
+				// non-fatal: local theme already applied
+			});
 		}
 	}
 
@@ -80,6 +81,29 @@ export function AppearanceSettings() {
 						<Icon size={15} /> {copy.appearanceOptions[label]}
 					</button>
 				))}
+			</div>
+			<p className="rm-label mt-5">{copy.sound}</p>
+			<p className="mt-1 text-sm text-neutral-500">{copy.soundBody}</p>
+			<div className="mt-3 inline-flex gap-1 rounded-md border border-neutral-200 p-1">
+				{(["on", "off"] as const).map((option) => {
+					const Icon = option === "on" ? Volume2 : VolumeX;
+					return (
+						<button
+							key={option}
+							type="button"
+							onClick={() => chooseSound(option)}
+							aria-pressed={sound === option}
+							className={cn(
+								"flex items-center gap-1.5 rounded px-3 py-1.5 text-sm transition",
+								sound === option
+									? "bg-neutral-900 text-white"
+									: "text-neutral-600 hover:bg-neutral-100",
+							)}
+						>
+							<Icon size={15} /> {copy.soundOptions[option]}
+						</button>
+					);
+				})}
 			</div>
 		</section>
 	);

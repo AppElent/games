@@ -198,7 +198,6 @@ export function GinTable({
 			game={game}
 			table={table}
 			name={name}
-			mine={mine}
 			zones={flights.zones}
 			error={controls.error}
 			flightLayer={flights.layer}

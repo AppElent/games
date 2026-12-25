@@ -52,6 +52,15 @@ jest.mock("expo-keep-awake", () => ({
 	deactivateKeepAwake: jest.fn(),
 }));
 
+jest.mock("expo-audio", () => ({
+	createAudioPlayer: jest.fn(() => ({
+		play: jest.fn(),
+		pause: jest.fn(),
+		seekTo: jest.fn(() => Promise.resolve()),
+	})),
+	setAudioModeAsync: jest.fn(() => Promise.resolve()),
+}));
+
 jest.mock("expo-haptics", () => ({
 	// Promises, as the real calls return: `haptics` chains on them.
 	impactAsync: jest.fn(() => Promise.resolve()),

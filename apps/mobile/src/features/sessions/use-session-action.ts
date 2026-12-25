@@ -5,9 +5,10 @@
  * as a full room or an illegal move) is expected and only shown; anything
  * else is also reported.
  */
+
 import { gameErrorData } from "@arcadeclub/core/errors";
 import { useCallback, useState } from "react";
-import { haptics } from "../../feedback/haptics";
+import { cue } from "../../feedback/cue";
 import { reportError } from "../../observability/report";
 
 export function useSessionAction() {
@@ -21,7 +22,7 @@ export function useSessionAction() {
 			try {
 				return await action();
 			} catch (caught) {
-				haptics.actionFailed();
+				cue("error");
 				if (!gameErrorData(caught)) reportError(caught);
 				setError(caught);
 				return null;

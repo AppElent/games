@@ -39,6 +39,6 @@ describe("moveHaptic", () => {
 			points,
 			off: { white: 14, black: 0 },
 		});
-		expect(moveHaptic(state, plan(state, 1, "off"))).toBe("gameWon");
+		expect(moveHaptic(state, plan(state, 1, "off"))).toBeNull();
 	});
 });

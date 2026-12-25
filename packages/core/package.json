@@ -5,6 +5,7 @@
 	"type": "module",
 	"description": "Dependency-free game rules shared by the web app, Convex backend, and apps/mobile. Source exports: Vite, Metro, and Convex's bundler read the .ts files directly.",
 	"exports": {
+		"./sounds/*": "./sounds/*",
 		"./*": "./src/*.ts"
 	},
 	"scripts": {

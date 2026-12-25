@@ -58,6 +58,14 @@
 			],
 			"expo-sqlite",
 			[
+				"expo-audio",
+				{
+					"microphonePermission": false,
+					"recordAudioAndroid": false,
+					"enableBackgroundPlayback": false
+				}
+			],
+			[
 				"expo-camera",
 				{
 					"cameraPermission": "Arcade Club uses the camera to scan game invite QR codes and to photograph a paper sudoku so you can play it in the app.",

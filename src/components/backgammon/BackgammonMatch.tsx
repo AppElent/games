@@ -67,7 +67,9 @@ export function BackgammonMatch({
 		seatAction,
 		error,
 		run,
-	} = useDuel(bundle, BACKGAMMON_COLORS);
+	} = useDuel(bundle, BACKGAMMON_COLORS, {
+		rolls: bundle.moves.filter((move) => move.moveType === "roll").length,
+	});
 	const [showInfo, setShowInfo] = useState(false);
 	const [rulesOpen, setRulesOpen] = useState(false);
 	const [options, setOptions] = useState<BackgammonBoardOptions>(

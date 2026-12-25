@@ -12,6 +12,7 @@ export const common = {
 		join: "Join",
 		dashboard: "My games",
 		switchLanguage: "Switch language to {language}",
+		sound: "Sound",
 	},
 	footer: {
 		copyright: "© {year} Arcade Club.",

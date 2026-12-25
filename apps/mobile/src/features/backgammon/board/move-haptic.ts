@@ -1,6 +1,6 @@
 /**
- * The one haptic a committed move gets, by tap or by drop: the last checker
- * off wins, a hit beats a plain move.
+ * The one haptic a committed move gets, by tap or by drop: a hit beats a plain
+ * move. The last checker off gets none here: the game-won cue buzzes for it.
  */
 import {
 	applyBackgammonPlan,
@@ -14,9 +14,9 @@ import type { haptics } from "../../../feedback/haptics";
 export function moveHaptic(
 	state: BackgammonTurnState,
 	plan: BackgammonMovePlan,
-): keyof typeof haptics {
+): keyof typeof haptics | null {
 	if (getBackgammonWinner(applyBackgammonPlan(state, plan).off)) {
-		return "gameWon";
+		return null;
 	}
 	return blotsHitBy(state, plan).length > 0 ? "checkerHit" : "moveMade";
 }

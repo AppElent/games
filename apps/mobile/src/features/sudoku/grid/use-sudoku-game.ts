@@ -43,6 +43,7 @@ import {
 } from "@arcadeclub/core/sudoku-killer";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AccessibilityInfo } from "react-native";
+import { cue } from "../../../feedback/cue";
 import { haptics } from "../../../feedback/haptics";
 import { fmt, useI18n } from "../../../i18n";
 import {
@@ -117,9 +118,10 @@ export function useSudokuGame(
 		[cages],
 	);
 
+	/** Applies `next`; true when it solved the puzzle (its cue then buzzes). */
 	const commit = useCallback(
 		(next: SudokuHistory, previous: SudokuHistory) => {
-			if (next === previous) return;
+			if (next === previous) return false;
 			setHistory(next);
 			setHint(null);
 			setNoHint(false);
@@ -129,8 +131,10 @@ export function useSudokuGame(
 					(counts) => counts && { ...counts, solvedOn: localDailyDate() },
 				);
 				setSelectedCell(null);
-				haptics.gameWon();
+				cue("gameWon");
+				return true;
 			}
+			return false;
 		},
 		[solved, complete],
 	);
@@ -144,7 +148,7 @@ export function useSudokuGame(
 				return;
 			}
 			const before = effectiveGrid(history.current);
-			commit(next, history);
+			const won = commit(next, history);
 			const answer =
 				daily && dailySolution(digitsToString(history.current.givens));
 			const wrong = answer
@@ -156,6 +160,7 @@ export function useSudokuGame(
 						counts && { ...counts, mistakes: counts.mistakes + wrong },
 				);
 			}
+			if (won) return;
 			if (action.type === "setDigit") {
 				const after = effectiveGrid(next.current);
 				const placed =

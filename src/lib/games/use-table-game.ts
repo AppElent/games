@@ -1,4 +1,5 @@
 import { gameErrorData } from "@arcadeclub/core/errors";
+import { type SoundTable, tableSoundState } from "@arcadeclub/core/table-sound";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import type {
 	DefaultFunctionArgs,
@@ -15,6 +16,7 @@ import {
 	type TableSeat,
 } from "#/lib/games/table-seat";
 import { useHeartbeat } from "#/lib/games/use-heartbeat";
+import { playSound, useSoundCues } from "#/lib/sound";
 import type { Id } from "../../../convex/_generated/dataModel";
 
 type Creds = {
@@ -74,6 +76,7 @@ const ERROR_VISIBLE_MS = 4_000;
  */
 export function useTableGame<M extends TableModule>(
 	module: M,
+	kind: "cards" | "dice",
 	sessionId: Id<"gameSessions">,
 	words: TableGameWords,
 ) {
@@ -161,6 +164,7 @@ export function useTableGame<M extends TableModule>(
 
 	const showError = useCallback((message: string) => {
 		setError(message);
+		playSound("error");
 		window.clearTimeout(errorTimer.current);
 		errorTimer.current = window.setTimeout(
 			() => setError(""),
@@ -244,6 +248,10 @@ export function useTableGame<M extends TableModule>(
 	}, [needsReclaim, tableExists, sessionId, reclaimSeat, showError, seatError]);
 
 	useHeartbeat(participantId);
+
+	useSoundCues(
+		table ? tableSoundState(table as unknown as SoundTable, kind) : null,
+	);
 
 	useEffect(() => () => window.clearTimeout(errorTimer.current), []);
 

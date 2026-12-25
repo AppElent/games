@@ -92,8 +92,17 @@ export function SheddingTable({
 		if (!mine) setPicking(null);
 	}, [mine]);
 
+	/** Laying the last card wins, unless a special card may not finish. */
+	function wins(card: CardId) {
+		return (
+			view.hand.length === 1 &&
+			!(rules && powerOf(rules, card) && rules.finishOnPowerPenalty !== null)
+		);
+	}
+
 	function play(card: CardId, suit?: Suit) {
-		haptics.moveMade();
+		// A winning card buzzes once, with the game-won cue.
+		if (!wins(card)) haptics.moveMade();
 		controls.act({
 			type: "play",
 			card,
@@ -155,7 +164,6 @@ export function SheddingTable({
 			game={game}
 			table={table}
 			name={name}
-			mine={mine}
 			zones={flights.zones}
 			error={controls.error}
 			flightLayer={flights.layer}

@@ -125,7 +125,8 @@ export function useBoardSelection({
 	const play = (plan: BackgammonMovePlan, onRefused?: () => void) => {
 		setPicked(null);
 		setDrag(null);
-		haptics[moveHaptic(state, plan)]();
+		const haptic = moveHaptic(state, plan);
+		if (haptic) haptics[haptic]();
 		const sent = onPlan(plan);
 		if (onRefused && sent instanceof Promise)
 			void sent.then((accepted) => {

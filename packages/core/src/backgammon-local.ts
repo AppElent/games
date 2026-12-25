@@ -77,6 +77,8 @@ export type LocalMatch = {
 	startedAt?: number;
 	/** Set when the computer plays one side. */
 	computer?: BackgammonComputer;
+	/** How often dice were rolled in this match: each roll sounds (APP-1237). Older saves have none. */
+	rolls?: number;
 };
 
 export type LocalMatchAction =
@@ -176,11 +178,20 @@ export function reduceLocalMatch(
 ): LocalMatch {
 	const { state, options, computer } = match;
 	const finished = getBackgammonWinner(state.off) !== null;
-	const touch = (next: Partial<LocalMatch>): LocalMatch => ({
-		...match,
-		...next,
-		updatedAt: now,
-	});
+	const touch = (next: Partial<LocalMatch>): LocalMatch => {
+		const after = next.state ?? state;
+		const rolled =
+			action.type !== "undo" &&
+			action.type !== "redo" &&
+			after.dice.length > 0 &&
+			(state.dice.length === 0 || after.activeColor !== state.activeColor);
+		return {
+			...match,
+			...next,
+			updatedAt: now,
+			...(rolled ? { rolls: (match.rolls ?? 0) + 1 } : {}),
+		};
+	};
 	// Against the computer a new turn starts a new undo history.
 	const turnPassed = computer ? { history: [], future: [] } : {};
 	switch (action.type) {

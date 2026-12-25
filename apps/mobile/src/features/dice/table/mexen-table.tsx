@@ -14,7 +14,7 @@ import {
 } from "@arcadeclub/core/dice/table-view";
 import { seatIsSilent } from "@arcadeclub/core/table-engine";
 import { Stack, useRouter } from "expo-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
 	AccessibilityInfo,
 	Pressable,
@@ -160,12 +160,6 @@ function MexenTray({
 	const step = mexenTurnStep(view, you);
 	const mine = step === "start" || step === "decide";
 	const name = (seat: number) => diceSeatName(dice, table, seat);
-	const wasMine = useRef(mine);
-	useEffect(() => {
-		// A nudge when it comes back round to you.
-		if (mine && !wasMine.current) haptics.valueEntered();
-		wasMine.current = mine;
-	}, [mine]);
 
 	const size = Math.min(
 		MAX_DIE,

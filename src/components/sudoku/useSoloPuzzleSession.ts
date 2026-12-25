@@ -16,6 +16,7 @@ import { getOrCreateGuestIdentity } from "#/lib/games/sessions";
 import type { AccountBoard } from "#/lib/games/sudoku-daily-local";
 import { rememberFinished } from "#/lib/games/welcome";
 import { reportHostOnlyRejection } from "#/lib/observability/convex";
+import { playCue } from "#/lib/sound";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { usePagePause } from "./use-page-pause";
@@ -383,7 +384,7 @@ export function useSoloPuzzleSession(
 	);
 
 	/**
-	 * Stops the clock and records the solved grid instead of a pending save.
+	 * Stops the clock, plays the win and records the solved grid instead of a pending save.
 	 * A daily also passes its last `progress`, whose mistakes and hints the
 	 * server reads off the board as it records the solve, and the player's
 	 * date (`solvedOn`). Convex runs a client's mutations in the order sent.
@@ -397,6 +398,7 @@ export function useSoloPuzzleSession(
 			queued.current = null;
 			statusRef.current = "completed";
 			setStatus("completed");
+			playCue("gameWon");
 			rememberFinished([sessionId]);
 			const seconds = syncClock(false);
 			if (daily) {

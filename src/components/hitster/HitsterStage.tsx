@@ -5,11 +5,17 @@ import {
 	hitsterSecondsLeft,
 	hitsterTimelineFor,
 } from "@arcadeclub/core/hitster";
+import {
+	hitsterCountdownEnd,
+	hitsterSoundState,
+} from "@arcadeclub/core/party-sound";
 import { useMutation } from "convex/react";
 import { useState } from "react";
 import { useGuestId } from "#/lib/games/sessions";
 import { useGameAction } from "#/lib/games/use-game-action";
+import { serverClock } from "#/lib/games/use-presence-now";
 import { fmt, plural, useI18n } from "#/lib/i18n";
+import { useCountdownSound, useSoundCues } from "#/lib/sound";
 import { useNow } from "#/lib/use-now";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
@@ -31,7 +37,7 @@ function useCountdown(state: HitsterState) {
 		state.phase === "nowPlaying" &&
 		state.turnTimerSeconds &&
 		state.roundStartedAt;
-	const now = useNow(1000, Boolean(active));
+	const now = useNow(1000, Boolean(active), serverClock.now);
 	if (!active || !state.turnTimerSeconds || !state.roundStartedAt) {
 		return null;
 	}
@@ -198,6 +204,11 @@ export function HitsterStage({
 	const state = bundle.state;
 	const [stealOpen, setStealOpen] = useState(false);
 	const remaining = useCountdown((state ?? { phase: "lobby" }) as HitsterState);
+	useSoundCues(
+		state ? hitsterSoundState(state, participantId) : null,
+		participantId,
+	);
+	useCountdownSound(state ? hitsterCountdownEnd(state) : null, serverClock.now);
 	if (!state) {
 		return (
 			<p className="text-[var(--club-muted)]">{stage.hostStillSettingUp}</p>

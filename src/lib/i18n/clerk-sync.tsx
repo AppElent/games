@@ -1,4 +1,5 @@
 import { isLocale } from "@arcadeclub/core/i18n/format";
+import { patchUserMetadata } from "@arcadeclub/core/user-metadata";
 import { useUser } from "@clerk/react";
 import { useEffect } from "react";
 import type { I18nValue } from "./react";
@@ -40,13 +41,9 @@ export function createLanguageSync<L extends string, M>({
 				setLocale(savedLocale);
 				return;
 			}
-			user
-				.update({
-					unsafeMetadata: { ...user.unsafeMetadata, language: locale },
-				})
-				.catch(() => {
-					// Best-effort sync; the cookie already holds the choice locally.
-				});
+			patchUserMetadata(user, { language: locale }).catch(() => {
+				// Best-effort sync; the cookie already holds the choice locally.
+			});
 		}, [userId, locale, setLocale]);
 
 		return null;

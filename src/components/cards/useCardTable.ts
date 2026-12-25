@@ -12,7 +12,7 @@ export type CardTableBundle = TableBundle<typeof api.cardGames>;
 /** This device's view of a card table: the seat it holds, live state, and every move it can make. */
 export function useCardTable(sessionId: Id<"gameSessions">) {
 	const cards = useMessages().games.cards;
-	return useTableGame(api.cardGames, sessionId, {
+	return useTableGame(api.cardGames, "cards", sessionId, {
 		seatError: cards.lobby.seatError,
 		couldNotChange: cards.lobby.couldNotChange,
 		couldNotStart: cards.lobby.couldNotStart,

@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { Menu, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import SoundToggle from "#/components/SoundToggle";
 import { useMessages } from "#/lib/i18n";
 
 /**
@@ -34,7 +35,7 @@ type FullscreenGameShellProps = {
 /**
  * Reusable fullscreen surface for games: fills the viewport (safe-area aware),
  * hides the Arcade chrome via the route's `staticData.fullscreen` flag, and
- * provides the floating menu with Resume / Restart / Return to Games.
+ * provides the floating menu with Resume / Restart / Sound / Return to Games.
  */
 export function FullscreenGameShell({
 	title,
@@ -114,6 +115,7 @@ export function FullscreenGameShell({
 										{messages.common.gameShell.restart}
 									</button>
 								) : null}
+								<SoundToggle variant="menu" />
 								<Link
 									to="/"
 									className="min-h-11 rounded-xl club-btn-outline bg-white/10 px-4 py-2 text-center font-bold text-white"

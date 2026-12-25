@@ -95,7 +95,9 @@ describe("useTableGame", () => {
 	it("takes a signed-in player's seat back on a browser that holds none", async () => {
 		convex.auth = { isLoading: false, isAuthenticated: true };
 		convex.answers.reclaimSeat = () => Promise.resolve(aliceSeat);
-		const { result } = renderHook(() => useTableGame(module, sessionId, words));
+		const { result } = renderHook(() =>
+			useTableGame(module, "cards", sessionId, words),
+		);
 		await waitFor(() => expect(result.current.loading).toBe(false));
 		expect(calls("reclaimSeat")).toEqual([
 			{ name: "reclaimSeat", args: { sessionId } },
@@ -108,7 +110,7 @@ describe("useTableGame", () => {
 	it("shows the table at once and asks only once sign-in settles", async () => {
 		convex.auth = { isLoading: true, isAuthenticated: false };
 		const { result, rerender } = renderHook(() =>
-			useTableGame(module, sessionId, words),
+			useTableGame(module, "cards", sessionId, words),
 		);
 		await waitFor(() => expect(result.current.loading).toBe(false));
 		expect(calls("reclaimSeat")).toHaveLength(0);
@@ -128,7 +130,9 @@ describe("useTableGame", () => {
 				? Promise.resolve(0)
 				: Promise.reject({ data: { code: "cardsSeatCredential" } });
 		convex.answers.reclaimSeat = () => Promise.resolve(aliceSeat);
-		const { result } = renderHook(() => useTableGame(module, sessionId, words));
+		const { result } = renderHook(() =>
+			useTableGame(module, "cards", sessionId, words),
+		);
 		await waitFor(() => expect(readTableSeat(sessionId)).toEqual(aliceSeat));
 		await waitFor(() => expect(result.current.loading).toBe(false));
 		expect(calls("reclaimSeat")).toHaveLength(1);
@@ -149,7 +153,9 @@ describe("useTableGame", () => {
 			new Promise((resolve) => {
 				giveSeat = resolve;
 			});
-		const { result } = renderHook(() => useTableGame(module, sessionId, words));
+		const { result } = renderHook(() =>
+			useTableGame(module, "cards", sessionId, words),
+		);
 		await waitFor(() => expect(calls("reclaimSeat")).toHaveLength(1));
 		expect(result.current.error).toBe("");
 		giveSeat(aliceSeat);
@@ -166,7 +172,9 @@ describe("useTableGame", () => {
 		});
 		convex.answers.takeSeat = () =>
 			Promise.reject({ data: { code: "cardsSeatCredential" } });
-		const { result } = renderHook(() => useTableGame(module, sessionId, words));
+		const { result } = renderHook(() =>
+			useTableGame(module, "cards", sessionId, words),
+		);
 		await waitFor(() => expect(result.current.error).toBe(words.seatError));
 		expect(readTableSeat(sessionId)).toBeNull();
 	});
@@ -175,7 +183,7 @@ describe("useTableGame", () => {
 		convex.auth = { isLoading: false, isAuthenticated: true };
 		convex.answers.reclaimSeat = () => Promise.resolve(aliceSeat);
 		const { result, rerender } = renderHook(() =>
-			useTableGame(module, sessionId, words),
+			useTableGame(module, "cards", sessionId, words),
 		);
 		await waitFor(() => expect(readTableSeat(sessionId)).toEqual(aliceSeat));
 		expect(calls("reclaimSeat")).toHaveLength(1);
@@ -199,7 +207,9 @@ describe("useTableGame", () => {
 	});
 
 	it("never asks for a guest, who keeps only the seat this browser holds", async () => {
-		const { result } = renderHook(() => useTableGame(module, sessionId, words));
+		const { result } = renderHook(() =>
+			useTableGame(module, "cards", sessionId, words),
+		);
 		await waitFor(() => expect(result.current.loading).toBe(false));
 		expect(calls("reclaimSeat")).toHaveLength(0);
 		expect(readTableSeat(sessionId)).toBeNull();
@@ -207,7 +217,9 @@ describe("useTableGame", () => {
 
 	it("leaves a signed-in player without a seat watching", async () => {
 		convex.auth = { isLoading: false, isAuthenticated: true };
-		const { result } = renderHook(() => useTableGame(module, sessionId, words));
+		const { result } = renderHook(() =>
+			useTableGame(module, "cards", sessionId, words),
+		);
 		await waitFor(() => expect(result.current.loading).toBe(false));
 		expect(calls("reclaimSeat")).toHaveLength(1);
 		expect(readTableSeat(sessionId)).toBeNull();

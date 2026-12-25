@@ -8,6 +8,7 @@ import { gameErrorMessage } from "@arcadeclub/core/errors";
 import { legalPageUrl } from "@arcadeclub/core/legal";
 import { LOCALES } from "@arcadeclub/core/messages";
 import { MAX_PLAYER_NAME_LENGTH } from "@arcadeclub/core/sessions";
+import type { SoundSetting } from "@arcadeclub/core/sound";
 import { useAuth, useUser } from "@clerk/expo";
 import Constants from "expo-constants";
 import { useRouter } from "expo-router";
@@ -16,6 +17,7 @@ import * as WebBrowser from "expo-web-browser";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { env } from "../../../env";
+import { useSoundSetting } from "../../../feedback/sound-setting";
 import { fmt, type Locale, useI18n } from "../../../i18n";
 import { openFeedbackForm, sentryEnabled } from "../../../observability/init";
 import {
@@ -38,6 +40,8 @@ import { AccountNameCard } from "../account/account-name-card";
 import { ProfileOverview } from "./profile-overview";
 import { useExportData } from "./use-export-data";
 
+const SOUND_SETTINGS: readonly SoundSetting[] = ["on", "off"];
+
 const APPEARANCES: readonly AppearancePreference[] = [
 	"system",
 	"light",
@@ -52,6 +56,7 @@ export function ProfileScreen() {
 	const { user } = useUser();
 	const identity = usePlayerIdentity();
 	const appearance = useAppearance();
+	const [sound, setSound] = useSoundSetting();
 	const tokens = useTokens();
 	const [name, setName] = useState(identity.savedName);
 	const [signingOut, setSigningOut] = useState(false);
@@ -170,6 +175,17 @@ export function ProfileScreen() {
 					value={appearance.preference}
 					onChange={appearance.setPreference}
 				/>
+				<AppText variant="label">{copy.sound}</AppText>
+				<Segmented<SoundSetting>
+					accessibilityLabel={copy.sound}
+					options={SOUND_SETTINGS.map((value) => ({
+						value,
+						label: copy.soundOptions[value],
+					}))}
+					value={sound}
+					onChange={setSound}
+				/>
+				<AppText variant="secondary">{copy.soundBody}</AppText>
 				<AppText variant="label">{copy.language}</AppText>
 				<Segmented<Locale>
 					accessibilityLabel={copy.language}

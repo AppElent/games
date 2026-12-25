@@ -224,6 +224,16 @@ every Convex call. The UI in `src/lib/auth` is copied from the shared
   `getInitialMode`/`applyThemeMode`/`setThemeMode`, `ThemeSync` (reconciles with Clerk
   `unsafeMetadata` on sign-in) and the `THEME_INIT_SCRIPT` inline pre-paint script in
   `src/routes/__root.tsx`. There is no second local copy of this logic.
+- Sound (on, off) syncs the same way under `unsafeMetadata.sound`: `#/lib/sound`'s
+  `SoundSync` on web and `useSoundSync` (`apps/mobile/src/feedback/sound-setting.ts`) on
+  the phone, both through `@arcadeclub/core/sound`'s `reconcileSound`. The account wins
+  on sign-in; signed out, the device's own choice stands.
+- Every write to `unsafeMetadata` (theme, language, Sound) goes through
+  `@arcadeclub/core/user-metadata`'s `patchUserMetadata`, which sends only the changed
+  keys through Clerk's `updateMetadata` (merged on the server), so a setting saved on one
+  device never puts back another's old value. Never write `unsafeMetadata` with `update()`.
+  While a write saves (`metadataWritePending`), `ThemeSync` and the Sound syncs keep the
+  device's choice.
 - Every Convex deployment needs `CLERK_JWT_ISSUER_DOMAIN`; without it Convex never
   validates the Clerk JWT and `ctx.auth.getUserIdentity()` silently returns
   `undefined` ([environment](../runbooks/environment.md)).

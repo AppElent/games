@@ -6,6 +6,7 @@
 import { gameErrorData, gameErrorMessage } from "@arcadeclub/core/errors";
 import type { GameType } from "@arcadeclub/core/games";
 import type { SESSION_STATUSES } from "@arcadeclub/core/sessions";
+import { type SoundTable, tableSoundState } from "@arcadeclub/core/table-sound";
 import { useConvexAuth, useMutation } from "convex/react";
 import type {
 	DefaultFunctionArgs,
@@ -16,7 +17,7 @@ import type {
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Id } from "../../convex/api";
 import { useQuery } from "../../convex/query-cache";
-import { haptics } from "../../feedback/haptics";
+import { cue, useSoundCues } from "../../feedback/cue";
 import { useI18n } from "../../i18n";
 import { useHeartbeat } from "../sessions/room/use-heartbeat";
 import { useRoomClosed } from "../sessions/room/use-room-closed";
@@ -163,7 +164,7 @@ export function useTableGame<M extends TableModule>(
 
 	const showError = useCallback((message: string) => {
 		setError(message);
-		haptics.actionFailed();
+		cue("error");
 		clearTimeout(errorTimer.current);
 		errorTimer.current = setTimeout(() => setError(""), ERROR_VISIBLE_MS);
 	}, []);
@@ -242,6 +243,15 @@ export function useTableGame<M extends TableModule>(
 		showError,
 		seatError,
 	]);
+
+	useSoundCues(
+		table
+			? tableSoundState(
+					table as unknown as SoundTable,
+					gameType === "card-games" ? "cards" : "dice",
+				)
+			: null,
+	);
 
 	// A closed room is no seat to keep warm.
 	useHeartbeat(closed ? undefined : participantId);
