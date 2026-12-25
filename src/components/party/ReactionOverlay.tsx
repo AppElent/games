@@ -1,3 +1,4 @@
+import type { AvatarChoice } from "@arcadeclub/core/avatars";
 import {
 	REACTION_MAX_ON_SCREEN,
 	reactionShowMs,
@@ -5,7 +6,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { serverClock } from "#/lib/games/use-presence-now";
-import { RoomAvatar } from "./RoomAvatar";
+import { Avatar } from "../profile/Avatar";
 import "./party.css";
 
 export type ReactionRow = {
@@ -93,7 +94,9 @@ export function ReactionOverlay({
 }: {
 	bubbles: readonly Bubble[];
 	/** The sender's name for their disc, and the label printed ("You" for oneself). */
-	who: (participantId: string) => { name: string; label: string };
+	who: (
+		participantId: string,
+	) => AvatarChoice & { name: string; label: string };
 	scale: "tv" | "room";
 	/** The TV lobby: rise to the right of the join card, never over its QR code. */
 	clearOfJoinCard?: boolean;
@@ -107,7 +110,7 @@ export function ReactionOverlay({
 			aria-hidden="true"
 		>
 			{bubbles.map((bubble) => {
-				const { name, label } = who(bubble.participantId);
+				const { name, label, avatar, hue } = who(bubble.participantId);
 				return (
 					<span
 						key={bubble._id}
@@ -117,7 +120,9 @@ export function ReactionOverlay({
 					>
 						<span className="party-bubble-emoji">{bubble.emoji}</span>
 						<span className="party-bubble-name">
-							<RoomAvatar
+							<Avatar
+								avatar={avatar}
+								hue={hue}
 								name={name}
 								size={scale === "tv" ? "calc(var(--tv-u) * 1.1)" : "20px"}
 							/>

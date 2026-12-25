@@ -9,7 +9,7 @@ import {
 	hitsterTimelineFor,
 } from "@arcadeclub/core/hitster";
 import { useKeepAwake } from "expo-keep-awake";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { haptics } from "../../../feedback/haptics";
 import { fmt, plural, useI18n } from "../../../i18n";
@@ -122,10 +122,6 @@ function HitsterRoomLoaded({
 		if (phase === "reveal" || phase === "finished") haptics.answerRevealed();
 	}, [phase]);
 
-	const names = useMemo(
-		() => new Map(bundle.participants.map((p) => [p._id, p.displayName])),
-		[bundle.participants],
-	);
 	const modeLabel = copy.modes[live.mode].label;
 	const activeName = participantName(
 		bundle,
@@ -161,7 +157,7 @@ function HitsterRoomLoaded({
 			seat={room.seat}
 			enabled={reacting}
 			secret={view.isHost && live.phase === "nowPlaying"}
-			names={names}
+			participants={bundle.participants}
 		>
 			{/* The tray owns the bottom inset while it shows. */}
 			<Screen inTabs={reacting}>

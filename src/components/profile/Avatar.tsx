@@ -20,7 +20,7 @@ export function Avatar({
 	name: string;
 	avatar?: AvatarMotif | null;
 	hue?: PlayerHue | null;
-	size?: number;
+	size?: number | string;
 	className?: string;
 }) {
 	const svg = avatarSvg(resolveAvatar(name, { avatar, hue }));
@@ -28,8 +28,7 @@ export function Avatar({
 		<img
 			src={`data:image/svg+xml,${encodeURIComponent(svg)}`}
 			alt=""
-			width={size}
-			height={size}
+			style={{ width: size, height: size }}
 			className={`shrink-0 rounded-full ${className}`}
 		/>
 	);

@@ -25,12 +25,14 @@ import {
 	type HitsterState,
 	resolveTimelineCards,
 } from "../../hitster/HitsterBits";
-import { RoomAvatar } from "../RoomAvatar";
+
 import {
+	TvAvatar,
 	TvClosed,
 	TvFrame,
 	TvLoading,
 	TvLobby,
+	type TvParticipant,
 	TvPlayer,
 	TvRoster,
 	tvNameOf,
@@ -76,9 +78,7 @@ function HitsterScreen({
 	const { state, session, participants } = bundle;
 	const hostName = tvNameOf(participants, session.hostParticipantId);
 	if (!state || state.phase === "lobby") {
-		const names = tvPlayers(participants).map((p) =>
-			tvNameOf(participants, p._id),
-		);
+		const players = tvPlayers(participants);
 		return (
 			<TvLobby
 				game="hitster"
@@ -93,10 +93,10 @@ function HitsterScreen({
 				}
 				session={session}
 				hostName={hostName}
-				playerCount={names.length}
+				playerCount={players.length}
 				wakeRefused={wakeRefused}
 			>
-				<TvRoster names={names} />
+				<TvRoster players={players} />
 			</TvLobby>
 		);
 	}
@@ -123,6 +123,7 @@ function standings({ bundle, state }: ScreenProps) {
 		)
 		.map((timeline) => ({
 			id: timeline.participantId as string,
+			player: bundle.participants.find((p) => p._id === timeline.participantId),
 			name: tvNameOf(bundle.participants, timeline.participantId),
 			cards: timeline.cardIds.length,
 		}))
@@ -231,12 +232,12 @@ function YearCard({ card, titled }: { card: HitsterCard; titled: boolean }) {
 
 function TurnHeader({
 	kicker,
-	name,
+	player,
 	headline,
 	aside,
 }: {
 	kicker: string;
-	name: string;
+	player: TvParticipant | undefined;
 	headline: string;
 	aside?: React.ReactNode;
 }) {
@@ -245,7 +246,7 @@ function TurnHeader({
 			<span className="flex min-w-0 flex-col" style={{ gap: tvSize(0.2) }}>
 				<span className="tv-kicker">{kicker}</span>
 				<span className="flex items-center" style={{ gap: tvSize(0.55) }}>
-					<RoomAvatar name={name} size={tvSize(2.25)} ring />
+					<TvAvatar player={player} size={tvSize(2.25)} ring />
 					<span className="tv-display truncate">{headline}</span>
 				</span>
 			</span>
@@ -296,7 +297,7 @@ function Turn({ bundle, state }: ScreenProps) {
 		<>
 			<TurnHeader
 				kicker={fmt(copy.round, { round: state.roundNumber })}
-				name={name}
+				player={bundle.participants.find((p) => p._id === activeId)}
 				headline={fmt(copy.turn, { name })}
 				aside={
 					<div
@@ -390,6 +391,7 @@ function Turn({ bundle, state }: ScreenProps) {
 									style={{ gap: tvSize(0.55), padding: `${tvSize(0.4)} 0` }}
 								>
 									<TvPlayer
+										player={row.player}
 										name={row.name}
 										size={1.75}
 										className="tv-body flex-1"
@@ -483,7 +485,9 @@ function Reveal({ bundle, state }: ScreenProps) {
 		<>
 			<TurnHeader
 				kicker={fmt(copy.round, { round: recap.roundNumber })}
-				name={name}
+				player={bundle.participants.find(
+					(p) => p._id === recap.activeParticipantId,
+				)}
 				headline={headline}
 				aside={
 					outcome === "removed" ? null : (
@@ -596,7 +600,7 @@ function GameOver({ bundle, state }: ScreenProps) {
 					</h1>
 				) : winner ? (
 					<>
-						<RoomAvatar name={winner.name} size={tvSize(6.25)} ring />
+						<TvAvatar player={winner.player} size={tvSize(6.25)} ring />
 						<h1 className="tv-display">
 							{fmt(copy.winner, { name: winner.name, count: winner.cards })}
 						</h1>
@@ -611,7 +615,11 @@ function GameOver({ bundle, state }: ScreenProps) {
 									style={{ gap: tvSize(0.45) }}
 								>
 									<span className="tv-title">{index + 2}</span>
-									<TvPlayer name={`${row.name} · ${row.cards}`} size={1.75} />
+									<TvPlayer
+										player={row.player}
+										name={`${row.name} · ${row.cards}`}
+										size={1.75}
+									/>
 								</li>
 							))}
 						</ol>

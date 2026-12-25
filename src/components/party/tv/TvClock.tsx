@@ -16,12 +16,14 @@ import { useNow } from "#/lib/use-now";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import type { ClockBundle } from "../../beat-the-clock/use-clock-room";
-import { RoomAvatar } from "../RoomAvatar";
+
 import {
+	TvAvatar,
 	TvClosed,
 	TvFrame,
 	TvLoading,
 	TvLobby,
+	type TvParticipant,
 	TvPlayer,
 	tvSize,
 } from "./TvParts";
@@ -93,6 +95,8 @@ function ClockScreen({
 		now,
 	);
 	const name = (id: string | undefined) => tvName(view.name(id));
+	const player = (id: string | undefined) =>
+		bundle.participants.find((p) => p._id === id);
 	const host = name(session.hostParticipantId);
 	const teamName = (team: number | undefined) => teams[team ?? 0] ?? "";
 	const kicker = fmt(copy.turn, {
@@ -126,10 +130,10 @@ function ClockScreen({
 							key={team}
 							team={team}
 							label={teamName(team)}
-							names={view
+							players={view
 								.teamMembers(team)
 								.filter((id) => present.has(id))
-								.map(name)}
+								.flatMap((id) => player(id) ?? [])}
 						/>
 					))}
 				</div>
@@ -138,6 +142,7 @@ function ClockScreen({
 						{view.unassigned.map((p) => (
 							<li key={p._id}>
 								<TvPlayer
+									player={player(p._id)}
 									name={tvName(p.displayName)}
 									size={1.75}
 									className="tv-caption tv-muted"
@@ -239,7 +244,11 @@ function ClockScreen({
 			<>
 				<TurnHead kicker={kicker} paused={state.paused} />
 				<Centre>
-					<RoomAvatar name={describer} size={tvSize(6.25)} ring />
+					<TvAvatar
+						player={player(view.turn?.describerId)}
+						size={tvSize(6.25)}
+						ring
+					/>
 					<h1 className="tv-display" style={{ color: teamHue(playing) }}>
 						{fmt(copy.getReady, { name: describer, team: teamName(playing) })}
 					</h1>
@@ -311,7 +320,11 @@ function ClockScreen({
 					style={{ gap: tvSize(0.875) }}
 				>
 					<span className="flex items-center" style={{ gap: tvSize(0.55) }}>
-						<RoomAvatar name={describer} size={tvSize(2.25)} ring />
+						<TvAvatar
+							player={player(view.turn?.describerId)}
+							size={tvSize(2.25)}
+							ring
+						/>
 						<span className="tv-title">
 							{fmt(timeUp ? copy.timeUp : copy.describes, {
 								name: describer,
@@ -444,11 +457,11 @@ function Scores({
 function TeamColumn({
 	team,
 	label,
-	names,
+	players,
 }: {
 	team: number;
 	label: string;
-	names: string[];
+	players: TvParticipant[];
 }) {
 	return (
 		<section
@@ -463,10 +476,14 @@ function TeamColumn({
 				{label}
 			</span>
 			<ul className="flex flex-col" style={{ gap: tvSize(0.4) }}>
-				{names.map((name, index) => (
-					// biome-ignore lint/suspicious/noArrayIndexKey: two players may share a name
-					<li key={`${name}-${index}`} className="min-w-0">
-						<TvPlayer name={name} size={1.5} className="tv-caption" />
+				{players.map((p) => (
+					<li key={p._id} className="min-w-0">
+						<TvPlayer
+							player={p}
+							name={tvName(p.displayName)}
+							size={1.5}
+							className="tv-caption"
+						/>
 					</li>
 				))}
 			</ul>

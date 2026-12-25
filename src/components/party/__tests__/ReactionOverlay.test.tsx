@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { avatarSvg, resolveAvatar } from "@arcadeclub/core/avatars";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -114,12 +115,23 @@ describe("reaction overlay (APP-1234)", () => {
 			<div data-testid="tray" className="backdrop-blur-sm">
 				<ReactionOverlay
 					bubbles={[{ ...row("r1", Date.now()), left: 10 }]}
-					who={() => ({ name: "Noor", label: "Noor" })}
+					who={() => ({
+						name: "Noor",
+						label: "Noor",
+						avatar: "cat",
+						hue: "green",
+					})}
 					scale="room"
 				/>
 			</div>,
 		);
 		const bubble = screen.getByTestId("reaction-bubble");
+		expect(bubble.querySelector("img")?.getAttribute("src")).toBe(
+			"data:image/svg+xml," +
+				encodeURIComponent(
+					avatarSvg(resolveAvatar("Noor", { avatar: "cat", hue: "green" })),
+				),
+		);
 		expect(screen.getByTestId("tray").contains(bubble)).toBe(false);
 		expect(bubble.closest(".party-bubbles")?.parentElement).toBe(document.body);
 	});

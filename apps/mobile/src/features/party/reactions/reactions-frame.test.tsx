@@ -4,6 +4,7 @@ import { useState } from "react";
 import { AccessibilityInfo, Text } from "react-native";
 import { renderScreen } from "../../../../test/render-screen";
 import { useQuery } from "../../../convex/query-cache";
+import * as avatars from "../../profile/avatar/avatar";
 import { serverClock } from "../../sessions/room/use-presence-now";
 import type { SeatArgs } from "../../sessions/use-seated-session";
 import { ReactionsFrame } from "./reactions-frame";
@@ -39,11 +40,12 @@ const seat = {
 	participantId: "me",
 	guestId: "guest_1",
 } as unknown as SeatArgs;
-const names = new Map([
-	["me", "Bob"],
-	["ann", "Ann"],
-	["cy", "Cy"],
-]);
+const avatarRender = jest.spyOn(avatars, "Avatar");
+const participants = [
+	{ _id: "me", displayName: "Bob", avatar: "fox", hue: "pink" },
+	{ _id: "ann", displayName: "Ann" },
+	{ _id: "cy", displayName: "Cy" },
+] as const;
 /** A reaction sent `age` ms ago (fake timers fake the clock too). */
 const row = (
 	id: string,
@@ -64,7 +66,7 @@ function frame(secret = false) {
 			seat={seat}
 			enabled
 			secret={secret}
-			names={names}
+			participants={participants}
 		>
 			<Text>Room</Text>
 		</ReactionsFrame>
@@ -138,7 +140,7 @@ describe("reaction bubbles", () => {
 		await answer([row("new", "cy", "🎉"), row("old")]);
 		const bubbles = screen.getAllByTestId("reaction-bubble", HIDDEN);
 		expect(bubbles).toHaveLength(1);
-		expect(bubbles[0]).toHaveTextContent("🎉CCy"); // emoji, disc initial, name;
+		expect(bubbles[0]).toHaveTextContent("🎉Cy");
 		expect(announce).toHaveBeenCalledWith("Cy reacted 🎉", { queue: true });
 
 		await act(async () => jest.advanceTimersByTime(2_000));
@@ -152,9 +154,11 @@ describe("reaction bubbles", () => {
 		await renderScreen(<Room />);
 		await answer([row("a", "me", "👏")]);
 		expect(screen.getByTestId("reaction-bubble", HIDDEN)).toHaveTextContent(
-			`👏B${copy.you}`,
+			`👏${copy.you}`,
 		);
-		// Your own reaction is not read back to you.
+		expect(avatarRender.mock.calls.map(([props]) => props)).toContainEqual(
+			expect.objectContaining({ name: "Bob", avatar: "fox", hue: "pink" }),
+		); // Your own reaction is not read back to you.
 		expect(announce).not.toHaveBeenCalled();
 
 		await answer([row("b"), row("a", "me")]);
