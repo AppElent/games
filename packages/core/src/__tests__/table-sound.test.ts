@@ -52,6 +52,35 @@ describe("tableSoundState", () => {
 		expect(cues(finished, rematch)).toContain("deal");
 	});
 
+	it("sounds a rematch's first roll and round won", () => {
+		const finished = (events: { seq: number; type: string }[]) =>
+			table({ status: "finished", view: { round: 3, events } });
+		// Liar's dice: the rematch throws round 1 again.
+		expect(
+			cues(
+				finished([]),
+				table({ view: { round: 1, yourDice: [1, 2, 3], events: [] } }),
+				"dice",
+			),
+		).toContain("diceRoll");
+		// A logged roll restarts at seq 0 below the old game's newest.
+		expect(
+			cues(
+				finished([{ seq: 40, type: "roll" }]),
+				table({ view: { events: [{ seq: 0, type: "roll" }] } }),
+				"dice",
+			),
+		).toContain("diceRoll");
+		expect(
+			cues(
+				finished([{ seq: 40, type: "roundEnd", winner: 0 } as never]),
+				table({
+					view: { events: [{ seq: 5, type: "roundEnd", winner: 0 } as never] },
+				}),
+			),
+		).toContain("roundWon");
+	});
+
 	it("plays a card for each new play in the log", () => {
 		const one = table({ view: { events: [{ seq: 4, type: "play" }] } });
 		const two = table({

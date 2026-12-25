@@ -84,39 +84,48 @@ export function tableSoundState(
 	const events = view.events ?? [];
 	const seated = you !== null;
 	const autopilot = seated && table.seats[you]?.autopilot === true;
+	// A rematch starts a fresh log and counts from round 1 again, so every
+	// counter reads 0 while no game is on; the rematch's first deal, play, roll
+	// or round won then rises from there. Ending a game is never a rise.
+	const live = status === "playing";
 	const rolled = newest(events, (event) => event.type === "roll");
 	// The round of the newest deal in the log, 0 before the first. A bank game
 	// takes stakes before it deals, so the round number alone would deal too
-	// early. A deal out of view falls back to the round, or 0 while staking. A
-	// finished game reads 0 too, so a rematch dealing round 1 again still rises.
+	// early. A deal out of view falls back to the round, or 0 while staking.
 	const dealt = newestEvent(events, (event) => event.type === "deal");
 	return {
 		deal:
 			kind !== "cards"
 				? undefined
-				: status !== "playing"
+				: !live
 					? 0
 					: ((dealt?.round as number | undefined) ??
 						(view.phase === "stake" ? 0 : (view.round ?? 1))),
 		// The log forgets old events: a play out of view reads as 0, a drop.
 		plays:
-			kind === "cards"
-				? (newest(events, (event) => PLAYS.has(event.type)) ?? 0)
-				: undefined,
+			kind !== "cards"
+				? undefined
+				: live
+					? (newest(events, (event) => PLAYS.has(event.type)) ?? 0)
+					: 0,
 		// Liar's dice logs no rolls: every round is a fresh throw of the cups.
 		rolls:
-			kind === "dice"
-				? (rolled ?? (view.yourDice !== undefined ? view.round : 0))
-				: undefined,
+			kind !== "dice"
+				? undefined
+				: live
+					? (rolled ?? (view.yourDice !== undefined ? view.round : 0))
+					: 0,
 		myTurn: seated
 			? status === "playing" &&
 				!NO_TURN_PHASES.has(view.phase ?? "") &&
 				view.turn === you &&
 				!autopilot
 			: undefined,
-		roundsWon: seated
-			? (newest(events, (event) => wonRound(event, you)) ?? 0)
-			: undefined,
+		roundsWon: !seated
+			? undefined
+			: live
+				? (newest(events, (event) => wonRound(event, you)) ?? 0)
+				: 0,
 		won: seated
 			? status === "finished" && (view.winners ?? []).includes(you)
 			: undefined,
