@@ -1,4 +1,5 @@
 import { seatName } from "@arcadeclub/core/cards/table-view";
+import { tableResult } from "@arcadeclub/core/game-result";
 import { Link } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useRef } from "react";
 import { ResultScreen } from "#/components/games/ResultScreen";
@@ -22,7 +23,6 @@ export function EndOverlay({
 	const cards = useMessages().games.cards;
 	const dialog = useRef<HTMLDialogElement>(null);
 	const heading = useRef<HTMLHeadingElement>(null);
-	const won = table.you !== null && winners.includes(table.you);
 
 	// Modal, so nothing on the table behind it can be reached.
 	useEffect(() => {
@@ -43,17 +43,13 @@ export function EndOverlay({
 				<ResultScreen
 					headingId="cards-end"
 					headingRef={heading}
-					result={{
+					result={tableResult({
 						game: "card-games",
 						title,
-						celebrate: won && winners.length === 1,
-						winners: winners.map((seat) => ({
-							id: String(seat),
-							avatar: table.seats[seat]?.avatar,
-							hue: table.seats[seat]?.hue,
-							name: seatName(cards, { ...table, you: null }, seat),
-						})),
-					}}
+						table,
+						winners,
+						nameOf: (seat) => seatName(cards, { ...table, you: null }, seat),
+					})}
 				>
 					{children}
 					<div className="end-actions mt-2 flex flex-wrap items-center justify-center gap-2">

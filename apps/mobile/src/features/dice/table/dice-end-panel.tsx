@@ -1,5 +1,7 @@
 /** The end of any dice game: who won, everyone's final standing, and what next. */
+
 import { diceSeatName, winnerTitle } from "@arcadeclub/core/dice/table-view";
+import { tableResult } from "@arcadeclub/core/game-result";
 import { useRouter } from "expo-router";
 import { useEffect } from "react";
 import { AccessibilityInfo, StyleSheet, View } from "react-native";
@@ -30,7 +32,6 @@ export function DiceEndPanel({
 	const { t } = useI18n();
 	const dice = t.games.dice;
 	const you = table.you;
-	const won = you !== null && winners.includes(you);
 	const title = winnerTitle(dice, table, winners);
 
 	useEffect(() => {
@@ -40,17 +41,13 @@ export function DiceEndPanel({
 	return (
 		<Card testID="dice-end">
 			<ResultScreen
-				result={{
+				result={tableResult({
 					game: "dice-games",
 					title,
-					celebrate: won && winners.length === 1,
-					winners: winners.map((seat) => ({
-						id: String(seat),
-						avatar: table.seats[seat]?.avatar,
-						hue: table.seats[seat]?.hue,
-						name: diceSeatName(dice, { ...table, you: null }, seat),
-					})),
-				}}
+					table,
+					winners,
+					nameOf: (seat) => diceSeatName(dice, { ...table, you: null }, seat),
+				})}
 			>
 				<AppText variant="label">
 					{(heading ?? dice.table.standings).toUpperCase()}

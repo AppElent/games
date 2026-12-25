@@ -240,6 +240,16 @@ describe("ClockRoomScreen", () => {
 		expectTrayOn();
 	});
 
+	it("finished: a player can share the result but only the host can restart", async () => {
+		await openRoom(endGame(describing().state), "Bob");
+		expect(screen.getByTestId("results-winners")).toBeTruthy();
+		expect(
+			screen.getByRole("button", {
+				name: messages.en.common.endScreen.shareResult,
+			}),
+		).toBeTruthy();
+		expect(screen.queryByTestId("clock-play-again")).toBeNull();
+	});
 	it("finished: the winner screen, with Play again for the host", async () => {
 		const live = describing();
 		const over = endGame(live.state);

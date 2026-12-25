@@ -3,7 +3,9 @@
  * table rather than in a Modal, so it can't race a sheet that is already open,
  * and the header stays reachable to read the rules or leave.
  */
+
 import { seatName } from "@arcadeclub/core/cards/table-view";
+import { tableResult } from "@arcadeclub/core/game-result";
 import { useRouter } from "expo-router";
 import { type ReactNode, useEffect } from "react";
 import { AccessibilityInfo, ScrollView, StyleSheet, View } from "react-native";
@@ -87,7 +89,6 @@ export function EndPanel({
 	const router = useRouter();
 	const { t } = useI18n();
 	const cards = t.games.cards;
-	const won = table.you !== null && winners.includes(table.you);
 	return (
 		<View style={StyleSheet.absoluteFill}>
 			<TablePanel
@@ -98,17 +99,13 @@ export function EndPanel({
 						feltShare={(label, share) => (
 							<TableButton ghost label={label} onPress={share} />
 						)}
-						result={{
+						result={tableResult({
 							game: "card-games",
 							title,
-							celebrate: won && winners.length === 1,
-							winners: winners.map((seat) => ({
-								id: String(seat),
-								avatar: table.seats[seat]?.avatar,
-								hue: table.seats[seat]?.hue,
-								name: seatName(cards, { ...table, you: null }, seat),
-							})),
-						}}
+							table,
+							winners,
+							nameOf: (seat) => seatName(cards, { ...table, you: null }, seat),
+						})}
 					/>
 				}
 				foot={

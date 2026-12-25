@@ -4,7 +4,7 @@ import {
 	resultSummary,
 } from "@arcadeclub/core/game-result";
 import { useQuery } from "convex/react";
-import type { ReactNode, Ref } from "react";
+import { type ReactNode, type Ref, useState } from "react";
 import { Avatar } from "#/components/profile/Avatar";
 import { useMessages } from "#/lib/i18n";
 import { useCopyFeedback } from "#/lib/use-copy-feedback";
@@ -26,7 +26,9 @@ export function ResultScreen({
 	const overview = useQuery(api.profile.overview, result.daily ? "skip" : {});
 	const stat = resultStat(t, result.game, overview?.stats);
 	const { copy, copied } = useCopyFeedback();
+	const [manual, setManual] = useState(false);
 	async function share() {
+		setManual(false);
 		const text = resultSummary(t, result);
 		if (navigator.share) {
 			try {
@@ -36,7 +38,7 @@ export function ResultScreen({
 				if (error instanceof Error && error.name === "AbortError") return;
 			}
 		}
-		await copy(text);
+		setManual(!(await copy(text)));
 	}
 	return (
 		<div
@@ -77,6 +79,14 @@ export function ResultScreen({
 					{copied ? t.common.actions.copied : t.common.endScreen.shareResult}
 				</button>
 			)}
+			{manual ? (
+				<div role="status">
+					<p>{t.games.sudoku.daily.copyFailed}</p>
+					<p className="select-all whitespace-pre-line">
+						{resultSummary(t, result)}
+					</p>
+				</div>
+			) : null}
 		</div>
 	);
 }

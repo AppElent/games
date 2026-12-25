@@ -1,4 +1,4 @@
-import type { AvatarMotif, PlayerHue } from "./avatars";
+import type { AvatarChoice } from "./avatars";
 import type { GameType } from "./games";
 import { fmt } from "./i18n/format";
 import type { Messages } from "./messages";
@@ -13,11 +13,9 @@ export const resultActions = {
 	sudoku: null,
 } as const satisfies Partial<Record<GameType, string | null>>;
 
-export type ResultPlayer = {
+export type ResultPlayer = AvatarChoice & {
 	id?: string;
 	name: string;
-	avatar?: AvatarMotif | null;
-	hue?: PlayerHue | null;
 };
 export type GameResult = {
 	game: GameType;
@@ -43,4 +41,31 @@ export function resultStat(t: Messages, game: GameType, stats?: ProfileStats) {
 export function resultSummary(t: Messages, result: GameResult) {
 	const game = t.catalog[result.game].title;
 	return result.shareText ?? `Arcade Club · ${game}\n${result.title}`;
+}
+
+/** One table can have namesakes. The seat identifies each winner, even a bot. */
+export function tableResult({
+	game,
+	title,
+	table,
+	winners,
+	nameOf,
+}: {
+	game: "card-games" | "dice-games";
+	title: string;
+	table: { you: number | null; seats: readonly AvatarChoice[] };
+	winners: readonly number[];
+	nameOf: (seat: number) => string;
+}): GameResult {
+	return {
+		game,
+		title,
+		celebrate: winners.length === 1 && winners[0] === table.you,
+		winners: winners.map((seat) => ({
+			id: String(seat),
+			avatar: table.seats[seat]?.avatar,
+			hue: table.seats[seat]?.hue,
+			name: nameOf(seat),
+		})),
+	};
 }

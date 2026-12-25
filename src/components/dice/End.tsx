@@ -1,4 +1,5 @@
 import { diceSeatName, winnerTitle } from "@arcadeclub/core/dice/table-view";
+import { tableResult } from "@arcadeclub/core/game-result";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { ResultScreen } from "#/components/games/ResultScreen";
@@ -25,7 +26,6 @@ export function DiceEnd({
 	const dialog = useRef<HTMLDialogElement>(null);
 	const titleRef = useRef<HTMLHeadingElement>(null);
 	const you = table.you;
-	const won = you !== null && winners.includes(you);
 	const title = winnerTitle(dice, table, winners);
 
 	// Modal, so nothing on the table behind it can be reached.
@@ -47,17 +47,13 @@ export function DiceEnd({
 				<ResultScreen
 					headingId="dice-end"
 					headingRef={titleRef}
-					result={{
+					result={tableResult({
 						game: "dice-games",
 						title,
-						celebrate: won && winners.length === 1,
-						winners: winners.map((seat) => ({
-							id: String(seat),
-							avatar: table.seats[seat]?.avatar,
-							hue: table.seats[seat]?.hue,
-							name: diceSeatName(dice, { ...table, you: null }, seat),
-						})),
-					}}
+						table,
+						winners,
+						nameOf: (seat) => diceSeatName(dice, { ...table, you: null }, seat),
+					})}
 				>
 					<h3 className="cards-kicker mt-4 mb-2">
 						{heading ?? dice.table.standings}

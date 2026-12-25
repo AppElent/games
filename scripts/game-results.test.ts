@@ -4,6 +4,7 @@ import {
 	resultActions,
 	resultStat,
 	resultSummary,
+	tableResult,
 } from "@arcadeclub/core/game-result";
 import { GAME_TYPES } from "@arcadeclub/core/games";
 import { messages } from "@arcadeclub/core/messages";
@@ -75,4 +76,24 @@ it("uses the profile totals and leaves unsaved games uncounted", () => {
 			shareText: "Sudoku · 1:15",
 		}),
 	).toBe("Sudoku · 1:15");
+});
+
+it("keeps all tied winners, their seat identities and avatars, without celebrating a tie", () => {
+	const input = {
+		game: "card-games" as const,
+		title: "Tie",
+		table: {
+			you: 0,
+			seats: [{ hue: "pink" as const }, { hue: "amber" as const }],
+		},
+		nameOf: () => "Anna",
+	};
+	const tie = tableResult({ ...input, winners: [1, 0] });
+	expect(tie.winners).toEqual([
+		{ id: "1", name: "Anna", hue: "amber" },
+		{ id: "0", name: "Anna", hue: "pink" },
+	]);
+	expect(tie.celebrate).toBe(false);
+	expect(tableResult({ ...input, winners: [0] }).celebrate).toBe(true);
+	expect(tableResult({ ...input, winners: [1] }).celebrate).toBe(false);
 });
