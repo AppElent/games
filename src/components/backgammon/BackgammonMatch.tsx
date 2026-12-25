@@ -226,7 +226,15 @@ export function BackgammonMatch({
 										winner?.displayName ??
 										backgammon.waitingRoom.someoneFallback,
 								}),
-								winners: winner ? [{ name: winner.displayName }] : [],
+								winners: winner
+									? [
+											{
+												name: winner.displayName,
+												avatar: winner.avatar,
+												hue: winner.hue,
+											},
+										]
+									: [],
 								celebrate: Boolean(
 									winner && bundle.state?.winnerParticipantId === participantId,
 								),

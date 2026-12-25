@@ -45,6 +45,9 @@ export function DiceEndPanel({
 					title,
 					celebrate: won && winners.length === 1,
 					winners: winners.map((seat) => ({
+						id: String(seat),
+						avatar: table.seats[seat]?.avatar,
+						hue: table.seats[seat]?.hue,
 						name: diceSeatName(dice, { ...table, you: null }, seat),
 					})),
 				}}

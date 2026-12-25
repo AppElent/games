@@ -4,7 +4,7 @@ import {
 	resultSummary,
 } from "@arcadeclub/core/game-result";
 import { useQuery } from "convex/react";
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { Avatar } from "#/components/profile/Avatar";
 import { useMessages } from "#/lib/i18n";
 import { useCopyFeedback } from "#/lib/use-copy-feedback";
@@ -13,9 +13,13 @@ import { api } from "../../../convex/_generated/api";
 /** Games supply their own score sheets and seat-aware controls. */
 export function ResultScreen({
 	result,
+	headingId,
+	headingRef,
 	children,
 }: {
 	result: GameResult;
+	headingId?: string;
+	headingRef?: Ref<HTMLHeadingElement>;
 	children?: ReactNode;
 }) {
 	const t = useMessages();
@@ -43,13 +47,18 @@ export function ResultScreen({
 			<div className="relative flex flex-wrap items-center justify-center gap-2 text-center">
 				{result.winners?.map((player) => (
 					<Avatar
-						key={player.name}
+						key={player.id ?? player.name}
 						{...player}
 						size={40}
 						className="ring-2 ring-current"
 					/>
 				))}
-				<h2 className="club-title min-w-0 text-2xl font-bold wrap-anywhere">
+				<h2
+					id={headingId}
+					ref={headingRef}
+					tabIndex={headingRef ? -1 : undefined}
+					className="club-title min-w-0 text-2xl font-bold wrap-anywhere"
+				>
 					{result.title}
 				</h2>
 			</div>

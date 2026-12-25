@@ -14,6 +14,7 @@ export const resultActions = {
 } as const satisfies Partial<Record<GameType, string | null>>;
 
 export type ResultPlayer = {
+	id?: string;
 	name: string;
 	avatar?: AvatarMotif | null;
 	hue?: PlayerHue | null;

@@ -8,6 +8,7 @@ import {
 	type BackgammonTurnState,
 	canEndBackgammonTurn,
 } from "@arcadeclub/core/backgammon";
+import type { ResultPlayer } from "@arcadeclub/core/game-result";
 import type { ReactNode } from "react";
 import { haptics } from "../../../feedback/haptics";
 import { fmt, useI18n } from "../../../i18n";
@@ -29,7 +30,7 @@ export function MatchPanel({
 }: {
 	turn: BackgammonTurnState;
 	/** Set once the match is over: who won and how to say it. */
-	winner: { color: BackgammonColor; name: string; isYou?: boolean } | null;
+	winner: (ResultPlayer & { color: BackgammonColor; isYou?: boolean }) | null;
 	/** The heading while the match is still on. */
 	heading: string;
 	message: string | null;
@@ -52,7 +53,7 @@ export function MatchPanel({
 					title: winner.isYou
 						? copy.waitingRoom.youWon
 						: fmt(copy.waitingRoom.winsTheMatch, { name: winner.name }),
-					winners: [{ name: winner.name }],
+					winners: [winner],
 					celebrate: winner.isYou,
 				}}
 			>

@@ -222,6 +222,9 @@ export function HitsterStage({
 	);
 	const isPlaying = state.turnOrder.includes(participantId);
 
+	const winner = bundle.participants.find(
+		(player) => player._id === state.winnerParticipantId,
+	);
 	const winnerName = state.winnerParticipantId
 		? participantName(
 				bundle,
@@ -373,7 +376,15 @@ export function HitsterStage({
 											names: winnerName,
 										})
 									: stage.statusGameOver,
-							winners: winnerName ? [{ name: winnerName }] : [],
+							winners: winnerName
+								? [
+										{
+											name: winnerName,
+											avatar: winner?.avatar,
+											hue: winner?.hue,
+										},
+									]
+								: [],
 							celebrate:
 								state.coopResult === "won"
 									? state.turnOrder.includes(participantId)

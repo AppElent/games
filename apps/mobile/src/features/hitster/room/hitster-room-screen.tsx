@@ -133,6 +133,9 @@ function HitsterRoomLoaded({
 		? timelineCards(live, view.myTimeline.cardIds)
 		: [];
 
+	const winner = bundle.participants.find(
+		(player) => player._id === live.winnerParticipantId,
+	);
 	const winnerName = live.winnerParticipantId
 		? participantName(
 				bundle,
@@ -314,7 +317,15 @@ function HitsterRoomLoaded({
 														names: winnerName,
 													})
 												: copy.stage.statusGameOver,
-										winners: winnerName ? [{ name: winnerName }] : [],
+										winners: winnerName
+											? [
+													{
+														name: winnerName,
+														avatar: winner?.avatar,
+														hue: winner?.hue,
+													},
+												]
+											: [],
 										celebrate:
 											live.coopResult === "won"
 												? view.isPlaying

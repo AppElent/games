@@ -70,7 +70,7 @@ export function TablePanel({
 	);
 }
 
-/** The final table: who won, a modest shower of suits for a win, and what next. */
+/** The final table: the winner, standings and next actions. */
 export function EndPanel({
 	table,
 	winners,
@@ -95,11 +95,17 @@ export function EndPanel({
 				testID="cards-end"
 				header={
 					<ResultScreen
+						feltShare={(label, share) => (
+							<TableButton ghost label={label} onPress={share} />
+						)}
 						result={{
 							game: "card-games",
 							title,
 							celebrate: won && winners.length === 1,
 							winners: winners.map((seat) => ({
+								id: String(seat),
+								avatar: table.seats[seat]?.avatar,
+								hue: table.seats[seat]?.hue,
 								name: seatName(cards, { ...table, you: null }, seat),
 							})),
 						}}
