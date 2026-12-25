@@ -1,7 +1,4 @@
-import {
-	getDailyPuzzleId,
-	getWordLinkDailyRng,
-} from "@arcadeclub/core/word-links";
+import { getDailyPuzzleId } from "@arcadeclub/core/word-links";
 import {
 	getWordLinkPuzzleById,
 	WORD_LINK_PUZZLES,
@@ -72,12 +69,7 @@ function WordLinksDailyPage() {
 					) : null}
 				</div>
 			</div>
-			<WordLinksGame
-				key={puzzle.id}
-				puzzle={puzzle}
-				mode="daily"
-				startRng={getWordLinkDailyRng(puzzle.id, today)}
-			/>
+			<WordLinksGame key={puzzle.id} puzzle={puzzle} dailyDate={today} />
 		</FullscreenGamePage>
 	);
 }

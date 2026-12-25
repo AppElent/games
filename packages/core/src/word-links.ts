@@ -164,18 +164,18 @@ function isWholeGroup(puzzle: WordLinkPuzzle, terms: string[]) {
 	);
 }
 
-/** The UTC calendar date the daily puzzle and its order follow. */
-function utcDateKey(date: Date) {
-	return date.toISOString().slice(0, 10);
+/** Local calendar fields on a fixed scale, so even DST days are one apart. */
+export function wordLinkDay(date: Date) {
+	return (
+		Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000
+	);
 }
 
-/**
- * The daily's order source: the puzzle id plus the UTC date, so every player
- * sees the same board on the same day and a new one the next time it comes
- * round.
- */
 export function getWordLinkDailyRng(puzzleId: string, date: Date): Rng {
-	return mulberry32(seedFromString(`${puzzleId}:${utcDateKey(date)}`));
+	const key = new Date(wordLinkDay(date) * 86_400_000)
+		.toISOString()
+		.slice(0, 10);
+	return mulberry32(seedFromString(`${puzzleId}:${key}`));
 }
 
 export function createWordLinkAttempt(
@@ -401,7 +401,7 @@ export function sortGroupsByDifficulty(groups: WordLinkGroup[]) {
 	);
 }
 
-/** Deterministic daily puzzle: same UTC date resolves to the same puzzle id. */
+/** Deterministic daily puzzle: same local date resolves to the same puzzle id. */
 export function getDailyPuzzleId(
 	puzzles: readonly WordLinkPuzzle[],
 	date = new Date(),
@@ -409,6 +409,6 @@ export function getDailyPuzzleId(
 	if (puzzles.length === 0) {
 		throw new Error("No puzzles available");
 	}
-	const epochDay = Math.floor(date.getTime() / 86_400_000);
+	const epochDay = wordLinkDay(date);
 	return puzzles[epochDay % puzzles.length].id;
 }
