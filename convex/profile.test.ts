@@ -477,38 +477,64 @@ describe("profile.overview", () => {
 		expect(overview?.stats.bestStreak).toBe(7);
 	});
 
-	it("names the computer and its win at a card or dice table", async () => {
-		const t = setup();
-		const { sessionId, hostId } = await hostSession(t, "dice-games", "solo");
-		await t.run(async (ctx) => {
-			const { createDiceGame, DICE_GAMES } = await import(
-				"@arcadeclub/core/dice/engine"
-			);
-			const game = createDiceGame(DICE_GAMES.mexen, [], 2);
-			await ctx.db.insert("cardGameStates", {
-				sessionId,
-				gameId: "mexen",
-				options: [],
-				seats: [
-					{ participantId: hostId, autopilot: false },
-					{ botIndex: 0, autopilot: true },
-				],
-				status: "finished",
-				game: { ...game, phase: "finished", winners: [1] },
-				version: 1,
-				createdAt: 0,
-				updatedAt: 0,
+	it.each([
+		["dice-games", "mexen", 1],
+		["card-games", "pesten", 0],
+	] as const)(
+		"shows the seats and winner of %s in results and history",
+		async (type, variant, winner) => {
+			const t = setup();
+			const { sessionId, hostId } = await hostSession(t, type, "solo");
+			expect(
+				await t.query(api.profile.resultDetails, { sessionId }),
+			).toBeNull();
+			await t.run(async (ctx) => {
+				const { createDiceGame, DICE_GAMES } = await import(
+					"@arcadeclub/core/dice/engine"
+				);
+				const { createCardGame, CARD_GAMES } = await import(
+					"@arcadeclub/core/cards/engine"
+				);
+				const game =
+					variant === "mexen"
+						? createDiceGame(DICE_GAMES.mexen, [], 2)
+						: createCardGame(CARD_GAMES.pesten, [], 2);
+				await ctx.db.insert("cardGameStates", {
+					sessionId,
+					gameId: variant,
+					options: [],
+					seats: [
+						{ participantId: hostId, autopilot: false },
+						{ botIndex: 0, autopilot: true },
+					],
+					status: "finished",
+					game: { ...game, phase: "finished", winners: [winner] },
+					version: 1,
+					createdAt: 0,
+					updatedAt: 0,
+				});
+				await ctx.db.patch(sessionId, { status: "completed", endedAt: 1 });
 			});
-			await ctx.db.patch(sessionId, { status: "completed", endedAt: 1 });
-		});
-		const overview = await as(t).query(api.profile.overview, {});
-		expect(overview?.recent[0]).toMatchObject({
-			variant: "mexen",
-			result: "lost",
-			players: [{ name: null, botIndex: 0, avatar: null, hue: null }],
-			otherPlayers: 1,
-		});
-	});
+			const details = await t.query(api.profile.resultDetails, { sessionId });
+			expect(details).toMatchObject({
+				variant,
+				players: [
+					{ participantId: hostId, name: "Host", won: winner === 0 },
+					{ participantId: null, botIndex: 0, won: winner === 1 },
+				],
+			});
+			expect(await t.query(api.profile.results, { sessionId })).toEqual(
+				details?.players,
+			);
+			const overview = await as(t).query(api.profile.overview, {});
+			expect(overview?.recent[0]).toMatchObject({
+				variant,
+				result: winner === 0 ? "won" : "lost",
+				players: [{ name: null, botIndex: 0, avatar: null, hue: null }],
+				otherPlayers: 1,
+			});
+		},
+	);
 
 	it("leaves out a card or dice table joined without a seat", async () => {
 		const t = setup();

@@ -555,14 +555,34 @@ const rosterPlayerValidator = v.object({
  * Deliberately public, as every game's own bundle: whoever holds the session
  * id sees its names, avatars and winners, nothing of anyone's account.
  */
+async function resultDetailsOf(ctx: QueryCtx, sessionId: Id<"gameSessions">) {
+	const session = await ctx.db.get(sessionId);
+	if (session?.status !== "completed") return null;
+	const lineup = await lineupOf(ctx, session);
+	return {
+		variant: lineup?.table?.gameId ?? null,
+		players: await rosterOf(ctx, session, lineup),
+	};
+}
+
+export const resultDetails = query({
+	args: { sessionId: v.id("gameSessions") },
+	returns: v.union(
+		v.null(),
+		v.object({
+			variant: v.union(v.string(), v.null()),
+			players: v.array(rosterPlayerValidator),
+		}),
+	),
+	handler: (ctx, { sessionId }) => resultDetailsOf(ctx, sessionId),
+});
+
+// Installed phone builds consume the roster as an array.
 export const results = query({
 	args: { sessionId: v.id("gameSessions") },
 	returns: v.union(v.null(), v.array(rosterPlayerValidator)),
-	handler: async (ctx, { sessionId }) => {
-		const session = await ctx.db.get(sessionId);
-		if (session?.status !== "completed") return null;
-		return rosterOf(ctx, session, await lineupOf(ctx, session));
-	},
+	handler: async (ctx, { sessionId }) =>
+		(await resultDetailsOf(ctx, sessionId))?.players ?? null,
 });
 
 /**
