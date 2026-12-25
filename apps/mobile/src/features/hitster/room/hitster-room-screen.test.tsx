@@ -365,6 +365,31 @@ describe("HitsterRoomScreen", () => {
 			).toBeTruthy();
 		});
 
+		it("does not award a correct spot when a required answer missed", async () => {
+			await openRoom({
+				viewer: "Bob",
+				phase: "reveal",
+				participants: players,
+				state: {
+					mode: "pro",
+					packId: pack.id,
+					timelines,
+					lastRecap: {
+						roundNumber: 1,
+						cardId: third.id,
+						activeParticipantId: "Bob",
+						placementCorrect: true,
+						artistCorrect: false,
+						stealResults: [],
+					},
+				},
+			});
+			expect(
+				screen.getByText(
+					party.tv.hitster.answerMissed.replace("{name}", "Bob"),
+				),
+			).toBeTruthy();
+		});
 		it("reveal: the song, who won it and the standings", async () => {
 			await openRoom({
 				viewer: "Cy",

@@ -61,7 +61,20 @@ export function RecapPanel({
 	const position = card
 		? neighbors.filter((c) => c.releaseYear <= card.releaseYear).length
 		: 0;
-	const resultColor = recap.placementCorrect ? colors.green : colors.orange;
+	const won =
+		recap.cardWonByTeam ??
+		recap.cardWonByParticipantId === recap.activeParticipantId;
+	const resultColor = won
+		? colors.green
+		: recap.placementCorrect
+			? colors.amber
+			: colors.orange;
+	const outcome = t.party.tv.hitster;
+	const heading = won
+		? outcome.rightSpot
+		: recap.placementCorrect
+			? outcome.answerMissed
+			: outcome.wrongSpot;
 	const name = (id?: string) =>
 		participantName(bundle, id, t.games.hitster.bits.participantFallbackPlayer);
 	const result = (correct: boolean) =>
@@ -111,22 +124,13 @@ export function RecapPanel({
 					{!recap.activeRemoved ? (
 						<View style={styles.result}>
 							<Icon
-								ios={
-									recap.placementCorrect
-										? "checkmark.circle.fill"
-										: "xmark.circle.fill"
-								}
-								android={recap.placementCorrect ? "check_circle" : "cancel"}
+								ios={won ? "checkmark.circle.fill" : "xmark.circle.fill"}
+								android={won ? "check_circle" : "cancel"}
 								color={resultColor}
 								size={26}
 							/>
 							<AppText variant="title" style={styles.grow}>
-								{fmt(
-									recap.placementCorrect
-										? t.party.tv.hitster.rightSpot
-										: t.party.tv.hitster.wrongSpot,
-									{ name: name(recap.activeParticipantId) },
-								)}
+								{fmt(heading, { name: name(recap.activeParticipantId) })}
 							</AppText>
 						</View>
 					) : null}
