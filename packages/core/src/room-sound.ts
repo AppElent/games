@@ -21,7 +21,11 @@ export function bluffDiceSoundState<Id extends string>(
 	},
 	me: NoInfer<Id> | null | undefined,
 ): SoundState {
-	const rolls = state.phase === "lobby" ? 0 : state.roundNumber;
+	// A rematch deals round 1 again: reading 0 between games lets it rise.
+	const rolls =
+		state.phase === "lobby" || state.phase === "finished"
+			? 0
+			: state.roundNumber;
 	if (!me || !state.turnOrder.includes(me)) return { rolls };
 	return {
 		rolls,

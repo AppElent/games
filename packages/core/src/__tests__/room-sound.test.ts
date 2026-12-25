@@ -30,6 +30,22 @@ describe("bluffDiceSoundState", () => {
 		).toEqual(["gameWon"]);
 	});
 
+	it("rolls the opening dice of a rematch", () => {
+		expect(
+			soundCues(
+				bluffDiceSoundState(
+					state({
+						phase: "finished",
+						roundNumber: 4,
+						winnerParticipantId: "me",
+					}),
+					"me",
+				),
+				bluffDiceSoundState(state({ roundNumber: 1 }), "me"),
+			),
+		).toContain("diceRoll");
+	});
+
 	it("gives a viewer without a seat only the rolls", () => {
 		expect(bluffDiceSoundState(state({}), "stranger")).toEqual({ rolls: 1 });
 	});
