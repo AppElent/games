@@ -174,16 +174,16 @@ function PerGame({ stats }: { stats: Overview["stats"] }) {
 	return (
 		<section>
 			<h2 className="club-panel-heading mb-3">{me.perGame}</h2>
-			<ul className="club-panel divide-y divide-[var(--club-line)] rounded-xl">
+			<ul className="@container club-panel divide-y divide-[var(--club-line)] rounded-xl">
 				{stats.games.map((game) => (
 					<li
 						key={game.gameType}
-						className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
+						className="flex flex-col gap-1 px-4 py-3 @md:flex-row @md:items-center @md:justify-between @md:gap-3"
 					>
 						<span className="min-w-0 font-bold text-[var(--club-text)]">
 							{messages.catalog[game.gameType].title}
 						</span>
-						<span className="text-sm text-[var(--club-muted)]">
+						<span className="text-sm text-[var(--club-muted)] @md:text-right">
 							{gameRecord(me, game)}
 						</span>
 					</li>
