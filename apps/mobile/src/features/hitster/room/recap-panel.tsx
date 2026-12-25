@@ -61,6 +61,15 @@ export function RecapPanel({
 	const position = card
 		? neighbors.filter((c) => c.releaseYear <= card.releaseYear).length
 		: 0;
+	const submitted =
+		!recap.placementCorrect &&
+		!recap.activeRemoved &&
+		state.pendingGuess?.participantId === recap.activeParticipantId
+			? state.pendingGuess.dropIndex
+			: undefined;
+	// Include the submitted gap even when several cards separate it from the correct one.
+	const start = Math.max(0, Math.min(position, submitted ?? position) - 1);
+	const end = Math.max(position, submitted ?? position) + 1;
 	const won =
 		recap.cardWonByTeam ??
 		recap.cardWonByParticipantId === recap.activeParticipantId;
@@ -135,7 +144,14 @@ export function RecapPanel({
 						</View>
 					) : null}
 					{position > 0 ? (
-						<TimelineList cards={neighbors.slice(position - 1, position)} />
+						<TimelineList
+							cards={neighbors.slice(start, position)}
+							selectedDrop={
+								submitted !== undefined && submitted < position
+									? submitted - start
+									: undefined
+							}
+						/>
 					) : null}
 					<Animated.View
 						style={[
@@ -150,7 +166,14 @@ export function RecapPanel({
 						<AppText variant="secondary">{card.artistNames.join(", ")}</AppText>
 					</Animated.View>
 					{position < neighbors.length ? (
-						<TimelineList cards={neighbors.slice(position, position + 1)} />
+						<TimelineList
+							cards={neighbors.slice(position, end)}
+							selectedDrop={
+								submitted !== undefined && submitted > position
+									? submitted - position
+									: undefined
+							}
+						/>
 					) : null}
 				</>
 			) : null}

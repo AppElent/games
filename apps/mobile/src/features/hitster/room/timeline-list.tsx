@@ -34,13 +34,17 @@ export function TimelineList({
 	const styles = useThemedStyles(createStyles);
 	const tokens = useTokens();
 
+	const songCenter = useRef(0);
 	const centers = useRef<number[]>([]);
 	const drag = PanResponder.create({
 		onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dy) > 5,
 		onPanResponderRelease: (_, g) => {
-			if (selectedDrop === undefined || !onSelectDrop) return;
-			const y = centers.current[selectedDrop] + g.dy;
-			let nearest = selectedDrop;
+			if (!onSelectDrop) return;
+			const y =
+				(selectedDrop === undefined
+					? songCenter.current
+					: centers.current[selectedDrop]) + g.dy;
+			let nearest = selectedDrop ?? 0;
 			for (let i = 0; i <= cards.length; i++) {
 				if (
 					Math.abs(centers.current[i] - y) <
@@ -119,6 +123,26 @@ export function TimelineList({
 
 	return (
 		<View style={styles.list} testID={testID}>
+			{onSelectDrop && selectedDrop === undefined ? (
+				<View
+					testID="mystery-drag"
+					style={[styles.slot, styles.slotSelected]}
+					onLayout={({ nativeEvent: { layout } }) => {
+						songCenter.current = layout.y + layout.height / 2;
+					}}
+					{...drag.panHandlers}
+				>
+					<Icon
+						ios="music.note"
+						android="music_note"
+						size={18}
+						color={tokens.onAccent}
+					/>
+					<AppText variant="control" style={{ color: tokens.onAccent }}>
+						{t.party.tv.hitster.mysterySong}
+					</AppText>
+				</View>
+			) : null}
 			{slot(0)}
 			{cards.map((card, index) => (
 				<Fragment key={card.id}>

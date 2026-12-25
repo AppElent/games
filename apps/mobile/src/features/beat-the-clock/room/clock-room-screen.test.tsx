@@ -64,7 +64,7 @@ const PLAYERS = ["Ann", "Bob", "Cy", "Dee"];
 const participants = PLAYERS.map((id) => ({
 	_id: id,
 	displayName: id,
-	avatar: "bear",
+	avatar: id === "Ann" ? "bear" : "owl",
 	hue: "pink",
 	role: id === "Ann" ? "host" : "player",
 	lastSeen: Date.now(),
@@ -166,10 +166,11 @@ function expectTrayOn() {
 }
 
 const avatarRender = jest.spyOn(avatars, "Avatar");
-function expectRoomHeader() {
+function expectRoomHeader(name: string) {
 	expect(avatarRender.mock.calls.map(([props]) => props)).toContainEqual(
 		expect.objectContaining({
-			avatar: "bear",
+			name,
+			avatar: name === "Ann" ? "bear" : "owl",
 			hue: "pink",
 			testID: "room-avatar",
 		}),
@@ -196,7 +197,7 @@ describe("ClockRoomScreen", () => {
 	});
 	it("lobby: both teams, Start for the host, and no reactions yet", async () => {
 		await openRoom(lobby(), "Ann");
-		expectRoomHeader();
+		expectRoomHeader("Ann");
 		expect(screen.getByTestId("clock-team-0")).toHaveTextContent(/Ann/);
 		expect(screen.getByTestId("clock-team-1")).toHaveTextContent(/Cy/);
 		expect(screen.getByTestId("clock-start")).toBeTruthy();
@@ -219,7 +220,7 @@ describe("ClockRoomScreen", () => {
 
 		const live = describing();
 		await openRoom(live.state, live.describer, live.describer);
-		expectRoomHeader();
+		expectRoomHeader(live.describer);
 		for (const [index, word] of WORDS.entries())
 			expect(screen.getByTestId(`clock-word-${index}`)).toHaveTextContent(
 				new RegExp(word),
@@ -274,7 +275,7 @@ describe("ClockRoomScreen", () => {
 		// Confirmed long enough ago that phones have moved on to the score.
 		const scored = confirm(checking, live.referee, ago(2_500));
 		await openRoom(scored, live.describer, live.describer);
-		expectRoomHeader();
+		expectRoomHeader(live.describer);
 		expect(screen.getByText(copy.score.gain.replace("{n}", "1"))).toBeTruthy();
 		expectTrayOn();
 	});

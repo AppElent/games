@@ -228,9 +228,11 @@ function HitsterRoomLoaded({
 				{live.phase === "nowPlaying" ? (
 					<Card>
 						<View style={styles.section}>
-							<AppText variant="heading">
-								{t.party.tv.hitster.mysterySong}
-							</AppText>
+							{!view.isActive || live.pendingGuess ? (
+								<AppText variant="heading">
+									{t.party.tv.hitster.mysterySong}
+								</AppText>
+							) : null}
 							<AppText variant="caption">
 								{fmt(t.party.tv.hitster.playingOn, {
 									name: participantName(

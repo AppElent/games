@@ -62,7 +62,7 @@ type Row = {
 const row = (_id: string, extra: Partial<Row> = {}): Row => ({
 	_id,
 	displayName: _id,
-	avatar: "fox",
+	avatar: _id === "Bob" ? "fox" : "cat",
 	hue: "green",
 	role: _id === "Ann" ? "host" : "player",
 	lastSeen: Date.now(),
@@ -125,10 +125,11 @@ function openRoom({
 const HIDDEN = { includeHiddenElements: true };
 
 const avatarRender = jest.spyOn(avatars, "Avatar");
-function expectRoomHeader() {
+function expectRoomHeader(name = "Bob") {
 	expect(avatarRender.mock.calls.map(([props]) => props)).toContainEqual(
 		expect.objectContaining({
-			avatar: "fox",
+			name,
+			avatar: name === "Bob" ? "fox" : "cat",
 			hue: "green",
 			testID: "room-avatar",
 		}),
@@ -190,7 +191,7 @@ describe("HitsterRoomScreen", () => {
 		expect(screen.getByTestId("avatar-picker-cancel")).toBeTruthy();
 		await guest.unmount();
 		await openRoom({ viewer: "Ann" });
-		expectRoomHeader();
+		expectRoomHeader("Ann");
 		expect(screen.getAllByTestId(/^player-avatar-/, HIDDEN)).toHaveLength(2);
 		expect(screen.getByText(`Ann · ${common.session.host}`)).toBeTruthy();
 		expect(screen.getByLabelText(party.showOnTv.buttonLabel)).toBeTruthy();
@@ -344,6 +345,7 @@ describe("HitsterRoomScreen", () => {
 			expectRoomHeader();
 			expect(screen.getByText(stage.yourTurnHeading)).toBeTruthy();
 			expect(screen.getByTestId("hitster-lock")).toBeTruthy();
+			expect(screen.getByTestId("mystery-drag")).toBeTruthy();
 			await fireEvent.press(screen.getByTestId("hitster-slot-0"));
 			expect(screen.getByTestId("hitster-slot-0")).toBeSelected();
 			// Their timeline, to place the song in.
@@ -365,6 +367,38 @@ describe("HitsterRoomScreen", () => {
 			).toBeTruthy();
 		});
 
+		it("marks the submitted gap beside the corrected timeline", async () => {
+			const older =
+				pack.cards.find((c) => c.releaseYear < second.releaseYear) ??
+				pack.cards.find((c) => c.releaseYear > second.releaseYear);
+			if (!older) throw new Error("Need two distinct years");
+			await openRoom({
+				viewer: "Bob",
+				phase: "reveal",
+				participants: players,
+				state: {
+					packId: pack.id,
+					timelines,
+					pendingGuess: {
+						participantId: "Bob",
+						dropIndex: older.releaseYear < second.releaseYear ? 1 : 0,
+					},
+					lastRecap: {
+						roundNumber: 1,
+						cardId: older.id,
+						activeParticipantId: "Bob",
+						placementCorrect: false,
+						stealResults: [],
+					},
+				},
+			});
+			expect(
+				screen.getByText(messages.en.games.hitster.bits.timeline.selectedSpot),
+			).toBeTruthy();
+			expect(screen.getByTestId("hitster-revealed-card")).toHaveTextContent(
+				new RegExp(older.title),
+			);
+		});
 		it("does not award a correct spot when a required answer missed", async () => {
 			await openRoom({
 				viewer: "Bob",
