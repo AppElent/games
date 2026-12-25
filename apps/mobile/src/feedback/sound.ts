@@ -44,6 +44,8 @@ export const AMBIENT_AUDIO_MODE = {
 let ready = false;
 let preparing: Promise<void> | null = null;
 const players = new Map<SoundEvent, AudioPlayer>();
+/** Rises on each stop of the win sounds; a win still waiting checks it. */
+let winStops = 0;
 
 function player(event: SoundEvent): AudioPlayer {
 	let found = players.get(event);
@@ -66,6 +68,7 @@ function pause(events: readonly SoundEvent[]) {
 
 /** Cuts a win sound short, so it never runs into the next round. */
 export function stopWinSounds() {
+	winStops += 1;
 	pause(WIN_SOUNDS);
 }
 
@@ -111,10 +114,14 @@ export function playSound(event: SoundEvent) {
 		start(event);
 		return;
 	}
-	// Sound may have gone off while the session was being set.
+	// Sound may have gone off, or the next round cut the win, while the
+	// session was being set.
+	const stops = winStops;
+	const win = WIN_SOUNDS.includes(event);
 	bestEffort(
 		prepareAudio().then(() => {
-			if (soundIsOn()) start(event);
+			if (!soundIsOn() || (win && stops !== winStops)) return;
+			start(event);
 		}),
 	);
 }

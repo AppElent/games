@@ -37,7 +37,7 @@ function useCountdown(state: HitsterState) {
 		state.phase === "nowPlaying" &&
 		state.turnTimerSeconds &&
 		state.roundStartedAt;
-	const now = useNow(1000, Boolean(active));
+	const now = useNow(1000, Boolean(active), serverClock.now);
 	if (!active || !state.turnTimerSeconds || !state.roundStartedAt) {
 		return null;
 	}

@@ -116,6 +116,25 @@ describe("cue", () => {
 		cues(["deal"]);
 		expect(win.pause).toHaveBeenCalled();
 	});
+
+	it("drops a win still waiting for the session once the next round starts", async () => {
+		let land: () => void = () => {};
+		jest.mocked(setAudioModeAsync).mockImplementationOnce(
+			() =>
+				new Promise<void>((resolve) => {
+					land = resolve;
+				}),
+		);
+		const { cues } = freshModule();
+		cues(["gameWon"]);
+		cues(["deal"]);
+		await settle();
+		expect(createAudioPlayer).not.toHaveBeenCalled();
+		land();
+		await settle();
+		// Only the deal plays: the win was cut before it could start.
+		expect(createAudioPlayer).toHaveBeenCalledTimes(1);
+	});
 });
 
 describe("buzzingCue", () => {

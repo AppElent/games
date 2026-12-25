@@ -43,22 +43,27 @@ export function useSoundCues(state: SoundState | null, viewer?: string | null) {
 
 /**
  * Ticks through the last five seconds before `endsAt` (epoch ms on `now`). A
- * tick that comes too late, as when a hidden tab wakes, is skipped.
+ * tick that comes too late, as when a hidden tab wakes, is skipped. `turn`
+ * names the turn: a pause moves `endsAt` but keeps the turn, so a tick already
+ * heard is not heard again on resume.
  */
 export function useCountdownSound(
 	endsAt: number | null | undefined,
 	/** The clock `endsAt` is on, such as the server's. */
 	now: () => number = Date.now,
+	turn: unknown = endsAt,
 ) {
+	const heard = useRef<{ turn: unknown; tick: number } | null>(null);
 	useEffect(() => {
 		if (!endsAt) return;
-		let last: number | null = null;
 		const timer = setInterval(() => {
+			const was = heard.current;
+			const last = was && was.turn === turn ? was.tick : null;
 			const tick = dueTick(endsAt, now(), last);
 			if (tick === null) return;
-			last = tick;
+			heard.current = { turn, tick };
 			playCue("countdown");
 		}, COUNTDOWN_POLL_MS);
 		return () => clearInterval(timer);
-	}, [endsAt, now]);
+	}, [endsAt, now, turn]);
 }

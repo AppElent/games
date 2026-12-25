@@ -102,6 +102,28 @@ describe("useCountdownSound", () => {
 		expect(player.played).toHaveLength(4);
 	});
 
+	it("does not repeat a tick on resume, but starts over for a new turn", () => {
+		vi.useFakeTimers({ now: 0 });
+		const { rerender } = renderHook(
+			({ endsAt, turn }: { endsAt: number | null; turn: string }) =>
+				useCountdownSound(endsAt, Date.now, turn),
+			{ initialProps: { endsAt: 10_000 as number | null, turn: "a" } },
+		);
+		// The 5 s tick sounds, then the describer pauses with 4.85 s left.
+		vi.advanceTimersByTime(5_150);
+		expect(player.played).toHaveLength(1);
+		rerender({ endsAt: null, turn: "a" });
+		vi.advanceTimersByTime(10_000);
+		// Resumed: the deadline moved, the turn did not. 4, 3, 2, 1 follow.
+		rerender({ endsAt: Date.now() + 4_850, turn: "a" });
+		vi.advanceTimersByTime(6_000);
+		expect(player.played).toHaveLength(5);
+		// The next turn counts all five again.
+		rerender({ endsAt: Date.now() + 10_000, turn: "b" });
+		vi.advanceTimersByTime(11_000);
+		expect(player.played).toHaveLength(10);
+	});
+
 	it("never repeats a tick when the server clock jumps back", () => {
 		vi.useFakeTimers({ now: 0 });
 		let offset = 0;

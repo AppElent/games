@@ -12,6 +12,7 @@ import { clockTime, clockView } from "@arcadeclub/core/beat-the-clock-view";
 import { gameErrorMessage } from "@arcadeclub/core/errors";
 import {
 	clockCountdownEnd,
+	clockCountdownTurn,
 	clockSoundState,
 } from "@arcadeclub/core/party-sound";
 import { useKeepAwake } from "expo-keep-awake";
@@ -101,7 +102,7 @@ function ClockRoomLoaded({
 		}),
 		bundle.viewerId,
 	);
-	useCountdownCue(clockCountdownEnd(state));
+	useCountdownCue(clockCountdownEnd(state), clockCountdownTurn(state));
 	const props: ClockScreenProps = {
 		bundle,
 		view,

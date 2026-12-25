@@ -41,6 +41,17 @@ describe("tableSoundState", () => {
 		);
 	});
 
+	it("deals a rematch, which starts again at round 1", () => {
+		const finished = table({
+			status: "finished",
+			view: { round: 1, events: [{ seq: 9, type: "deal", round: 1 }] },
+		});
+		const rematch = table({
+			view: { round: 1, events: [{ seq: 0, type: "deal", round: 1 }] },
+		});
+		expect(cues(finished, rematch)).toContain("deal");
+	});
+
 	it("plays a card for each new play in the log", () => {
 		const one = table({ view: { events: [{ seq: 4, type: "play" }] } });
 		const two = table({

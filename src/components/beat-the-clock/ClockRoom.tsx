@@ -16,6 +16,7 @@ import {
 import { fmt } from "@arcadeclub/core/i18n/format";
 import {
 	clockCountdownEnd,
+	clockCountdownTurn,
 	clockSoundState,
 } from "@arcadeclub/core/party-sound";
 import { useRef, useState } from "react";
@@ -80,7 +81,11 @@ export function ClockRoom({
 		}),
 		bundle.viewerId,
 	);
-	useCountdownSound(clockCountdownEnd(state), serverClock.now);
+	useCountdownSound(
+		clockCountdownEnd(state),
+		serverClock.now,
+		clockCountdownTurn(state),
+	);
 	const away = useAwayPlayers(
 		bundle.participants.filter((p) => !state.left.includes(p._id)),
 		bundle.viewerId,

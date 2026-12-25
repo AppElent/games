@@ -87,13 +87,14 @@ export function tableSoundState(
 	const rolled = newest(events, (event) => event.type === "roll");
 	// The round of the newest deal in the log, 0 before the first. A bank game
 	// takes stakes before it deals, so the round number alone would deal too
-	// early. A deal out of view falls back to the round, or 0 while staking.
+	// early. A deal out of view falls back to the round, or 0 while staking. A
+	// finished game reads 0 too, so a rematch dealing round 1 again still rises.
 	const dealt = newestEvent(events, (event) => event.type === "deal");
 	return {
 		deal:
 			kind !== "cards"
 				? undefined
-				: status === "lobby"
+				: status !== "playing"
 					? 0
 					: ((dealt?.round as number | undefined) ??
 						(view.phase === "stake" ? 0 : (view.round ?? 1))),

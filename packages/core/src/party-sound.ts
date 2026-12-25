@@ -10,7 +10,9 @@ type ClockLike = {
 	winners: readonly number[];
 	deadline?: number;
 	paused: boolean;
-	turn?: { ticks: readonly boolean[] };
+	round?: number;
+	turnNumber?: number;
+	turn?: { describerId?: string; ticks: readonly boolean[] };
 };
 
 /** Who is looking at a Beat the Clock room: their team, and whether they describe now. */
@@ -33,6 +35,14 @@ export function clockSoundState(
 				? undefined
 				: state.phase === "finished" && state.winners.includes(team),
 	};
+}
+
+/**
+ * Names the describing turn, so a pause, which moves the deadline, keeps the
+ * countdown's place within the same turn.
+ */
+export function clockCountdownTurn(state: ClockLike): string {
+	return `${state.round ?? 0}:${state.turnNumber ?? 0}:${state.turn?.describerId ?? ""}`;
 }
 
 /** When the describing clock runs out, or null while it is not running. */

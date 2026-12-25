@@ -97,17 +97,24 @@ export function useSoundCues(state: SoundState | null, viewer?: string | null) {
 /**
  * Cues each of the last five seconds before `endsAt` (server epoch ms). A tick
  * that comes too late, as when the app wakes from the background, is skipped.
+ * `turn` names the turn: a pause moves `endsAt` but keeps the turn, so a tick
+ * already felt is not repeated on resume.
  */
-export function useCountdownCue(endsAt: number | null | undefined) {
+export function useCountdownCue(
+	endsAt: number | null | undefined,
+	turn: unknown = endsAt,
+) {
+	const heard = useRef<{ turn: unknown; tick: number } | null>(null);
 	useEffect(() => {
 		if (!endsAt) return;
-		let last: number | null = null;
 		const timer = setInterval(() => {
+			const was = heard.current;
+			const last = was && was.turn === turn ? was.tick : null;
 			const tick = dueTick(endsAt, serverClock.now(), last);
 			if (tick === null) return;
-			last = tick;
+			heard.current = { turn, tick };
 			cue("countdown");
 		}, COUNTDOWN_POLL_MS);
 		return () => clearInterval(timer);
-	}, [endsAt]);
+	}, [endsAt, turn]);
 }
