@@ -39,6 +39,11 @@ export const COUNT_KEYS: Partial<Record<TableNames, string>> = {
 	quizSets: "quizSets",
 	sudokuDailyResults: "dailySudokus",
 	playerProfiles: "profile",
+	friendLinks: "friends",
+	blocks: "blocks",
+	roomInvites: "invites",
+	friendCodeTries: "friendCodeTries",
+	inviteSends: "inviteSends",
 };
 
 const countValidator = v.object({
@@ -75,6 +80,8 @@ export const summary = query({
 				};
 			}),
 		);
+		// After a deletion, the last hour's rate-limit rows stay (`Fate` in
+		// lib/accountDeletion), so this is not null until they are pruned.
 		if (counts.every(({ count }) => count === 0)) return null;
 		return { contract: CONTRACT, lastActiveAt: null, counts };
 	},
@@ -139,7 +146,7 @@ export const exportPage = query({
  * The portal repeats it until `done`. Refuses another signed-in account than
  * `expectedSubject` (`accountChanged`) and, like `deletionBlocker`, a seat in
  * an active game (`accountInActiveGame`). A caller without data is done at
- * once and nothing is written.
+ * once; what it keeps is in `deleteOwnDataBatch`.
  */
 export const deleteAppData = mutation({
 	args: { expectedSubject: v.string() },

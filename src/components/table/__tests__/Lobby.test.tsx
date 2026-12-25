@@ -1,9 +1,14 @@
 // @vitest-environment jsdom
 import { messages } from "@arcadeclub/core/messages";
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "#/lib/i18n";
+import type { Id } from "../../../../convex/_generated/dataModel";
 import { TableLobby } from "../Lobby";
+
+vi.mock("convex/react", () => ({
+	useConvexAuth: () => ({ isLoading: false, isAuthenticated: false }),
+}));
 
 const words = messages.en.games.cards.lobby;
 
@@ -11,10 +16,11 @@ function renderLobby(options: string[]) {
 	return render(
 		<LocaleProvider initialLocale="en">
 			<TableLobby
+				sessionId={"session-1" as Id<"gameSessions">}
 				name="Pesten"
 				players={{ min: 2, max: 4 }}
 				table={{
-					session: { joinCode: "ABCD" },
+					session: { joinCode: "ABCD", status: "lobby" },
 					seats: [
 						{
 							participantId: null,

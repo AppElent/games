@@ -8,10 +8,12 @@ import { DiceRulesSheet } from "../rules/dice-rules-sheet";
 import type { DiceTableBundle, DiceTableControls } from "./use-dice-table";
 
 export function DiceLobby({
+	sessionId,
 	game,
 	table,
 	controls,
 }: {
+	sessionId: string;
 	game: DiceGame;
 	table: DiceTableBundle;
 	controls: DiceTableControls;
@@ -24,6 +26,7 @@ export function DiceLobby({
 
 	return (
 		<TableLobby
+			sessionId={sessionId}
 			name={text.name}
 			players={game.players}
 			table={table}

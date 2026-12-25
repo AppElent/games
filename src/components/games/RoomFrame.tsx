@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { QrSharePanel } from "#/components/games/QrSharePanel";
 import { SeatBanner } from "#/components/games/SeatBanner";
 import { useMessages } from "#/lib/i18n";
+import type { InviteSession } from "../profile/InviteFriends";
 
 /**
  * A room game's screen (bluff dice, signal words): the header panel with the
@@ -21,6 +22,7 @@ export function RoomFrame({
 	children,
 	joinUrl,
 	howToPlay,
+	session,
 }: {
 	gameTitle: string;
 	title: string;
@@ -32,6 +34,8 @@ export function RoomFrame({
 	children: ReactNode;
 	joinUrl: string;
 	howToPlay: { heading: string; steps: string[] };
+	/** The room, for its host's "Invite a friend". */
+	session?: InviteSession;
 }) {
 	const messages = useMessages();
 	return (
@@ -63,6 +67,7 @@ export function RoomFrame({
 				<QrSharePanel
 					label={messages.common.room.invitePlayers}
 					url={joinUrl}
+					inviteSession={session}
 				/>
 				<div className="club-panel rounded-lg p-4">
 					<p className="club-kicker mb-2">{howToPlay.heading}</p>

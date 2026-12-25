@@ -13,6 +13,7 @@ import { getGameRoute } from "#/lib/games/catalog";
 import { useSeatAction } from "#/lib/games/use-seat-action";
 import { fmt, plural, useI18n } from "#/lib/i18n";
 import { api } from "../../../convex/_generated/api";
+import { InviteFriendsButton } from "../profile/InviteFriends";
 import { Scoreboard } from "./Scoreboard";
 
 type QuizBundle = NonNullable<FunctionReturnType<typeof api.quiz.getBundle>>;
@@ -74,6 +75,14 @@ export function QuizHostView({ bundle }: { bundle: QuizBundle }) {
 						</h1>
 					</div>
 					<JoinCodePanel tone="quiz" joinCode={bundle.session.joinCode} />
+					<InviteFriendsButton
+						session={{
+							sessionId: bundle.session._id,
+							isHost: true,
+							status: bundle.session.status,
+							joinCode: bundle.session.joinCode,
+						}}
+					/>
 				</div>
 
 				{state?.phase === "lobby" ? (

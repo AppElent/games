@@ -28,7 +28,7 @@ export type LobbyWords = {
 };
 
 type LobbyTable = {
-	session: { joinCode: string | null };
+	session: { joinCode: string | null; status: string };
 	seats: ReadonlyArray<{
 		participantId: Id<"sessionParticipants"> | null;
 		botIndex: number | null;
@@ -63,7 +63,10 @@ export function TableLobby({
 	optionLabel,
 	rulesButton,
 	onRules,
+	sessionId,
 }: {
+	/** The room, for its host's "Invite a friend". */
+	sessionId: Id<"gameSessions">;
 	name: string;
 	players: { min: number; max: number };
 	table: LobbyTable;
@@ -102,7 +105,16 @@ export function TableLobby({
 							{code}
 						</p>
 					</section>
-					<QrSharePanel url={url} label={messages.common.room.invitePlayers} />
+					<QrSharePanel
+						url={url}
+						label={messages.common.room.invitePlayers}
+						inviteSession={{
+							sessionId,
+							isHost: table.isHost,
+							status: table.session.status,
+							joinCode: table.session.joinCode,
+						}}
+					/>
 				</div>
 				<section className="cards-panel flex flex-col gap-3 p-5">
 					<div className="flex items-baseline justify-between gap-2">

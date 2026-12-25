@@ -7,6 +7,9 @@ import { LocaleProvider } from "#/lib/i18n";
 import { ClockLobby } from "../ClockLobby";
 import type { ClockScreenProps } from "../ClockRoom";
 
+vi.mock("convex/react", () => ({
+	useConvexAuth: () => ({ isLoading: false, isAuthenticated: false }),
+}));
 vi.mock("qrcode", () => ({
 	default: { toDataURL: () => Promise.resolve("data:image/png;base64,") },
 }));

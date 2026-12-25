@@ -77,6 +77,15 @@ table its [data model](../../designs/sudoku/APP-1231-data-model.md).
 - **Share text** holds the date, time and streak, "with hints" when one was used, and
   never a digit of the grid.
 
+- **Friends' times.** Once the player solved a daily, its completion screen lists the
+  times of friends who solved the same date and share their times
+  (`friends.friendsToday`); before that, and for blocked players, nothing. Only a
+  solve on a board the server checked counts there: a guest's day merged at sign-in
+  stays in the player's own history but neither unlocks nor ranks. When a merged
+  guest solve replaces a checked one (a later day's solve the guest's on the day
+  beats), the row keeps the checked time in `checkedSeconds` for friends' times; a
+  merged row with none takes the time of the first checked solve after the merge.
+
 ## Downloads
 
 On both web and phone, **Download my data** includes only the signed-in account's

@@ -1,0 +1,217 @@
+/**
+ * Adding a friend: your own code and link to share, and a field for theirs.
+ * The code is made the first time anyone asks for it. A wrong code says so
+ * and counts toward the hourly limit, which the server enforces.
+ */
+import {
+	editFriendCode,
+	formatFriendCode,
+	friendLinkPath,
+	isFriendCode,
+	normalizeFriendCode,
+} from "@arcadeclub/core/friends";
+import { useMutation } from "convex/react";
+import { Check, Copy, Share2 } from "lucide-react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useErrorMessage } from "#/lib/games/errors";
+import { useAccountName } from "#/lib/games/use-host-session";
+import { fmt, useMessages } from "#/lib/i18n";
+import { canShareLinks, shareLink } from "#/lib/share-link";
+import { copyToClipboard } from "#/lib/use-copy-feedback";
+import { api } from "../../../convex/_generated/api";
+import { ErrorNotice } from "../beat-the-clock/ClockBits";
+import { Sheet } from "./Sheet";
+
+/**
+ * The account's friend code, made on first use, and a way to share its link:
+ * the share sheet where the browser has one, else the clipboard.
+ */
+export function useFriendLink(known: string | null) {
+	const copy = useMessages().profile.friends;
+	const ensureCode = useMutation(api.friends.ensureCode);
+	const displayName = useAccountName() ?? "";
+	const [code, setCode] = useState(known);
+	const [status, setStatus] = useState("");
+	useEffect(() => setCode((current) => known ?? current), [known]);
+	const getCode = useCallback(async () => {
+		if (code) return code;
+		const made = await ensureCode({ displayName });
+		setCode(made);
+		return made;
+	}, [code, ensureCode, displayName]);
+	const url = (value: string) =>
+		`${window.location.origin}${friendLinkPath(value)}`;
+	return {
+		code,
+		getCode,
+		url,
+		status,
+		share: async () => {
+			setStatus("");
+			try {
+				// A code already known keeps the tap's gesture for the share sheet.
+				const link = url(await getCode());
+				const shared = canShareLinks()
+					? await shareLink(link, fmt(copy.sheet.shareText, { url: link }))
+					: "unavailable";
+				if (shared !== "unavailable") return;
+				setStatus(
+					(await copyToClipboard(link)) ? copy.linkCopied : copy.failed,
+				);
+			} catch {
+				setStatus(copy.failed);
+			}
+		},
+	};
+}
+
+export function AddFriendDialog({
+	code: known,
+	onClose,
+}: {
+	code: string | null;
+	onClose: () => void;
+}) {
+	const copy = useMessages().profile.friends;
+	const errorMessage = useErrorMessage();
+	const id = useId();
+	const close = useRef<HTMLButtonElement>(null);
+	const link = useFriendLink(known);
+	const sendRequest = useMutation(api.friends.sendRequest);
+	const displayName = useAccountName() ?? "";
+	const [theirs, setTheirs] = useState("");
+	const [busy, setBusy] = useState(false);
+	const [result, setResult] = useState("");
+	const [error, setError] = useState("");
+	const [copied, setCopied] = useState(false);
+	const { code, getCode } = link;
+
+	useEffect(() => {
+		if (!code) void getCode().catch(() => setError(copy.failed));
+	}, [code, getCode, copy.failed]);
+
+	async function send() {
+		setResult("");
+		setError("");
+		if (!isFriendCode(theirs)) {
+			setError(copy.sheet.invalid);
+			return;
+		}
+		setBusy(true);
+		try {
+			const normalized = normalizeFriendCode(theirs);
+			const outcome = await sendRequest({ code: normalized, displayName });
+			if (outcome === "unknown") setError(copy.sheet.unknown);
+			else if (outcome === "own") setError(copy.sheet.own);
+			else if (outcome === "full") setError(copy.sheet.full);
+			else {
+				setResult(
+					outcome === "friends"
+						? copy.sheet.nowFriends
+						: fmt(copy.sheet.sent, { code: formatFriendCode(normalized) }),
+				);
+				setTheirs("");
+			}
+		} catch (caught) {
+			setError(errorMessage(caught, copy.failed));
+		} finally {
+			setBusy(false);
+		}
+	}
+
+	return (
+		<Sheet labelledBy={`${id}-title`} onClose={onClose} initialFocus={close}>
+			<div className="flex items-center justify-between gap-3">
+				<h2
+					id={`${id}-title`}
+					className="club-title text-lg font-bold text-[var(--club-text)]"
+				>
+					{copy.sheet.title}
+				</h2>
+				<button
+					ref={close}
+					type="button"
+					onClick={onClose}
+					className="min-h-11 rounded-full px-3 font-bold text-[var(--club-muted)] hover:text-[var(--club-text)]"
+				>
+					{copy.sheet.close}
+				</button>
+			</div>
+
+			<section className="mt-4 rounded-2xl border border-[var(--club-line)] p-4 text-center">
+				<h3 className="club-panel-heading">{copy.sheet.yourCode}</h3>
+				<p className="club-title mt-2 text-4xl font-bold tracking-widest text-[var(--club-text)] tabular-nums">
+					{code ? formatFriendCode(code) : "··· ···"}
+				</p>
+				<div className="mt-4 flex justify-center gap-2">
+					<button
+						type="button"
+						disabled={!code}
+						onClick={() => void link.share()}
+						className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--club-cyan)] px-4 text-sm font-extrabold text-[var(--club-on-accent)] disabled:opacity-45"
+					>
+						<Share2 className="h-4 w-4" aria-hidden="true" />
+						{copy.sheet.share}
+					</button>
+					<button
+						type="button"
+						disabled={!code}
+						onClick={async () => {
+							if (!code) return;
+							setCopied(await copyToClipboard(link.url(code)));
+						}}
+						className="club-btn-outline inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-bold text-[var(--club-text)] disabled:opacity-45"
+					>
+						{copied ? (
+							<Check className="h-4 w-4" aria-hidden="true" />
+						) : (
+							<Copy className="h-4 w-4" aria-hidden="true" />
+						)}
+						{copied ? copy.sheet.copied : copy.sheet.copy}
+					</button>
+				</div>
+				<p role="status" className="mt-2 text-sm text-[var(--club-muted)]">
+					{link.status}
+				</p>
+			</section>
+
+			<form
+				className="mt-4 space-y-3"
+				onSubmit={(event) => {
+					event.preventDefault();
+					void send();
+				}}
+			>
+				<label htmlFor={`${id}-code`} className="club-panel-heading block">
+					{copy.sheet.theirCode}
+				</label>
+				<input
+					id={`${id}-code`}
+					value={formatFriendCode(theirs)}
+					onChange={(event) =>
+						setTheirs((current) => editFriendCode(current, event.target.value))
+					}
+					placeholder={copy.sheet.codePlaceholder}
+					autoComplete="off"
+					autoCapitalize="characters"
+					spellCheck={false}
+					className="club-field min-h-12 w-full rounded-xl px-4 text-center text-2xl font-bold tracking-widest uppercase"
+				/>
+				<ErrorNotice message={error} />
+				<p
+					role="status"
+					className="text-sm font-semibold text-[var(--club-green)]"
+				>
+					{result}
+				</p>
+				<button
+					type="submit"
+					disabled={busy}
+					className="min-h-12 w-full rounded-full bg-[var(--club-cyan)] font-extrabold text-[var(--club-on-accent)] disabled:opacity-45"
+				>
+					{busy ? copy.sheet.sending : copy.sheet.send}
+				</button>
+			</form>
+		</Sheet>
+	);
+}

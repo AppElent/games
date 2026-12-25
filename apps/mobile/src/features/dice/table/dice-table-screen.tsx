@@ -73,7 +73,14 @@ function DiceTable({ sessionId }: { sessionId: string }) {
 	const game = getDiceGame(table.gameId);
 	const view = table.view;
 	if (table.status === "lobby" || !view) {
-		return <DiceLobby game={game} table={table} controls={controls} />;
+		return (
+			<DiceLobby
+				sessionId={sessionId}
+				game={game}
+				table={table}
+				controls={controls}
+			/>
+		);
 	}
 	// The stored state was dealt by this game, so its family always matches.
 	// A family without a branch here fails to compile.

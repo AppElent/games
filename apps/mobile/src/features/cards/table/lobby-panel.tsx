@@ -9,10 +9,12 @@ import { useCardWords } from "../deck/use-card-words";
 import type { CardTableBundle, CardTableControls } from "./use-card-table";
 
 export function LobbyPanel({
+	sessionId,
 	game,
 	table,
 	controls,
 }: {
+	sessionId: string;
 	game: CardGame;
 	table: CardTableBundle;
 	controls: CardTableControls;
@@ -25,6 +27,7 @@ export function LobbyPanel({
 
 	return (
 		<TableLobby
+			sessionId={sessionId}
 			name={text.name}
 			players={game.players}
 			table={table}

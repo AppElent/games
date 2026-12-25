@@ -3,6 +3,7 @@ import { houseRuleLabel, seatName } from "@arcadeclub/core/cards/table-view";
 import { useState } from "react";
 import { TableLobby } from "#/components/table/Lobby";
 import { useMessages } from "#/lib/i18n";
+import type { Id } from "../../../convex/_generated/dataModel";
 import { CardsPage } from "./Chrome";
 import { RulesSheet } from "./RulesSheet";
 import type { CardTableBundle, CardTableControls } from "./useCardTable";
@@ -13,7 +14,9 @@ export function Lobby({
 	game,
 	table,
 	controls,
+	sessionId,
 }: {
+	sessionId: Id<"gameSessions">;
 	game: CardGame;
 	table: CardTableBundle;
 	controls: CardTableControls;
@@ -34,6 +37,7 @@ export function Lobby({
 			]}
 		>
 			<TableLobby
+				sessionId={sessionId}
 				name={text.name}
 				players={game.players}
 				table={table}

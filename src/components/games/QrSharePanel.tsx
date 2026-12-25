@@ -4,8 +4,21 @@ import { useEffect, useState } from "react";
 import { useMessages } from "#/lib/i18n";
 import { canShareLinks, shareLink } from "#/lib/share-link";
 import { useCopyFeedback } from "#/lib/use-copy-feedback";
+import {
+	InviteFriendsButton,
+	type InviteSession,
+} from "../profile/InviteFriends";
 
-export function QrSharePanel({ url, label }: { url: string; label: string }) {
+/** A link to share, its QR code, and for a room's host "Invite a friend". */
+export function QrSharePanel({
+	url,
+	label,
+	inviteSession,
+}: {
+	url: string;
+	label: string;
+	inviteSession?: InviteSession;
+}) {
 	const messages = useMessages();
 	const [qrSrc, setQrSrc] = useState("");
 	const { copied, copy } = useCopyFeedback();
@@ -96,6 +109,12 @@ export function QrSharePanel({ url, label }: { url: string; label: string }) {
 						? messages.common.qrShare.linkCopied
 						: messages.common.qrShare.copyLink}
 				</button>
+				{inviteSession ? (
+					<InviteFriendsButton
+						session={inviteSession}
+						className="club-btn-outline inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm font-bold text-white"
+					/>
+				) : null}
 			</div>
 			<p role="status" className="mt-2 text-sm text-orange-200">
 				{copyFailed ? messages.common.qrShare.copyFailed : ""}

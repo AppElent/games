@@ -123,6 +123,14 @@ skill.
   `FitScale` (fixed-size boards scaled to the viewport), all in
   `src/components/games/`.
 
+### Friend invites
+
+- The player in a session's host seat (`hostParticipantId`) can invite a friend or
+  someone they finished a game with to an unlocked lobby or active room with a join
+  code (`friends.invite`, at most 10 an hour). The invite only carries the room's join
+  code to the recipient, who joins through the normal join flow; a seat or a removal
+  in that session hides or refuses it. Rules: `designs/profile/APP-1233-data-model.md`.
+
 ## Out of scope
 
 - Card-game tables, which add a seat secret: [card games](card-games.md).

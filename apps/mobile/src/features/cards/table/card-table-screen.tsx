@@ -62,7 +62,14 @@ export function CardTableScreen({ sessionId }: { sessionId: string }) {
 
 	const game = getCardGame(table.gameId);
 	if (table.status === "lobby" || !table.view) {
-		return <LobbyPanel game={game} table={table} controls={controls} />;
+		return (
+			<LobbyPanel
+				sessionId={sessionId}
+				game={game}
+				table={table}
+				controls={controls}
+			/>
+		);
 	}
 	switch (table.view.family) {
 		case "shedding":

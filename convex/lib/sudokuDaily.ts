@@ -103,7 +103,14 @@ export async function recordDailySolve(
 	}
 	// Older builds may omit the local date or send counts only on the board.
 	const counted = (solvedOn ?? utcDailyDate(now)) === date;
-	if (!takesSolve(row, { counted })) return;
+	if (!takesSolve(row, { counted })) {
+		// A merged guest solve keeps its place in the history; the first
+		// solve the server checks is the time friends see.
+		if (row?.mergedAt !== undefined && row.checkedSeconds === undefined) {
+			await ctx.db.patch(row._id, { checkedSeconds: seconds, updatedAt: now });
+		}
+		return;
+	}
 	await storeSolve(
 		ctx,
 		userId,
@@ -116,6 +123,7 @@ export async function recordDailySolve(
 			hints: onDay?.hints ?? state.hints ?? 0,
 			counted,
 			mergedAt: undefined,
+			checkedSeconds: undefined,
 		},
 		now,
 	);
@@ -127,7 +135,10 @@ export async function storeSolve(
 	ctx: MutationCtx,
 	userId: string,
 	row: Doc<"sudokuDailyResults"> | null,
-	{ date, ...solve }: DailySolve & { mergedAt?: number },
+	{
+		date,
+		...solve
+	}: DailySolve & { mergedAt?: number; checkedSeconds?: number },
 	now: number,
 ) {
 	const merged = { ...solve, updatedAt: now };
