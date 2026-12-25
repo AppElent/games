@@ -335,9 +335,70 @@ export default defineSchema({
 		avatar: v.optional(avatarMotifValidator),
 		hue: v.optional(playerHueValidator),
 		updatedAt: v.number(),
+		// Friends (APP-1233 part 2), accounts only. The code others enter to
+		// send a request, made on first need; the name friends see, from the
+		// player's client; whether friends see their daily times (absent = on).
+		friendCode: v.optional(v.string()),
+		displayName: v.optional(v.string()),
+		shareDailyTimes: v.optional(v.boolean()),
 	})
 		.index("by_user", ["userId"])
-		.index("by_guest", ["guestId"]),
+		.index("by_guest", ["guestId"])
+		.index("by_friend_code", ["friendCode"]),
+
+	// One row per side of a friendship or a request: `outgoing` for who
+	// sent it, `incoming` for who may accept it, `friends` on both once
+	// accepted. Both rows change together.
+	friendLinks: defineTable({
+		userId: v.string(),
+		otherUserId: v.string(),
+		state: v.union(
+			v.literal("outgoing"),
+			v.literal("incoming"),
+			v.literal("friends"),
+		),
+		since: v.number(),
+	})
+		.index("by_user_state", ["userId", "state"])
+		.index("by_pair", ["userId", "otherUserId"])
+		.index("by_other", ["otherUserId"]),
+
+	// `userId` blocked `blockedUserId`: no friendship, requests or invites
+	// either way.
+	blocks: defineTable({
+		userId: v.string(),
+		blockedUserId: v.string(),
+		createdAt: v.number(),
+	})
+		.index("by_pair", ["userId", "blockedUserId"])
+		.index("by_blocked", ["blockedUserId"]),
+
+	// A host's invite to a room. Dismissing hides it but keeps it, so the
+	// host cannot send the same room again.
+	roomInvites: defineTable({
+		sessionId: v.id("gameSessions"),
+		fromUserId: v.string(),
+		toUserId: v.string(),
+		createdAt: v.number(),
+		dismissedAt: v.optional(v.number()),
+	})
+		.index("by_to_open", ["toUserId", "dismissedAt", "createdAt"])
+		.index("by_from_time", ["fromUserId", "createdAt"])
+		.index("by_session_to", ["sessionId", "toUserId"])
+		.index("by_pair", ["fromUserId", "toUserId"]),
+
+	// One row per friend code entered, for the hourly limit; pruned after a day.
+	friendCodeTries: defineTable({
+		userId: v.string(),
+		at: v.number(),
+	}).index("by_user_at", ["userId", "at"]),
+
+	// One row per invite a host sent, for the hourly limit; pruned after a
+	// day. Apart from `roomInvites`, so dismissing an invite frees no quota.
+	inviteSends: defineTable({
+		userId: v.string(),
+		at: v.number(),
+	}).index("by_user_at", ["userId", "at"]),
 
 	contentDrafts: defineTable({
 		ownerUserId: v.string(),
@@ -456,6 +517,10 @@ export default defineSchema({
 		streak: v.optional(v.number()),
 		// When the solve came from a guest's device at sign-in.
 		mergedAt: v.optional(v.number()),
+		// On merged rows: the time of a solve the server checked, either one the
+		// merged guest solve replaced or the first one after the merge.
+		// Friends' times compare it (APP-1233).
+		checkedSeconds: v.optional(v.number()),
 		updatedAt: v.number(),
 	})
 		.index("by_user_date", ["userId", "date"])

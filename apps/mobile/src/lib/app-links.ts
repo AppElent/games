@@ -254,6 +254,15 @@ export const APP_LINKS: readonly AppLink[] = [
 		},
 		comment: "Game invites: a share token or a room code",
 	},
+	{
+		path: "/friend",
+		// `friendLinkPath` in `@arcadeclub/core/friends`: a friend code has the room-code alphabet and length.
+		query: { code: JOIN_CODE },
+		// `app/friend.tsx`; without a valid code it says the link is incomplete.
+		route: (params) =>
+			params.code ? `/friend?code=${params.code}` : "/friend",
+		comment: "Friend links: a friend code",
+	},
 ];
 
 export const appLinks = createAppLinks({

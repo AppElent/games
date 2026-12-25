@@ -12,6 +12,7 @@ import { useConvexAuth, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { ChevronRight, FlaskConical, ListChecks } from "lucide-react";
 import { Avatar } from "#/components/profile/Avatar";
+import { FriendsSection } from "#/components/profile/FriendsSection";
 import { GuestProfile } from "#/components/profile/GuestProfile";
 import { ProfileCard } from "#/components/profile/ProfileCard";
 import { useAccountName } from "#/lib/games/use-host-session";
@@ -26,7 +27,7 @@ export const Route = createFileRoute("/dashboard/")({
 });
 
 /**
- * My games: an account's avatar, stats and recent games. A guest picks the
+ * My games: an account's avatar, stats, friends and recent games. A guest picks the
  * avatar other players see, which signing in keeps, and is asked to sign in
  * for the rest.
  */
@@ -118,7 +119,10 @@ function MyGames() {
 				<StatTiles stats={overview.stats} />
 				<PerGame stats={overview.stats} />
 			</div>
-			<RecentGames recent={overview.recent} />
+			<div className="space-y-8">
+				<FriendsSection />
+				<RecentGames recent={overview.recent} />
+			</div>
 		</div>
 	);
 }

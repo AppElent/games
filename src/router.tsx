@@ -1,5 +1,6 @@
 import * as Sentry from "@sentry/react";
 import { createRouter as createTanStackRouter } from "@tanstack/react-router";
+import { parseSearch, stringifySearch } from "./lib/search-params";
 import { routeTree } from "./routeTree.gen";
 
 export function getRouter() {
@@ -8,6 +9,8 @@ export function getRouter() {
 		scrollRestoration: true,
 		defaultPreload: "intent",
 		defaultPreloadStaleTime: 0,
+		parseSearch,
+		stringifySearch,
 	});
 
 	if (!router.isServer) {

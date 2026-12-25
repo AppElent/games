@@ -10,6 +10,7 @@ import {
 	type SessionGameType,
 } from "@arcadeclub/core/games";
 import type { NamedTableInfo, Query } from "convex/server";
+import { internal } from "../_generated/api";
 import type { DataModel, Doc, Id, TableNames } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { requireExpectedUserId } from "./auth";
@@ -20,9 +21,46 @@ export type Db = QueryCtx["db"];
 type SessionId = Id<"gameSessions">;
 export type Rows<T extends TableNames> = Query<NamedTableInfo<DataModel, T>>;
 
+/**
+ * Why the account's data goes. `"data"`: the player deletes their data and
+ * keeps their sign-in, so the same account plays on. `"login"`: the Clerk
+ * user is gone and never comes back.
+ */
+export type Fate = { kind: "data" | "login"; now: number };
+
+/**
+ * A rate-limit log's rows: all of them once the login is gone; while it
+ * stays, only those older than the hour the limit counts, so deleting data
+ * never resets a limit. `scheduleRateLogPrune` takes the rest later.
+ */
+function rateRows<T extends "friendCodeTries" | "inviteSends">(
+	db: Db,
+	table: T,
+	userId: string,
+	fate: Fate,
+): Rows<T> {
+	return db
+		.query(table as "friendCodeTries")
+		.withIndex("by_user_at", (q) =>
+			fate.kind === "login"
+				? q.eq("userId", userId)
+				: q.eq("userId", userId).lt("at", fate.now - RATE_WINDOW_MS),
+		) as Rows<T>;
+}
+
+/** The window every rate limit counts in (`convex/friends.ts`). */
+export const RATE_WINDOW_MS = 60 * 60_000;
+
 type Treatment<T extends TableNames> =
-	/** Rows only this account owns and nobody else reads: deleted. */
-	| { owned: (db: Db, userId: string) => Rows<T> }
+	/**
+	 * Rows only this account owns: deleted. `mirror` reads the rows other
+	 * accounts hold about this one (the other side of a friendship, a block
+	 * or an invite), which go with it; null leaves them for that `fate`.
+	 */
+	| {
+			owned: (db: Db, userId: string, fate: Fate) => Rows<T>;
+			mirror?: (db: Db, userId: string, fate: Fate) => Rows<T> | null;
+	  }
 	/** The account's seats: see `eraseSeat`. */
 	| { seats: (db: Db, userId: string) => Rows<T> }
 	/**
@@ -56,6 +94,44 @@ const DELETION: { [T in TableNames]: Treatment<T> } = {
 			db
 				.query("playerProfiles")
 				.withIndex("by_user", (q) => q.eq("userId", userId)),
+	},
+	friendLinks: {
+		owned: (db, userId) =>
+			db
+				.query("friendLinks")
+				.withIndex("by_pair", (q) => q.eq("userId", userId)),
+		mirror: (db, userId) =>
+			db
+				.query("friendLinks")
+				.withIndex("by_other", (q) => q.eq("otherUserId", userId)),
+	},
+	blocks: {
+		owned: (db, userId) =>
+			db.query("blocks").withIndex("by_pair", (q) => q.eq("userId", userId)),
+		// Others' blocks on an account that plays on stay theirs: deleting
+		// data must not lift them.
+		mirror: (db, userId, fate) =>
+			fate.kind === "login"
+				? db
+						.query("blocks")
+						.withIndex("by_blocked", (q) => q.eq("blockedUserId", userId))
+				: null,
+	},
+	roomInvites: {
+		owned: (db, userId) =>
+			db
+				.query("roomInvites")
+				.withIndex("by_from_time", (q) => q.eq("fromUserId", userId)),
+		mirror: (db, userId) =>
+			db
+				.query("roomInvites")
+				.withIndex("by_to_open", (q) => q.eq("toUserId", userId)),
+	},
+	friendCodeTries: {
+		owned: (db, userId, fate) => rateRows(db, "friendCodeTries", userId, fate),
+	},
+	inviteSends: {
+		owned: (db, userId, fate) => rateRows(db, "inviteSends", userId, fate),
 	},
 	contentDrafts: {
 		owned: (db, userId) =>
@@ -169,7 +245,9 @@ const DELETION: { [T in TableNames]: Treatment<T> } = {
 };
 
 const TREATMENTS: Treatment<TableNames>[] = Object.values(DELETION);
-const OWNED = TREATMENTS.flatMap((t) => ("owned" in t ? [t.owned] : []));
+const OWNED = TREATMENTS.flatMap((t) =>
+	"owned" in t ? [t.owned, ...(t.mirror ? [t.mirror] : [])] : [],
+);
 const IN_SESSION = TREATMENTS.flatMap((t) =>
 	"inSession" in t ? [t.inSession] : [],
 );
@@ -237,20 +315,35 @@ export const DELETION_BATCH = 500;
  * in-app `account.deleteMyData` and the portal's `accountPortal.deleteAppData`:
  * refuses another account than `expectedSubject` (`accountChanged`) and a
  * seat in a game others are playing (`accountInActiveGame`), then deletes
- * one `DELETION_BATCH`. Returns whether nothing is left. Writes nothing for
- * an account without data, and never touches the Clerk login.
+ * one `DELETION_BATCH`. Returns whether it is done. Keeps the last hour of
+ * the account's rate-limit rows and the blocks other players placed on it
+ * (`Fate`), schedules
+ * `friends.pruneRateLogs` an hour after the last batch, and never touches
+ * the Clerk login.
  */
 export async function deleteOwnDataBatch(
 	ctx: MutationCtx,
 	expectedSubject: string,
 ) {
 	const userId = await requireExpectedUserId(ctx, expectedSubject);
-	if (await inActiveGame(ctx, userId, Date.now())) {
+	const now = Date.now();
+	if (await inActiveGame(ctx, userId, now)) {
 		throw gameError("accountInActiveGame", {
 			minutes: ACTIVE_GAME_WINDOW_MINUTES,
 		});
 	}
-	return await deleteAccountData(ctx, userId, DELETION_BATCH);
+	const done = await deleteAccountData(ctx, userId, DELETION_BATCH, {
+		kind: "data",
+		now,
+	});
+	if (done) {
+		await ctx.scheduler.runAfter(
+			RATE_WINDOW_MS,
+			internal.friends.pruneRateLogs,
+			{ userId },
+		);
+	}
+	return done;
 }
 
 /**
@@ -262,10 +355,13 @@ export async function deleteAccountData(
 	ctx: MutationCtx,
 	userId: string,
 	budget: number,
+	fate: Fate,
 ) {
 	let remaining = budget;
 	for (const rows of OWNED) {
-		const batch = await rows(ctx.db, userId).take(remaining + 1);
+		const query = rows(ctx.db, userId, fate);
+		if (!query) continue;
+		const batch = await query.take(remaining + 1);
 		for (const row of batch.slice(0, remaining)) await ctx.db.delete(row._id);
 		if (batch.length > remaining) return false;
 		remaining -= batch.length;

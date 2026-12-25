@@ -446,6 +446,32 @@ function playedSeat(
 	);
 }
 
+/**
+ * The seats of the people who played a finished game, computers left out:
+ * its roster's people, also for friends' recent players. A card or dice
+ * table's joiner who never got a seat only watched.
+ */
+export async function playedSeats(
+	ctx: QueryCtx,
+	session: Doc<"gameSessions">,
+): Promise<Doc<"sessionParticipants">[]> {
+	const lineup = await lineupOf(ctx, session);
+	const participants = await listParticipants(ctx, session._id);
+	if (!lineup) {
+		return participants.filter((participant) =>
+			playedSeat(session, participant),
+		);
+	}
+	const seated = new Set(
+		lineup.seats.flatMap((seat) => seat.participantId ?? []),
+	);
+	return participants.filter(
+		(participant) =>
+			seated.has(participant._id) &&
+			!removedBefore(participant, session.endedAt),
+	);
+}
+
 type RosterPlayer = {
 	participantId: Id<"sessionParticipants"> | null;
 	/** Null for a computer player, which the client names by `botIndex`. */

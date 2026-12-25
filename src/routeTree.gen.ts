@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as AccountRouteImport } from './routes/account'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
+import { Route as FriendRouteImport } from './routes/friend'
 import { Route as JoinRouteImport } from './routes/join'
 import { Route as MusicTimelineRouteImport } from './routes/music-timeline'
 import { Route as SignInRouteImport } from './routes/sign-in'
@@ -89,6 +90,11 @@ const AccountRoute = AccountRouteImport.update({
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
   id: '/forgot-password',
   path: '/forgot-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FriendRoute = FriendRouteImport.update({
+  id: '/friend',
+  path: '/friend',
   getParentRoute: () => rootRouteImport,
 } as any)
 const JoinRoute = JoinRouteImport.update({
@@ -383,6 +389,7 @@ export interface FileRoutesByFullPath {
   '/about': typeof AboutRoute
   '/account': typeof AccountRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/friend': typeof FriendRoute
   '/join': typeof JoinRoute
   '/music-timeline': typeof MusicTimelineRoute
   '/sign-in': typeof SignInRoute
@@ -446,6 +453,7 @@ export interface FileRoutesByTo {
   '/about': typeof AboutRoute
   '/account': typeof AccountRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/friend': typeof FriendRoute
   '/join': typeof JoinRoute
   '/music-timeline': typeof MusicTimelineRoute
   '/sign-in': typeof SignInRoute
@@ -510,6 +518,7 @@ export interface FileRoutesById {
   '/about': typeof AboutRoute
   '/account': typeof AccountRoute
   '/forgot-password': typeof ForgotPasswordRoute
+  '/friend': typeof FriendRoute
   '/join': typeof JoinRoute
   '/music-timeline': typeof MusicTimelineRoute
   '/sign-in': typeof SignInRoute
@@ -575,6 +584,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/account'
     | '/forgot-password'
+    | '/friend'
     | '/join'
     | '/music-timeline'
     | '/sign-in'
@@ -638,6 +648,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/account'
     | '/forgot-password'
+    | '/friend'
     | '/join'
     | '/music-timeline'
     | '/sign-in'
@@ -701,6 +712,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/account'
     | '/forgot-password'
+    | '/friend'
     | '/join'
     | '/music-timeline'
     | '/sign-in'
@@ -765,6 +777,7 @@ export interface RootRouteChildren {
   AboutRoute: typeof AboutRoute
   AccountRoute: typeof AccountRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
+  FriendRoute: typeof FriendRoute
   JoinRoute: typeof JoinRoute
   MusicTimelineRoute: typeof MusicTimelineRoute
   SignInRoute: typeof SignInRoute
@@ -852,6 +865,13 @@ declare module '@tanstack/react-router' {
       path: '/forgot-password'
       fullPath: '/forgot-password'
       preLoaderRoute: typeof ForgotPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/friend': {
+      id: '/friend'
+      path: '/friend'
+      fullPath: '/friend'
+      preLoaderRoute: typeof FriendRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/join': {
@@ -1261,6 +1281,7 @@ const rootRouteChildren: RootRouteChildren = {
   AboutRoute: AboutRoute,
   AccountRoute: AccountRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
+  FriendRoute: FriendRoute,
   JoinRoute: JoinRoute,
   MusicTimelineRoute: MusicTimelineRoute,
   SignInRoute: SignInRoute,

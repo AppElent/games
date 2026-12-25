@@ -194,12 +194,15 @@ every Convex call. The UI in `src/lib/auth` is copied from the shared
   Profile, the host gate). "Sign in again" (delete account, change password) signs out
   first, which rebuilds the app on Play, so it sets a return target
   (`apps/mobile/src/auth/return-target.ts`) that the root navigator honours for the same
-  account. Leaving the sign-in modal without signing in (Close, swipe, Android back)
-  drops it.
+  account. A friend link opened while signed out sets one without an account, which
+  whoever signs in next takes. Leaving the sign-in modal without signing in (Close,
+  swipe, Android back) drops it.
 - `POST /clerk/webhook` (`convex/http.ts`) purges the data of a Clerk user deleted
   anywhere (another AppElent app, the Clerk dashboard) with the same
   `deleteAccountData` as `deleteMyData`, through `account.purgeDeletedUser`, which
-  schedules itself until `done`. It checks the Svix signature against
+  schedules itself until `done`. Unlike `deleteMyData`, which keeps the blocks other
+  players placed on the account and its last hour of rate-limit rows while the login
+  stays, the purge deletes those too. It checks the Svix signature against
   `CLERK_WEBHOOK_SECRET` within five minutes of the delivery's timestamp
   (`convex/lib/clerkWebhook.ts`): missing headers get 400, a bad or stale signature
   401, an unset secret 500, all with no side effects. Other event types and repeat

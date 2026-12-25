@@ -14,6 +14,10 @@ import { canShareLinks, shareLink } from "#/lib/share-link";
 import { useCopyFeedback } from "#/lib/use-copy-feedback";
 import { ShowOnTvButton } from "../party/ShowOnTvButton";
 import {
+	InviteFriendsButton,
+	type InviteSession,
+} from "../profile/InviteFriends";
+import {
 	Card,
 	ErrorNotice,
 	PrimaryButton,
@@ -46,7 +50,16 @@ export function ClockLobby(props: ClockScreenProps) {
 					<h1 className="club-title text-[26px] font-bold text-[var(--club-text)]">
 						{copy.lobby.title}
 					</h1>
-					<CodeCard joinCode={session.joinCode} joinUrl={props.joinUrl} />
+					<CodeCard
+						joinCode={session.joinCode}
+						joinUrl={props.joinUrl}
+						session={{
+							sessionId: session._id,
+							isHost: view.isHost,
+							status: session.status,
+							joinCode: session.joinCode,
+						}}
+					/>
 				</>
 			) : (
 				<div>
@@ -267,9 +280,11 @@ function TeamCards({ bundle, view, actions, awayIds }: ClockScreenProps) {
 function CodeCard({
 	joinCode,
 	joinUrl,
+	session,
 }: {
 	joinCode?: string;
 	joinUrl: string;
+	session: InviteSession;
 }) {
 	const copy = useClockCopy();
 	const [showQr, setShowQr] = useState(false);
@@ -331,6 +346,10 @@ function CodeCard({
 					className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-[var(--club-accent-dim)] px-3.5 text-sm font-bold text-[var(--club-cyan)]"
 				/>
 			</div>
+			<InviteFriendsButton
+				session={session}
+				className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-[var(--club-accent-dim)] px-3.5 text-sm font-bold text-[var(--club-cyan)]"
+			/>
 		</Card>
 	);
 }

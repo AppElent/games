@@ -76,6 +76,12 @@ export function BluffDiceRoom({
 
 	return (
 		<RoomFrame
+			session={{
+				sessionId: bundle.session._id,
+				isHost,
+				status: bundle.session.status,
+				joinCode: bundle.session.joinCode,
+			}}
 			gameTitle={messages.catalog["bluff-dice"].title}
 			title={bundle.session.title}
 			joinCode={bundle.session.joinCode}

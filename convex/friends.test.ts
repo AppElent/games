@@ -1,0 +1,841 @@
+import { collectAccountExport } from "@arcadeclub/core/account-export";
+import {
+	FRIEND_CODE_TRIES_PER_HOUR,
+	INVITES_PER_HOUR,
+} from "@arcadeclub/core/friends";
+import { describe, expect, it } from "vitest";
+import { api, internal } from "./_generated/api";
+import type { Doc, Id } from "./_generated/dataModel";
+import {
+	advance,
+	expectCode,
+	freezeClock,
+	type SessionId,
+	setup,
+	type T,
+} from "./test.helpers";
+
+freezeClock();
+
+const ANN = "user_ann";
+const BOB = "user_bob";
+const CAT = "user_cat";
+const DAN = "user_dan";
+const NAMES: Record<string, string> = {
+	[ANN]: "Ann",
+	[BOB]: "Bob",
+	[CAT]: "Cat",
+	[DAN]: "Dan",
+};
+const TODAY = "2026-01-01";
+
+const as = (t: T, subject: string) => t.withIdentity({ subject });
+
+async function codeOf(t: T, subject: string) {
+	return await as(t, subject).mutation(api.friends.ensureCode, {
+		displayName: NAMES[subject] ?? subject,
+	});
+}
+
+async function request(t: T, from: string, to: string) {
+	return await as(t, from).mutation(api.friends.sendRequest, {
+		code: await codeOf(t, to),
+		displayName: NAMES[from] ?? from,
+	});
+}
+
+async function overview(t: T, subject: string) {
+	const result = await as(t, subject).query(api.friends.overview, {});
+	if (!result) throw new Error("signed out");
+	return result;
+}
+
+async function playerIdOf(t: T, subject: string) {
+	return await t.run(async (ctx) => {
+		const row = await ctx.db
+			.query("playerProfiles")
+			.withIndex("by_user", (q) => q.eq("userId", subject))
+			.unique();
+		if (!row) throw new Error(`no profile for ${subject}`);
+		return row._id;
+	});
+}
+
+async function befriend(t: T, a: string, b: string) {
+	await request(t, a, b);
+	await as(t, b).mutation(api.friends.respond, {
+		playerId: await playerIdOf(t, a),
+		accept: true,
+		displayName: NAMES[b] ?? b,
+	});
+}
+
+/** A solve of today's daily; `merged`, one a guest's device reported. */
+async function solveDaily(
+	t: T,
+	subject: string,
+	seconds: number,
+	merged = false,
+) {
+	await t.run((ctx) =>
+		ctx.db.insert("sudokuDailyResults", {
+			userId: subject,
+			date: TODAY,
+			startedAt: Date.now(),
+			solvedAt: Date.now(),
+			seconds,
+			counted: true,
+			updatedAt: Date.now(),
+			...(merged ? { mergedAt: Date.now() } : {}),
+		}),
+	);
+}
+
+/** Friends' times `subject` sees, or null while theirs is not checked. */
+const timesSeenBy = async (t: T, subject: string) =>
+	(
+		await as(t, subject).query(api.friends.friendsToday, { date: TODAY })
+	)?.friends.map((row) => `${row.name} ${row.seconds}`) ?? null;
+
+/** A room `host` hosts, still open, and a seat for each of `players`. */
+async function room(
+	t: T,
+	host: string,
+	options: {
+		status?: Doc<"gameSessions">["status"];
+		gameType?: Doc<"gameSessions">["gameType"];
+		locked?: boolean;
+		players?: {
+			userId: string;
+			role?: "player" | "watcher";
+			kickedAt?: number;
+		}[];
+	} = {},
+) {
+	return await t.run(async (ctx) => {
+		const sessionId = await ctx.db.insert("gameSessions", {
+			gameType: options.gameType ?? "hitster",
+			status: options.status ?? "lobby",
+			joinMode: "room",
+			authPolicy: "signedInRequired",
+			title: "Room",
+			hostUserId: host,
+			joinCode: `C${Math.floor(Math.random() * 1e5)}`,
+			...(options.status === "completed" ? { endedAt: Date.now() } : {}),
+			...(options.locked ? { locked: true } : {}),
+		});
+		const seats: Record<string, Id<"sessionParticipants">> = {};
+		for (const player of [{ userId: host }, ...(options.players ?? [])]) {
+			seats[player.userId] = await ctx.db.insert("sessionParticipants", {
+				sessionId,
+				userId: player.userId,
+				displayName: NAMES[player.userId] ?? player.userId,
+				role: player.userId === host ? "host" : (player.role ?? "player"),
+				connected: true,
+				lastSeen: Date.now(),
+				...(player.kickedAt ? { kickedAt: player.kickedAt } : {}),
+			});
+		}
+		await ctx.db.patch(sessionId, { hostParticipantId: seats[host] });
+		return { sessionId: sessionId as SessionId, seats };
+	});
+}
+
+describe("friend requests", () => {
+	it("makes both players friends once the request is accepted", async () => {
+		const t = setup();
+		expect(await request(t, ANN, BOB)).toBe("sent");
+		expect((await overview(t, ANN)).outgoing.map((r) => r.name)).toEqual([
+			"Bob",
+		]);
+		expect((await overview(t, BOB)).incoming.map((r) => r.name)).toEqual([
+			"Ann",
+		]);
+
+		await as(t, BOB).mutation(api.friends.respond, {
+			playerId: await playerIdOf(t, ANN),
+			accept: true,
+			displayName: "Bob",
+		});
+
+		const ann = await overview(t, ANN);
+		const bob = await overview(t, BOB);
+		expect(ann.friends.map((f) => f.name)).toEqual(["Bob"]);
+		expect(bob.friends.map((f) => f.name)).toEqual(["Ann"]);
+		expect([ann.incoming, ann.outgoing, bob.incoming, bob.outgoing]).toEqual([
+			[],
+			[],
+			[],
+			[],
+		]);
+	});
+
+	it("accepts at once when the other player already asked", async () => {
+		const t = setup();
+		await request(t, ANN, BOB);
+		expect(await request(t, BOB, ANN)).toBe("friends");
+		expect((await overview(t, ANN)).friends.map((f) => f.name)).toEqual([
+			"Bob",
+		]);
+	});
+
+	it("answers a wrong or own code without an error", async () => {
+		const t = setup();
+		const own = await codeOf(t, ANN);
+		const send = (code: string) =>
+			as(t, ANN).mutation(api.friends.sendRequest, {
+				code,
+				displayName: "Ann",
+			});
+		expect(await send("ZZZZZZ")).toBe("unknown");
+		expect(await send("abc")).toBe("unknown");
+		expect(await send(own.toLowerCase())).toBe("own");
+	});
+
+	it("limits friend codes to 10 tries an hour per account, wrong ones too", async () => {
+		const t = setup();
+		const bobCode = await codeOf(t, BOB);
+		for (let i = 0; i < FRIEND_CODE_TRIES_PER_HOUR; i += 1) {
+			await as(t, ANN).mutation(api.friends.sendRequest, {
+				code: "ZZZZZZ",
+				displayName: "Ann",
+			});
+		}
+		await expectCode(
+			as(t, ANN).mutation(api.friends.sendRequest, {
+				code: bobCode,
+				displayName: "Ann",
+			}),
+			"friendCodeTooMany",
+		);
+		// Another account has its own count.
+		expect(await request(t, CAT, BOB)).toBe("sent");
+		advance(60 * 60_000 + 1);
+		expect(
+			await as(t, ANN).mutation(api.friends.sendRequest, {
+				code: bobCode,
+				displayName: "Ann",
+			}),
+		).toBe("sent");
+	});
+
+	it("refuses a request or an accept a full list could not show", async () => {
+		const t = setup();
+		await codeOf(t, BOB);
+		await t.run(async (ctx) => {
+			for (let i = 0; i < 200; i += 1) {
+				await ctx.db.insert("friendLinks", {
+					userId: BOB,
+					otherUserId: `user_${i}`,
+					state: "friends",
+					since: Date.now(),
+				});
+			}
+		});
+		await request(t, BOB, ANN);
+		await expectCode(
+			as(t, ANN).mutation(api.friends.respond, {
+				playerId: await playerIdOf(t, BOB),
+				accept: true,
+				displayName: "Ann",
+			}),
+			"friendListFull",
+		);
+		// Accepting by code answers instead, so the try still counts.
+		expect(await request(t, ANN, BOB)).toBe("full");
+		const tries = await t.run((ctx) =>
+			ctx.db
+				.query("friendCodeTries")
+				.withIndex("by_user_at", (q) => q.eq("userId", ANN))
+				.collect(),
+		);
+		expect(tries).toHaveLength(1);
+	});
+
+	it("declining or removing ends the request or the friendship on both sides", async () => {
+		const t = setup();
+		await request(t, ANN, BOB);
+		await as(t, BOB).mutation(api.friends.respond, {
+			playerId: await playerIdOf(t, ANN),
+			accept: false,
+			displayName: "Bob",
+		});
+		expect((await overview(t, ANN)).outgoing).toEqual([]);
+
+		await befriend(t, ANN, BOB);
+		await as(t, ANN).mutation(api.friends.remove, {
+			playerId: await playerIdOf(t, BOB),
+		});
+		expect((await overview(t, BOB)).friends).toEqual([]);
+		await expectCode(
+			as(t, BOB).mutation(api.friends.respond, {
+				playerId: await playerIdOf(t, ANN),
+				accept: true,
+				displayName: "Bob",
+			}),
+			"friendNotFound",
+		);
+	});
+
+	it("shows a friend's open lobby with its code, and no code once it started", async () => {
+		const t = setup();
+		await befriend(t, ANN, BOB);
+		const { sessionId } = await room(t, BOB);
+		const [friend] = (await overview(t, ANN)).friends;
+		expect(friend.room).toEqual(
+			expect.objectContaining({
+				gameType: "hitster",
+				joinCode: expect.any(String),
+			}),
+		);
+		await t.run((ctx) => ctx.db.patch(sessionId, { status: "active" }));
+		expect((await overview(t, ANN)).friends[0].room?.joinCode).toBeNull();
+	});
+
+	it("leaves out a room in a game whose screens send no heartbeat", async () => {
+		const t = setup();
+		await befriend(t, ANN, BOB);
+		await room(t, BOB, { gameType: "live-quiz" });
+		expect((await overview(t, ANN)).friends[0].room).toBeNull();
+	});
+});
+
+describe("blocking", () => {
+	it("ends the friendship and stops requests and invites from that player", async () => {
+		const t = setup();
+		await befriend(t, ANN, BOB);
+		const { sessionId } = await room(t, BOB);
+		await as(t, BOB).mutation(api.friends.invite, {
+			sessionId,
+			playerId: await playerIdOf(t, ANN),
+		});
+		expect(await as(t, ANN).query(api.friends.invites, {})).toHaveLength(1);
+
+		await as(t, ANN).mutation(api.friends.block, {
+			playerId: await playerIdOf(t, BOB),
+		});
+
+		expect((await overview(t, ANN)).friends).toEqual([]);
+		expect((await overview(t, BOB)).friends).toEqual([]);
+		expect(await as(t, ANN).query(api.friends.invites, {})).toEqual([]);
+		// Bob's request reads as an unknown code, so the block never shows.
+		expect(await request(t, BOB, ANN)).toBe("unknown");
+		expect((await overview(t, ANN)).incoming).toEqual([]);
+		await expectCode(
+			as(t, BOB).mutation(api.friends.invite, {
+				sessionId,
+				playerId: await playerIdOf(t, ANN),
+			}),
+			"inviteNotAllowed",
+		);
+	});
+});
+
+describe("friends today", () => {
+	it("stays hidden until you finish today's daily yourself", async () => {
+		const t = setup();
+		await befriend(t, ANN, BOB);
+		await solveDaily(t, BOB, 300);
+		expect(await timesSeenBy(t, ANN)).toBeNull();
+		await solveDaily(t, ANN, 400);
+		expect(await timesSeenBy(t, ANN)).toEqual(["Bob 300"]);
+	});
+
+	it("is hidden from declined, removed and blocked players", async () => {
+		const t = setup();
+		await solveDaily(t, ANN, 400);
+		await solveDaily(t, BOB, 300);
+		await solveDaily(t, CAT, 200);
+
+		await request(t, BOB, ANN);
+		await as(t, ANN).mutation(api.friends.respond, {
+			playerId: await playerIdOf(t, BOB),
+			accept: false,
+			displayName: "Ann",
+		});
+		expect(await timesSeenBy(t, BOB)).toEqual([]);
+
+		await befriend(t, ANN, BOB);
+		await as(t, ANN).mutation(api.friends.remove, {
+			playerId: await playerIdOf(t, BOB),
+		});
+		expect(await timesSeenBy(t, BOB)).toEqual([]);
+
+		await befriend(t, ANN, CAT);
+		expect(await timesSeenBy(t, CAT)).toEqual(["Ann 400"]);
+		await as(t, ANN).mutation(api.friends.block, {
+			playerId: await playerIdOf(t, CAT),
+		});
+		expect(await timesSeenBy(t, CAT)).toEqual([]);
+	});
+
+	it("counts only solves the server checked, not a guest device's word", async () => {
+		const t = setup();
+		await befriend(t, ANN, BOB);
+		await befriend(t, ANN, CAT);
+		await solveDaily(t, BOB, 300);
+		await solveDaily(t, CAT, 1, true);
+		await solveDaily(t, ANN, 400, true);
+		expect(await timesSeenBy(t, ANN)).toBeNull();
+		// Bob solved on the server; Cat's merged 1 second does not rank.
+		expect(await timesSeenBy(t, BOB)).toEqual([]);
+		await solveDaily(t, DAN, 500);
+		await befriend(t, DAN, BOB);
+		await befriend(t, DAN, CAT);
+		expect(await timesSeenBy(t, DAN)).toEqual(["Bob 300"]);
+	});
+
+	it("keeps a checked time that a merged guest solve replaced", async () => {
+		const t = setup();
+		await befriend(t, ANN, BOB);
+		await solveDaily(t, BOB, 300);
+		await t.run((ctx) =>
+			ctx.db.insert("sudokuDailyResults", {
+				userId: ANN,
+				date: TODAY,
+				startedAt: Date.now(),
+				solvedAt: Date.now(),
+				seconds: 90,
+				counted: true,
+				mergedAt: Date.now(),
+				checkedSeconds: 400,
+				updatedAt: Date.now(),
+			}),
+		);
+		expect(await timesSeenBy(t, ANN)).toEqual(["Bob 300"]);
+		expect(await timesSeenBy(t, BOB)).toEqual(["Ann 400"]);
+		// Ann ranks herself by the same checked time Bob sees.
+		const own = await as(t, ANN).query(api.friends.friendsToday, {
+			date: TODAY,
+		});
+		expect(own?.seconds).toBe(400);
+	});
+
+	it("shares nothing of an account part way through deleting its data", async () => {
+		const t = setup();
+		await befriend(t, ANN, BOB);
+		await solveDaily(t, ANN, 400);
+		await solveDaily(t, BOB, 300);
+		await as(t, BOB).mutation(api.friends.setShareDailyTimes, { share: false });
+		// A deletion batch ended after Bob's profile went, before his links.
+		const bob = await playerIdOf(t, BOB);
+		await t.run((ctx) => ctx.db.delete(bob));
+		expect(await timesSeenBy(t, ANN)).toEqual([]);
+	});
+
+	it("shows nobody your times while sharing is off", async () => {
+		const t = setup();
+		await befriend(t, ANN, BOB);
+		await befriend(t, ANN, CAT);
+		await solveDaily(t, ANN, 400);
+		await solveDaily(t, BOB, 300);
+		await solveDaily(t, CAT, 200);
+		await as(t, ANN).mutation(api.friends.setShareDailyTimes, { share: false });
+		expect(await timesSeenBy(t, BOB)).toEqual([]);
+		expect(await timesSeenBy(t, CAT)).toEqual([]);
+		// Ann still sees theirs, fastest first.
+		expect(await timesSeenBy(t, ANN)).toEqual(["Cat 200", "Bob 300"]);
+		expect((await overview(t, ANN)).shareDailyTimes).toBe(false);
+	});
+});
+
+describe("invites", () => {
+	it("lets a host invite a friend or a recent player, at most 10 an hour", async () => {
+		const t = setup();
+		await befriend(t, ANN, BOB);
+		const others = Array.from(
+			{ length: INVITES_PER_HOUR },
+			(_, i) => `user_${i}`,
+		);
+		const finished = await room(t, ANN, {
+			status: "completed",
+			players: others.map((userId) => ({ userId })),
+		});
+		const open = await room(t, ANN);
+
+		await as(t, ANN).mutation(api.friends.invite, {
+			sessionId: open.sessionId,
+			playerId: await playerIdOf(t, BOB),
+		});
+		// The same player again sends nothing new and is not counted.
+		await as(t, ANN).mutation(api.friends.invite, {
+			sessionId: open.sessionId,
+			playerId: await playerIdOf(t, BOB),
+		});
+		for (const userId of others.slice(0, INVITES_PER_HOUR - 1)) {
+			await as(t, ANN).mutation(api.friends.invite, {
+				sessionId: open.sessionId,
+				seatId: finished.seats[userId],
+			});
+		}
+		await expectCode(
+			as(t, ANN).mutation(api.friends.invite, {
+				sessionId: open.sessionId,
+				seatId: finished.seats[others[INVITES_PER_HOUR - 1]],
+			}),
+			"inviteTooMany",
+		);
+
+		const [invite] = await as(t, BOB).query(api.friends.invites, {});
+		expect(invite).toEqual(
+			expect.objectContaining({
+				from: { name: "Ann", avatar: null, hue: null },
+				gameType: "hitster",
+				joinCode: expect.any(String),
+			}),
+		);
+		await as(t, BOB).mutation(api.friends.dismissInvite, {
+			inviteId: invite.inviteId,
+		});
+		expect(await as(t, BOB).query(api.friends.invites, {})).toEqual([]);
+	});
+
+	it("refuses a player who is neither a friend nor played with the host, and a non-host", async () => {
+		const t = setup();
+		const open = await room(t, ANN, { players: [{ userId: CAT }] });
+		const watched = await room(t, BOB, {
+			status: "completed",
+			players: [{ userId: ANN, role: "watcher" }],
+		});
+		await codeOf(t, CAT);
+		await expectCode(
+			as(t, ANN).mutation(api.friends.invite, {
+				sessionId: open.sessionId,
+				playerId: await playerIdOf(t, CAT),
+			}),
+			"inviteNotAllowed",
+		);
+		// Ann only watched Bob's game.
+		await expectCode(
+			as(t, ANN).mutation(api.friends.invite, {
+				sessionId: open.sessionId,
+				seatId: watched.seats[BOB],
+			}),
+			"inviteNotAllowed",
+		);
+		await expectCode(
+			as(t, CAT).mutation(api.friends.invite, {
+				sessionId: open.sessionId,
+				seatId: watched.seats[BOB],
+			}),
+			"inviteNotHost",
+		);
+	});
+
+	it("counts dismissed invites towards the limit and never resends one", async () => {
+		const t = setup();
+		await befriend(t, ANN, BOB);
+		const bob = await playerIdOf(t, BOB);
+		const inviteBob = async (sessionId: SessionId) => {
+			await as(t, ANN).mutation(api.friends.invite, {
+				sessionId,
+				playerId: bob,
+			});
+			const shown = await as(t, BOB).query(api.friends.invites, {});
+			for (const { inviteId } of shown) {
+				await as(t, BOB).mutation(api.friends.dismissInvite, { inviteId });
+			}
+			return shown.length;
+		};
+		const first = await room(t, ANN);
+		expect(await inviteBob(first.sessionId)).toBe(1);
+		// Dismissed: the same room is not sent again, and costs nothing.
+		expect(await inviteBob(first.sessionId)).toBe(0);
+		for (let i = 1; i < INVITES_PER_HOUR; i += 1) {
+			expect(await inviteBob((await room(t, ANN)).sessionId)).toBe(1);
+		}
+		await expectCode(
+			inviteBob((await room(t, ANN)).sessionId),
+			"inviteTooMany",
+		);
+	});
+
+	it("sends nothing to a player already in the room and refuses one removed from it", async () => {
+		const t = setup();
+		await befriend(t, ANN, BOB);
+		await befriend(t, ANN, CAT);
+		const open = await room(t, ANN);
+		const invite = async (subject: string) =>
+			await as(t, ANN).mutation(api.friends.invite, {
+				sessionId: open.sessionId,
+				playerId: await playerIdOf(t, subject),
+			});
+		expect(await invite(BOB)).toBe("sent");
+		expect(await invite(BOB)).toBe("sent");
+		expect(await as(t, BOB).query(api.friends.invites, {})).toHaveLength(1);
+		// Bob joins: his invite is done with.
+		const seat = await t.run((ctx) =>
+			ctx.db.insert("sessionParticipants", {
+				sessionId: open.sessionId,
+				userId: BOB,
+				displayName: "Bob",
+				role: "player",
+				connected: true,
+				lastSeen: Date.now(),
+			}),
+		);
+		expect(await as(t, BOB).query(api.friends.invites, {})).toEqual([]);
+		await t.run((ctx) =>
+			ctx.db.insert("sessionParticipants", {
+				sessionId: open.sessionId,
+				userId: CAT,
+				displayName: "Cat",
+				role: "player",
+				connected: true,
+				lastSeen: Date.now(),
+			}),
+		);
+		expect(await invite(CAT)).toBe("inRoom");
+		expect(await as(t, CAT).query(api.friends.invites, {})).toEqual([]);
+		// Removed by the host: no way back in through an invite.
+		await t.run((ctx) => ctx.db.patch(seat, { kickedAt: Date.now() }));
+		await expectCode(invite(BOB), "inviteRemoved");
+		expect(await as(t, BOB).query(api.friends.invites, {})).toEqual([]);
+	});
+
+	it("refuses a locked room, and a former host once hosting passed on", async () => {
+		const t = setup();
+		await befriend(t, ANN, BOB);
+		const bob = await playerIdOf(t, BOB);
+		const locked = await room(t, ANN, { locked: true });
+		await expectCode(
+			as(t, ANN).mutation(api.friends.invite, {
+				sessionId: locked.sessionId,
+				playerId: bob,
+			}),
+			"roomLocked",
+		);
+		const open = await room(t, ANN, { players: [{ userId: CAT }] });
+		// Hosting passed to Cat's seat; `hostUserId` would still name Ann.
+		await t.run((ctx) =>
+			ctx.db.patch(open.sessionId, { hostParticipantId: open.seats[CAT] }),
+		);
+		await expectCode(
+			as(t, ANN).mutation(api.friends.invite, {
+				sessionId: open.sessionId,
+				playerId: bob,
+			}),
+			"inviteNotHost",
+		);
+	});
+
+	it("hides invites to rooms that are over", async () => {
+		const t = setup();
+		await befriend(t, ANN, BOB);
+		const open = await room(t, ANN);
+		await as(t, ANN).mutation(api.friends.invite, {
+			sessionId: open.sessionId,
+			playerId: await playerIdOf(t, BOB),
+		});
+		await t.run((ctx) => ctx.db.patch(open.sessionId, { status: "completed" }));
+		expect(await as(t, BOB).query(api.friends.invites, {})).toEqual([]);
+	});
+
+	it("hides an invite while its room is locked, and shows it again after", async () => {
+		const t = setup();
+		await befriend(t, ANN, BOB);
+		const open = await room(t, ANN);
+		await as(t, ANN).mutation(api.friends.invite, {
+			sessionId: open.sessionId,
+			playerId: await playerIdOf(t, BOB),
+		});
+		await t.run((ctx) => ctx.db.patch(open.sessionId, { locked: true }));
+		expect(await as(t, BOB).query(api.friends.invites, {})).toEqual([]);
+		await t.run((ctx) => ctx.db.patch(open.sessionId, { locked: false }));
+		expect(await as(t, BOB).query(api.friends.invites, {})).toHaveLength(1);
+	});
+});
+
+describe("recent players", () => {
+	it("lists who you finished a game with, without watchers, removed or blocked players", async () => {
+		const t = setup();
+		await room(t, ANN, {
+			status: "completed",
+			players: [
+				{ userId: BOB },
+				{ userId: CAT, role: "watcher" },
+				{ userId: "user_kicked", kickedAt: Date.now() - 1 },
+				{ userId: "user_blocked" },
+			],
+		});
+		await room(t, ANN, { players: [{ userId: "user_open" }] });
+		// Solo games since then do not push Bob out.
+		for (let i = 0; i < 60; i += 1) await room(t, ANN, { status: "completed" });
+		const recent = await as(t, ANN).query(api.friends.recentPlayers, {});
+		const blocked = recent.find((r) => r.name === "user_blocked");
+		if (!blocked) throw new Error("user_blocked is not a recent player");
+		await as(t, ANN).mutation(api.friends.block, { seatId: blocked.seatId });
+		expect(
+			(await as(t, ANN).query(api.friends.recentPlayers, {})).map(
+				(r) => r.name,
+			),
+		).toEqual(["Bob"]);
+	});
+
+	it("leaves out a player removed after the game, and puts the last game finished first", async () => {
+		const t = setup();
+		const early = await room(t, ANN, {
+			status: "lobby",
+			players: [{ userId: BOB }],
+		});
+		advance(60_000);
+		await room(t, ANN, {
+			status: "completed",
+			players: [{ userId: CAT }, { userId: "user_kicked" }],
+		});
+		advance(60_000);
+		// The room joined first finishes last.
+		await t.run((ctx) =>
+			ctx.db.patch(early.sessionId, {
+				status: "completed",
+				endedAt: Date.now(),
+			}),
+		);
+		await t.run(async (ctx) => {
+			const kicked = await ctx.db
+				.query("sessionParticipants")
+				.withIndex("by_user", (q) => q.eq("userId", "user_kicked"))
+				.first();
+			if (kicked) await ctx.db.patch(kicked._id, { kickedAt: Date.now() });
+		});
+		expect(
+			(await as(t, ANN).query(api.friends.recentPlayers, {})).map(
+				(r) => r.name,
+			),
+		).toEqual(["Bob", "Cat"]);
+	});
+});
+
+describe("friends' rooms", () => {
+	it("shows the room a friend was last seen in, not their newest", async () => {
+		const t = setup();
+		await befriend(t, ANN, BOB);
+		const lobby = await room(t, BOB);
+		advance(60_000);
+		// A newer game Bob left open and walked away from.
+		const abandoned = await room(t, CAT, { players: [{ userId: BOB }] });
+		await t.run((ctx) =>
+			ctx.db.patch(abandoned.seats[BOB], { lastSeen: Date.now() - 120_000 }),
+		);
+		const joinCode = await t.run(
+			async (ctx) => (await ctx.db.get(lobby.sessionId))?.joinCode,
+		);
+		const [friend] = (await overview(t, ANN)).friends;
+		expect(friend.room?.joinCode).toBe(joinCode);
+	});
+});
+
+describe("signed out", () => {
+	it("refuses every change and shows nothing", async () => {
+		const t = setup();
+		await codeOf(t, ANN);
+		const ann = await playerIdOf(t, ANN);
+		const open = await room(t, ANN);
+		const inviteId = await t.run((ctx) =>
+			ctx.db.insert("roomInvites", {
+				sessionId: open.sessionId,
+				fromUserId: ANN,
+				toUserId: BOB,
+				createdAt: Date.now(),
+			}),
+		);
+		const changes = [
+			t.mutation(api.friends.ensureCode, { displayName: "X" }),
+			t.mutation(api.friends.sendRequest, { code: "ZZZZZZ", displayName: "X" }),
+			t.mutation(api.friends.respond, {
+				playerId: ann,
+				accept: true,
+				displayName: "X",
+			}),
+			t.mutation(api.friends.remove, { playerId: ann }),
+			t.mutation(api.friends.block, { playerId: ann }),
+			t.mutation(api.friends.setShareDailyTimes, { share: false }),
+			t.mutation(api.friends.invite, {
+				sessionId: open.sessionId,
+				playerId: ann,
+			}),
+			t.mutation(api.friends.dismissInvite, { inviteId }),
+		];
+		for (const change of changes) await expectCode(change, "signInRequired");
+		expect(await t.query(api.friends.overview, {})).toBeNull();
+		expect(await t.query(api.friends.recentPlayers, {})).toEqual([]);
+		expect(await t.query(api.friends.invites, {})).toEqual([]);
+		expect(await t.query(api.friends.friendsToday, { date: TODAY })).toBeNull();
+	});
+});
+
+describe("account data", () => {
+	it("exports the account's own friend rows without the other person, and deletes both sides", async () => {
+		const t = setup();
+		await befriend(t, ANN, BOB);
+		await request(t, ANN, CAT);
+		const open = await room(t, BOB);
+		await as(t, BOB).mutation(api.friends.invite, {
+			sessionId: open.sessionId,
+			playerId: await playerIdOf(t, ANN),
+		});
+		await as(t, CAT).mutation(api.friends.block, {
+			playerId: await playerIdOf(t, ANN),
+		});
+
+		const exported = await collectAccountExport((cursor) =>
+			as(t, ANN).query(api.account.exportMyData, { cursor }),
+		);
+		expect(exported.friendLinks).toEqual([
+			{ state: "friends", since: expect.any(Number) },
+		]);
+		expect(JSON.stringify(exported)).not.toContain(BOB);
+		expect(exported.playerProfiles).toEqual([
+			expect.objectContaining({ displayName: "Ann" }),
+		]);
+
+		// The open room is Bob's, so Ann's deletion is not held back by it.
+		let done = false;
+		while (!done) {
+			({ done } = await as(t, ANN).mutation(api.account.deleteMyData, {
+				expectedSubject: ANN,
+			}));
+		}
+		const left = async () =>
+			await t.run(async (ctx) => {
+				const mentionsAnn = (row: Record<string, unknown>) =>
+					Object.values(row).includes(ANN);
+				return {
+					links: (await ctx.db.query("friendLinks").collect()).filter(
+						mentionsAnn,
+					),
+					invites: (await ctx.db.query("roomInvites").collect()).filter(
+						mentionsAnn,
+					),
+					blocks: (await ctx.db.query("blocks").collect()).filter(mentionsAnn)
+						.length,
+					tries: (await ctx.db.query("friendCodeTries").collect()).filter(
+						mentionsAnn,
+					).length,
+				};
+			});
+		// Ann keeps her sign-in, so Cat's block on her stays, and so do her
+		// tries of the last hour, until they no longer count.
+		expect(await left()).toEqual({
+			links: [],
+			invites: [],
+			blocks: 1,
+			tries: 2,
+		});
+		expect((await overview(t, BOB)).friends).toEqual([]);
+		expect(await request(t, ANN, CAT)).toBe("unknown");
+
+		advance(2 * 60 * 60_000);
+		await t.mutation(internal.friends.pruneRateLogs, { userId: ANN });
+		expect((await left()).tries).toBe(0);
+
+		// Once her Clerk user is gone, the block on her goes too.
+		await t.mutation(internal.account.purgeDeletedUser, { userId: ANN });
+		expect(await left()).toEqual({
+			links: [],
+			invites: [],
+			blocks: 0,
+			tries: 0,
+		});
+	});
+});

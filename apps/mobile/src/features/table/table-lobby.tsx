@@ -16,6 +16,7 @@ import { Icon } from "../../ui/icon";
 import { Notice } from "../../ui/notice";
 import { Screen } from "../../ui/screen";
 import { AppText } from "../../ui/text";
+import { InviteFriendButton } from "../friends/invite/invite-friend-button";
 import { Avatar } from "../profile/avatar/avatar";
 import { InviteQr } from "../sessions/host/invite-qr";
 import { shareInvite } from "../sessions/host/share-invite";
@@ -64,6 +65,7 @@ type LobbyControls = {
 };
 
 export function TableLobby({
+	sessionId,
 	name,
 	players,
 	table,
@@ -76,6 +78,8 @@ export function TableLobby({
 	rulesSheet,
 	testPrefix,
 }: {
+	/** The table's session, from the route. */
+	sessionId: string;
 	name: string;
 	players: { min: number; max: number };
 	table: LobbyTable;
@@ -132,6 +136,12 @@ export function TableLobby({
 							onPress={() => void shareInvite(t, name, { code })}
 							testID={`${testPrefix}-share`}
 						/>
+						{table.isHost ? (
+							<InviteFriendButton
+								sessionId={sessionId as Id<"gameSessions">}
+								testID={`${testPrefix}-invite-friend`}
+							/>
+						) : null}
 					</View>
 				</Card>
 				<Card>

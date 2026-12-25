@@ -53,6 +53,12 @@ describe("return target", () => {
 		expect(takeReturnTarget("user_1")).toBeNull();
 	});
 
+	it("returns whoever signs in to a target that names no account", () => {
+		returnAfterSignIn("/friend?code=ABC234");
+		expect(takeReturnTarget("user_2")).toBe("/friend?code=ABC234");
+		expect(takeReturnTarget("user_2")).toBeNull();
+	});
+
 	it("does not return when nothing was asked for", () => {
 		expect(takeReturnTarget("user_1")).toBeNull();
 	});

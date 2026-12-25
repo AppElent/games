@@ -17,6 +17,7 @@ import { Icon } from "../../../ui/icon";
 import { Notice } from "../../../ui/notice";
 import { Screen } from "../../../ui/screen";
 import { AppText } from "../../../ui/text";
+import { FriendsTodayCard } from "../../friends/today/friends-today-card";
 import { CheckIcon, DailyStrip, FlameIcon } from "./daily-parts";
 import { useDailyCopy, useSudokuDaily } from "./use-sudoku-daily";
 
@@ -100,7 +101,9 @@ export function DailyCompletionScreen({ date }: { date: string }) {
 						<AppText variant="secondary">{daily.archiveNoCount}</AppText>
 					</Card>
 				)}
-				{loaded.signedIn ? null : (
+				{loaded.signedIn ? (
+					<FriendsTodayCard date={date} />
+				) : (
 					<Notice
 						tone="info"
 						icon={
