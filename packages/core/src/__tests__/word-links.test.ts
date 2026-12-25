@@ -318,8 +318,8 @@ describe("share text", () => {
 
 describe("daily + helpers", () => {
 	it("resolves the same daily puzzle for the same date", () => {
-		const date = new Date("2026-07-04T10:00:00Z");
-		const other = new Date("2026-07-04T23:59:00Z");
+		const date = new Date("2026-07-04T10:00:00");
+		const other = new Date("2026-07-04T23:59:00");
 		expect(getDailyPuzzleId(WORD_LINK_PUZZLES, date)).toBe(
 			getDailyPuzzleId(WORD_LINK_PUZZLES, other),
 		);
@@ -411,9 +411,9 @@ describe("starting order", () => {
 
 	it("gives the daily the same order on the same date and another on a different date", () => {
 		const puzzle = WORD_LINK_PUZZLES[0];
-		const morning = new Date("2026-07-04T01:00:00Z");
-		const evening = new Date("2026-07-04T23:00:00Z");
-		const nextDay = new Date("2026-07-05T01:00:00Z");
+		const morning = new Date("2026-07-04T01:00:00");
+		const evening = new Date("2026-07-04T23:00:00");
+		const nextDay = new Date("2026-07-05T01:00:00");
 		const first = getWordLinkStartOrder(
 			puzzle,
 			getWordLinkDailyRng(puzzle.id, morning),

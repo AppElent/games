@@ -49,7 +49,7 @@ function WordLinksPracticePage() {
 					{wordLinks.page.dailyLink}
 				</Link>
 			</div>
-			<WordLinksGame key={puzzle.id} puzzle={puzzle} mode="practice" />
+			<WordLinksGame key={puzzle.id} puzzle={puzzle} />
 		</FullscreenGamePage>
 	);
 }

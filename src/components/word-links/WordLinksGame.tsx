@@ -1,7 +1,7 @@
-import type { Rng } from "@arcadeclub/core/random";
 import {
 	buildWordLinkShareText,
 	getSolvedTerms,
+	getWordLinkDailyRng,
 	resumeWordLinkAttempt,
 	shuffleWordLinkOrder,
 	sortGroupsByDifficulty,
@@ -47,18 +47,17 @@ function GroupBlock({
 	);
 }
 
-type Props = {
-	puzzle: WordLinkPuzzle;
-	mode: "daily" | "practice";
-	/** Draws the starting order of a new attempt; the daily passes a seeded one. */
-	startRng?: Rng;
-};
+type Props = { puzzle: WordLinkPuzzle; dailyDate?: Date };
 
-export function WordLinksGame({ puzzle, mode, startRng }: Props) {
+export function WordLinksGame({ puzzle, dailyDate }: Props) {
 	const messages = useMessages();
 	const wordLinks = messages.games.wordLinks;
 	const [attempt, setAttempt] = useState<WordLinkAttempt>(() =>
-		resumeWordLinkAttempt(puzzle, loadWordLinkAttempt(puzzle.id), startRng),
+		resumeWordLinkAttempt(
+			puzzle,
+			loadWordLinkAttempt(puzzle.id, dailyDate),
+			dailyDate && getWordLinkDailyRng(puzzle.id, dailyDate),
+		),
 	);
 	const [selected, setSelected] = useState<string[]>([]);
 	const [message, setMessage] = useState("");
@@ -70,8 +69,8 @@ export function WordLinksGame({ puzzle, mode, startRng }: Props) {
 	);
 
 	useEffect(() => {
-		saveWordLinkAttempt(attempt);
-	}, [attempt]);
+		saveWordLinkAttempt(attempt, dailyDate);
+	}, [attempt, dailyDate]);
 
 	const finished = attempt.status !== "playing";
 	useEffect(() => {
@@ -102,8 +101,8 @@ export function WordLinksGame({ puzzle, mode, startRng }: Props) {
 		if (result.type === "correct") {
 			setSelected([]);
 			setMessage(result.won ? wordLinks.game.solved : wordLinks.game.correct);
-			if (result.won && mode === "daily") {
-				recordDailyResult(true);
+			if (result.won && dailyDate) {
+				recordDailyResult(true, dailyDate);
 			}
 		} else if (result.type === "oneAway") {
 			setMessage(wordLinks.game.oneAway);
@@ -117,8 +116,8 @@ export function WordLinksGame({ puzzle, mode, startRng }: Props) {
 		if ((result.type === "oneAway" || result.type === "wrong") && result.lost) {
 			setMessage(wordLinks.game.outOfGuesses);
 			setSelected([]);
-			if (mode === "daily") {
-				recordDailyResult(false);
+			if (dailyDate) {
+				recordDailyResult(false, dailyDate);
 			}
 		}
 	}
@@ -146,7 +145,7 @@ export function WordLinksGame({ puzzle, mode, startRng }: Props) {
 			<div className="mb-3 flex items-center justify-between">
 				<p className="text-sm text-slate-300">
 					{wordLinks.game.intro}{" "}
-					{mode === "daily"
+					{dailyDate
 						? wordLinks.game.dailyNotice
 						: wordLinks.game.practiceNotice}
 				</p>
