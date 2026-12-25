@@ -17,13 +17,6 @@ import { guestHostingFullUntil, isOpenGuestRoomOf } from "./lib/guestRooms";
 export const EXPIRE_BATCH = 10;
 
 /**
- * Seats read per room for its last activity, oldest first: the host's is the
- * first. Ten rooms of this many stay well inside a mutation's read limit, so
- * a crowded room can never stop the sweep.
- */
-export const EXPIRE_SEATS = 1000;
-
-/**
  * Whether a guest may host now: `fullUntil` is null while they may, else the
  * time they may again. The client compares it with its own clock, so the
  * landing page opens again on time without this query rerunning.
@@ -64,11 +57,20 @@ export const expire = internalMutation({
 				}
 				continue;
 			}
-			const seats = await ctx.db
+			// The seat seen last is the only one that can be the latest sign
+			// of play, however crowded the room.
+			const latest = await ctx.db
 				.query("sessionParticipants")
-				.withIndex("by_session", (q) => q.eq("sessionId", session._id))
-				.take(EXPIRE_SEATS);
-			const lastActive = await lastActivityAt(ctx, session, seats);
+				.withIndex("by_session_last_seen", (q) =>
+					q.eq("sessionId", session._id),
+				)
+				.order("desc")
+				.first();
+			const lastActive = await lastActivityAt(
+				ctx,
+				session,
+				latest ? [latest] : [],
+			);
 			if (now - lastActive >= GUEST_ROOM_IDLE_MS) {
 				// Cancelled, the room refuses joins, starts and moves, leaves
 				// every Continue list and never counts as a played game.

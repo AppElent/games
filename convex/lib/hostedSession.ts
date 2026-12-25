@@ -109,7 +109,11 @@ export async function createHostedSession(
 
 	await ctx.db.patch(sessionId, { hostParticipantId: participantId });
 	if (guestRoomOf !== undefined) {
-		await ctx.db.insert("guestRooms", { guestId: guestRoomOf, sessionId });
+		await ctx.db.insert("guestRooms", {
+			guestId: guestRoomOf,
+			sessionId,
+			opened: true,
+		});
 	}
 	const session = await ctx.db.get(sessionId);
 	if (!session) {

@@ -69,6 +69,7 @@ async function fillCap(t: T, count: number) {
 			await ctx.db.insert("guestRooms", {
 				guestId: guestIdOf(`f${index}`),
 				sessionId: filler.sessionId,
+				opened: true,
 			});
 		}
 	});
@@ -308,6 +309,22 @@ describe("an idle guest room", () => {
 		expect((await getDoc(t, room.sessionId))?.status).toBe("lobby");
 	});
 
+	it("counts the heartbeat of whoever joined last, not only the host's", async () => {
+		const t = setup();
+		const room = await hostClock(t);
+		const late = guestIdOf("late");
+		advance(GUEST_ROOM_IDLE_MS - 60_000);
+		const joined = await joinWithCode(t, room.joinCode as string, late);
+		advance(GUEST_ROOM_IDLE_MS - 60_000);
+		await t.mutation(api.sessions.heartbeat, {
+			participantId: joined.participantId,
+			guestId: late,
+		});
+		advance(60_000);
+		await expire(t);
+		expect((await getDoc(t, room.sessionId))?.status).toBe("lobby");
+	});
+
 	it("leaves an account's room alone", async () => {
 		const t = setup();
 		const room = await signedInHost(t).mutation(api.beatTheClock.create, {
@@ -367,7 +384,11 @@ describe("an idle guest room", () => {
 			return id;
 		})) as SessionId;
 		await t.run((ctx) =>
-			ctx.db.insert("guestRooms", { guestId: GUEST, sessionId: missing }),
+			ctx.db.insert("guestRooms", {
+				guestId: GUEST,
+				sessionId: missing,
+				opened: true,
+			}),
 		);
 		advance(GUEST_ROOM_CAP_WINDOW_MS + 1);
 		await expire(t);
@@ -475,6 +496,38 @@ describe("handing over hosting", () => {
 		advance(GUEST_ROOM_IDLE_MS);
 		await expire(t);
 		expect((await getDoc(t, room.sessionId))?.status).toBe("cancelled");
+	});
+
+	it("never counts a handed-over or reopened room toward the cap", async () => {
+		const t = setup();
+		await fillCap(t, GUEST_ROOMS_PER_HOUR - 1);
+		const room = await signedInHost(t).mutation(api.beatTheClock.create, {
+			...CLOCK,
+		});
+		const joined = await joinWithCode(t, room.joinCode as string, GUEST);
+		await handOver(t, room.sessionId, room.participantId, joined.participantId);
+		expect((await t.query(api.guestRooms.hosting, {})).fullUntil).toBeNull();
+		await hostClock(t, guestIdOf("last"));
+		expect(
+			(await t.query(api.guestRooms.hosting, {})).fullUntil,
+		).not.toBeNull();
+	});
+
+	it("counts a room handed to a guest before guest hosting shipped", async () => {
+		const t = setup();
+		const room = await signedInHost(t).mutation(api.hitster.create, {
+			...TIMELINE,
+		});
+		const joined = await joinWithCode(t, room.joinCode as string, GUEST);
+		// Before this change a transfer left no guestRooms row behind.
+		await t.run(async (ctx) => {
+			await ctx.db.patch(room.sessionId, {
+				hostParticipantId: joined.participantId,
+				hostUserId: undefined,
+			});
+		});
+		expect(await guestRoomCount(t)).toBe(0);
+		await expectCode(hostClock(t), "guestRoomOpen");
 	});
 });
 

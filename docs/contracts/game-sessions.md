@@ -57,7 +57,9 @@ skill.
   room takes no more moves (`requireNotCancelled`). The host seat, not
   `hostUserId`, makes an open guest room: handing a room to a guest or
   reopening it with Play again tracks it too (`trackGuestHost`), and the
-  legacy `sessions.create` refuses a guest outside solo games. Signing in
+  legacy `sessions.create` refuses a guest outside solo games. Neither a
+  handover nor Play again counts toward the cap. Handing a room of another
+  game to a signed-out player is unchanged and unlimited. Signing in
   mid-session hands the room to the account through `profile.claimGuest`, and
   no limit applies from then on. Signed out, `guestRooms.hosting` tells the
   party landing pages and room settings (web `HostGate`, phone

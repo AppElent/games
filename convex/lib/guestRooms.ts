@@ -52,8 +52,8 @@ export async function isOpenGuestRoomOf(
 export async function guestHostingFullUntil(ctx: ReadCtx, now: number) {
 	const recent = await ctx.db
 		.query("guestRooms")
-		.withIndex("by_creation_time", (q) =>
-			q.gt("_creationTime", now - GUEST_ROOM_CAP_WINDOW_MS),
+		.withIndex("by_opened", (q) =>
+			q.eq("opened", true).gt("_creationTime", now - GUEST_ROOM_CAP_WINDOW_MS),
 		)
 		.order("desc")
 		.take(GUEST_ROOMS_PER_HOUR);
@@ -63,25 +63,39 @@ export async function guestHostingFullUntil(ctx: ReadCtx, now: number) {
 	return Math.ceil(oldest._creationTime + GUEST_ROOM_CAP_WINDOW_MS);
 }
 
-/** Refuses a guest who already hosts an open room other than `except`. */
+/**
+ * Seats of a guest read for the one-room check, newest first. An open room
+ * is recent, so older seats never hide one; the bound keeps the read small.
+ */
+export const GUEST_SEATS_CHECKED = 500;
+
+/**
+ * Refuses a guest who already hosts an open room of a guest game other than
+ * `except`. It reads the guest's host seats, not `guestRooms`, so a room
+ * handed to the guest before guest hosting shipped counts too.
+ */
 async function requireNoOtherOpenRoom(
 	ctx: MutationCtx,
 	guestId: string,
 	except?: Doc<"gameSessions">["_id"],
 ) {
-	const rooms = await ctx.db
-		.query("guestRooms")
+	const seats = await ctx.db
+		.query("sessionParticipants")
 		.withIndex("by_guest", (q) => q.eq("guestId", guestId))
-		.collect();
-	for (const room of rooms) {
-		if (room.sessionId === except) continue;
+		.order("desc")
+		.take(GUEST_SEATS_CHECKED);
+	for (const seat of seats) {
+		if (seat.userId || seat.sessionId === except) continue;
+		const session = await ctx.db.get(seat.sessionId);
 		if (
-			await isOpenGuestRoomOf(ctx, await ctx.db.get(room.sessionId), guestId)
+			session &&
+			isOpen(session) &&
+			session.hostParticipantId === seat._id &&
+			guestsCanHost(session.gameType)
 		) {
 			throw gameError("guestRoomOpen");
 		}
 	}
-	return rooms;
 }
 
 /** Refuses a guest who already hosts an open room, and any guest at the cap. */
@@ -99,9 +113,8 @@ export async function requireGuestRoomAllowed(
 /**
  * After hosting moved to a guest, or a finished guest room reopened for Play
  * again: the room is that guest's one open room, and tracked again so it
- * idles out. Its row counts toward the hourly cap, but the cap never refuses
- * it: the room is not new. Nothing for an account host, or a game guests
- * never host.
+ * idles out. The room is not new, so the hourly cap neither refuses nor
+ * counts it. Nothing for an account host, or a game guests never host.
  */
 export async function trackGuestHost(
 	ctx: MutationCtx,
@@ -110,8 +123,16 @@ export async function trackGuestHost(
 	if (!guestsCanHost(session.gameType)) return;
 	const guestId = await guestHostOf(ctx, session);
 	if (guestId === undefined) return;
-	const rooms = await requireNoOtherOpenRoom(ctx, guestId, session._id);
-	if (!rooms.some((room) => room.sessionId === session._id)) {
-		await ctx.db.insert("guestRooms", { guestId, sessionId: session._id });
+	await requireNoOtherOpenRoom(ctx, guestId, session._id);
+	const rows = await ctx.db
+		.query("guestRooms")
+		.withIndex("by_guest", (q) => q.eq("guestId", guestId))
+		.collect();
+	if (!rows.some((row) => row.sessionId === session._id)) {
+		await ctx.db.insert("guestRooms", {
+			guestId,
+			sessionId: session._id,
+			opened: false,
+		});
 	}
 }
