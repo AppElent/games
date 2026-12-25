@@ -185,6 +185,16 @@ export const FEATURES = defineFeatures([
 		},
 	},
 	{
+		// Friend codes, requests, blocks, room invites and friends' daily times
+		// (APP-1233). Web: the Friends block on My games and the /friend link;
+		// mobile: the Friends section on Profile and the same link.
+		id: "friends",
+		kind: "share-target",
+		status: "parity",
+		platforms: ["web", "mobile"],
+		routes: { web: ["friend"], mobile: ["friend"] },
+	},
+	{
 		id: "workbench",
 		kind: "product",
 		status: "exclusive",

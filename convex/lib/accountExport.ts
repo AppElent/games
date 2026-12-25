@@ -126,7 +126,56 @@ export const EXPORT: { [T in TableNames]: ExportTreatment<T> } = {
 			db
 				.query("playerProfiles")
 				.withIndex("by_user", (q) => q.eq("userId", userId)),
-		view: ({ avatar, hue, updatedAt }) => ({ avatar, hue, updatedAt }),
+		view: ({
+			avatar,
+			hue,
+			updatedAt,
+			friendCode,
+			displayName,
+			shareDailyTimes,
+		}) => ({
+			avatar,
+			hue,
+			updatedAt,
+			friendCode,
+			displayName,
+			shareDailyTimes,
+		}),
+	},
+	// The other side of a friendship, block or invite is someone else's
+	// account: the export keeps what the account did and when, never who.
+	friendLinks: {
+		owned: (db, userId) =>
+			db
+				.query("friendLinks")
+				.withIndex("by_pair", (q) => q.eq("userId", userId)),
+		view: ({ state, since }) => ({ state, since }),
+	},
+	blocks: {
+		owned: (db, userId) =>
+			db.query("blocks").withIndex("by_pair", (q) => q.eq("userId", userId)),
+		view: ({ createdAt }) => ({ createdAt }),
+	},
+	roomInvites: {
+		owned: (db, userId) =>
+			db
+				.query("roomInvites")
+				.withIndex("by_from_time", (q) => q.eq("fromUserId", userId)),
+		view: ({ sessionId, createdAt }) => ({ sessionId, createdAt }),
+	},
+	friendCodeTries: {
+		owned: (db, userId) =>
+			db
+				.query("friendCodeTries")
+				.withIndex("by_user_at", (q) => q.eq("userId", userId)),
+		view: ({ at }) => ({ at }),
+	},
+	inviteSends: {
+		owned: (db, userId) =>
+			db
+				.query("inviteSends")
+				.withIndex("by_user_at", (q) => q.eq("userId", userId)),
+		view: ({ at }) => ({ at }),
 	},
 	contentDrafts: {
 		owned: (db, userId) =>

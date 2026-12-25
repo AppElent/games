@@ -10,6 +10,7 @@ import { radius, spacing, type Tokens, useThemedStyles } from "../../../theme";
 import { Button } from "../../../ui/button";
 import { Card } from "../../../ui/card";
 import { AppText } from "../../../ui/text";
+import { InviteFriendButton } from "../../friends/invite/invite-friend-button";
 import { ShowOnTvButton, ShowOnTvLine } from "../../party/tv/show-on-tv";
 import { Avatar } from "../../profile/avatar/avatar";
 import { InviteQr } from "../../sessions/host/invite-qr";
@@ -55,6 +56,12 @@ export function ClockLobby(props: ClockScreenProps) {
 								<ShowOnTvButton code={code} />
 							</View>
 							<ShowOnTvLine code={code} />
+							<View style={styles.stretch}>
+								<InviteFriendButton
+									sessionId={session._id}
+									testID="clock-invite-friend"
+								/>
+							</View>
 						</View>
 					</Card>
 				) : null
@@ -264,6 +271,7 @@ const styles = StyleSheet.create({
 	actions: { flexDirection: "row", gap: spacing.sm, alignSelf: "stretch" },
 	player: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
 	grow: { flex: 1 },
+	stretch: { alignSelf: "stretch" },
 });
 
 const createStyles = (colors: Tokens) =>

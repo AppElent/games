@@ -9,6 +9,10 @@
 					{
 						"/": "/join",
 						"comment": "Game invites: a share token or a room code"
+					},
+					{
+						"/": "/friend",
+						"comment": "Friend links: a friend code"
 					}
 				]
 			},
@@ -20,6 +24,10 @@
 					{
 						"/": "/join",
 						"comment": "Game invites: a share token or a room code"
+					},
+					{
+						"/": "/friend",
+						"comment": "Friend links: a friend code"
 					}
 				]
 			}

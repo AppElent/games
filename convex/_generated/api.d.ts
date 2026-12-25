@@ -18,6 +18,7 @@ import type * as chess from "../chess.js";
 import type * as connectFour from "../connectFour.js";
 import type * as crons from "../crons.js";
 import type * as diceGames from "../diceGames.js";
+import type * as friends from "../friends.js";
 import type * as guestRooms from "../guestRooms.js";
 import type * as hitster from "../hitster.js";
 import type * as http from "../http.js";
@@ -65,6 +66,7 @@ declare const fullApi: ApiFromModules<{
   connectFour: typeof connectFour;
   crons: typeof crons;
   diceGames: typeof diceGames;
+  friends: typeof friends;
   guestRooms: typeof guestRooms;
   hitster: typeof hitster;
   http: typeof http;

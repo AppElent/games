@@ -3,6 +3,19 @@
  * a heartbeat (`sessions.heartbeat`), and a seat that has sent none for a while
  * counts as away.
  */
+import type { GameType } from "./games";
+
+/**
+ * The games whose screens send that heartbeat, on web and the phone. In the
+ * others a seat's `lastSeen` is only when its player joined or came back, so
+ * it says nothing about whether they are still there.
+ */
+export const GAMES_WITH_HEARTBEAT: ReadonlySet<GameType> = new Set([
+	"hitster",
+	"card-games",
+	"dice-games",
+	"beat-the-clock",
+]);
 
 /** How often an open screen says its player is still there. */
 export const HEARTBEAT_MS = 20_000;

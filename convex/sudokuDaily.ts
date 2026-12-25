@@ -211,7 +211,16 @@ export const mergeGuestDays = mutation({
 			}
 			const row = await dailyRow(ctx, userId, date);
 			if (!takesSolve(row, day)) continue;
-			await storeSolve(ctx, userId, row, { ...day, mergedAt: now }, now);
+			// A solve the server checked keeps its time for friends' times.
+			const checkedSeconds =
+				row?.mergedAt === undefined ? row?.seconds : row.checkedSeconds;
+			await storeSolve(
+				ctx,
+				userId,
+				row,
+				{ ...day, mergedAt: now, checkedSeconds },
+				now,
+			);
 			merged.push(date);
 		}
 		merged.sort();

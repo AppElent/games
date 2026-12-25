@@ -3,6 +3,7 @@ import { diceSeatName } from "@arcadeclub/core/dice/table-view";
 import { useState } from "react";
 import { TableLobby } from "#/components/table/Lobby";
 import { useMessages } from "#/lib/i18n";
+import type { Id } from "../../../convex/_generated/dataModel";
 import { DicePage } from "./Chrome";
 import { DiceRulesSheet } from "./RulesSheet";
 import type { DiceTableBundle, DiceTableControls } from "./useDiceTable";
@@ -12,7 +13,9 @@ export function DiceLobby({
 	game,
 	table,
 	controls,
+	sessionId,
 }: {
+	sessionId: Id<"gameSessions">;
 	game: DiceGame;
 	table: DiceTableBundle;
 	controls: DiceTableControls;
@@ -33,6 +36,7 @@ export function DiceLobby({
 			]}
 		>
 			<TableLobby
+				sessionId={sessionId}
 				name={text.name}
 				players={game.players}
 				table={table}

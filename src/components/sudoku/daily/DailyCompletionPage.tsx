@@ -6,6 +6,7 @@ import { Toast } from "#/components/games/Toast";
 import { authPageHref, returnTarget } from "#/lib/auth";
 import { authConfig } from "#/lib/auth-config";
 import { copyToClipboard } from "#/lib/use-copy-feedback";
+import { FriendsToday } from "./FriendsToday";
 import {
 	CARD,
 	DailyPage,
@@ -101,7 +102,7 @@ export function DailyCompletionPage({ date }: { date: string }) {
 				</section>
 			)}
 
-			{signedIn ? null : <GuestNotice />}
+			{signedIn ? <FriendsToday date={date} /> : <GuestNotice />}
 
 			<ShareText text={view.shareText} />
 
