@@ -41,7 +41,8 @@ export function loadWordLinkAttempt(
 	)
 		return saved;
 
-	// Until pre-split saves age out, infer mode from the old UTC rotation.
+	// Remove when support for pre-split browser saves ends. They have no
+	// mode, so infer it from the UTC rotation in effect when play started.
 	const legacy = store[puzzleId];
 	if (!legacy) return;
 	const wasDaily = legacyDailyId(legacy.startedAt) === puzzleId;
@@ -97,9 +98,10 @@ export function recordDailyResult(
 ): WordLinkStreak {
 	const streak = loadWordLinkStreak();
 	const today = wordLinkDay(new Date());
+	const lastResult = streak.lastPlayedDay ?? streak.lastWonDay;
 	if (
 		wordLinkDay(dailyDate) !== today ||
-		(streak.lastPlayedDay ?? streak.lastWonDay) === today
+		(lastResult !== undefined && lastResult >= today)
 	) {
 		return streak;
 	}

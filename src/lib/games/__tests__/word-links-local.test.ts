@@ -14,7 +14,9 @@ import {
 	saveWordLinkAttempt,
 } from "../word-links-local";
 
-const today = new Date(2026, 6, 4, 10);
+// Pick an hour when the old UTC and new local rotations agree worldwide.
+const today = new Date(2026, 6, 4, 12);
+today.setHours(today.getTimezoneOffset() < 0 ? 15 : 9);
 const yesterday = new Date(2026, 6, 3, 12);
 const puzzle = getWordLinkPuzzleById(
 	getDailyPuzzleId(WORD_LINK_PUZZLES, today),
@@ -115,6 +117,9 @@ it.each([0, 23])("uses a legacy win's local finish date at hour %i", (hour) => {
 			},
 		}),
 	);
+	vi.setSystemTime(finishedAt);
+	expect(recordDailyResult(false, new Date(finishedAt)).current).toBe(3);
+	vi.setSystemTime(today);
 	expect(recordDailyResult(true, today)).toMatchObject({
 		current: 4,
 		best: 5,
@@ -122,3 +127,37 @@ it.each([0, 23])("uses a legacy win's local finish date at hour %i", (hour) => {
 	});
 	expect(recordDailyResult(true, today).current).toBe(4);
 });
+
+it("does not rewind credit when the matching legacy save is missing", () => {
+	window.localStorage.setItem(
+		"arcade-club.word-links.streak",
+		JSON.stringify({ current: 3, best: 5, lastWonDay: yesterdayNumber + 2 }),
+	);
+	expect(recordDailyResult(false, today).current).toBe(3);
+	expect(recordDailyResult(true, today).current).toBe(3);
+});
+
+it.each([new Date(2026, 2, 29, 0, 30), new Date(2026, 9, 25, 0, 30)])(
+	"keeps a board playable across a clock change on %s",
+	(opened) => {
+		window.localStorage.setItem(
+			"arcade-club.word-links.streak",
+			JSON.stringify({ current: 0, best: 0 }),
+		);
+		vi.setSystemTime(opened);
+		saveWordLinkAttempt(attempt, opened);
+		const evening = new Date(opened);
+		evening.setHours(23, 30);
+		vi.setSystemTime(evening);
+		expect(loadWordLinkAttempt(attempt.puzzleId, evening)).toMatchObject(
+			attempt,
+		);
+		expect(recordDailyResult(true, opened).current).toBe(1);
+		const next = new Date(evening);
+		next.setDate(next.getDate() + 1);
+		next.setHours(0, 0);
+		vi.setSystemTime(next);
+		expect(recordDailyResult(false, opened).current).toBe(1);
+		expect(recordDailyResult(true, next).current).toBe(2);
+	},
+);
