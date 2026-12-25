@@ -1,10 +1,11 @@
 import {
-	countdownDelays,
+	COUNTDOWN_POLL_MS,
+	dueTick,
+	leavesWin,
 	type SoundEvent,
 	type SoundState,
 	soundCues,
 	stopsWinSounds,
-	tickStillDue,
 } from "@arcadeclub/core/sound";
 import { useEffect, useRef } from "react";
 import { playSound, stopWinSounds } from "./player";
@@ -34,6 +35,7 @@ export function useSoundCues(state: SoundState | null, viewer?: string | null) {
 		const after = JSON.parse(key) as SoundState;
 		const prev = before.current;
 		const last = prev && prev.viewer === viewer ? prev.state : null;
+		if (leavesWin(last, after)) stopWinSounds();
 		playCues(soundCues(last, after));
 		before.current = { viewer, state: after };
 	}, [key, viewer]);
@@ -50,14 +52,13 @@ export function useCountdownSound(
 ) {
 	useEffect(() => {
 		if (!endsAt) return;
-		const start = now();
-		const timers = countdownDelays(endsAt, start).map((delay) =>
-			setTimeout(() => {
-				if (tickStillDue(start + delay, now())) playCue("countdown");
-			}, delay),
-		);
-		return () => {
-			for (const timer of timers) clearTimeout(timer);
-		};
+		let last: number | null = null;
+		const timer = setInterval(() => {
+			const tick = dueTick(endsAt, now(), last);
+			if (tick === null) return;
+			last = tick;
+			playCue("countdown");
+		}, COUNTDOWN_POLL_MS);
+		return () => clearInterval(timer);
 	}, [endsAt, now]);
 }

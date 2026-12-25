@@ -151,7 +151,9 @@ function RootNavigator({ windowReady }: { windowReady: boolean }) {
 	useGuestClaim();
 	useSoundSync();
 	// The ambient session before any sound, so the silent switch mutes the first.
-	useEffect(() => prepareAudio(), []);
+	useEffect(() => {
+		bestEffort(prepareAudio());
+	}, []);
 
 	// A sign-in that was asked to come back (`auth/return-target`) rebuilt the
 	// tree on Play; go back to where it started.

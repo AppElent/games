@@ -85,17 +85,18 @@ export function tableSoundState(
 	const seated = you !== null;
 	const autopilot = seated && table.seats[you]?.autopilot === true;
 	const rolled = newest(events, (event) => event.type === "roll");
-	// The round of the newest deal in the log. A bank game takes stakes before
-	// it deals, so the round number alone would deal too early; a deal out of
-	// view falls back to the round.
+	// The round of the newest deal in the log, 0 before the first. A bank game
+	// takes stakes before it deals, so the round number alone would deal too
+	// early. A deal out of view falls back to the round, or 0 while staking.
 	const dealt = newestEvent(events, (event) => event.type === "deal");
 	return {
 		deal:
-			kind === "cards"
-				? status === "lobby"
-					? "lobby"
-					: ((dealt?.round as number | undefined) ?? view.round ?? 1)
-				: undefined,
+			kind !== "cards"
+				? undefined
+				: status === "lobby"
+					? 0
+					: ((dealt?.round as number | undefined) ??
+						(view.phase === "stake" ? 0 : (view.round ?? 1))),
 		// The log forgets old events: a play out of view reads as 0, a drop.
 		plays:
 			kind === "cards"

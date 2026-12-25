@@ -78,7 +78,15 @@ function unlock() {
 	if (context.state !== "running") context.resume().catch(() => {});
 }
 
-const GESTURES = ["pointerdown", "keydown", "touchend"] as const;
+// Some browsers count only the end of a tap (pointerup, touchend, click) as
+// the gesture that may start audio.
+const GESTURES = [
+	"pointerdown",
+	"pointerup",
+	"touchend",
+	"click",
+	"keydown",
+] as const;
 
 /**
  * Starts the audio on the first user gesture, and starts it again on any

@@ -4,12 +4,13 @@
  * matching `haptics.*` call, so no moment buzzes twice.
  */
 import {
-	countdownDelays,
+	COUNTDOWN_POLL_MS,
+	dueTick,
+	leavesWin,
 	type SoundEvent,
 	type SoundState,
 	soundCues,
 	stopsWinSounds,
-	tickStillDue,
 } from "@arcadeclub/core/sound";
 import { useEffect, useRef } from "react";
 import { serverClock } from "../features/sessions/room/use-presence-now";
@@ -87,6 +88,7 @@ export function useSoundCues(state: SoundState | null, viewer?: string | null) {
 		const after = JSON.parse(key) as SoundState;
 		const prev = before.current;
 		const last = prev && prev.viewer === viewer ? prev.state : null;
+		if (leavesWin(last, after)) stopWinSounds();
 		cues(soundCues(last, after));
 		before.current = { viewer, state: after };
 	}, [key, viewer]);
@@ -99,14 +101,13 @@ export function useSoundCues(state: SoundState | null, viewer?: string | null) {
 export function useCountdownCue(endsAt: number | null | undefined) {
 	useEffect(() => {
 		if (!endsAt) return;
-		const start = serverClock.now();
-		const timers = countdownDelays(endsAt, start).map((delay) =>
-			setTimeout(() => {
-				if (tickStillDue(start + delay, serverClock.now())) cue("countdown");
-			}, delay),
-		);
-		return () => {
-			for (const timer of timers) clearTimeout(timer);
-		};
+		let last: number | null = null;
+		const timer = setInterval(() => {
+			const tick = dueTick(endsAt, serverClock.now(), last);
+			if (tick === null) return;
+			last = tick;
+			cue("countdown");
+		}, COUNTDOWN_POLL_MS);
+		return () => clearInterval(timer);
 	}, [endsAt]);
 }

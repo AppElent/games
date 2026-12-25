@@ -5,57 +5,40 @@ import {
 	patchUserMetadata,
 } from "../user-metadata";
 
-/** A user whose updates land only when the test lets them, like Clerk's. */
-function slowUser(start: Record<string, unknown>) {
-	const releases: (() => void)[] = [];
-	const user: MetadataUser = {
-		unsafeMetadata: start,
-		update: ({ unsafeMetadata }) =>
-			new Promise<void>((resolve) => {
-				releases.push(() => {
-					user.unsafeMetadata = unsafeMetadata;
-					resolve();
-				});
-			}),
-	};
-	/** Lets the queue reach the next update, then lands it. */
-	const settle = async () => {
-		for (let i = 0; i < 10; i += 1) await Promise.resolve();
-	};
-	const release = async () => {
-		await settle();
-		releases.shift()?.();
-		await settle();
-	};
-	return { user, release };
+/** Clerk's server: it merges each update into what it holds. */
+function server(start: Record<string, unknown>) {
+	const stored = { ...start };
+	/** A device's own copy of the user, loaded once and never refreshed. */
+	const device = (): MetadataUser => ({
+		updateMetadata: async ({ unsafeMetadata }) => {
+			Object.assign(stored, unsafeMetadata);
+		},
+	});
+	return { stored, device };
 }
 
 describe("patchUserMetadata", () => {
-	it("keeps both settings when two are saved at once", async () => {
-		const { user, release } = slowUser({ theme: "light", sound: "on" });
-		const sound = patchUserMetadata(user, { sound: "off" });
-		const theme = patchUserMetadata(user, { theme: "dark" });
-		expect(metadataWritePending()).toBe(true);
-		await release();
-		await release();
-		await Promise.all([sound, theme]);
-		expect(user.unsafeMetadata).toEqual({ theme: "dark", sound: "off" });
-		expect(metadataWritePending()).toBe(false);
+	it("keeps a phone's Sound when a stale web tab saves its theme", async () => {
+		const clerk = server({ theme: "light", sound: "on" });
+		const phone = clerk.device();
+		const staleTab = clerk.device();
+		await patchUserMetadata(phone, { sound: "off" });
+		await patchUserMetadata(staleTab, { theme: "dark" });
+		expect(clerk.stored).toEqual({ theme: "dark", sound: "off" });
 	});
 
-	it("goes on after a write fails", async () => {
-		let calls = 0;
+	it("says a write is pending until it lands, even when it fails", async () => {
+		let land: () => void = () => {};
 		const user: MetadataUser = {
-			unsafeMetadata: {},
-			update: async ({ unsafeMetadata }) => {
-				calls += 1;
-				if (calls === 1) throw new Error("offline");
-				user.unsafeMetadata = unsafeMetadata;
-			},
+			updateMetadata: () =>
+				new Promise<void>((_, reject) => {
+					land = () => reject(new Error("offline"));
+				}),
 		};
-		await expect(patchUserMetadata(user, { sound: "off" })).rejects.toThrow();
-		await patchUserMetadata(user, { theme: "dark" });
-		expect(user.unsafeMetadata).toEqual({ theme: "dark" });
+		const write = patchUserMetadata(user, { sound: "off" });
+		expect(metadataWritePending()).toBe(true);
+		land();
+		await expect(write).rejects.toThrow("offline");
 		expect(metadataWritePending()).toBe(false);
 	});
 });

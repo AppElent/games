@@ -10,10 +10,15 @@ import {
 	hitsterCountdownEnd,
 	hitsterSoundState,
 } from "@arcadeclub/core/party-sound";
+import { soundCues } from "@arcadeclub/core/sound";
 import { useKeepAwake } from "expo-keep-awake";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { useCountdownCue, useSoundCues } from "../../../feedback/cue";
+import {
+	buzzingCue,
+	useCountdownCue,
+	useSoundCues,
+} from "../../../feedback/cue";
 import { haptics } from "../../../feedback/haptics";
 import { fmt, plural, useI18n } from "../../../i18n";
 import { spacing, useTokens } from "../../../theme";
@@ -124,25 +129,19 @@ function HitsterRoomLoaded({
 	useCountdownCue(hitsterCountdownEnd(live));
 
 	const phase = live.phase;
-	// A right placement or a win buzzes through its cue instead.
-	const cueBuzzes =
-		(phase === "reveal" && (sound.placed ?? 0) > 0) ||
-		(phase === "finished" && sound.won === true);
-	const buzzRef = useRef(cueBuzzes);
-	buzzRef.current = cueBuzzes;
-	// Only a reveal that happens while watching buzzes, not opening one.
-	const shownPhase = useRef(phase);
+	// Only a reveal that happens while watching buzzes, not opening one, and
+	// not when this change already buzzes through a cue (a right placement, a
+	// win).
+	const shown = useRef({ phase, sound });
 	useEffect(() => {
-		const arrived = shownPhase.current !== phase;
-		shownPhase.current = phase;
-		if (
-			arrived &&
-			(phase === "reveal" || phase === "finished") &&
-			!buzzRef.current
-		) {
+		const before = shown.current;
+		shown.current = { phase, sound };
+		if (before.phase === phase) return;
+		const cued = buzzingCue(soundCues(before.sound, sound)) !== null;
+		if ((phase === "reveal" || phase === "finished") && !cued) {
 			haptics.answerRevealed();
 		}
-	}, [phase]);
+	});
 
 	const names = useMemo(
 		() => new Map(bundle.participants.map((p) => [p._id, p.displayName])),

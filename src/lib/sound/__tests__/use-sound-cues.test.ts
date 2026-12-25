@@ -40,6 +40,19 @@ describe("useSoundCues", () => {
 		expect(player.winsStopped).toBe(1);
 	});
 
+	it("stops a win sound when a rematch opens, though nothing plays", () => {
+		const { rerender } = renderHook(
+			({ state }: { state: SoundState }) => useSoundCues(state),
+			{ initialProps: { state: { rolls: 9, won: false } as SoundState } },
+		);
+		rerender({ state: { rolls: 9, won: true } });
+		expect(player.played).toEqual(["gameWon"]);
+		player.winsStopped = 0;
+		rerender({ state: { rolls: 0, won: false, myTurn: false } });
+		expect(player.played).toEqual(["gameWon"]);
+		expect(player.winsStopped).toBe(1);
+	});
+
 	it("starts over silently for a new viewer", () => {
 		const { rerender } = renderHook(
 			({ state, viewer }: { state: SoundState; viewer: string }) =>
@@ -72,9 +85,30 @@ describe("useCountdownSound", () => {
 		vi.useFakeTimers({ now: 0 });
 		let clock = 0;
 		renderHook(() => useCountdownSound(10_000, () => clock));
-		// The tab slept: the 5 s tick fires with the clock already at 7 s.
-		clock = 7_000;
-		vi.advanceTimersByTime(5_000);
+		// The tab slept: it wakes with the clock half a second past the 3 s tick.
+		clock = 7_500;
+		vi.advanceTimersByTime(200);
 		expect(player.played).toEqual([]);
+	});
+
+	it("keeps ticking when the server clock jumps ahead", () => {
+		vi.useFakeTimers({ now: 0 });
+		let offset = 0;
+		renderHook(() => useCountdownSound(10_000, () => Date.now() + offset));
+		vi.advanceTimersByTime(4_000);
+		// A heartbeat corrects the clock two seconds forward.
+		offset = 2_000;
+		vi.advanceTimersByTime(4_000);
+		expect(player.played).toHaveLength(4);
+	});
+
+	it("never repeats a tick when the server clock jumps back", () => {
+		vi.useFakeTimers({ now: 0 });
+		let offset = 0;
+		renderHook(() => useCountdownSound(10_000, () => Date.now() + offset));
+		vi.advanceTimersByTime(6_050);
+		offset = -1_000;
+		vi.advanceTimersByTime(5_000);
+		expect(player.played).toHaveLength(5);
 	});
 });

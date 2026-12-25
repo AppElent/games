@@ -40,7 +40,9 @@ export const AMBIENT_AUDIO_MODE = {
 	allowsRecording: false,
 } as const;
 
-let modeSet = false;
+/** True once the ambient session is set; until then sounds wait for it. */
+let ready = false;
+let preparing: Promise<void> | null = null;
 const players = new Map<SoundEvent, AudioPlayer>();
 
 function player(event: SoundEvent): AudioPlayer {
@@ -73,29 +75,46 @@ onSoundSetting((setting) => {
 });
 
 /**
- * Puts the app in the ambient session. The root layout calls it at start-up,
- * so the first sound already obeys the silent switch; `playSound` calls it
- * too, in case it plays first.
+ * Puts the app in the ambient session. The root layout calls it at start-up;
+ * no sound plays before it lands, so every one obeys the silent switch. A
+ * failure lets the next sound try again.
  */
-export function prepareAudio() {
-	if (modeSet) return;
-	modeSet = true;
-	try {
-		bestEffort(setAudioModeAsync(AMBIENT_AUDIO_MODE));
-	} catch {
-		// No audio on this device.
-	}
+export function prepareAudio(): Promise<void> {
+	preparing ??= Promise.resolve()
+		.then(() => setAudioModeAsync(AMBIENT_AUDIO_MODE))
+		.then(
+			() => {
+				ready = true;
+			},
+			(error: unknown) => {
+				preparing = null;
+				throw error;
+			},
+		);
+	return preparing;
 }
 
-/** Plays one sound now; skipped with Sound off. */
-export function playSound(event: SoundEvent) {
+function start(event: SoundEvent) {
 	try {
-		if (!soundIsOn()) return;
-		prepareAudio();
 		const sound = player(event);
 		bestEffort(sound.seekTo(0));
 		sound.play();
 	} catch {
 		// No audio on this device: the haptic still says it.
 	}
+}
+
+/** Plays one sound now; skipped with Sound off. */
+export function playSound(event: SoundEvent) {
+	if (!soundIsOn()) return;
+	if (ready) {
+		start(event);
+		return;
+	}
+	// Sound may have gone off while the session was being set.
+	bestEffort(
+		prepareAudio().then(() => {
+			if (soundIsOn()) start(event);
+		}),
+	);
 }

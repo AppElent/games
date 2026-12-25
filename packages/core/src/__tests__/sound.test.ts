@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-	countdownDelays,
+	dueTick,
 	readSoundSetting,
 	reconcileSound,
 	soundCues,
 	stopsWinSounds,
-	tickStillDue,
 } from "../sound";
 
 describe("soundCues", () => {
@@ -69,16 +68,18 @@ describe("the setting", () => {
 	});
 });
 
-describe("countdownDelays", () => {
-	it("ticks through the last five seconds and skips missed ones", () => {
-		expect(countdownDelays(10_000, 0)).toEqual([5000, 6000, 7000, 8000, 9000]);
-		expect(countdownDelays(10_000, 7_500)).toEqual([500, 1500]);
-		expect(countdownDelays(10_000, 10_000)).toEqual([]);
+describe("dueTick", () => {
+	it("ticks each of the last five seconds once, counting down", () => {
+		expect(dueTick(10_000, 4_900, null)).toBeNull();
+		expect(dueTick(10_000, 5_050, null)).toBe(5);
+		expect(dueTick(10_000, 5_150, 5)).toBeNull();
+		expect(dueTick(10_000, 6_000, 5)).toBe(4);
+		expect(dueTick(10_000, 10_000, null)).toBeNull();
 	});
 
-	it("drops a tick that comes too late, as after a suspended tab", () => {
-		expect(tickStillDue(5000, 5100)).toBe(true);
-		expect(tickStillDue(5000, 6000)).toBe(false);
+	it("skips a late tick and never repeats one after the clock is set back", () => {
+		expect(dueTick(10_000, 5_500, null)).toBeNull();
+		expect(dueTick(10_000, 5_100, 4)).toBeNull();
 	});
 });
 

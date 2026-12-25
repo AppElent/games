@@ -87,8 +87,8 @@ export function reconcileSound(
  * (an event log that forgot old entries, a rematch) without a sound.
  */
 export type SoundState = {
-	/** Changes when a new hand or round is dealt. */
-	deal?: number | string;
+	/** The round last dealt (0 before the first deal); rises with each deal. */
+	deal?: number;
 	/** Rises when anyone plays a card (an event `seq` works). */
 	plays?: number;
 	/** Rises when anyone rolls the dice. */
@@ -104,10 +104,6 @@ export type SoundState = {
 	/** True once the game is over and this player (or their team) won it. */
 	won?: boolean;
 };
-
-function changed<T>(before: T | undefined, after: T | undefined): boolean {
-	return before !== undefined && after !== undefined && before !== after;
-}
 
 function rose(before: number | undefined, after: number | undefined): boolean {
 	return before !== undefined && after !== undefined && after > before;
@@ -125,7 +121,7 @@ export function soundCues(
 ): SoundEvent[] {
 	if (!before) return [];
 	const cues: SoundEvent[] = [];
-	const dealt = changed(before.deal, after.deal);
+	const dealt = rose(before.deal, after.deal);
 	const gameWon = before.won === false && after.won === true;
 	if (dealt) cues.push("deal");
 	if (!dealt && rose(before.plays, after.plays)) cues.push("playCard");
@@ -146,26 +142,42 @@ export function soundCues(
 	return cues;
 }
 
+/**
+ * True when a game stops being won, as when a rematch opens: a win sound
+ * still ringing stops, even though the change itself makes no sound.
+ */
+export function leavesWin(
+	before: SoundState | null | undefined,
+	after: SoundState,
+): boolean {
+	return before?.won === true && after.won !== true;
+}
+
 /** The countdown ticks once a second through a timer's last five seconds. */
 export const COUNTDOWN_SECONDS = 5;
-
-/**
- * How long from `now` until each countdown tick still to come before
- * `endsAt` (both epoch ms), soonest first. A tick already missed is skipped.
- */
-export function countdownDelays(endsAt: number, now: number): number[] {
-	const delays: number[] = [];
-	for (let second = COUNTDOWN_SECONDS; second >= 1; second -= 1) {
-		const delay = endsAt - second * 1000 - now;
-		if (delay >= 0) delays.push(delay);
-	}
-	return delays;
-}
 
 /** How late a countdown tick may still sound; later ones are skipped. */
 export const COUNTDOWN_LATE_MS = 400;
 
-/** Whether a tick meant for `target` still sounds at `now` (same clock). */
-export function tickStillDue(target: number, now: number): boolean {
-	return now - target <= COUNTDOWN_LATE_MS;
+/** How often a countdown reads the clock: well inside `COUNTDOWN_LATE_MS`. */
+export const COUNTDOWN_POLL_MS = 100;
+
+/**
+ * The countdown tick due at `now` (seconds left, 5 to 1), or null. A clock
+ * read every `COUNTDOWN_POLL_MS` follows a server clock that corrects itself
+ * mid-countdown. `last` is the tick already played: ticks only count down, so
+ * a clock set back never repeats one, and a tick more than
+ * `COUNTDOWN_LATE_MS` late (a tab or app that slept) is skipped.
+ */
+export function dueTick(
+	endsAt: number,
+	now: number,
+	last: number | null,
+): number | null {
+	for (let second = COUNTDOWN_SECONDS; second >= 1; second -= 1) {
+		const at = endsAt - second * 1000;
+		const due = now >= at && now - at <= COUNTDOWN_LATE_MS;
+		if (due && (last === null || second < last)) return second;
+	}
+	return null;
 }

@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { applyBank, createBank, viewBank } from "../cards/bank";
+import { getCardGame, resolvedRules } from "../cards/engine";
 import {
 	applyDiceAction,
 	createDiceGame,
@@ -6,6 +8,7 @@ import {
 	diceBotMove,
 	viewDiceGame,
 } from "../dice/engine";
+import { mulberry32 } from "../random";
 import { soundCues } from "../sound";
 import { type SoundTable, tableSoundState } from "../table-sound";
 
@@ -156,6 +159,31 @@ describe("tableSoundState", () => {
 		});
 		expect(cues(played, staking)).toEqual([]);
 		expect(cues(staking, dealt)).toEqual(["deal"]);
+	});
+
+	it("deals a real Eenentwintigen hand only once every stake is in", () => {
+		const resolved = resolvedRules(getCardGame("eenentwintigen"), [], null);
+		if (resolved.family !== "bank") throw new Error("bank");
+		const rules = resolved.rules;
+		const random = mulberry32(3);
+		const seen = (
+			state: ReturnType<typeof createBank>,
+			status: SoundTable["status"] = "playing",
+		) =>
+			table({
+				status,
+				view: viewBank(rules, state, 0) as unknown as SoundTable["view"] & {},
+			});
+		let state = createBank(rules, 2, random);
+		const lobby = seen(state, "lobby");
+		const staking = seen(state);
+		state = applyBank(rules, state, 1, { type: "stake", amount: 5 }, random);
+		const oneIn = seen(state);
+		state = applyBank(rules, state, 0, { type: "stake", amount: 1 }, random);
+		const dealt = seen(state);
+		expect(cues(lobby, staking)).toEqual([]);
+		expect(cues(staking, oneIn)).toEqual([]);
+		expect(cues(oneIn, dealt)).toContain("deal");
 	});
 
 	it("gives no turn while a phase waits on everyone", () => {

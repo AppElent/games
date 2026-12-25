@@ -28,6 +28,9 @@ function freshModule(): typeof import("./cue") {
 
 const freshCue = () => freshModule().cue;
 
+/** Lets the ambient session land, which the first sound waits for. */
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+
 describe("cue", () => {
 	let cue: typeof import("./cue").cue;
 	beforeEach(() => {
@@ -60,32 +63,53 @@ describe("cue", () => {
 		}
 	});
 
-	it("plays in the ambient session, so the silent switch mutes it", () => {
+	it("plays in the ambient session, so the silent switch mutes it", async () => {
 		cue("deal");
+		await settle();
 		expect(setAudioModeAsync).toHaveBeenCalledWith(AMBIENT_AUDIO_MODE);
+		expect(createAudioPlayer).toHaveBeenCalledTimes(1);
 		expect(AMBIENT_AUDIO_MODE).toMatchObject({
 			playsInSilentMode: false,
 			interruptionMode: "mixWithOthers",
 		});
 	});
 
-	it("keeps the haptic but no sound with Sound off", () => {
+	it("plays nothing until the ambient session is set", async () => {
+		let land: () => void = () => {};
+		jest.mocked(setAudioModeAsync).mockImplementationOnce(
+			() =>
+				new Promise<void>((resolve) => {
+					land = resolve;
+				}),
+		);
+		cue("deal");
+		await settle();
+		expect(createAudioPlayer).not.toHaveBeenCalled();
+		land();
+		await settle();
+		expect(createAudioPlayer).toHaveBeenCalledTimes(1);
+	});
+
+	it("keeps the haptic but no sound with Sound off", async () => {
 		writeText("arcade:sound", "off");
 		freshCue()("gameWon");
+		await settle();
 		expect(createAudioPlayer).not.toHaveBeenCalled();
 		expect(notificationAsync).toHaveBeenCalledTimes(1);
 		writeText("arcade:sound", "on");
 	});
 
-	it("plays every sound of a change but buzzes once", () => {
+	it("plays every sound of a change but buzzes once", async () => {
 		freshModule().cues(["wordGuessed", "roundWon", "yourTurn"]);
+		await settle();
 		expect(createAudioPlayer).toHaveBeenCalledTimes(3);
 		expect(hapticCalls()).toBe(1);
 	});
 
-	it("cuts a win sound when the next round starts, not for an error", () => {
+	it("cuts a win sound when the next round starts, not for an error", async () => {
 		const { cues } = freshModule();
 		cues(["gameWon"]);
+		await settle();
 		const win = playerAt(-1);
 		cues(["error"]);
 		expect(win.pause).not.toHaveBeenCalled();

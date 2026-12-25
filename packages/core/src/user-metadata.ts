@@ -1,9 +1,8 @@
 /**
  * Writes to a Clerk user's `unsafeMetadata`, which holds the theme, language
- * and Sound settings side by side. Clerk replaces the whole object on each
- * update, so two settings saved at once would each put back the other's old
- * value. Here the writes go one at a time, and each spreads the metadata as
- * it stands when it runs (Clerk refreshes the user in place after an update).
+ * and Sound settings side by side. Each write sends only the keys it changes
+ * through Clerk's `updateMetadata`, which merges them on the server, so a
+ * setting saved on one device or tab never puts back another's old value.
  * Web and the phone both use it.
  */
 
@@ -11,30 +10,22 @@ type Metadata = Record<string, unknown>;
 
 /** The part of a Clerk user this needs. */
 export type MetadataUser = {
-	unsafeMetadata: Metadata;
-	update: (params: { unsafeMetadata: Metadata }) => Promise<unknown>;
+	updateMetadata: (params: { unsafeMetadata: Metadata }) => Promise<unknown>;
 };
 
-let queue: Promise<unknown> = Promise.resolve();
 let pending = 0;
 
-/** Saves `patch` over the user's metadata, after any write still running. */
-export function patchUserMetadata(
+/** Saves `patch` into the user's metadata, leaving every other key alone. */
+export async function patchUserMetadata(
 	user: MetadataUser,
 	patch: Metadata,
 ): Promise<void> {
 	pending += 1;
-	const run = queue.then(async () => {
-		try {
-			await user.update({
-				unsafeMetadata: { ...user.unsafeMetadata, ...patch },
-			});
-		} finally {
-			pending -= 1;
-		}
-	});
-	queue = run.catch(() => undefined);
-	return run;
+	try {
+		await user.updateMetadata({ unsafeMetadata: patch });
+	} finally {
+		pending -= 1;
+	}
 }
 
 /**
