@@ -7,6 +7,7 @@ import { getFunctionName } from "convex/server";
 import { Alert } from "react-native";
 import { renderScreen } from "../../../../test/render-screen";
 import { useQuery } from "../../../convex/query-cache";
+import * as avatars from "../../profile/avatar/avatar";
 import { findSeat, rememberSeat } from "../../sessions/session-seats";
 import { HitsterRoomScreen } from "./hitster-room-screen";
 
@@ -123,7 +124,16 @@ function openRoom({
 /** Discs are hidden from the screen reader; the name beside them is read. */
 const HIDDEN = { includeHiddenElements: true };
 
+const avatarRender = jest.spyOn(avatars, "Avatar");
 function expectRoomHeader() {
+	expect(avatarRender.mock.calls.map(([props]) => props)).toContainEqual(
+		expect.objectContaining({
+			avatar: "fox",
+			hue: "green",
+			testID: "room-avatar",
+		}),
+	);
+	avatarRender.mockClear();
 	expect(screen.getByTestId("header-hitster")).toBeTruthy();
 	expect(
 		screen.getByTestId("art-hitster", { includeHiddenElements: true }),
@@ -132,7 +142,10 @@ function expectRoomHeader() {
 		screen.getByTestId("room-avatar", { includeHiddenElements: true }),
 	).toBeTruthy();
 }
-beforeEach(() => mockMutate.mockClear());
+beforeEach(() => {
+	mockMutate.mockClear();
+	avatarRender.mockClear();
+});
 
 describe("HitsterRoomScreen", () => {
 	it("gives the host the room controls", async () => {
@@ -331,6 +344,8 @@ describe("HitsterRoomScreen", () => {
 			expectRoomHeader();
 			expect(screen.getByText(stage.yourTurnHeading)).toBeTruthy();
 			expect(screen.getByTestId("hitster-lock")).toBeTruthy();
+			await fireEvent.press(screen.getByTestId("hitster-slot-0"));
+			expect(screen.getByTestId("hitster-slot-0")).toBeSelected();
 			// Their timeline, to place the song in.
 			expect(screen.getByTestId("hitster-placement")).toHaveTextContent(
 				new RegExp(second.title),
