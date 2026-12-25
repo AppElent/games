@@ -1,4 +1,7 @@
-import { namedRecentPlayers } from "@arcadeclub/core/profile-text";
+import {
+	namedRecentPlayers,
+	recentGameName,
+} from "@arcadeclub/core/profile-text";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
 import { ArrowLeft } from "lucide-react";
@@ -20,11 +23,11 @@ function SessionResultsPage() {
 	const bundle = useQuery(api.sessions.getBundle, {
 		sessionId: sessionId as Id<"gameSessions">,
 	});
-	const roster = useQuery(api.profile.results, {
+	const details = useQuery(api.profile.resultDetails, {
 		sessionId: sessionId as Id<"gameSessions">,
 	});
 
-	if (bundle === undefined || roster === undefined) {
+	if (bundle === undefined || details === undefined) {
 		return (
 			<main className="club-wrap py-10 text-[var(--club-muted)]">
 				{messages.common.results.loadingResults}
@@ -39,7 +42,7 @@ function SessionResultsPage() {
 		);
 	}
 
-	if (roster === null) {
+	if (details === null) {
 		return (
 			<main className="club-wrap space-y-4 py-10">
 				<p className="text-[var(--club-muted)]">
@@ -58,7 +61,7 @@ function SessionResultsPage() {
 
 	const { session, participants } = bundle;
 	// Everyone who played, the computer at a card or dice table too.
-	const players = namedRecentPlayers(messages, roster);
+	const players = namedRecentPlayers(messages, details.players);
 	const winners = players.filter((player) => player.won);
 	const durationMinutes =
 		session.startedAt && session.endedAt
@@ -77,7 +80,9 @@ function SessionResultsPage() {
 				</Link>
 				<p className="club-kicker mb-2">{messages.common.results.kicker}</p>
 				<h1 className="club-title text-4xl font-bold text-[var(--club-text)]">
-					{session.title}
+					{details.variant
+						? recentGameName(messages, session.gameType, details.variant)
+						: session.title}
 				</h1>
 				<p className="mt-2 text-[var(--club-muted)]">
 					{messages.catalog[session.gameType].title}

@@ -9,6 +9,7 @@ import { resolveAvatar } from "@arcadeclub/core/avatars";
 import { formatElapsed } from "@arcadeclub/core/elapsed";
 import {
 	avatarLabel,
+	gameRecord,
 	namedRecentPlayers,
 	recentGameName,
 	recentPlayersLine,
@@ -203,7 +204,7 @@ function PerGame({ stats }: { stats: Overview["stats"] }) {
 		...stats.games.map((game) => ({
 			id: game.gameType,
 			label: t.catalog[game.gameType].title,
-			value: fmt(me.playedWon, { played: game.played, won: game.won }),
+			value: gameRecord(me, game),
 		})),
 		...(sudoku.length > 0
 			? [{ id: "best-sudoku", label: me.bestSudoku, value: sudoku.join(" · ") }]
@@ -231,18 +232,15 @@ function PerGame({ stats }: { stats: Overview["stats"] }) {
 						testID={`profile-game-${row.id}`}
 						style={[
 							styles.row,
+							styles.statRow,
 							index > 0 && {
 								borderTopWidth: StyleSheet.hairlineWidth,
 								borderTopColor: tokens.border,
 							},
 						]}
 					>
-						<AppText variant="body" numberOfLines={1} style={styles.rowText}>
-							{row.label}
-						</AppText>
-						<AppText variant="secondary" style={styles.rowValue}>
-							{row.value}
-						</AppText>
+						<AppText variant="body">{row.label}</AppText>
+						<AppText variant="secondary">{row.value}</AppText>
 					</View>
 				))}
 			</Card>
@@ -346,5 +344,9 @@ const styles = StyleSheet.create({
 		minHeight: 56,
 	},
 	rowText: { flex: 1, gap: spacing.xxs },
-	rowValue: { flexShrink: 1, textAlign: "right" },
+	statRow: {
+		flexDirection: "column",
+		alignItems: "flex-start",
+		gap: spacing.xxs,
+	},
 });

@@ -20,6 +20,7 @@ import { Card } from "../../../ui/card";
 import { Notice } from "../../../ui/notice";
 import { Screen } from "../../../ui/screen";
 import { AppText } from "../../../ui/text";
+import { RoomHeader } from "../../party/components/room-header";
 import { ReactionsFrame } from "../../party/reactions/reactions-frame";
 import { OnlineScreenFrame } from "../../sessions/components/online-screen-frame";
 import { AwayLine } from "../../sessions/room/away-line";
@@ -101,10 +102,6 @@ function ClockRoomLoaded({
 	const reacting = state.phase !== "lobby";
 	// The describer and referees keep the words to themselves, a pause included.
 	const secret = view.holdsWords;
-	const names = useMemo(
-		() => new Map(bundle.participants.map((p) => [p._id, p.displayName])),
-		[bundle.participants],
-	);
 
 	const menuLabel = copy.menu.title;
 	const headerOptions = useMemo(
@@ -128,20 +125,24 @@ function ClockRoomLoaded({
 				seat={room.seat}
 				enabled={reacting}
 				secret={secret}
-				names={names}
+				participants={bundle.participants}
 			>
 				{/* The tray owns the bottom inset while it shows. */}
 				<Screen inTabs={reacting}>
-					<AppText variant="caption">
-						{[
+					<RoomHeader
+						id="beat-the-clock"
+						player={bundle.participants.find(
+							(p) => p._id === (state.turn?.describerId ?? bundle.viewerId),
+						)}
+						detail={[
 							clockMeta(state, view.screen, copy),
-							session.joinCode
+							session.joinCode && (!view.isHost || reacting)
 								? fmt(copy.roomCode, { code: session.joinCode })
 								: null,
 						]
 							.filter(Boolean)
 							.join(" · ")}
-					</AppText>
+					/>
 					{state.phase === "lobby" ? null : (
 						<AwayLine
 							players={presentParticipants(bundle)}

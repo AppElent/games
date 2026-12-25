@@ -27,6 +27,24 @@ Run `pnpm verify` before pushing. Use `check`, `typecheck` or `test` alone to it
 on one step. `verify` runs all three and covers every workspace package. The lefthook
 pre-commit hook, installed by `pnpm install`, runs `biome check --staged`.
 
+### Signed-in profile smoke
+
+Run `pnpm exec playwright install --only-shell chromium` after installing dependencies
+or upgrading Playwright, then `pnpm test:e2e`. Use a [prepared development
+worktree](environment.md#local-and-worktrees) with a Clerk test instance, the test
+user email and password, and a development Convex backend. Playwright starts
+`pnpm dev` on 127.0.0.1 port 3055 or reuses it locally. Keep that port free of
+other checkouts.
+
+One Chromium worker signs in through the dev button, changes the test account's
+avatar in My games and starts a solo Yatzy table. It checks the saved image beside
+You. Each run leaves that avatar and a new table in development.
+
+The Profile smoke workflow runs on pushes to main with the GitHub dev environment.
+It runs separately from `pnpm verify` so pull requests need no test credentials
+and local unit tests need no browser or network. A failure appears in Actions
+independently of deployment.
+
 ### Compatibility comment
 
 The `Compatibility` workflow (`.github/workflows/breaking.yml`) posts one comment per

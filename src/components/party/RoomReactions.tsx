@@ -1,3 +1,4 @@
+import type { AvatarChoice } from "@arcadeclub/core/avatars";
 import { fmt } from "@arcadeclub/core/i18n/format";
 import {
 	REACTION_COOLDOWN_MS,
@@ -17,7 +18,7 @@ import { ReactionOverlay, useArrivingReactions } from "./ReactionOverlay";
 /** A screen reader hears at most one reaction per this long. */
 const ANNOUNCE_EVERY_MS = 5_000;
 
-type Player = { _id: string; displayName: string };
+type Player = AvatarChoice & { _id: string; displayName: string };
 
 /**
  * A web party room's reactions: the tray of five, the bubbles everyone sends,
@@ -48,13 +49,16 @@ export function RoomReactions({
 	const lastAnnounced = useRef(0);
 	const announced = useRef(new Set<string>());
 
-	const nameOf = (id: string) =>
-		participants.find((p) => p._id === id)?.displayName ?? "";
-	const who = (id: string) => ({
-		name: nameOf(id),
-		label: id === seat?.participantId ? copy.you : nameOf(id),
-	});
-
+	const who = (id: string) => {
+		const player = participants.find((p) => p._id === id);
+		const name = player?.displayName ?? "";
+		return {
+			name,
+			avatar: player?.avatar,
+			hue: player?.hue,
+			label: id === seat?.participantId ? copy.you : name,
+		};
+	};
 	// Announce the newest arrival, unless one was announced in the last 5 s.
 	const newest = bubbles.at(-1);
 	// biome-ignore lint/correctness/useExhaustiveDependencies: only a new arrival announces

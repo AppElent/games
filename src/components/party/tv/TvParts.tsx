@@ -3,6 +3,8 @@
  * corner code), lobby, and the closed and loading screens. Everything here is
  * read-only: the TV holds no seat and sends nothing.
  */
+
+import type { AvatarChoice } from "@arcadeclub/core/avatars";
 import { gameArt, type IllustratedGame } from "@arcadeclub/core/game-art";
 import { fmt } from "@arcadeclub/core/i18n/format";
 import { JOIN_ADDRESS, tvName } from "@arcadeclub/core/reactions";
@@ -18,11 +20,11 @@ import { useReconnecting } from "#/lib/games/use-reconnecting";
 import { plural, useI18n, useMessages } from "#/lib/i18n";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
+import { Avatar } from "../../profile/Avatar";
 import { ReactionOverlay, useArrivingReactions } from "../ReactionOverlay";
-import { RoomAvatar } from "../RoomAvatar";
 import "../party.css";
 
-export type TvParticipant = {
+export type TvParticipant = AvatarChoice & {
 	_id: string;
 	displayName: string;
 	role: string;
@@ -108,8 +110,14 @@ export function TvFrame({
 	const bubbles = useArrivingReactions(rows);
 	const code = joinCode ? formatJoinCode(joinCode) : "";
 	const who = (id: string) => {
-		const name = tvNameOf(participants, id);
-		return { name, label: name };
+		const player = participants.find((p) => p._id === id);
+		const name = player?.displayName ?? "";
+		return {
+			name,
+			label: tvName(name),
+			avatar: player?.avatar,
+			hue: player?.hue,
+		};
 	};
 	return (
 		<main
@@ -141,13 +149,42 @@ export function TvFrame({
 	);
 }
 
+export function TvAvatar({
+	player,
+	size,
+	ring,
+}: {
+	player: TvParticipant | undefined;
+	size: string;
+	ring?: boolean;
+}) {
+	return (
+		<span
+			className="shrink-0 rounded-full"
+			style={{
+				boxShadow: ring
+					? "0 0 0 3px var(--club-bg), 0 0 0 6px var(--tv-hue, var(--club-cyan))"
+					: undefined,
+			}}
+		>
+			<Avatar
+				name={player?.displayName ?? ""}
+				avatar={player?.avatar}
+				hue={player?.hue}
+				size={size}
+			/>
+		</span>
+	);
+}
 /** A player's disc and name, as the lobby and standings print them. */
 export function TvPlayer({
+	player,
 	name,
 	size,
 	ring,
 	className = "tv-body",
 }: {
+	player: TvParticipant | undefined;
 	name: string;
 	size: number;
 	ring?: boolean;
@@ -158,7 +195,7 @@ export function TvPlayer({
 			className={`flex min-w-0 items-center ${className}`}
 			style={{ gap: tvSize(0.55) }}
 		>
-			<RoomAvatar name={name} size={tvSize(size)} ring={ring} />
+			<TvAvatar player={player} size={tvSize(size)} ring={ring} />
 			<span className="truncate">{name}</span>
 		</span>
 	);
@@ -299,16 +336,19 @@ export function TvLobby({
 }
 
 /** A grid of players with their discs; two columns, so a 20-character name fits whole. */
-export function TvRoster({ names }: { names: readonly string[] }) {
+export function TvRoster({ players }: { players: readonly TvParticipant[] }) {
 	return (
 		<ul
 			className="grid grid-cols-2"
 			style={{ gap: `${tvSize(0.875)} ${tvSize(0.75)}` }}
 		>
-			{names.map((name, index) => (
-				// biome-ignore lint/suspicious/noArrayIndexKey: two players may share a name
-				<li key={`${name}-${index}`} className="min-w-0">
-					<TvPlayer name={name} size={2.75} />
+			{players.map((player) => (
+				<li key={player._id} className="min-w-0">
+					<TvPlayer
+						player={player}
+						name={tvName(player.displayName)}
+						size={2.75}
+					/>
 				</li>
 			))}
 		</ul>

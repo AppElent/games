@@ -51,13 +51,19 @@ export function ShowOnTvButton({
 /** The one line under the lobby's buttons: where to go and what to type. */
 export function ShowOnTvLine({ code }: { code: string }) {
 	const { t } = useI18n();
+	const colors = useTokens();
 	return (
-		<AppText variant="caption" style={styles.center} testID="show-on-tv-line">
-			{fmt(t.party.showOnTv.instruction, {
-				address: TV_ADDRESS,
-				code: formatJoinCode(code),
-			})}
-		</AppText>
+		<View
+			style={[styles.row, styles.inset, { backgroundColor: colors.surface2 }]}
+		>
+			<Icon ios="tv" android="tv" size={20} color={colors.accent} />
+			<AppText variant="caption" style={styles.grow} testID="show-on-tv-line">
+				{fmt(t.party.showOnTv.instruction, {
+					address: TV_ADDRESS,
+					code: formatJoinCode(code),
+				})}
+			</AppText>
+		</View>
 	);
 }
 

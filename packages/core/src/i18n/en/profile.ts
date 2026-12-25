@@ -205,6 +205,7 @@ export const profile = {
 		nothingYet: "—",
 		perGame: "Per game",
 		playedWon: "{played} played · {won} won",
+		playedWonRate: "{played} played · {won} won ({rate}%)",
 		bestSudoku: "Best Sudoku",
 		bestYatzy: "Best Yatzy",
 		recentGames: "Recent games",
