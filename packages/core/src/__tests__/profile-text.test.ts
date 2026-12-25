@@ -4,6 +4,7 @@ import { profile as en } from "../i18n/en/profile";
 import { profile as nl } from "../i18n/nl/profile";
 import {
 	avatarLabel,
+	gameRecord,
 	namedRecentPlayers,
 	recentGameName,
 	recentPlayersLine,
@@ -13,6 +14,19 @@ import {
 const named = (...names: string[]) => names.map((name) => ({ name }));
 
 describe("profile text", () => {
+	it("rounds completed game win rates and omits the rate without games", () => {
+		expect(gameRecord(en.me, { played: 0, won: 0 })).toBe("0 played · 0 won");
+		expect(gameRecord(en.me, { played: 3, won: 0 })).toBe(
+			"3 played · 0 won (0%)",
+		);
+		expect(gameRecord(nl.me, { played: 3, won: 2 })).toBe(
+			"3 gespeeld · 2 gewonnen (67%)",
+		);
+		expect(gameRecord(en.me, { played: 4, won: 4 })).toBe(
+			"4 played · 4 won (100%)",
+		);
+	});
+
 	it("labels an avatar by colour and motif", () => {
 		expect(avatarLabel(en.me, "pink", "fox")).toBe("Pink · Fox");
 		expect(avatarLabel(nl.me, "pink", "fox")).toBe("Roze · Vos");

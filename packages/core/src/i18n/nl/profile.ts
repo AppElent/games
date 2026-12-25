@@ -211,6 +211,7 @@ export const profile = {
 		nothingYet: "—",
 		perGame: "Per spel",
 		playedWon: "{played} gespeeld · {won} gewonnen",
+		playedWonRate: "{played} gespeeld · {won} gewonnen ({rate}%)",
 		bestSudoku: "Snelste Sudoku",
 		bestYatzy: "Hoogste Yatzy",
 		recentGames: "Recente spellen",
