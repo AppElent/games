@@ -172,6 +172,9 @@ export const common = {
 		heading: "Sign in to host",
 		body: "You need an account to start a game. Your players can join with a code or link — no account needed on their side.",
 		signIn: "Sign in",
+		fullHeading: "Sign in to host right now",
+		fullBody:
+			"Lots of guests are hosting at the moment. With an account you can host straight away, and your players still join without one.",
 	},
 	participants: {
 		heading: "Players",

@@ -352,6 +352,10 @@ export const EXPORT: { [T in TableNames]: ExportTreatment<T> } = {
 			won: isMine(mine, state.winnerParticipantId),
 		}),
 	},
+	guestRooms: {
+		excluded:
+			"Keyed by a guest id, never an account; the room itself is exported through the account's seat (convex/guestRooms.ts).",
+	},
 	jobFailureCursor: {
 		excluded:
 			"Job-failure bookkeeping (convex/jobFailures.ts), no account data.",

@@ -290,8 +290,9 @@ Useful entry points:
 - `settings appearance dark|light` and `settings text-size …` for theme and large
   text checks.
 
-Hosting needs a signed-in user: set the test-account variables and sign in from
-Profile. To add a second player, join from the CLI as a guest:
+Hosting needs a signed-in user, except Beat the Clock and Music Timeline,
+which a signed-out phone hosts as a guest (APP-1285). For other games, set the
+test-account variables and sign in from Profile. To add a second player, join from the CLI as a guest:
 
 ```bash
 pnpm exec convex run sessions:joinByCode '{"joinCode":"ABCDEF","displayName":"CLI Guest","guestId":"guest_00000000-0000-4000-8000-000000000001"}'

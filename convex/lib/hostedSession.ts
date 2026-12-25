@@ -2,6 +2,7 @@ import {
 	type AuthPolicy,
 	GAME_SESSION_POLICY,
 	type GameType,
+	guestsCanHost,
 	type JoinMode,
 	type SessionGameType,
 } from "@arcadeclub/core/games";
@@ -13,6 +14,7 @@ import { getOptionalUserId } from "./auth";
 import { makeJoinCode, makeShareToken } from "./codes";
 import { gameError } from "./errors";
 import { insertParticipant, requireGuestProof } from "./gameSession";
+import { requireGuestRoomAllowed } from "./guestRooms";
 
 /** What every game's `create` takes besides its own settings. */
 export const hostedSessionArgs = {
@@ -49,12 +51,21 @@ export async function createHostedSession(
 	if (args.authPolicy === "signedInRequired" && !userId) {
 		throw gameError("signInToHost");
 	}
-	// Hosting a multiplayer session always requires an account; only solo
-	// sessions (sudoku) can be created as a guest.
-	if (args.joinMode !== "solo" && !userId) {
+	// A guest hosts a solo session (sudoku), or a room of a game that lets
+	// guests host, within the guest limits (APP-1285).
+	const guestRoomOf =
+		args.joinMode !== "solo" && !userId ? args.guestId : undefined;
+	if (
+		args.joinMode !== "solo" &&
+		!userId &&
+		!(args.joinMode === "room" && guestsCanHost(args.gameType))
+	) {
 		throw gameError("signInToHost");
 	}
 	requireGuestProof(userId, args.guestId);
+	if (guestRoomOf !== undefined) {
+		await requireGuestRoomAllowed(ctx, guestRoomOf, Date.now());
+	}
 
 	let joinCode: string | undefined;
 	if (args.joinMode === "room") {
@@ -97,6 +108,9 @@ export async function createHostedSession(
 	});
 
 	await ctx.db.patch(sessionId, { hostParticipantId: participantId });
+	if (guestRoomOf !== undefined) {
+		await ctx.db.insert("guestRooms", { guestId: guestRoomOf, sessionId });
+	}
 	const session = await ctx.db.get(sessionId);
 	if (!session) {
 		throw gameError("sessionNotFound");

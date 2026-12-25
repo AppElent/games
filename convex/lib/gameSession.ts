@@ -1,5 +1,9 @@
 import type { GameErrorCode } from "@arcadeclub/core/errors";
-import type { GameType, SessionGameType } from "@arcadeclub/core/games";
+import {
+	GAME_SESSION_POLICY,
+	type GameType,
+	type SessionGameType,
+} from "@arcadeclub/core/games";
 import {
 	isUnguessableGuestId,
 	MAX_PLAYER_NAME_LENGTH,
@@ -50,6 +54,32 @@ export async function findGameState<G extends SessionGameType>(
 		.withIndex("by_session", (q) => q.eq("sessionId", sessionId))
 		.unique();
 	return state as Doc<(typeof STATE_TABLES)[G]> | null;
+}
+
+function isSessionGame(
+	gameType: Doc<"gameSessions">["gameType"],
+): gameType is SessionGameType {
+	return gameType in GAME_SESSION_POLICY;
+}
+
+/**
+ * The latest sign of play in a session: made, started, its game state's last
+ * change, or a heartbeat from one of these seats.
+ */
+export async function lastActivityAt(
+	ctx: ReadCtx,
+	session: Doc<"gameSessions">,
+	seats: readonly Doc<"sessionParticipants">[],
+) {
+	const state = isSessionGame(session.gameType)
+		? await findGameState(ctx, session.gameType, session._id)
+		: null;
+	return Math.max(
+		session._creationTime,
+		session.startedAt ?? 0,
+		state && "updatedAt" in state ? state.updatedAt : 0,
+		...seats.map((seat) => seat.lastSeen),
+	);
 }
 
 /**

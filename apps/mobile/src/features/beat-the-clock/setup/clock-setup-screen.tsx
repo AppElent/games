@@ -61,7 +61,7 @@ export function ClockSetupScreen() {
 
 	return (
 		<GameScreen id="beat-the-clock">
-			{hosting.isSignedIn ? (
+			{hosting.mayHost ? (
 				<>
 					<Section label={copy.settings.pack}>
 						<ChoiceList
@@ -121,7 +121,7 @@ export function ClockSetupScreen() {
 					/>
 				</>
 			) : (
-				<HostGate />
+				<HostGate full={hosting.guestsFull} />
 			)}
 		</GameScreen>
 	);

@@ -62,7 +62,7 @@ export function HitsterSetupScreen() {
 
 	return (
 		<GameScreen id="hitster">
-			{hosting.isSignedIn ? (
+			{hosting.mayHost ? (
 				<>
 					<Section label={copy.setupForm.gameModeLabel}>
 						<ChoiceList
@@ -140,7 +140,7 @@ export function HitsterSetupScreen() {
 					/>
 				</>
 			) : (
-				<HostGate />
+				<HostGate full={hosting.guestsFull} />
 			)}
 			<Button
 				variant="plain"

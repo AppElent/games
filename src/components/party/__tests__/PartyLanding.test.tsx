@@ -5,6 +5,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "#/lib/i18n";
 
 const auth = vi.hoisted(() => ({ signedIn: false }));
+/** `guestRooms.hosting` as the server answers it (APP-1285). */
+const cap = vi.hoisted(() => ({ fullUntil: null as number | null }));
+vi.mock("convex/react", () => ({
+	useQuery: (_query: unknown, args: unknown) =>
+		args === "skip" ? undefined : { fullUntil: cap.fullUntil },
+}));
 vi.mock("@clerk/react", () => ({
 	Show: ({ when, children }: { when: string; children: ReactNode }) =>
 		(when === "signed-in") === auth.signedIn ? children : null,
@@ -68,13 +74,12 @@ describe("party landing pages (APP-1234)", () => {
 		).toBeTruthy();
 	});
 
-	it("asks a signed-out visitor to log in to host, returning to the room settings", () => {
+	it("lets a signed-out visitor host as a guest, after Join with a code (APP-1285)", () => {
 		auth.signedIn = false;
+		cap.fullUntil = null;
 		renderEn(<PartyLanding game="hitster" />);
-		const host = screen.getByRole("link", { name: "Log in to host" });
-		expect(host.getAttribute("href")).toContain(
-			encodeURIComponent("/hitster/new"),
-		);
+		const host = screen.getByRole("link", { name: "Host a room" });
+		expect(host.getAttribute("href")).toBe("/hitster/new");
 		const join = screen.getByRole("link", { name: "Join with a code" });
 		// A guest most likely came to join: joining leads, hosting follows.
 		expect(join.className).toContain("bg-[var(--club-cyan)]");
@@ -82,5 +87,19 @@ describe("party landing pages (APP-1234)", () => {
 		expect(
 			join.compareDocumentPosition(host) & Node.DOCUMENT_POSITION_FOLLOWING,
 		).toBeTruthy();
+	});
+
+	it("asks a signed-out visitor to sign in at the guest cap, returning to the room settings", () => {
+		auth.signedIn = false;
+		cap.fullUntil = Date.now() + 60_000;
+		renderEn(<PartyLanding game="beat-the-clock" />);
+		expect(screen.queryByRole("link", { name: "Host a room" })).toBeNull();
+		const host = screen.getByRole("link", {
+			name: "Sign in to host right now",
+		});
+		expect(host.getAttribute("href")).toContain(
+			encodeURIComponent("/beat-the-clock/new"),
+		);
+		expect(host.className).toContain("club-btn-outline");
 	});
 });

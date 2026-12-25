@@ -326,6 +326,15 @@ export default defineSchema({
 		.index("by_user", ["userId"])
 		.index("by_guest", ["guestId"]),
 
+	// A room a guest hosts without an account, for the guest limits
+	// (designs/guest-hosting/APP-1285-data-model.md). The cap counts rows by
+	// the built-in `by_creation_time` index.
+	guestRooms: defineTable({
+		// The host's proof of their seat: never returned by a query.
+		guestId: v.string(),
+		sessionId: v.id("gameSessions"),
+	}).index("by_guest", ["guestId"]),
+
 	// A player's avatar and hue: an account's (`userId`) or a guest's
 	// (`guestId`), never both (designs/profile/APP-1233-data-model.md).
 	playerProfiles: defineTable({
