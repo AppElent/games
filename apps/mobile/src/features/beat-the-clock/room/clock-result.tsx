@@ -14,6 +14,7 @@ import { radius, spacing, type Tokens, useThemedStyles } from "../../../theme";
 import { Button } from "../../../ui/button";
 import { Card } from "../../../ui/card";
 import { AppText } from "../../../ui/text";
+import { ResultScreen } from "../../profile/results/result-screen";
 import { forgetSeat } from "../../sessions/session-seats";
 import { type ClockScreenProps, useClockCopy } from "./clock-bits";
 
@@ -248,20 +249,21 @@ export function ClockWinner({ bundle, view, room }: ClockScreenProps) {
 	};
 
 	return (
-		<>
+		<ResultScreen
+			result={{
+				game: "beat-the-clock",
+				title: tied
+					? fmt(copy.winner.tieTitle, { score: topScore })
+					: fmt(copy.winner.title, { team: teams.team(state.winners[0] ?? 0) }),
+				winners: state.winners.map((team) => ({ name: teams.team(team) })),
+				celebrate:
+					!tied &&
+					view.myTeam !== undefined &&
+					state.winners.includes(view.myTeam),
+			}}
+		>
 			{reason ? <AppText variant="label">{reason}</AppText> : null}
 			<View style={s.center}>
-				<AppText
-					variant="display"
-					accessibilityRole="header"
-					style={s.centerText}
-				>
-					{tied
-						? fmt(copy.winner.tieTitle, { score: topScore })
-						: fmt(copy.winner.title, {
-								team: teams.team(state.winners[0] ?? 0),
-							})}
-				</AppText>
 				<AppText variant="secondary" style={s.centerText}>
 					{!tied && best
 						? `${body} ${fmt(copy.winner.best, { name: view.name(best) })}`
@@ -308,7 +310,7 @@ export function ClockWinner({ bundle, view, room }: ClockScreenProps) {
 				busy={room.pending === "leave"}
 				onPress={() => void backToArcade()}
 			/>
-		</>
+		</ResultScreen>
 	);
 }
 

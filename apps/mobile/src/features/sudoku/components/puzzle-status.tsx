@@ -1,3 +1,4 @@
+import { ResultScreen } from "../../profile/results/result-screen";
 /**
  * Above the board: the clock and a one-line status, and the solved banner
  * once the puzzle is done.
@@ -38,22 +39,17 @@ export function PuzzleStatus({
 	if (status === "completed") {
 		return (
 			<View style={styles.solved} accessibilityLiveRegion="polite">
-				<View style={styles.row}>
-					<Icon
-						ios="checkmark.seal.fill"
-						android="verified"
-						size={24}
-						color={tokens.green}
-					/>
-					<View style={styles.grow}>
-						<AppText variant="heading" accessibilityRole="header">
-							{copy.solvedTitle}
-						</AppText>
-						<AppText variant="secondary">
-							{fmt(copy.completedIn, { time })}
-						</AppText>
-					</View>
-				</View>
+				<ResultScreen
+					result={{
+						game: "sudoku",
+						title: copy.solvedTitle,
+						shareText: `Sudoku · ${time}`,
+					}}
+				>
+					<AppText variant="secondary">
+						{fmt(copy.completedIn, { time })}
+					</AppText>
+				</ResultScreen>
 				<Button label={copy.startAnotherPuzzle} onPress={onNewPuzzle} compact />
 			</View>
 		);

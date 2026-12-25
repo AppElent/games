@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { Check, Copy, Home, RotateCcw, Sparkles } from "lucide-react";
+import { ResultScreen } from "#/components/games/ResultScreen";
 import { useMessages } from "#/lib/i18n";
 import { useCopyFeedback } from "#/lib/use-copy-feedback";
 
@@ -8,6 +9,7 @@ import { useCopyFeedback } from "#/lib/use-copy-feedback";
  * spoiler-free share button. Games render it once their state is terminal.
  */
 export function GameEndScreen({
+	result,
 	heading,
 	subtitle,
 	shareText,
@@ -15,6 +17,7 @@ export function GameEndScreen({
 	newGameRoute,
 	newGameLabel,
 }: {
+	result?: import("@arcadeclub/core/game-result").GameResult;
 	heading: string;
 	subtitle?: string;
 	shareText?: string;
@@ -30,10 +33,16 @@ export function GameEndScreen({
 
 	return (
 		<section className="club-panel rounded-lg p-6 text-center">
-			<Sparkles className="mx-auto h-8 w-8 text-cyan-300" />
-			<h2 className="club-title mt-3 text-3xl font-bold text-white">
-				{heading}
-			</h2>
+			{result ? (
+				<ResultScreen result={result} />
+			) : (
+				<>
+					<Sparkles className="mx-auto h-8 w-8 text-cyan-300" />
+					<h2 className="club-title mt-3 text-3xl font-bold text-white">
+						{heading}
+					</h2>
+				</>
+			)}
 			{subtitle ? <p className="mt-2 text-slate-300">{subtitle}</p> : null}
 			<div className="mt-6 flex flex-wrap items-center justify-center gap-3">
 				{onRematch ? (

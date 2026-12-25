@@ -1,3 +1,4 @@
+import { ResultScreen } from "../../profile/results/result-screen";
 /**
  * A finished game from Profile's recent games: what it was, when, who won,
  * and everyone who played, the computer at a card or dice table too.
@@ -74,11 +75,15 @@ export function ResultsScreen() {
 					· {plural(locale, players.length, copy.participants)}
 				</AppText>
 				{winners.length > 0 ? (
-					<AppText variant="heading" testID="results-winners">
-						{fmt(copy.winnersAnnouncement, {
-							names: winners.map((winner) => winner.name).join(", "),
-						})}
-					</AppText>
+					<ResultScreen
+						result={{
+							game: session.gameType,
+							title: fmt(copy.winnersAnnouncement, {
+								names: winners.map((w) => w.name).join(", "),
+							}),
+							winners,
+						}}
+					/>
 				) : null}
 			</View>
 			<Card>

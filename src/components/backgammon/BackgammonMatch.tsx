@@ -219,6 +219,18 @@ export function BackgammonMatch({
 								name:
 									winner?.displayName ?? backgammon.waitingRoom.someoneFallback,
 							})}
+							result={{
+								game: "backgammon",
+								title: fmt(backgammon.waitingRoom.winsTheMatch, {
+									name:
+										winner?.displayName ??
+										backgammon.waitingRoom.someoneFallback,
+								}),
+								winners: winner ? [{ name: winner.displayName }] : [],
+								celebrate: Boolean(
+									winner && bundle.state?.winnerParticipantId === participantId,
+								),
+							}}
 							subtitle={
 								localColor
 									? winner &&
@@ -227,11 +239,6 @@ export function BackgammonMatch({
 										: backgammon.waitingRoom.subtitleLost
 									: undefined
 							}
-							shareText={fmt(backgammon.waitingRoom.shareText, {
-								name:
-									winner?.displayName ??
-									backgammon.waitingRoom.someoneFallbackLower,
-							})}
 							onRematch={seatAction(
 								rematch,
 								messages.common.match.rematchError,

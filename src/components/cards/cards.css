@@ -1664,30 +1664,6 @@ button.meld[data-target="true"] {
 	background: #17110f;
 }
 
-.cascade {
-	position: absolute;
-	inset: 0;
-	overflow: hidden;
-	pointer-events: none;
-}
-
-.cascade span {
-	position: absolute;
-	top: -2.5rem;
-	left: var(--x);
-	width: var(--s);
-	height: var(--s);
-	color: var(--c);
-	opacity: 0.9;
-	animation: cascade-fall var(--d) linear var(--w) infinite;
-}
-
-@keyframes cascade-fall {
-	to {
-		transform: translateY(110vh) rotate(var(--r));
-	}
-}
-
 /* Flights */
 .flight-layer {
 	position: absolute;
@@ -1830,10 +1806,6 @@ button.meld[data-target="true"] {
 	button.meld[data-target="true"] {
 		animation: none;
 		transition: none;
-	}
-
-	.cascade {
-		display: none;
 	}
 
 	/* The shake is the only answer to a card that can't be played. */

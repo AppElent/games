@@ -9,6 +9,7 @@ import {
 } from "@arcadeclub/core/beat-the-clock";
 import { fmt, plural } from "@arcadeclub/core/i18n/format";
 import { Trophy } from "lucide-react";
+import { ResultScreen } from "#/components/games/ResultScreen";
 import { useI18n, useMessages } from "#/lib/i18n";
 import {
 	Card,
@@ -285,21 +286,27 @@ export function ClockWinner({ bundle, view, actions }: ClockScreenProps) {
 	};
 
 	return (
-		<>
+		<ResultScreen
+			result={{
+				game: "beat-the-clock",
+				title: title,
+				winners: state.winners.map((team) => ({ name: teams.team(team) })),
+				celebrate:
+					!tied &&
+					view.myTeam !== undefined &&
+					state.winners.includes(view.myTeam),
+			}}
+		>
 			{reason ? (
 				<p className="text-sm font-semibold text-[var(--club-muted)]">
 					{reason}
 				</p>
 			) : null}
-			<Headline
-				title={title}
-				body={
-					!tied && best
-						? `${body} ${fmt(copy.winner.best, { name: view.name(best) })}`
-						: body
-				}
-				trophy
-			/>
+			<p className="text-center">
+				{!tied && best
+					? `${body} ${fmt(copy.winner.best, { name: view.name(best) })}`
+					: body}
+			</p>
 			<Scoreboard
 				scores={state.scores}
 				target={state.target}
@@ -344,7 +351,7 @@ export function ClockWinner({ bundle, view, actions }: ClockScreenProps) {
 					{common.endScreen.backToArcade}
 				</SecondaryButton>
 			</div>
-		</>
+		</ResultScreen>
 	);
 }
 

@@ -3,12 +3,12 @@ import { diceSeatName, winnerTitle } from "@arcadeclub/core/dice/table-view";
 import { useRouter } from "expo-router";
 import { useEffect } from "react";
 import { AccessibilityInfo, StyleSheet, View } from "react-native";
-import { haptics } from "../../../feedback/haptics";
 import { useI18n } from "../../../i18n";
 import { metrics, spacing } from "../../../theme";
 import { Button } from "../../../ui/button";
 import { Card } from "../../../ui/card";
 import { AppText } from "../../../ui/text";
+import { ResultScreen } from "../../profile/results/result-screen";
 import type { DiceTableBundle, DiceTableControls } from "./use-dice-table";
 
 export function DiceEndPanel({
@@ -35,41 +35,48 @@ export function DiceEndPanel({
 
 	useEffect(() => {
 		AccessibilityInfo.announceForAccessibility(title);
-		if (won) haptics.gameWon();
-	}, [title, won]);
+	}, [title]);
 
 	return (
 		<Card testID="dice-end">
-			<AppText variant="title" accessibilityRole="header">
-				{title}
-			</AppText>
-			<AppText variant="label">
-				{(heading ?? dice.table.standings).toUpperCase()}
-			</AppText>
-			{rows.map(({ seat, value }) => (
-				<View key={seat} style={styles.standing}>
-					<AppText variant="body" numberOfLines={1} style={styles.flex}>
-						{diceSeatName(dice, table, seat)}
-					</AppText>
-					<AppText variant="heading">{value}</AppText>
-				</View>
-			))}
-			{you !== null ? (
+			<ResultScreen
+				result={{
+					game: "dice-games",
+					title,
+					celebrate: won && winners.length === 1,
+					winners: winners.map((seat) => ({
+						name: diceSeatName(dice, { ...table, you: null }, seat),
+					})),
+				}}
+			>
+				<AppText variant="label">
+					{(heading ?? dice.table.standings).toUpperCase()}
+				</AppText>
+				{rows.map(({ seat, value }) => (
+					<View key={seat} style={styles.standing}>
+						<AppText variant="body" numberOfLines={1} style={styles.flex}>
+							{diceSeatName(dice, table, seat)}
+						</AppText>
+						<AppText variant="heading">{value}</AppText>
+					</View>
+				))}
+				{you !== null ? (
+					<Button
+						label={dice.table.playAgain}
+						busy={controls.pending}
+						onPress={controls.rematch}
+						testID="dice-rematch"
+					/>
+				) : (
+					<AppText variant="secondary">{dice.table.waitingRematch}</AppText>
+				)}
 				<Button
-					label={dice.table.playAgain}
-					busy={controls.pending}
-					onPress={controls.rematch}
-					testID="dice-rematch"
+					variant="secondary"
+					label={dice.table.newGame}
+					onPress={() => router.dismissTo("/dice")}
+					testID="dice-new-game"
 				/>
-			) : (
-				<AppText variant="secondary">{dice.table.waitingRematch}</AppText>
-			)}
-			<Button
-				variant="secondary"
-				label={dice.table.newGame}
-				onPress={() => router.dismissTo("/dice")}
-				testID="dice-new-game"
-			/>
+			</ResultScreen>
 		</Card>
 	);
 }
