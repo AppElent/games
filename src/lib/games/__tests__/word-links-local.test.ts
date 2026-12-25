@@ -94,3 +94,31 @@ it("counts a loss only once and keeps the best streak", () => {
 	});
 	expect(recordDailyResult(true, today)).toMatchObject({ current: 0, best: 5 });
 });
+
+it.each([0, 23])("uses a legacy win's local finish date at hour %i", (hour) => {
+	const finishedAt = +new Date(2026, 6, 3, hour, 30);
+	const lastWonDay = Math.floor(finishedAt / 86_400_000);
+	const puzzleId = WORD_LINK_PUZZLES[lastWonDay % WORD_LINK_PUZZLES.length].id;
+	window.localStorage.setItem(
+		"arcade-club.word-links.streak",
+		JSON.stringify({ current: 3, best: 5, lastWonDay }),
+	);
+	window.localStorage.setItem(
+		"arcade-club.word-links.attempts",
+		JSON.stringify({
+			[puzzleId]: {
+				...attempt,
+				puzzleId,
+				status: "won",
+				startedAt: finishedAt - 1000,
+				finishedAt,
+			},
+		}),
+	);
+	expect(recordDailyResult(true, today)).toMatchObject({
+		current: 4,
+		best: 5,
+		lastPlayedDay: yesterdayNumber + 1,
+	});
+	expect(recordDailyResult(true, today).current).toBe(4);
+});

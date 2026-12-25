@@ -22,6 +22,11 @@ type WordLinkStreak = {
 	lastPlayedDay?: number;
 };
 
+function legacyDailyId(startedAt: number) {
+	const utcDay = Math.floor(startedAt / 86_400_000);
+	return WORD_LINK_PUZZLES[utcDay % WORD_LINK_PUZZLES.length]?.id;
+}
+
 export function loadWordLinkAttempt(
 	puzzleId: string,
 	dailyDate?: Date,
@@ -39,9 +44,7 @@ export function loadWordLinkAttempt(
 	// Until pre-split saves age out, infer mode from the old UTC rotation.
 	const legacy = store[puzzleId];
 	if (!legacy) return;
-	const utcDay = Math.floor(legacy.startedAt / 86_400_000);
-	const wasDaily =
-		WORD_LINK_PUZZLES[utcDay % WORD_LINK_PUZZLES.length]?.id === puzzleId;
+	const wasDaily = legacyDailyId(legacy.startedAt) === puzzleId;
 	if (!dailyDate) return wasDaily ? undefined : legacy;
 	return wasDaily &&
 		wordLinkDay(new Date(legacy.startedAt)) === wordLinkDay(dailyDate)
@@ -62,7 +65,26 @@ export function saveWordLinkAttempt(
 }
 
 export function loadWordLinkStreak(): WordLinkStreak {
-	return readJson<WordLinkStreak>(STREAK_KEY, { current: 0, best: 0 });
+	const streak = readJson<WordLinkStreak>(STREAK_KEY, { current: 0, best: 0 });
+	if (streak.lastPlayedDay !== undefined || streak.lastWonDay === undefined)
+		return streak;
+
+	// Until the first local result, the old streak names the UTC day of
+	// submission. Only a matching legacy daily win tells us its local date.
+	// If that save was overwritten, preserve the recorded date as-is.
+	const attempts = readJson<AttemptStore>(ATTEMPTS_KEY, {});
+	for (const [key, saved] of Object.entries(attempts)) {
+		if (
+			saved?.status === "won" &&
+			saved.finishedAt !== undefined &&
+			key === saved.puzzleId &&
+			key === legacyDailyId(saved.startedAt) &&
+			Math.floor(saved.finishedAt / 86_400_000) === streak.lastWonDay
+		) {
+			return { ...streak, lastWonDay: wordLinkDay(new Date(saved.finishedAt)) };
+		}
+	}
+	return streak;
 }
 
 /**
