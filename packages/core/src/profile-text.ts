@@ -11,6 +11,18 @@ import { fmt, joinNames, plural } from "./i18n/format";
 
 type MeMessages = (typeof profile)["me"];
 
+export function gameRecord(
+	me: MeMessages,
+	{ played, won }: { played: number; won: number },
+): string {
+	if (!played) return fmt(me.playedWon, { played, won });
+	return fmt(me.playedWonRate, {
+		played,
+		won,
+		rate: Math.round((100 * won) / played),
+	});
+}
+
 /** "Pink · Fox". */
 export function avatarLabel(
 	me: MeMessages,

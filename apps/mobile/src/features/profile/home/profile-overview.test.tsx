@@ -76,7 +76,7 @@ describe("ProfileOverview", () => {
 		);
 		expect(screen.getByText("Solved 9:48")).toBeTruthy();
 		expect(screen.getByTestId("profile-game-hitster")).toHaveTextContent(
-			"Music Timeline60 played · 20 won",
+			"Music Timeline60 played · 20 won (33%)",
 		);
 		expect(screen.getByTestId("profile-game-best-yatzy")).toHaveTextContent(
 			/245/,

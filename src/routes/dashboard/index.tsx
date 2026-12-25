@@ -1,5 +1,6 @@
 import { formatElapsed } from "@arcadeclub/core/elapsed";
 import {
+	gameRecord,
 	namedRecentPlayers,
 	recentGameName,
 	recentPlayersLine,
@@ -177,13 +178,13 @@ function PerGame({ stats }: { stats: Overview["stats"] }) {
 				{stats.games.map((game) => (
 					<li
 						key={game.gameType}
-						className="flex items-center justify-between gap-3 px-4 py-3"
+						className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
 					>
-						<span className="min-w-0 truncate font-bold text-[var(--club-text)]">
+						<span className="min-w-0 font-bold text-[var(--club-text)]">
 							{messages.catalog[game.gameType].title}
 						</span>
-						<span className="shrink-0 text-sm text-[var(--club-muted)]">
-							{fmt(me.playedWon, { played: game.played, won: game.won })}
+						<span className="text-sm text-[var(--club-muted)]">
+							{gameRecord(me, game)}
 						</span>
 					</li>
 				))}
