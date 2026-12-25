@@ -8,12 +8,14 @@ import { api } from "../../../../convex/_generated/api";
 import { TvClock } from "./TvClock";
 import { TvHitster } from "./TvHitster";
 import { TvClosed, TvLoading } from "./TvParts";
+import { useScreenHeartbeat } from "./use-screen-heartbeat";
 import { useWakeLock } from "./use-wake-lock";
 
 export function TvScreen({ code: raw }: { code: string }) {
 	const code = normalizeJoinCode(raw);
 	const wakeRefused = useWakeLock();
 	const found = useQuery(api.sessions.screenByCode, { joinCode: code });
+	useScreenHeartbeat(found?.sessionId);
 	if (found === undefined) return <TvLoading code={code} />;
 	if (found === null) return <TvClosed />;
 	if (found.gameType === "hitster") {

@@ -1,4 +1,5 @@
 import { describeBluffClaim } from "@arcadeclub/core/bluff-dice";
+import { bluffDiceSoundState } from "@arcadeclub/core/room-sound";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
@@ -10,6 +11,7 @@ import {
 } from "#/components/games/RoomFrame";
 import { useSeatAction } from "#/lib/games/use-seat-action";
 import { fmt, plural, useI18n } from "#/lib/i18n";
+import { useSoundCues } from "#/lib/sound";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 
@@ -41,6 +43,7 @@ export function BluffDiceRoom({
 		api.bluffDice.getMyDice,
 		seat && state && state.phase !== "lobby" ? seat : "skip",
 	);
+	useSoundCues(state ? bluffDiceSoundState(state, participantId) : null);
 
 	if (!state) {
 		return <RoomLoading />;

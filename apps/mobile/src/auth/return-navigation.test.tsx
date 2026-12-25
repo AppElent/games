@@ -41,6 +41,8 @@ jest.mock("@clerk/expo", () => {
 	return {
 		ClerkProvider: ({ children }: { children: unknown }) => children,
 		useAuth: () => useSyncExternalStore(subscribe, () => mockAuth),
+		// The Sound setting's account sync (APP-1237) waits for a loaded user.
+		useUser: () => ({ isLoaded: false, isSignedIn: false, user: null }),
 	};
 });
 jest.mock("@clerk/expo/token-cache", () => ({ tokenCache: undefined }));

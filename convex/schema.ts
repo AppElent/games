@@ -303,6 +303,8 @@ export default defineSchema({
 		winnerParticipantIds: v.optional(v.array(v.id("sessionParticipants"))),
 		rematchOfSessionId: v.optional(v.id("gameSessions")),
 		locked: v.optional(v.boolean()),
+		/** When a party room's TV screen last said it was open (APP-1237). */
+		screenSeenAt: v.optional(v.number()),
 	})
 		.index("by_joinCode", ["joinCode"])
 		.index("by_shareToken", ["shareToken"]),

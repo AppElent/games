@@ -14,7 +14,7 @@ import {
 	pushluckStep,
 	standings,
 } from "@arcadeclub/core/dice/table-view";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { haptics } from "../../../feedback/haptics";
 import { fmt, plural, useI18n } from "../../../i18n";
@@ -143,13 +143,6 @@ function PushTray({ table, view, controls }: Props) {
 	const pick = pushluckPick(view, picked);
 	const mine = step === "start" || step === "pick";
 	const bust = lastBust(view);
-
-	const wasMine = useRef(mine);
-	useEffect(() => {
-		// A nudge when it comes back round to you.
-		if (mine && !wasMine.current) haptics.valueEntered();
-		wasMine.current = mine;
-	}, [mine]);
 
 	const count = view.rules.dice;
 	const size = Math.min(

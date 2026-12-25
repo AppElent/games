@@ -1,0 +1,113 @@
+/**
+ * Plays the shared sound effects in the browser. Nothing loads or plays until
+ * the first click, tap or key press on the page (`unlockOnFirstGesture`), so
+ * the autoplay policy never logs a warning. A sound that has not loaded yet,
+ * or Sound off, is silently skipped.
+ */
+import {
+	SOUND_EVENTS,
+	type SoundEvent,
+	stopsWinSounds,
+	WIN_SOUNDS,
+} from "@arcadeclub/core/sound";
+import correctPlacement from "@arcadeclub/core/sounds/correct-placement.mp3?url";
+import countdown from "@arcadeclub/core/sounds/countdown.mp3?url";
+import deal from "@arcadeclub/core/sounds/deal.mp3?url";
+import diceRoll from "@arcadeclub/core/sounds/dice-roll.mp3?url";
+import error from "@arcadeclub/core/sounds/error.mp3?url";
+import gameWon from "@arcadeclub/core/sounds/game-won.mp3?url";
+import playCard from "@arcadeclub/core/sounds/play-card.mp3?url";
+import roundWon from "@arcadeclub/core/sounds/round-won.mp3?url";
+import wordGuessed from "@arcadeclub/core/sounds/word-guessed.mp3?url";
+import yourTurn from "@arcadeclub/core/sounds/your-turn.mp3?url";
+import { soundIsOn } from "./setting";
+
+const URLS: Record<SoundEvent, string> = {
+	deal,
+	playCard,
+	diceRoll,
+	yourTurn,
+	countdown,
+	wordGuessed,
+	correctPlacement,
+	roundWon,
+	gameWon,
+	error,
+};
+
+let context: AudioContext | null = null;
+const buffers = new Map<SoundEvent, AudioBuffer>();
+const ringing = new Set<AudioBufferSourceNode>();
+
+function audioContextClass(): typeof AudioContext | undefined {
+	return (
+		window.AudioContext ??
+		(window as unknown as { webkitAudioContext?: typeof AudioContext })
+			.webkitAudioContext
+	);
+}
+
+async function load(ctx: AudioContext, event: SoundEvent) {
+	const response = await fetch(URLS[event]);
+	const data = await response.arrayBuffer();
+	buffers.set(event, await ctx.decodeAudioData(data));
+}
+
+function unlock() {
+	if (!context) {
+		const Ctor = audioContextClass();
+		if (!Ctor) return;
+		context = new Ctor();
+		const ctx = context;
+		for (const event of SOUND_EVENTS) {
+			// A file that fails to load just stays silent.
+			load(ctx, event).catch(() => {});
+		}
+	}
+	if (context.state === "suspended") context.resume().catch(() => {});
+}
+
+const GESTURES = ["pointerdown", "keydown", "touchend"] as const;
+
+/** Starts the audio on the first user gesture. Returns a cleanup. */
+export function unlockOnFirstGesture(): () => void {
+	const onGesture = () => {
+		unlock();
+		remove();
+	};
+	const remove = () => {
+		for (const name of GESTURES) {
+			document.removeEventListener(name, onGesture, true);
+		}
+	};
+	for (const name of GESTURES) {
+		document.addEventListener(name, onGesture, true);
+	}
+	return remove;
+}
+
+function stopWinSounds() {
+	for (const source of ringing) {
+		try {
+			source.stop();
+		} catch {
+			// Already ended.
+		}
+	}
+	ringing.clear();
+}
+
+export function playSound(event: SoundEvent) {
+	if (stopsWinSounds(event)) stopWinSounds();
+	if (!soundIsOn() || !context || context.state !== "running") return;
+	const buffer = buffers.get(event);
+	if (!buffer) return;
+	const source = context.createBufferSource();
+	source.buffer = buffer;
+	source.connect(context.destination);
+	if (WIN_SOUNDS.includes(event)) {
+		ringing.add(source);
+		source.onended = () => ringing.delete(source);
+	}
+	source.start();
+}

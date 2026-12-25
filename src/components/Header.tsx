@@ -3,6 +3,7 @@ import { Gamepad2 } from "lucide-react";
 import { HeaderUser } from "#/lib/auth";
 import { useMessages } from "#/lib/i18n";
 import LanguageToggle from "./LanguageToggle";
+import SoundToggle from "./SoundToggle";
 import ThemeToggle from "./ThemeToggle";
 
 export default function Header() {
@@ -54,6 +55,7 @@ export default function Header() {
 				<div className="ml-auto flex items-center gap-2">
 					<HeaderUser />
 					<LanguageToggle />
+					<SoundToggle />
 					<ThemeToggle />
 				</div>
 			</nav>

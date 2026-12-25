@@ -40,6 +40,7 @@ import { AppConvexProvider } from "../src/convex/provider";
 import { AppQueryCacheProvider } from "../src/convex/query-cache";
 import { useGuestClaim } from "../src/features/profile/avatar/use-guest-claim";
 import { useSudokuCloudSync } from "../src/features/sudoku/saves/use-sudoku-cloud-sync";
+import { useSoundSync } from "../src/feedback/sound-setting";
 import { LocaleProvider } from "../src/i18n";
 import { sentryEnabled } from "../src/observability/init";
 import { useNavigationBreadcrumbs } from "../src/observability/navigation";
@@ -147,6 +148,7 @@ function RootNavigator({ windowReady }: { windowReady: boolean }) {
 	useNavigationBreadcrumbs();
 	useSudokuCloudSync();
 	useGuestClaim();
+	useSoundSync();
 
 	// A sign-in that was asked to come back (`auth/return-target`) rebuilt the
 	// tree on Play; go back to where it started.

@@ -3,11 +3,18 @@
  * bundle. The host also gets the DJ panel; every player sees their own
  * timeline (the team's in co-op).
  */
+
 import { gameErrorMessage } from "@arcadeclub/core/errors";
 import { hitsterAsksArtistTitle } from "@arcadeclub/core/hitster";
+import {
+	hitsterCountdownEnd,
+	hitsterSoundState,
+} from "@arcadeclub/core/party-sound";
+import { screenOpen } from "@arcadeclub/core/sound";
 import { useKeepAwake } from "expo-keep-awake";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
+import { useCountdownCue, useSoundCues } from "../../../feedback/cue";
 import { haptics } from "../../../feedback/haptics";
 import { fmt, plural, useI18n } from "../../../i18n";
 import { spacing, useTokens } from "../../../theme";
@@ -113,9 +120,24 @@ function HitsterRoomLoaded({
 
 	useResetOnChange(live.roundNumber, () => setStealOpen(false));
 
+	const sound = hitsterSoundState(live, viewerId);
+	const soundPlace = {
+		tvOpen: screenOpen(bundle.session.screenSeenAt, Date.now()),
+	};
+	useSoundCues(sound, soundPlace);
+	useCountdownCue(hitsterCountdownEnd(live), soundPlace);
+
 	const phase = live.phase;
+	// A right placement or a win buzzes through its cue instead.
+	const cueBuzzes =
+		(phase === "reveal" && (sound.placed ?? 0) > 0) ||
+		(phase === "finished" && sound.won === true);
+	const buzzRef = useRef(cueBuzzes);
+	buzzRef.current = cueBuzzes;
 	useEffect(() => {
-		if (phase === "reveal" || phase === "finished") haptics.answerRevealed();
+		if ((phase === "reveal" || phase === "finished") && !buzzRef.current) {
+			haptics.answerRevealed();
+		}
 	}, [phase]);
 
 	const names = useMemo(

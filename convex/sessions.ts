@@ -9,6 +9,7 @@ import {
 	MAX_TITLE_LENGTH,
 	normalizeJoinCode,
 } from "@arcadeclub/core/sessions";
+import { SCREEN_HEARTBEAT_MS } from "@arcadeclub/core/sound";
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
@@ -245,6 +246,34 @@ export const finishedCoachGames = query({
 			if (games.size === COACH_GAMES.length) break;
 		}
 		return [...games];
+	},
+});
+
+/**
+ * A party room's TV screen saying it is open, so the phones leave the
+ * room-wide sounds to it (APP-1237). Anyone with the code can open the screen,
+ * so this needs no seat. Writes at most once per half heartbeat.
+ */
+export const screenSeen = mutation({
+	args: { sessionId: v.id("gameSessions") },
+	returns: v.null(),
+	handler: async (ctx, { sessionId }) => {
+		const session = await ctx.db.get(sessionId);
+		if (
+			!session ||
+			session.status === "cancelled" ||
+			!isPartyGame(session.gameType)
+		) {
+			return null;
+		}
+		const now = Date.now();
+		if (
+			session.screenSeenAt === undefined ||
+			now - session.screenSeenAt >= SCREEN_HEARTBEAT_MS / 2
+		) {
+			await ctx.db.patch(sessionId, { screenSeenAt: now });
+		}
+		return null;
 	},
 });
 

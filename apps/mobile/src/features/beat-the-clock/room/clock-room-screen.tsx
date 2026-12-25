@@ -3,16 +3,23 @@
  * the room's phase and this seat's role. The header's Menu opens the room
  * menu; the host's pause shows on every phone.
  */
+
 import {
 	CLOCK_SCORE_DELAY_MS,
 	secondsLeft,
 } from "@arcadeclub/core/beat-the-clock";
 import { clockTime, clockView } from "@arcadeclub/core/beat-the-clock-view";
 import { gameErrorMessage } from "@arcadeclub/core/errors";
+import {
+	clockCountdownEnd,
+	clockSoundState,
+} from "@arcadeclub/core/party-sound";
+import { screenOpen } from "@arcadeclub/core/sound";
 import { useKeepAwake } from "expo-keep-awake";
 import { Stack } from "expo-router";
 import { useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
+import { useCountdownCue, useSoundCues } from "../../../feedback/cue";
 import { fmt, useI18n } from "../../../i18n";
 import { radius, spacing, type Tokens, useThemedStyles } from "../../../theme";
 import { Button, HeaderButton } from "../../../ui/button";
@@ -88,6 +95,15 @@ function ClockRoomLoaded({
 		session.hostParticipantId,
 		seenCheck === state.turnNumber ? now + CLOCK_SCORE_DELAY_MS : now,
 	);
+	const soundPlace = { tvOpen: screenOpen(session.screenSeenAt, Date.now()) };
+	useSoundCues(
+		clockSoundState(state, {
+			myTeam: view.myTeam ?? null,
+			describing: view.role === "describer",
+		}),
+		soundPlace,
+	);
+	useCountdownCue(clockCountdownEnd(state), soundPlace);
 	const props: ClockScreenProps = {
 		bundle,
 		view,

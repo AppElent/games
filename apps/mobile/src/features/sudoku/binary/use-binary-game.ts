@@ -2,6 +2,7 @@
  * One binary puzzle in play. Entries cycle empty → 0 → 1 → empty (encoded
  * 0 → 1 → 2, see `@arcadeclub/core/binary-puzzle`); givens never change.
  */
+
 import {
 	findBinaryConflicts,
 	isBinarySolved,
@@ -10,6 +11,7 @@ import {
 } from "@arcadeclub/core/binary-puzzle";
 import { digitsToString } from "@arcadeclub/core/puzzle";
 import { useCallback, useMemo, useState } from "react";
+import { cue } from "../../../feedback/cue";
 import { haptics } from "../../../feedback/haptics";
 import {
 	type PuzzleProgress,
@@ -61,7 +63,7 @@ export function useBinaryGame(save: BinarySave) {
 			);
 			if (isBinarySolved(nextMerged, size)) {
 				complete();
-				haptics.gameWon();
+				cue("gameWon");
 			}
 		},
 		[entries, givens, size, complete],

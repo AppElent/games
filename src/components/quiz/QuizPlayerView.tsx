@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useGuestId } from "#/lib/games/sessions";
 import { useGameAction } from "#/lib/games/use-game-action";
 import { fmt, useMessages } from "#/lib/i18n";
+import { useSoundCues } from "#/lib/sound";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 
@@ -33,6 +34,16 @@ export function QuizPlayerView({
 					answer.questionId === question.id,
 			)
 		: null;
+	// A correct answer sounds once the host reveals it.
+	const revealedCorrect = state
+		? bundle.answers.filter(
+				(answer) =>
+					answer.participantId === participantId &&
+					answer.correct &&
+					(answer.questionId !== question?.id || state.phase !== "question"),
+			).length
+		: 0;
+	useSoundCues(state ? { placed: revealedCorrect } : null);
 
 	if (!participantId) {
 		return (

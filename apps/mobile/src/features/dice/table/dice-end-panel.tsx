@@ -3,7 +3,6 @@ import { diceSeatName, winnerTitle } from "@arcadeclub/core/dice/table-view";
 import { useRouter } from "expo-router";
 import { useEffect } from "react";
 import { AccessibilityInfo, StyleSheet, View } from "react-native";
-import { haptics } from "../../../feedback/haptics";
 import { useI18n } from "../../../i18n";
 import { metrics, spacing } from "../../../theme";
 import { Button } from "../../../ui/button";
@@ -30,13 +29,11 @@ export function DiceEndPanel({
 	const { t } = useI18n();
 	const dice = t.games.dice;
 	const you = table.you;
-	const won = you !== null && winners.includes(you);
 	const title = winnerTitle(dice, table, winners);
 
 	useEffect(() => {
 		AccessibilityInfo.announceForAccessibility(title);
-		if (won) haptics.gameWon();
-	}, [title, won]);
+	}, [title]);
 
 	return (
 		<Card testID="dice-end">

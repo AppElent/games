@@ -8,11 +8,10 @@ import { latestEventText } from "@arcadeclub/core/cards/table-view";
 import { useAuth } from "@clerk/expo";
 import { Stack, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { AccessibilityInfo, Pressable, StyleSheet, View } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { haptics } from "../../../feedback/haptics";
 import { useI18n } from "../../../i18n";
 import { cardColors, metrics, spacing } from "../../../theme";
 import { Icon } from "../../../ui/icon";
@@ -94,7 +93,6 @@ export function TableFrame({
 	game,
 	table,
 	name,
-	mine,
 	zones,
 	seats,
 	center,
@@ -109,7 +107,6 @@ export function TableFrame({
 	game: CardGameDefinition;
 	table: CardTableBundle;
 	name: string;
-	mine: boolean;
 	zones: CardZones;
 	seats: ReactNode;
 	center: ReactNode;
@@ -128,17 +125,10 @@ export function TableFrame({
 	const cards = t.games.cards;
 	const insets = useSafeAreaInsets();
 	const [rulesOpen, setRulesOpen] = useState(false);
-	const wasMine = useRef(mine);
 	const strength = useBotStrengthLabel(
 		(CARD_BOT_STRENGTH_GAMES as readonly string[]).includes(game.id),
 		table,
 	);
-
-	// A nudge in the hand when it comes back round to you.
-	useEffect(() => {
-		if (mine && !wasMine.current) haptics.valueEntered();
-		wasMine.current = mine;
-	}, [mine]);
 
 	const actions = useMemo(
 		() => [

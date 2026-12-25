@@ -14,12 +14,14 @@ import {
 	shouldAutoEndTurn,
 	toTurnState,
 } from "@arcadeclub/core/backgammon";
+import { onlineBackgammonSoundState } from "@arcadeclub/core/backgammon-sound";
 import { duelTurn, seatOf } from "@arcadeclub/core/duel";
 import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useCallback, useMemo } from "react";
 import { api, type Id } from "../../../convex/api";
 import { useQuery } from "../../../convex/query-cache";
+import { useSoundCues } from "../../../feedback/cue";
 import { useRoomClosed } from "../../sessions/room/use-room-closed";
 import { useSeatedSession } from "../../sessions/use-seated-session";
 
@@ -53,6 +55,11 @@ export function useOnlineMatch(sessionId: string) {
 	}, [bundle]);
 
 	const server = live?.state;
+	useSoundCues(
+		server && bundle
+			? onlineBackgammonSoundState(server, bundle.moves, seat?.participantId)
+			: null,
+	);
 	const myColor =
 		(server && seatOf(BACKGAMMON_COLORS, server, seat?.participantId)) ?? null;
 

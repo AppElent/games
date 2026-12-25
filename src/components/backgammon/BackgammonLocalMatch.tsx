@@ -17,6 +17,7 @@ import {
 	reduceLocalMatch,
 	restartLocalMatch,
 } from "@arcadeclub/core/backgammon-local";
+import { localBackgammonSoundState } from "@arcadeclub/core/backgammon-sound";
 import { backgammonSituations } from "@arcadeclub/core/coach";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -36,6 +37,7 @@ import {
 } from "#/lib/games/backgammon-local";
 import { useCoach } from "#/lib/games/coach";
 import { fmt, useMessages } from "#/lib/i18n";
+import { useSoundCues } from "#/lib/sound";
 
 /** A match against the computer opened without one set up plays at Normal. */
 const FALLBACK_COMPUTER: BackgammonComputer = {
@@ -59,6 +61,7 @@ export function BackgammonLocalMatch({
 	const messages = useMessages();
 	const backgammon = messages.games.backgammon;
 	const [match, setMatch] = useState<LocalMatch | null>(null);
+	useSoundCues(match ? localBackgammonSoundState(match) : null);
 	const [rulesOpen, setRulesOpen] = useState(false);
 	const queue = useRef<BackgammonStep[]>([]);
 

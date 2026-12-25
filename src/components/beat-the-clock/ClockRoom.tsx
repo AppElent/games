@@ -14,12 +14,18 @@ import {
 	clockView,
 } from "@arcadeclub/core/beat-the-clock-view";
 import { fmt } from "@arcadeclub/core/i18n/format";
+import {
+	clockCountdownEnd,
+	clockSoundState,
+} from "@arcadeclub/core/party-sound";
+import { screenOpen } from "@arcadeclub/core/sound";
 import { useRef, useState } from "react";
 import { AwayLine } from "#/components/games/AwayLine";
 import { ReconnectingBanner } from "#/components/games/ReconnectingBanner";
 import { RoomReactions } from "#/components/party/RoomReactions";
 import { serverClock } from "#/lib/games/use-presence-now";
 import { useAwayPlayers } from "#/lib/games/use-room-presence";
+import { useCountdownSound, useSoundCues } from "#/lib/sound";
 import { useNow } from "#/lib/use-now";
 import { Card, ClockHeader, useClockCopy, useTeamNames } from "./ClockBits";
 import { ClockCheck } from "./ClockCheck";
@@ -68,6 +74,17 @@ export function ClockRoom({
 		session.hostParticipantId,
 		seenCheck === state.turnNumber ? now + CLOCK_SCORE_DELAY_MS : now,
 	);
+	const soundPlace = {
+		tvOpen: screenOpen(session.screenSeenAt, serverClock.now()),
+	};
+	useSoundCues(
+		clockSoundState(state, {
+			myTeam: view.myTeam ?? null,
+			describing: view.role === "describer",
+		}),
+		soundPlace,
+	);
+	useCountdownSound(clockCountdownEnd(state), soundPlace, serverClock.now);
 	const away = useAwayPlayers(
 		bundle.participants.filter((p) => !state.left.includes(p._id)),
 		bundle.viewerId,

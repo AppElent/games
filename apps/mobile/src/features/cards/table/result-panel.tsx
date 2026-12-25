@@ -6,7 +6,7 @@
 import { isRedSuit } from "@arcadeclub/core/cards/art";
 import { SUITS, type Suit } from "@arcadeclub/core/cards/deck";
 import { useRouter } from "expo-router";
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect } from "react";
 import {
 	AccessibilityInfo,
 	ScrollView,
@@ -26,7 +26,6 @@ import Animated, {
 	withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { haptics } from "../../../feedback/haptics";
 import { useI18n } from "../../../i18n";
 import { cardColors, radius, spacing } from "../../../theme";
 import { SuitIcon } from "../deck/playing-card";
@@ -154,13 +153,6 @@ export function EndPanel({
 	const cards = t.games.cards;
 	const quiet = useReducedMotion();
 	const won = table.you !== null && winners.includes(table.you);
-	const celebrated = useRef(false);
-	useEffect(() => {
-		if (won && !celebrated.current) {
-			celebrated.current = true;
-			haptics.gameWon();
-		}
-	}, [won]);
 	return (
 		<View style={StyleSheet.absoluteFill}>
 			<TablePanel

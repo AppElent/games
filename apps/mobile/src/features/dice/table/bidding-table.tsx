@@ -19,7 +19,7 @@ import {
 	diceSeatName,
 	revealSentences,
 } from "@arcadeclub/core/dice/table-view";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { haptics } from "../../../feedback/haptics";
 import { fmt, plural, useI18n } from "../../../i18n";
@@ -127,12 +127,6 @@ function YourCup({ table, view, controls }: PanelProps) {
 	const you = table.you;
 	const step = biddingStep(view, you);
 	const mine = step === "open" || step === "raise";
-	const wasMine = useRef(mine);
-	useEffect(() => {
-		// A nudge when it comes back round to you.
-		if (mine && !wasMine.current) haptics.valueEntered();
-		wasMine.current = mine;
-	}, [mine]);
 
 	const count = Math.max(view.yourDice.length, 1);
 	const size = Math.min(

@@ -2,6 +2,7 @@
  * The two-seat games (backgammon, chess, connect four) store each seat's
  * participant in a column named after the seat: `whiteParticipantId`.
  */
+import type { SoundState } from "./sound";
 
 type SeatField<Seat extends string> = `${Seat}ParticipantId`;
 
@@ -42,7 +43,7 @@ export function opponent<Seat extends string>(
 export type DuelTurnBlock =
 	"finished" | "waitingForOpponent" | "notSeated" | "notYourTurn";
 
-type DuelTurnState<Seat extends string, Id extends string> = SeatColumns<
+export type DuelTurnState<Seat extends string, Id extends string> = SeatColumns<
 	Seat,
 	Id
 > & {
@@ -74,4 +75,23 @@ export function duelTurn<Seat extends string, Id extends string>(
 		return { ok: false, blocked: "notYourTurn" };
 	}
 	return { ok: true, seat };
+}
+
+/**
+ * A duel's `SoundState` for one participant (APP-1237): their turn and their
+ * win. A spectator gets only the shared counters, such as backgammon's rolls.
+ */
+export function duelSoundState<Seat extends string, Id extends string>(
+	seats: readonly [Seat, Seat],
+	state: DuelTurnState<NoInfer<Seat>, Id> & { winnerParticipantId?: Id },
+	participantId: NoInfer<Id> | null | undefined,
+	shared: Pick<SoundState, "rolls"> = {},
+): SoundState {
+	if (!seatOf(seats, state, participantId)) return shared;
+	return {
+		...shared,
+		myTurn: duelTurn(seats, state, participantId).ok,
+		won:
+			state.phase === "finished" && state.winnerParticipantId === participantId,
+	};
 }

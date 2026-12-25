@@ -43,6 +43,7 @@ import {
 } from "@arcadeclub/core/sudoku-killer";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AccessibilityInfo } from "react-native";
+import { cue } from "../../../feedback/cue";
 import { haptics } from "../../../feedback/haptics";
 import { fmt, useI18n } from "../../../i18n";
 import {
@@ -129,7 +130,7 @@ export function useSudokuGame(
 					(counts) => counts && { ...counts, solvedOn: localDailyDate() },
 				);
 				setSelectedCell(null);
-				haptics.gameWon();
+				cue("gameWon");
 			}
 		},
 		[solved, complete],

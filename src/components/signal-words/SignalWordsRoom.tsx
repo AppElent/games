@@ -1,3 +1,4 @@
+import { signalWordsSoundState } from "@arcadeclub/core/room-sound";
 import {
 	isSignalClueGiver,
 	type SignalCardRole,
@@ -15,6 +16,7 @@ import {
 } from "#/components/games/RoomFrame";
 import { useSeatAction } from "#/lib/games/use-seat-action";
 import { fmt, plural, useI18n } from "#/lib/i18n";
+import { useSoundCues } from "#/lib/sound";
 import { api } from "../../../convex/_generated/api";
 
 type Bundle = NonNullable<FunctionReturnType<typeof api.signalWords.getBundle>>;
@@ -66,6 +68,7 @@ export function SignalWordsRoom({
 		api.signalWords.getKey,
 		amClueGiver && seat && state && state.phase !== "lobby" ? seat : "skip",
 	);
+	useSoundCues(state ? signalWordsSoundState(state, me?.seat) : null);
 
 	if (!state) {
 		return <RoomLoading />;

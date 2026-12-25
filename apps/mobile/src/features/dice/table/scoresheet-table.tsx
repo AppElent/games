@@ -11,13 +11,7 @@ import {
 	standings,
 	turnStep,
 } from "@arcadeclub/core/dice/table-view";
-import {
-	type ReactNode,
-	useCallback,
-	useEffect,
-	useRef,
-	useState,
-} from "react";
+import { type ReactNode, useCallback, useState } from "react";
 import {
 	Pressable,
 	ScrollView,
@@ -165,12 +159,6 @@ function DiceTray({ table, view, controls }: Omit<Props, "game">) {
 	}
 
 	const mine = step === "start" || step === "hold" || step === "score";
-	const wasMine = useRef(mine);
-	useEffect(() => {
-		// A nudge when it comes back round to you.
-		if (mine && !wasMine.current) haptics.valueEntered();
-		wasMine.current = mine;
-	}, [mine]);
 
 	const size = Math.min(
 		MAX_DIE,

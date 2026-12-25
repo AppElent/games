@@ -18,6 +18,7 @@ import {
 	saveWordLinkAttempt,
 } from "#/lib/games/word-links-local";
 import { useMessages } from "#/lib/i18n";
+import { useSoundCues } from "#/lib/sound";
 import { useCopyFeedback } from "#/lib/use-copy-feedback";
 
 const GROUP_STYLES: Record<WordLinkDifficulty, string> = {
@@ -74,6 +75,10 @@ export function WordLinksGame({ puzzle, mode, startRng }: Props) {
 	}, [attempt]);
 
 	const finished = attempt.status !== "playing";
+	useSoundCues({
+		guessed: attempt.solvedGroupIds.length,
+		won: attempt.status === "won",
+	});
 	useEffect(() => {
 		if (finished) rememberFinished([`word-links:${puzzle.id}`]);
 	}, [finished, puzzle.id]);

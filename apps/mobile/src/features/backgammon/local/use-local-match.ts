@@ -18,7 +18,9 @@ import {
 	reduceLocalMatch,
 	restartLocalMatch,
 } from "@arcadeclub/core/backgammon-local";
+import { localBackgammonSoundState } from "@arcadeclub/core/backgammon-sound";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useSoundCues } from "../../../feedback/cue";
 import {
 	type LocalMatchMode,
 	readLocalMatch,
@@ -50,6 +52,8 @@ export function useLocalMatch(mode: LocalMatchMode = "local") {
 	useEffect(() => {
 		writeLocalMatch(match);
 	}, [match]);
+
+	useSoundCues(localBackgammonSoundState(match));
 
 	useEffect(() => {
 		if (!isComputerTurn(match)) return;

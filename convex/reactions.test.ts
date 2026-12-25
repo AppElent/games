@@ -1,5 +1,6 @@
 import { getHitsterCard } from "@arcadeclub/core/hitster-packs";
 import { REACTION_COOLDOWN_MS } from "@arcadeclub/core/reactions";
+import { SCREEN_HEARTBEAT_MS } from "@arcadeclub/core/sound";
 import { describe, expect, it } from "vitest";
 import { api, internal } from "./_generated/api";
 import {
@@ -262,6 +263,45 @@ describe("sessions.screenByCode", () => {
 				joinCode: clock.joinCode as string,
 			}),
 		).toBeNull();
+	});
+});
+
+describe("sessions.screenSeen", () => {
+	it("tells the room's phones a TV screen is open, writing at most twice a heartbeat", async () => {
+		const t = setup();
+		const room = await musicRoom(t);
+		const screen = impostor(t);
+		await screen.mutation(api.sessions.screenSeen, {
+			sessionId: room.sessionId,
+		});
+		const first = (
+			await t.query(api.hitster.getBundle, { sessionId: room.sessionId })
+		)?.session.screenSeenAt;
+		expect(first).toBeGreaterThanOrEqual(Date.now());
+		advance(SCREEN_HEARTBEAT_MS / 4);
+		await screen.mutation(api.sessions.screenSeen, {
+			sessionId: room.sessionId,
+		});
+		expect(
+			(await t.query(api.hitster.getBundle, { sessionId: room.sessionId }))
+				?.session.screenSeenAt,
+		).toBe(first);
+		advance(SCREEN_HEARTBEAT_MS);
+		await screen.mutation(api.sessions.screenSeen, {
+			sessionId: room.sessionId,
+		});
+		expect(
+			(await t.query(api.hitster.getBundle, { sessionId: room.sessionId }))
+				?.session.screenSeenAt,
+		).toBeGreaterThan((first as number) + SCREEN_HEARTBEAT_MS);
+	});
+
+	it("ignores a room that is not a party game", async () => {
+		const t = setup();
+		const duel = await hostSession(t, "backgammon", "room", "hostChoice");
+		await t.mutation(api.sessions.screenSeen, { sessionId: duel.sessionId });
+		const doc = await t.run((ctx) => ctx.db.get(duel.sessionId));
+		expect(doc?.screenSeenAt).toBeUndefined();
 	});
 });
 

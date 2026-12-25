@@ -37,6 +37,20 @@ export const haptics = {
 		run(() =>
 			Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success),
 		),
+	/** The turn passes to this player. */
+	turnArrived: () =>
+		run(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)),
+	/** One of a timer's last five seconds. */
+	countdownTick: () =>
+		run(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)),
+	/** A word guessed or a card placed right. */
+	pointScored: () =>
+		run(() =>
+			Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success),
+		),
+	/** This player won a round; `gameWon` takes the last one. */
+	roundWon: () =>
+		run(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy)),
 	answerRevealed: () =>
 		run(() =>
 			Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success),

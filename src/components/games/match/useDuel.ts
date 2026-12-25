@@ -1,10 +1,13 @@
 import {
+	duelSoundState,
 	duelTurn,
 	occupant,
 	type SeatColumns,
 	seatOf,
 } from "@arcadeclub/core/duel";
+import type { SoundState } from "@arcadeclub/core/sound";
 import { type SeatArgs, useSeatAction } from "#/lib/games/use-seat-action";
+import { useSoundCues } from "#/lib/sound";
 import type { Id } from "../../../../convex/_generated/dataModel";
 
 type ParticipantId = Id<"sessionParticipants">;
@@ -12,6 +15,7 @@ type ParticipantId = Id<"sessionParticipants">;
 type DuelState<Seat extends string> = SeatColumns<Seat, ParticipantId> & {
 	phase: string;
 	activeColor: Seat;
+	winnerParticipantId?: ParticipantId;
 };
 
 /** What a two-seat match's bundle carries that the seats depend on. */
@@ -25,11 +29,17 @@ type DuelBundle<Seat extends string, Participant> = {
  * This tab's place in a two-seat match (backgammon, chess, connect four): its
  * seat, whether both seats are taken, whether it is to move (the server's
  * `duelTurn` rule), who sits where, and the error slot its actions share.
+ * It sounds the player's turn and their win, plus `shared` sounds such as
+ * backgammon's rolls.
  */
 export function useDuel<
 	Seat extends string,
 	Participant extends { _id: ParticipantId },
->(bundle: DuelBundle<Seat, Participant>, seats: readonly [Seat, Seat]) {
+>(
+	bundle: DuelBundle<Seat, Participant>,
+	seats: readonly [Seat, Seat],
+	shared?: Pick<SoundState, "rolls">,
+) {
 	const { state, participants } = bundle;
 	const { participantId, seat, seatAction, error, run } = useSeatAction(
 		bundle.session._id,
@@ -40,6 +50,9 @@ export function useDuel<
 	);
 	const finished = state?.phase === "finished";
 	const myTurn = state ? duelTurn(seats, state, participantId).ok : false;
+	useSoundCues(
+		state ? duelSoundState(seats, state, participantId, shared) : null,
+	);
 
 	return {
 		participantId,
