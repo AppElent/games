@@ -102,10 +102,6 @@ function ClockRoomLoaded({
 	const reacting = state.phase !== "lobby";
 	// The describer and referees keep the words to themselves, a pause included.
 	const secret = view.holdsWords;
-	const names = useMemo(
-		() => new Map(bundle.participants.map((p) => [p._id, p.displayName])),
-		[bundle.participants],
-	);
 
 	const menuLabel = copy.menu.title;
 	const headerOptions = useMemo(
@@ -129,7 +125,7 @@ function ClockRoomLoaded({
 				seat={room.seat}
 				enabled={reacting}
 				secret={secret}
-				names={names}
+				participants={bundle.participants}
 			>
 				{/* The tray owns the bottom inset while it shows. */}
 				<Screen inTabs={reacting}>

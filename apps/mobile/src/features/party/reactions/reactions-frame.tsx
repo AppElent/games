@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { fmt, useI18n } from "../../../i18n";
 import type { SeatArgs } from "../../sessions/use-seated-session";
+import type { RoomPlayer } from "../components/room-header";
 import { ReactionBubbles } from "./reaction-bubbles";
 import { ReactionTray } from "./reaction-tray";
 import { usePartyReactions } from "./use-party-reactions";
@@ -16,7 +17,7 @@ export function ReactionsFrame({
 	seat,
 	enabled,
 	secret,
-	names,
+	participants,
 	children,
 }: {
 	sessionId: string;
@@ -24,18 +25,23 @@ export function ReactionsFrame({
 	enabled: boolean;
 	/** This phone sees something the room may not yet, so it can't react. */
 	secret: boolean;
-	/** Display names by participant id. */
-	names: ReadonlyMap<string, string>;
+	participants: readonly (RoomPlayer & { _id: string })[];
 	children: ReactNode;
 }) {
 	const { t } = useI18n();
 	const copy = t.party.reactions;
-	const nameOf = (participantId: string) => names.get(participantId) ?? "?";
-	const senderOf = (participantId: string) => ({
-		label:
-			participantId === seat?.participantId ? copy.you : nameOf(participantId),
-		name: nameOf(participantId),
-	});
+	const playerOf = (id: string) => participants.find((p) => p._id === id);
+	const nameOf = (id: string) => playerOf(id)?.displayName ?? "?";
+	const senderOf = (participantId: string) => {
+		const player = playerOf(participantId);
+		const name = player?.displayName ?? "?";
+		return {
+			avatar: player?.avatar,
+			hue: player?.hue,
+			label: participantId === seat?.participantId ? copy.you : name,
+			name,
+		};
+	};
 	const reactions = usePartyReactions({
 		sessionId,
 		seat,

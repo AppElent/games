@@ -7,7 +7,6 @@ import {
 	TV_NAME_MAX_LENGTH,
 	tvName,
 } from "../reactions";
-import { roomHue, roomInitial } from "../room-avatar";
 
 describe("tvName", () => {
 	it("cuts a 40-character name to 20", () => {
@@ -29,14 +28,6 @@ describe("reactionCoolingDown", () => {
 			true,
 		);
 		expect(reactionCoolingDown(1000, 1000 + REACTION_COOLDOWN_MS)).toBe(false);
-	});
-});
-
-describe("room avatar fallback", () => {
-	it("gives a name the same hue every time, and its initial", () => {
-		expect(roomHue("Noor")).toBe(roomHue("Noor"));
-		expect(roomInitial(" noor")).toBe("N");
-		expect(roomInitial("")).toBe("?");
 	});
 });
 

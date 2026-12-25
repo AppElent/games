@@ -8,6 +8,8 @@
  * never show the bubble. Purely visual: the screen reader hears reactions
  * through the room's announcement instead.
  */
+
+import type { AvatarChoice } from "@arcadeclub/core/avatars";
 import { REACTION_RISE_MS } from "@arcadeclub/core/reactions";
 import { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
@@ -23,7 +25,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { radius, spacing, type Tokens, useThemedStyles } from "../../../theme";
 import { AppText } from "../../../ui/text";
-import { RoomAvatar } from "../components/room-avatar";
+import { Avatar } from "../../profile/avatar/avatar";
 import type { ReactionBubble } from "./use-party-reactions";
 
 const FADE_MS = 150;
@@ -37,7 +39,9 @@ export function ReactionBubbles({
 }: {
 	bubbles: readonly ReactionBubble[];
 	/** What the bubble says (You for this phone) and the name the disc draws from. */
-	senderOf: (participantId: string) => { label: string; name: string };
+	senderOf: (
+		participantId: string,
+	) => AvatarChoice & { label: string; name: string };
 }) {
 	return (
 		<View
@@ -66,12 +70,14 @@ function laneOf(id: string) {
 }
 
 function Bubble({
+	avatar,
+	hue,
 	emoji,
 	label,
 	name,
 	lane,
 	showMs,
-}: {
+}: AvatarChoice & {
 	emoji: string;
 	/** How long until it is gone. */
 	showMs: number;
@@ -117,7 +123,7 @@ function Bubble({
 				{emoji}
 			</AppText>
 			<View style={s.tag}>
-				<RoomAvatar name={name} size={20} />
+				<Avatar avatar={avatar} hue={hue} name={name} size={20} />
 				<AppText variant="caption" tone="default" numberOfLines={1}>
 					{label}
 				</AppText>

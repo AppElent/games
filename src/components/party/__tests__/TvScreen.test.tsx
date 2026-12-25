@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { avatarSvg, resolveAvatar } from "@arcadeclub/core/avatars";
 import { listHitsterPacks } from "@arcadeclub/core/hitster-packs";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { getFunctionName } from "convex/server";
@@ -57,7 +58,13 @@ const [card1, card2, mystery] = [...pack.cards].sort(
 );
 
 const participants = [
-	{ _id: "host", displayName: "Eric", role: "host" },
+	{
+		_id: "host",
+		displayName: "Eric",
+		role: "host",
+		avatar: "fox",
+		hue: "pink",
+	},
 	{ _id: "noor", displayName: LONG, role: "player" },
 	{ _id: "gone", displayName: "Kicked Kim", role: "player", kickedAt: 1 },
 ];
@@ -190,6 +197,15 @@ describe("TV screen (APP-1234)", () => {
 		renderTv();
 		expect(screen.getByText(LONG.slice(0, 20))).toBeTruthy();
 		expect(screen.queryByText(LONG)).toBeNull();
+		for (const [label, expected] of [
+			["Eric", resolveAvatar("Eric", { avatar: "fox", hue: "pink" })],
+			[LONG.slice(0, 20), resolveAvatar(LONG)],
+		] as const) {
+			const image = screen.getByText(label).parentElement?.querySelector("img");
+			expect(image?.getAttribute("src")).toBe(
+				"data:image/svg+xml," + encodeURIComponent(avatarSvg(expected)),
+			);
+		}
 		expect(screen.queryByText("Kicked Kim")).toBeNull();
 		expect(screen.getByText("Waiting for Eric to start the game")).toBeTruthy();
 		expect(screen.getByText("ABC 234")).toBeTruthy();
