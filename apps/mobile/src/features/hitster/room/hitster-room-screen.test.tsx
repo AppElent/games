@@ -4,7 +4,11 @@ import { SEAT_SILENT_AFTER_MS } from "@arcadeclub/core/presence";
 import { act, fireEvent, screen } from "@testing-library/react-native";
 import { useConvexConnectionState } from "convex/react";
 import { getFunctionName } from "convex/server";
-import { Alert } from "react-native";
+import {
+	Alert,
+	PanResponder,
+	type PanResponderGestureState,
+} from "react-native";
 import { renderScreen } from "../../../../test/render-screen";
 import { useQuery } from "../../../convex/query-cache";
 import * as avatars from "../../profile/avatar/avatar";
@@ -333,6 +337,39 @@ describe("HitsterRoomScreen", () => {
 			expect(screen.getAllByTestId(/^player-avatar-/, HIDDEN)).toHaveLength(3);
 			expect(screen.queryByTestId("hitster-timeline")).toBeNull();
 			expect(screen.queryByTestId("reaction-tray")).toBeNull();
+		});
+
+		it("drags the mystery song to the last gap without a tap first", async () => {
+			const responder = jest.spyOn(PanResponder, "create");
+			try {
+				await openRoom({
+					viewer: "Bob",
+					phase: "nowPlaying",
+					participants: players,
+					state: { packId: pack.id, activeIndex: 1, timelines },
+				});
+				for (const [id, y] of [
+					["mystery-drag", 0],
+					["gap-0", 50],
+					["gap-1", 180],
+				] as const) {
+					await fireEvent(screen.getByTestId(id), "layout", {
+						nativeEvent: { layout: { y, height: 44 } },
+					});
+				}
+				const handlers = responder.mock.calls.find(
+					([config]) =>
+						config.onPanResponderRelease && config.onPanResponderMove,
+				)?.[0];
+				const gesture = { dy: 178 } as PanResponderGestureState;
+				await act(async () => {
+					handlers?.onPanResponderMove?.({} as never, gesture);
+					handlers?.onPanResponderRelease?.({} as never, gesture);
+				});
+				expect(screen.getByTestId("hitster-slot-1")).toBeSelected();
+			} finally {
+				responder.mockRestore();
+			}
 		});
 
 		it("turn: the player up places the song on their timeline, the others listen", async () => {

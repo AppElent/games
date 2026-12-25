@@ -5,6 +5,10 @@
 import type { HitsterCard } from "@arcadeclub/core/hitster-packs";
 import { Fragment, useRef } from "react";
 import { PanResponder, Pressable, StyleSheet, View } from "react-native";
+import Animated, {
+	useAnimatedStyle,
+	useSharedValue,
+} from "react-native-reanimated";
 import { fmt, useI18n } from "../../../i18n";
 import {
 	metrics,
@@ -36,9 +40,21 @@ export function TimelineList({
 
 	const songCenter = useRef(0);
 	const centers = useRef<number[]>([]);
+	const offset = useSharedValue(0);
+	const moving = useAnimatedStyle(() => ({
+		transform: [{ translateY: offset.value }],
+		zIndex: offset.value === 0 ? 0 : 1,
+	}));
 	const drag = PanResponder.create({
+		onPanResponderMove: (_, gesture) => {
+			offset.value = gesture.dy;
+		},
+		onPanResponderTerminate: () => {
+			offset.value = 0;
+		},
 		onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dy) > 5,
 		onPanResponderRelease: (_, g) => {
+			offset.value = 0;
 			if (!onSelectDrop) return;
 			const y =
 				(selectedDrop === undefined
@@ -82,8 +98,9 @@ export function TimelineList({
 				</Pressable>
 			) : null;
 		return (
-			<View
-				style={styles.row}
+			<Animated.View
+				testID={`gap-${index}`}
+				style={[styles.row, selected && moving]}
 				onLayout={({ nativeEvent: { layout } }) => {
 					centers.current[index] = layout.y + layout.height / 2;
 				}}
@@ -117,16 +134,16 @@ export function TimelineList({
 					</AppText>
 				</Pressable>
 				{selected ? move(index + 1) : null}
-			</View>
+			</Animated.View>
 		);
 	};
 
 	return (
 		<View style={styles.list} testID={testID}>
 			{onSelectDrop && selectedDrop === undefined ? (
-				<View
+				<Animated.View
 					testID="mystery-drag"
-					style={[styles.slot, styles.slotSelected]}
+					style={[styles.slot, styles.slotSelected, moving]}
 					onLayout={({ nativeEvent: { layout } }) => {
 						songCenter.current = layout.y + layout.height / 2;
 					}}
@@ -141,7 +158,7 @@ export function TimelineList({
 					<AppText variant="control" style={{ color: tokens.onAccent }}>
 						{t.party.tv.hitster.mysterySong}
 					</AppText>
-				</View>
+				</Animated.View>
 			) : null}
 			{slot(0)}
 			{cards.map((card, index) => (
