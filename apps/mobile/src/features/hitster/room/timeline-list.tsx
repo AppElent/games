@@ -3,8 +3,8 @@
  * slot sits before, between and after the cards; the chosen slot is marked.
  */
 import type { HitsterCard } from "@arcadeclub/core/hitster-packs";
-import { Fragment } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Fragment, useRef } from "react";
+import { PanResponder, Pressable, StyleSheet, View } from "react-native";
 import { fmt, useI18n } from "../../../i18n";
 import {
 	metrics,
@@ -34,35 +34,86 @@ export function TimelineList({
 	const styles = useThemedStyles(createStyles);
 	const tokens = useTokens();
 
+	const centers = useRef<number[]>([]);
+	const drag = PanResponder.create({
+		onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dy) > 5,
+		onPanResponderRelease: (_, g) => {
+			if (selectedDrop === undefined || !onSelectDrop) return;
+			const y = centers.current[selectedDrop] + g.dy;
+			let nearest = selectedDrop;
+			for (let i = 0; i <= cards.length; i++) {
+				if (
+					Math.abs(centers.current[i] - y) <
+					Math.abs(centers.current[nearest] - y)
+				)
+					nearest = i;
+			}
+			onSelectDrop(nearest);
+		},
+	});
 	const slot = (index: number) => {
-		if (!onSelectDrop) return null;
+		if (!onSelectDrop)
+			return index === selectedDrop ? (
+				<View style={[styles.slot, styles.slotSelected]}>
+					<AppText variant="control" style={{ color: tokens.onAccent }}>
+						{copy.selectedSpot}
+					</AppText>
+				</View>
+			) : null;
 		const selected = selectedDrop === index;
-		return (
-			<Pressable
-				accessibilityRole="radio"
-				accessibilityState={{ selected }}
-				accessibilityLabel={fmt(copy.placeHere, { position: index + 1 })}
-				onPress={() => onSelectDrop(index)}
-				testID={`hitster-slot-${index}`}
-				style={({ pressed }) => [
-					styles.slot,
-					selected && styles.slotSelected,
-					pressed && styles.pressed,
-				]}
-			>
-				<Icon
-					ios={selected ? "music.note" : "plus"}
-					android={selected ? "music_note" : "add"}
-					size={16}
-					color={selected ? tokens.onAccent : tokens.accent}
-				/>
-				<AppText
-					variant="caption"
-					style={{ color: selected ? tokens.onAccent : tokens.accent }}
+		const move = (to: number) =>
+			to >= 0 && to <= cards.length ? (
+				<Pressable
+					style={styles.move}
+					accessibilityRole="button"
+					accessibilityLabel={fmt(copy.placeHere, { position: to + 1 })}
+					onPress={() => onSelectDrop(to)}
 				>
-					{selected ? copy.selectedSpot : copy.placeHereShort}
-				</AppText>
-			</Pressable>
+					<Icon
+						ios={to < index ? "arrow.up" : "arrow.down"}
+						android={to < index ? "arrow_upward" : "arrow_downward"}
+						size={20}
+						color={tokens.accent}
+					/>
+				</Pressable>
+			) : null;
+		return (
+			<View
+				style={styles.row}
+				onLayout={({ nativeEvent: { layout } }) => {
+					centers.current[index] = layout.y + layout.height / 2;
+				}}
+				{...(selected ? drag.panHandlers : {})}
+			>
+				{selected ? move(index - 1) : null}
+				<Pressable
+					accessibilityRole="radio"
+					accessibilityState={{ selected }}
+					accessibilityLabel={fmt(copy.placeHere, { position: index + 1 })}
+					onPress={() => onSelectDrop(index)}
+					testID={`hitster-slot-${index}`}
+					style={({ pressed }) => [
+						styles.slot,
+						styles.grow,
+						selected && styles.slotSelected,
+						pressed && styles.pressed,
+					]}
+				>
+					<Icon
+						ios={selected ? "music.note" : "plus"}
+						android={selected ? "music_note" : "add"}
+						size={16}
+						color={selected ? tokens.onAccent : tokens.accent}
+					/>
+					<AppText
+						variant="caption"
+						style={{ color: selected ? tokens.onAccent : tokens.accent }}
+					>
+						{selected ? copy.selectedSpot : copy.placeHereShort}
+					</AppText>
+				</Pressable>
+				{selected ? move(index + 1) : null}
+			</View>
 		);
 	};
 
@@ -98,6 +149,14 @@ export function TimelineList({
 const createStyles = (colors: Tokens) =>
 	StyleSheet.create({
 		list: { gap: spacing.xs },
+		row: { flexDirection: "row", alignItems: "center" },
+		grow: { flex: 1 },
+		move: {
+			width: metrics.hitTarget,
+			height: metrics.hitTarget,
+			alignItems: "center",
+			justifyContent: "center",
+		},
 		card: {
 			flexDirection: "row",
 			alignItems: "center",

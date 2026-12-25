@@ -54,11 +54,15 @@ type Row = {
 	role: string;
 	lastSeen: number;
 	kickedAt?: number;
+	avatar?: string;
+	hue?: string;
 };
 
 const row = (_id: string, extra: Partial<Row> = {}): Row => ({
 	_id,
 	displayName: _id,
+	avatar: "fox",
+	hue: "green",
 	role: _id === "Ann" ? "host" : "player",
 	lastSeen: Date.now(),
 	...extra,
@@ -119,6 +123,15 @@ function openRoom({
 /** Discs are hidden from the screen reader; the name beside them is read. */
 const HIDDEN = { includeHiddenElements: true };
 
+function expectRoomHeader() {
+	expect(screen.getByTestId("header-hitster")).toBeTruthy();
+	expect(
+		screen.getByTestId("art-hitster", { includeHiddenElements: true }),
+	).toBeTruthy();
+	expect(
+		screen.getByTestId("room-avatar", { includeHiddenElements: true }),
+	).toBeTruthy();
+}
 beforeEach(() => mockMutate.mockClear());
 
 describe("HitsterRoomScreen", () => {
@@ -157,9 +170,14 @@ describe("HitsterRoomScreen", () => {
 	});
 
 	it("lists the lobby's players on their discs and offers Show on TV", async () => {
-		await openRoom({ viewer: "Bob" });
-		// The room's own header, not the game entry's art band.
-		expect(screen.queryByTestId("header-hitster")).toBeNull();
+		const guest = await openRoom({ viewer: "Bob" });
+		expectRoomHeader();
+		expect(screen.getByTestId("room-identity")).toHaveTextContent(/Bob/);
+		await fireEvent.press(screen.getByTestId("room-identity"));
+		expect(screen.getByTestId("avatar-picker-cancel")).toBeTruthy();
+		await guest.unmount();
+		await openRoom({ viewer: "Ann" });
+		expectRoomHeader();
 		expect(screen.getAllByTestId(/^player-avatar-/, HIDDEN)).toHaveLength(2);
 		expect(screen.getByText(`Ann · ${common.session.host}`)).toBeTruthy();
 		expect(screen.getByLabelText(party.showOnTv.buttonLabel)).toBeTruthy();
@@ -310,6 +328,7 @@ describe("HitsterRoomScreen", () => {
 				state: { packId: pack.id, activeIndex: 1, timelines },
 			};
 			const view = await openRoom({ viewer: "Bob", ...turn });
+			expectRoomHeader();
 			expect(screen.getByText(stage.yourTurnHeading)).toBeTruthy();
 			expect(screen.getByTestId("hitster-lock")).toBeTruthy();
 			// Their timeline, to place the song in.
@@ -320,6 +339,9 @@ describe("HitsterRoomScreen", () => {
 			await view.unmount();
 
 			await openRoom({ viewer: "Cy", ...turn });
+			expect(screen.getByTestId("active-timeline")).toHaveTextContent(
+				new RegExp(second.title),
+			);
 			expect(screen.queryByText(stage.yourTurnHeading)).toBeNull();
 			expect(
 				screen.getByText(
@@ -352,6 +374,7 @@ describe("HitsterRoomScreen", () => {
 					},
 				},
 			});
+			expectRoomHeader();
 			expect(screen.getByTestId("hitster-revealed-card")).toHaveTextContent(
 				new RegExp(third.title),
 			);

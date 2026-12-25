@@ -63,6 +63,8 @@ const PLAYERS = ["Ann", "Bob", "Cy", "Dee"];
 const participants = PLAYERS.map((id) => ({
 	_id: id,
 	displayName: id,
+	avatar: "bear",
+	hue: "pink",
 	role: id === "Ann" ? "host" : "player",
 	lastSeen: Date.now(),
 }));
@@ -162,11 +164,21 @@ function expectTrayOn() {
 	for (const key of tray()) expect(key).toBeEnabled();
 }
 
+function expectRoomHeader() {
+	expect(screen.getByTestId("header-beat-the-clock")).toBeTruthy();
+	expect(
+		screen.getByTestId("art-beat-the-clock", { includeHiddenElements: true }),
+	).toBeTruthy();
+	expect(
+		screen.getByTestId("room-avatar", { includeHiddenElements: true }),
+	).toBeTruthy();
+}
 beforeEach(() => mockMutate.mockClear());
 
 describe("ClockRoomScreen", () => {
 	it("lobby: both teams, Start for the host, and no reactions yet", async () => {
 		await openRoom(lobby(), "Ann");
+		expectRoomHeader();
 		expect(screen.getByTestId("clock-team-0")).toHaveTextContent(/Ann/);
 		expect(screen.getByTestId("clock-team-1")).toHaveTextContent(/Cy/);
 		expect(screen.getByTestId("clock-start")).toBeTruthy();
@@ -182,6 +194,7 @@ describe("ClockRoomScreen", () => {
 
 		const live = describing();
 		await openRoom(live.state, live.describer, live.describer);
+		expectRoomHeader();
 		for (const [index, word] of WORDS.entries())
 			expect(screen.getByTestId(`clock-word-${index}`)).toHaveTextContent(
 				new RegExp(word),
@@ -236,6 +249,7 @@ describe("ClockRoomScreen", () => {
 		// Confirmed long enough ago that phones have moved on to the score.
 		const scored = confirm(checking, live.referee, ago(2_500));
 		await openRoom(scored, live.describer, live.describer);
+		expectRoomHeader();
 		expect(screen.getByText(copy.score.gain.replace("{n}", "1"))).toBeTruthy();
 		expectTrayOn();
 	});

@@ -4,7 +4,10 @@
  * timeline (the team's in co-op).
  */
 import { gameErrorMessage } from "@arcadeclub/core/errors";
-import { hitsterAsksArtistTitle } from "@arcadeclub/core/hitster";
+import {
+	hitsterAsksArtistTitle,
+	hitsterTimelineFor,
+} from "@arcadeclub/core/hitster";
 import { useKeepAwake } from "expo-keep-awake";
 import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
@@ -17,6 +20,7 @@ import { Notice } from "../../../ui/notice";
 import { Screen } from "../../../ui/screen";
 import { AppText } from "../../../ui/text";
 import { useResetOnChange } from "../../../ui/use-reset-on-change";
+import { RoomHeader } from "../../party/components/room-header";
 import { ReactionsFrame } from "../../party/reactions/reactions-frame";
 import { OnlineScreenFrame } from "../../sessions/components/online-screen-frame";
 import { AwayLine } from "../../sessions/room/away-line";
@@ -161,24 +165,42 @@ function HitsterRoomLoaded({
 		>
 			{/* The tray owns the bottom inset while it shows. */}
 			<Screen inTabs={reacting}>
-				<View style={styles.status} accessibilityLiveRegion="polite">
-					<AppText variant="heading" testID="hitster-status">
-						{status}
-					</AppText>
-					<AppText variant="caption">
-						{[
-							remaining !== null
-								? fmt(copy.stage.remainingSeconds, { count: remaining })
-								: null,
-							tokenLine,
-						]
-							.filter(Boolean)
-							.join(" · ")}
-					</AppText>
-					{live.phase === "lobby" ? null : (
-						<AwayLine players={bundle.participants} viewerId={viewerId} />
+				<RoomHeader
+					id="hitster"
+					detail={status}
+					player={bundle.participants.find(
+						(p) =>
+							p._id ===
+							(phase === "lobby"
+								? viewerId
+								: phase === "reveal"
+									? (live.lastRecap?.activeParticipantId ??
+										view.activeParticipantId)
+									: view.activeParticipantId),
 					)}
-				</View>
+					score={
+						phase !== "lobby" && view.myTimeline
+							? `${myCards.length} / ${live.targetCards}`
+							: undefined
+					}
+				/>
+				{reacting ? (
+					<View style={styles.status} accessibilityLiveRegion="polite">
+						<AppText variant="caption">
+							{[
+								remaining !== null
+									? fmt(copy.stage.remainingSeconds, { count: remaining })
+									: null,
+								tokenLine,
+							]
+								.filter(Boolean)
+								.join(" · ")}
+						</AppText>
+						{live.phase === "lobby" ? null : (
+							<AwayLine players={bundle.participants} viewerId={viewerId} />
+						)}
+					</View>
+				) : null}
 
 				{live.phase === "lobby" ? (
 					<LobbyPanel
@@ -205,88 +227,113 @@ function HitsterRoomLoaded({
 
 				{live.phase === "nowPlaying" ? (
 					<Card>
-						{view.isActive ? (
-							<View style={styles.section}>
-								<AppText variant="heading" accessibilityRole="header">
-									{copy.stage.yourTurnHeading}
-								</AppText>
-								{live.pendingGuess ? (
-									<>
-										<AppText variant="body" style={{ color: tokens.green }}>
-											{copy.stage.placementLocked}
-										</AppText>
-										<AppText variant="secondary">
-											{copy.stage.waitingForHostReveal}
-										</AppText>
-									</>
-								) : (
-									<PlacementForm
-										cards={myCards}
-										config={config}
-										askArtistTitle={hitsterAsksArtistTitle(config, false)}
-										submitLabel={copy.stage.lockPlacement}
-										submitTestID="hitster-lock"
-										busy={room.busy}
-										onSubmit={(answer) => {
-											haptics.moveMade();
-											void room.guess(answer);
-										}}
-									/>
-								)}
-							</View>
-						) : (
-							<View style={styles.section}>
-								<AppText variant="secondary" tone="default">
-									{fmt(
-										live.pendingGuess
-											? copy.stage.activePlacingSongLocked
-											: copy.stage.activePlacingSongListen,
-										{ name: activeName },
-									)}
-								</AppText>
-								{config.stealsEnabled && view.isPlaying ? (
-									view.hasClaimed ? (
-										<AppText variant="secondary">
-											{copy.stage.stealClaimLocked}
-										</AppText>
-									) : view.myTokens < 1 ? (
-										<AppText variant="caption">
-											{copy.stage.noTokensToSteal}
-										</AppText>
-									) : stealOpen ? (
+						<View style={styles.section}>
+							<AppText variant="heading">
+								{t.party.tv.hitster.mysterySong}
+							</AppText>
+							<AppText variant="caption">
+								{fmt(t.party.tv.hitster.playingOn, {
+									name: participantName(
+										bundle,
+										bundle.session.hostParticipantId,
+										t.common.session.host,
+									),
+								})}
+							</AppText>
+							{view.isActive ? (
+								<View style={styles.section}>
+									<AppText variant="heading" accessibilityRole="header">
+										{copy.stage.yourTurnHeading}
+									</AppText>
+									{live.pendingGuess ? (
 										<>
-											<AppText variant="heading">
-												{copy.stage.stealFormHeading}
+											<AppText variant="body" style={{ color: tokens.green }}>
+												{copy.stage.placementLocked}
 											</AppText>
-											<PlacementForm
-												cards={myCards}
-												config={config}
-												askArtistTitle={hitsterAsksArtistTitle(config, true)}
-												submitLabel={copy.stage.stealSubmit}
-												submitTestID="hitster-lock-steal"
-												busy={room.busy}
-												onSubmit={(answer) => {
-													haptics.moveMade();
-													void room.steal(answer);
-												}}
-											/>
-											<Button
-												variant="plain"
-												label={t.common.actions.cancel}
-												onPress={() => setStealOpen(false)}
-											/>
+											<AppText variant="secondary">
+												{copy.stage.waitingForHostReveal}
+											</AppText>
 										</>
 									) : (
-										<Button
-											variant="secondary"
-											label={copy.stage.stealButton}
-											onPress={() => setStealOpen(true)}
-											testID="hitster-steal"
+										<PlacementForm
+											cards={myCards}
+											config={config}
+											askArtistTitle={hitsterAsksArtistTitle(config, false)}
+											submitLabel={copy.stage.lockPlacement}
+											submitTestID="hitster-lock"
+											busy={room.busy}
+											onSubmit={(answer) => {
+												haptics.moveMade();
+												void room.guess(answer);
+											}}
 										/>
-									)
-								) : null}
-							</View>
-						)}
+									)}
+								</View>
+							) : (
+								<View style={styles.section}>
+									<AppText variant="secondary" tone="default">
+										{fmt(
+											live.pendingGuess
+												? copy.stage.activePlacingSongLocked
+												: copy.stage.activePlacingSongListen,
+											{ name: activeName },
+										)}
+									</AppText>
+									{!stealOpen && !config.shared ? (
+										<TimelineList
+											testID="active-timeline"
+											selectedDrop={live.pendingGuess?.dropIndex}
+											cards={timelineCards(
+												live,
+												hitsterTimelineFor(live, view.activeParticipantId)
+													?.cardIds ?? [],
+											)}
+										/>
+									) : null}
+									{config.stealsEnabled && view.isPlaying ? (
+										view.hasClaimed ? (
+											<AppText variant="secondary">
+												{copy.stage.stealClaimLocked}
+											</AppText>
+										) : view.myTokens < 1 ? (
+											<AppText variant="caption">
+												{copy.stage.noTokensToSteal}
+											</AppText>
+										) : stealOpen ? (
+											<>
+												<AppText variant="heading">
+													{copy.stage.stealFormHeading}
+												</AppText>
+												<PlacementForm
+													cards={myCards}
+													config={config}
+													askArtistTitle={hitsterAsksArtistTitle(config, true)}
+													submitLabel={copy.stage.stealSubmit}
+													submitTestID="hitster-lock-steal"
+													busy={room.busy}
+													onSubmit={(answer) => {
+														haptics.moveMade();
+														void room.steal(answer);
+													}}
+												/>
+												<Button
+													variant="plain"
+													label={t.common.actions.cancel}
+													onPress={() => setStealOpen(false)}
+												/>
+											</>
+										) : (
+											<Button
+												variant="secondary"
+												label={copy.stage.stealButton}
+												onPress={() => setStealOpen(true)}
+												testID="hitster-steal"
+											/>
+										)
+									) : null}
+								</View>
+							)}
+						</View>
 					</Card>
 				) : null}
 

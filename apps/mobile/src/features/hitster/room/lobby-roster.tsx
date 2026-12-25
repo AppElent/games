@@ -1,17 +1,13 @@
 /** The lobby's room code to share and who has joined so far. */
-import { StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { plural, useI18n } from "../../../i18n";
 import { spacing } from "../../../theme";
-import { Button } from "../../../ui/button";
 import { Card } from "../../../ui/card";
 import { AppText } from "../../../ui/text";
-import { InviteFriendButton } from "../../friends/invite/invite-friend-button";
-import { ShowOnTvButton, ShowOnTvLine } from "../../party/tv/show-on-tv";
+import { useRoomIdentity } from "../../party/components/room-identity";
+import { RoomInvite } from "../../party/components/room-invite";
 import { Avatar } from "../../profile/avatar/avatar";
-import { InviteQr } from "../../sessions/host/invite-qr";
-import { shareInvite } from "../../sessions/host/share-invite";
 import { useAwayIds } from "../../sessions/room/away-line";
-import { webJoinUrl } from "../../sessions/session-links";
 import { type HitsterBundle, lobbyPlayers } from "./room-view";
 
 export function LobbyRoster({
@@ -24,48 +20,35 @@ export function LobbyRoster({
 	const { t, locale } = useI18n();
 	const players = lobbyPlayers(bundle);
 	const away = useAwayIds(players, viewerId);
+	const identity = useRoomIdentity(players.find((p) => p._id === viewerId));
 	const code = bundle.session.joinCode;
 	return (
 		<>
-			{code ? (
-				<Card>
-					<View style={styles.section}>
-						<AppText variant="label">
-							{t.common.session.roomCode.toUpperCase()}
-						</AppText>
-						<AppText variant="code" selectable testID="hitster-room-code">
-							{code}
-						</AppText>
-						<InviteQr value={webJoinUrl({ code }) ?? code} size={176} />
-						<View style={styles.actions}>
-							<Button
-								variant="secondary"
-								label={t.games.hitster.hostView.shareCode}
-								onPress={() =>
-									void shareInvite(t, t.catalog.hitster.title, { code })
-								}
-								testID="hitster-share-code"
-								style={styles.grow}
-							/>
-							<ShowOnTvButton code={code} music />
-						</View>
-						<ShowOnTvLine code={code} />
-						{bundle.session.hostParticipantId === viewerId ? (
-							<InviteFriendButton
-								sessionId={bundle.session._id}
-								testID="hitster-invite-friend"
-							/>
-						) : null}
-					</View>
-				</Card>
+			{identity.picker}
+			{bundle.session.hostParticipantId !== viewerId ? identity.card : null}
+			{code && bundle.session.hostParticipantId === viewerId ? (
+				<RoomInvite code={code} sessionId={bundle.session._id} music />
 			) : null}
 			<Card>
 				<View style={styles.section}>
 					<AppText variant="label">
 						{`${t.common.participants.heading} · ${plural(locale, players.length, t.common.session.players)}`.toUpperCase()}
 					</AppText>
+					{code && bundle.session.hostParticipantId !== viewerId ? (
+						<AppText variant="caption" selectable>
+							{code}
+						</AppText>
+					) : null}
 					{players.map((player) => (
-						<View key={player._id} style={styles.player}>
+						<Pressable
+							key={player._id}
+							style={styles.player}
+							disabled={player._id !== viewerId}
+							accessible={player._id === viewerId}
+							accessibilityRole="button"
+							accessibilityHint={identity.label}
+							onPress={identity.change}
+						>
 							<Avatar
 								name={player.displayName}
 								avatar={player.avatar}
@@ -78,7 +61,7 @@ export function LobbyRoster({
 								{player.role === "host" ? ` · ${t.common.session.host}` : ""}
 								{away.has(player._id) ? ` · ${t.common.session.away}` : ""}
 							</AppText>
-						</View>
+						</Pressable>
 					))}
 				</View>
 			</Card>
@@ -89,6 +72,11 @@ export function LobbyRoster({
 const styles = StyleSheet.create({
 	section: { gap: spacing.sm },
 	actions: { flexDirection: "row", gap: spacing.sm, alignSelf: "stretch" },
-	player: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+	player: {
+		minHeight: 44,
+		flexDirection: "row",
+		alignItems: "center",
+		gap: spacing.md,
+	},
 	grow: { flex: 1 },
 });
