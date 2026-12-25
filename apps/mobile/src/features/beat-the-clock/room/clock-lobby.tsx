@@ -10,18 +10,15 @@ import { radius, spacing, type Tokens, useThemedStyles } from "../../../theme";
 import { Button } from "../../../ui/button";
 import { Card } from "../../../ui/card";
 import { AppText } from "../../../ui/text";
-import { InviteFriendButton } from "../../friends/invite/invite-friend-button";
-import { ShowOnTvButton, ShowOnTvLine } from "../../party/tv/show-on-tv";
+import { useRoomIdentity } from "../../party/components/room-identity";
+import { RoomInvite } from "../../party/components/room-invite";
 import { Avatar } from "../../profile/avatar/avatar";
-import { InviteQr } from "../../sessions/host/invite-qr";
-import { shareInvite } from "../../sessions/host/share-invite";
 import { useAwayIds } from "../../sessions/room/away-line";
-import { webJoinUrl } from "../../sessions/session-links";
 import { type ClockScreenProps, TeamChip, useClockCopy } from "./clock-bits";
 
 export function ClockLobby(props: ClockScreenProps) {
 	const { bundle, view, room } = props;
-	const { t, locale, copy, teams } = useClockCopy();
+	const { locale, copy, teams } = useClockCopy();
 	const { state, session } = bundle;
 	const hostName = view.name(session.hostParticipantId);
 	const ready = lobbyReady(
@@ -31,39 +28,17 @@ export function ClockLobby(props: ClockScreenProps) {
 	const alone = view.players.length <= 1 && view.isHost;
 	const myTeam = view.myTeam;
 	const code = session.joinCode;
+	const identity = useRoomIdentity(
+		bundle.participants.find((p) => p._id === bundle.viewerId),
+	);
 
 	return (
 		<>
+			{identity.picker}
+			{!view.isHost ? identity.card : null}
 			{view.isHost ? (
 				code ? (
-					<Card>
-						<View style={styles.center}>
-							<AppText variant="label">
-								{copy.lobby.roomCodeLabel.toUpperCase()}
-							</AppText>
-							<AppText variant="code" selectable testID="clock-room-code">
-								{code}
-							</AppText>
-							<InviteQr value={webJoinUrl({ code }) ?? code} size={160} />
-							<View style={styles.actions}>
-								<Button
-									variant="secondary"
-									label={copy.lobby.share}
-									onPress={() => void shareInvite(t, copy.title, { code })}
-									testID="clock-share"
-									style={styles.grow}
-								/>
-								<ShowOnTvButton code={code} />
-							</View>
-							<ShowOnTvLine code={code} />
-							<View style={styles.stretch}>
-								<InviteFriendButton
-									sessionId={session._id}
-									testID="clock-invite-friend"
-								/>
-							</View>
-						</View>
-					</Card>
+					<RoomInvite code={code} sessionId={session._id} />
 				) : null
 			) : (
 				<View style={styles.gap}>
@@ -94,7 +69,7 @@ export function ClockLobby(props: ClockScreenProps) {
 					</View>
 				</Card>
 			) : (
-				<TeamCards {...props} />
+				<TeamCards {...props} onChangeAvatar={identity.change} />
 			)}
 
 			{view.unassigned.length > 0 ? (
@@ -180,7 +155,12 @@ export function ClockLate(props: ClockScreenProps) {
 	);
 }
 
-function TeamCards({ bundle, view, room }: ClockScreenProps) {
+function TeamCards({
+	bundle,
+	view,
+	room,
+	onChangeAvatar,
+}: ClockScreenProps & { onChangeAvatar?: () => void }) {
 	const s = useThemedStyles(createStyles);
 	const away = useAwayIds(bundle.participants, bundle.viewerId);
 	const { t, locale, copy, teams } = useClockCopy();
@@ -216,7 +196,7 @@ function TeamCards({ bundle, view, room }: ClockScreenProps) {
 							accessibilityLabel={`${teams.team(team)}, ${plural(locale, ids.length, copy.lobby.teamCount)}${names.length ? `: ${names.join(", ")}` : ""}`}
 							disabled={!canPick || room.pending !== null}
 							onPress={() => {
-								if (selected) return;
+								if (selected) return onChangeAvatar?.();
 								haptics.selectionChanged();
 								void room.pickTeam(team);
 							}}

@@ -13,10 +13,11 @@ import {
 } from "@arcadeclub/core/beat-the-clock";
 import { messages } from "@arcadeclub/core/messages";
 import { mulberry32 } from "@arcadeclub/core/random";
-import { screen } from "@testing-library/react-native";
+import { fireEvent, screen } from "@testing-library/react-native";
 import { getFunctionName } from "convex/server";
 import { renderScreen } from "../../../../test/render-screen";
 import { useQuery } from "../../../convex/query-cache";
+import * as avatars from "../../profile/avatar/avatar";
 import { rememberSeat } from "../../sessions/session-seats";
 import { ClockRoomScreen } from "./clock-room-screen";
 
@@ -63,6 +64,8 @@ const PLAYERS = ["Ann", "Bob", "Cy", "Dee"];
 const participants = PLAYERS.map((id) => ({
 	_id: id,
 	displayName: id,
+	avatar: id === "Ann" ? "bear" : "owl",
+	hue: "pink",
 	role: id === "Ann" ? "host" : "player",
 	lastSeen: Date.now(),
 }));
@@ -162,14 +165,49 @@ function expectTrayOn() {
 	for (const key of tray()) expect(key).toBeEnabled();
 }
 
-beforeEach(() => mockMutate.mockClear());
+const avatarRender = jest.spyOn(avatars, "Avatar");
+function expectRoomHeader(name: string) {
+	expect(avatarRender.mock.calls.map(([props]) => props)).toContainEqual(
+		expect.objectContaining({
+			name,
+			avatar: name === "Ann" ? "bear" : "owl",
+			hue: "pink",
+			testID: "room-avatar",
+		}),
+	);
+	avatarRender.mockClear();
+	expect(screen.getByTestId("header-beat-the-clock")).toBeTruthy();
+	expect(
+		screen.getByTestId("art-beat-the-clock", { includeHiddenElements: true }),
+	).toBeTruthy();
+	expect(
+		screen.getByTestId("room-avatar", { includeHiddenElements: true }),
+	).toBeTruthy();
+}
+beforeEach(() => {
+	mockMutate.mockClear();
+	avatarRender.mockClear();
+});
 
 describe("ClockRoomScreen", () => {
+	it("opens the profile picker from a seated player's identity", async () => {
+		await openRoom(lobby(), "Bob");
+		await fireEvent.press(screen.getByTestId("room-identity"));
+		expect(screen.getByTestId("avatar-picker-save")).toBeDisabled();
+	});
 	it("lobby: both teams, Start for the host, and no reactions yet", async () => {
 		await openRoom(lobby(), "Ann");
+		expectRoomHeader("Ann");
 		expect(screen.getByTestId("clock-team-0")).toHaveTextContent(/Ann/);
 		expect(screen.getByTestId("clock-team-1")).toHaveTextContent(/Cy/);
 		expect(screen.getByTestId("clock-start")).toBeTruthy();
+		expect(screen.getByTestId("clock-share")).toHaveTextContent(
+			copy.lobby.share,
+		);
+		await fireEvent.press(screen.getByTestId("room-qr"));
+		expect(
+			screen.getAllByLabelText(messages.en.common.joinPanel.scanQrLabel),
+		).toHaveLength(2);
 		expect(screen.queryByTestId("reaction-tray")).toBeNull();
 	});
 
@@ -182,6 +220,7 @@ describe("ClockRoomScreen", () => {
 
 		const live = describing();
 		await openRoom(live.state, live.describer, live.describer);
+		expectRoomHeader(live.describer);
 		for (const [index, word] of WORDS.entries())
 			expect(screen.getByTestId(`clock-word-${index}`)).toHaveTextContent(
 				new RegExp(word),
@@ -236,6 +275,7 @@ describe("ClockRoomScreen", () => {
 		// Confirmed long enough ago that phones have moved on to the score.
 		const scored = confirm(checking, live.referee, ago(2_500));
 		await openRoom(scored, live.describer, live.describer);
+		expectRoomHeader(live.describer);
 		expect(screen.getByText(copy.score.gain.replace("{n}", "1"))).toBeTruthy();
 		expectTrayOn();
 	});
