@@ -1,3 +1,4 @@
+import { metadataWritePending } from "@arcadeclub/core/user-metadata";
 import { useUser } from "@clerk/react";
 import { useEffect } from "react";
 import {
@@ -16,7 +17,8 @@ export function ThemeSync() {
 	const { isLoaded, isSignedIn, user } = useUser();
 
 	useEffect(() => {
-		if (!isLoaded || !isSignedIn || !user) {
+		// A choice still saving outranks the account's older copy.
+		if (!isLoaded || !isSignedIn || !user || metadataWritePending()) {
 			return;
 		}
 		const next = reconcileTheme(user.unsafeMetadata?.theme, getInitialMode());

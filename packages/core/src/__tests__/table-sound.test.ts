@@ -1,4 +1,11 @@
 import { describe, expect, it } from "vitest";
+import {
+	applyDiceAction,
+	createDiceGame,
+	DICE_GAMES,
+	diceBotMove,
+	viewDiceGame,
+} from "../dice/engine";
 import { soundCues } from "../sound";
 import { type SoundTable, tableSoundState } from "../table-sound";
 
@@ -92,6 +99,72 @@ describe("tableSoundState", () => {
 			),
 		).toEqual(["diceRoll"]);
 		expect(cues(table({ status: "lobby" }), table({}), "dice")).toEqual([]);
+	});
+
+	it("sounds the first roll of a real Yatzy, Tienduizend and Mexen game", () => {
+		for (const id of ["yatzy", "tienduizend", "mexen"] as const) {
+			const game = DICE_GAMES[id];
+			const start = createDiceGame(game, [], 2, 0, () => 0.3);
+			const move = diceBotMove(game, [], start, [0], () => 0.3);
+			if (!move) throw new Error(`${id}: no first move`);
+			const next = applyDiceAction(
+				game,
+				[],
+				start,
+				move.seat,
+				move.action,
+				() => 0.3,
+			);
+			const seen = (state: typeof start) =>
+				table({
+					view: viewDiceGame(game, [], state, 0) as SoundTable["view"] & {},
+				});
+			expect(cues(seen(start), seen(next), "dice"), id).toContain("diceRoll");
+		}
+	});
+
+	it("counts the log's first event, seq 0", () => {
+		expect(
+			cues(
+				table({}),
+				table({ view: { events: [{ seq: 0, type: "roll" }] } }),
+				"dice",
+			),
+		).toEqual(["diceRoll"]);
+		expect(
+			cues(table({}), table({ view: { events: [{ seq: 0, type: "play" }] } })),
+		).toEqual(["playCard"]);
+	});
+
+	it("deals a bank game when the cards come, not when stakes open", () => {
+		const round1 = [{ seq: 3, type: "deal", round: 1 }];
+		const played = table({ view: { phase: "play", round: 1, events: round1 } });
+		const staking = table({
+			view: {
+				phase: "stake",
+				round: 2,
+				turn: 0,
+				events: [...round1, { seq: 9, type: "settle" }],
+			},
+		});
+		const dealt = table({
+			view: {
+				phase: "play",
+				round: 2,
+				events: [...round1, { seq: 12, type: "deal", round: 2 }],
+			},
+		});
+		expect(cues(played, staking)).toEqual([]);
+		expect(cues(staking, dealt)).toEqual(["deal"]);
+	});
+
+	it("gives no turn while a phase waits on everyone", () => {
+		for (const phase of ["stake", "passing", "roundOver", "handOver"]) {
+			expect(
+				cues(table({ view: { phase } }), table({ view: { phase, turn: 0 } })),
+				phase,
+			).toEqual([]);
+		}
 	});
 
 	it("gives a spectator no turn or win", () => {

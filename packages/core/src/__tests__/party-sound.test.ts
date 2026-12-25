@@ -9,7 +9,6 @@ import { soundCues } from "../sound";
 
 const clock = (over: Partial<Parameters<typeof clockSoundState>[0]> = {}) => ({
 	phase: "describing",
-	scores: [0, 0],
 	winners: [],
 	paused: false,
 	deadline: 10_000,
@@ -18,27 +17,27 @@ const clock = (over: Partial<Parameters<typeof clockSoundState>[0]> = {}) => ({
 });
 
 describe("clockSoundState", () => {
-	it("sounds a word guessed and the team's round", () => {
+	it("sounds a word guessed, with no round won", () => {
 		const player = { myTeam: 0, describing: false };
 		expect(
 			soundCues(
 				clockSoundState(clock(), player),
-				clockSoundState(
-					clock({ turn: { ticks: [true, false] }, scores: [1, 0] }),
-					player,
-				),
+				clockSoundState(clock({ turn: { ticks: [true, false] } }), player),
 			),
-		).toEqual(["wordGuessed", "roundWon"]);
+		).toEqual(["wordGuessed"]);
 	});
 
-	it("gives the TV every team's rounds and no turn or win", () => {
-		const tv = clockSoundState(clock({ scores: [2, 3] }), null);
-		expect(tv).toEqual({
-			myTurn: undefined,
-			guessed: 0,
-			roundsWon: 5,
-			won: undefined,
-		});
+	it("wins for the winning team only, and never for a teamless viewer", () => {
+		const done = clock({ phase: "finished", winners: [1] });
+		expect(clockSoundState(done, { myTeam: 1, describing: false }).won).toBe(
+			true,
+		);
+		expect(clockSoundState(done, { myTeam: 0, describing: false }).won).toBe(
+			false,
+		);
+		expect(
+			clockSoundState(done, { myTeam: null, describing: false }).won,
+		).toBeUndefined();
 	});
 
 	it("counts down only while the clock runs", () => {
@@ -76,13 +75,11 @@ describe("hitsterSoundState", () => {
 		).toBe(0);
 	});
 
-	it("gives the TV a round won when anyone won the card", () => {
-		expect(
-			hitsterSoundState(
-				{ ...room, lastRecap: { ...recap, cardWonByParticipantId: "me" } },
-				null,
-			),
-		).toEqual({ roundsWon: 3 });
+	it("gives a spectator nothing, not even a co-op win", () => {
+		const won = { ...room, phase: "finished", coopResult: "won" as const };
+		expect(hitsterSoundState(won, "me").won).toBe(true);
+		expect(hitsterSoundState(won, "watcher")).toEqual({});
+		expect(hitsterSoundState(won, null)).toEqual({});
 	});
 
 	it("counts down the turn timer while a song plays", () => {

@@ -1,61 +1,63 @@
 import {
 	countdownDelays,
-	playsHere,
 	type SoundEvent,
 	type SoundState,
 	soundCues,
+	stopsWinSounds,
+	tickStillDue,
 } from "@arcadeclub/core/sound";
 import { useEffect, useRef } from "react";
-import { playSound } from "./player";
+import { playSound, stopWinSounds } from "./player";
 
-/** Where a screen is: a party room's TV, and whether that room has one open. */
-export type SoundPlace = { onTv?: boolean; tvOpen?: boolean };
+/** Plays one change's sounds; anything that starts play again cuts a win short. */
+export function playCues(events: readonly SoundEvent[]) {
+	if (stopsWinSounds(events)) stopWinSounds();
+	for (const event of events) playSound(event);
+}
 
-export function playCue(event: SoundEvent, place: SoundPlace = {}) {
-	if (
-		playsHere(event, {
-			onTv: place.onTv ?? false,
-			tvOpen: place.tvOpen ?? false,
-		})
-	) {
-		playSound(event);
-	}
+/** Plays a single moment, such as an error or a solved puzzle. */
+export function playCue(event: SoundEvent) {
+	playCues([event]);
 }
 
 /**
  * Plays the sounds for each change in a game's `SoundState`. Pass null while
- * the game is loading; the first state seen makes no sound.
+ * the game is loading; the first state seen makes no sound. A new `viewer`
+ * (another seat, or a seat found after loading) starts over silently.
  */
-export function useSoundCues(state: SoundState | null, place: SoundPlace = {}) {
-	const before = useRef<SoundState | null>(null);
+export function useSoundCues(state: SoundState | null, viewer?: string | null) {
+	const before = useRef<{ viewer: unknown; state: SoundState } | null>(null);
 	// The state is a fresh object each render; its contents are what changed.
 	const key = state ? JSON.stringify(state) : null;
-	const { onTv, tvOpen } = place;
 	useEffect(() => {
 		if (key === null) return;
 		const after = JSON.parse(key) as SoundState;
-		for (const cue of soundCues(before.current, after)) {
-			playCue(cue, { onTv, tvOpen });
-		}
-		before.current = after;
-	}, [key, onTv, tvOpen]);
+		const prev = before.current;
+		const last = prev && prev.viewer === viewer ? prev.state : null;
+		playCues(soundCues(last, after));
+		before.current = { viewer, state: after };
+	}, [key, viewer]);
 }
 
-/** Ticks through the last five seconds before `endsAt` (epoch ms on `now`). */
+/**
+ * Ticks through the last five seconds before `endsAt` (epoch ms on `now`). A
+ * tick that comes too late, as when a hidden tab wakes, is skipped.
+ */
 export function useCountdownSound(
 	endsAt: number | null | undefined,
-	place: SoundPlace = {},
 	/** The clock `endsAt` is on, such as the server's. */
 	now: () => number = Date.now,
 ) {
-	const { onTv, tvOpen } = place;
 	useEffect(() => {
 		if (!endsAt) return;
-		const timers = countdownDelays(endsAt, now()).map((delay) =>
-			setTimeout(() => playCue("countdown", { onTv, tvOpen }), delay),
+		const start = now();
+		const timers = countdownDelays(endsAt, start).map((delay) =>
+			setTimeout(() => {
+				if (tickStillDue(start + delay, now())) playCue("countdown");
+			}, delay),
 		);
 		return () => {
 			for (const timer of timers) clearTimeout(timer);
 		};
-	}, [endsAt, onTv, tvOpen, now]);
+	}, [endsAt, now]);
 }

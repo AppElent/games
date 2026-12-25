@@ -14,7 +14,6 @@ import {
 	clockCountdownEnd,
 	clockSoundState,
 } from "@arcadeclub/core/party-sound";
-import { screenOpen } from "@arcadeclub/core/sound";
 import { useKeepAwake } from "expo-keep-awake";
 import { Stack } from "expo-router";
 import { useMemo, useState } from "react";
@@ -95,15 +94,14 @@ function ClockRoomLoaded({
 		session.hostParticipantId,
 		seenCheck === state.turnNumber ? now + CLOCK_SCORE_DELAY_MS : now,
 	);
-	const soundPlace = { tvOpen: screenOpen(session.screenSeenAt, Date.now()) };
 	useSoundCues(
 		clockSoundState(state, {
 			myTeam: view.myTeam ?? null,
 			describing: view.role === "describer",
 		}),
-		soundPlace,
+		bundle.viewerId,
 	);
-	useCountdownCue(clockCountdownEnd(state), soundPlace);
+	useCountdownCue(clockCountdownEnd(state));
 	const props: ClockScreenProps = {
 		bundle,
 		view,

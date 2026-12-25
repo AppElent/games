@@ -3,21 +3,15 @@
  * has, the scores. The TV reads the watcher's bundle, which never carries the
  * words, so it cannot show them.
  */
-
 import { rankedTeams, secondsLeft } from "@arcadeclub/core/beat-the-clock";
 import { clockView } from "@arcadeclub/core/beat-the-clock-view";
 import { fmt } from "@arcadeclub/core/i18n/format";
-import {
-	clockCountdownEnd,
-	clockSoundState,
-} from "@arcadeclub/core/party-sound";
 import { tvName } from "@arcadeclub/core/reactions";
 import { useQuery } from "convex/react";
 import { Pause } from "lucide-react";
 import type { CSSProperties } from "react";
 import { serverClock } from "#/lib/games/use-presence-now";
 import { useMessages } from "#/lib/i18n";
-import { useCountdownSound, useSoundCues } from "#/lib/sound";
 import { useNow } from "#/lib/use-now";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
@@ -31,7 +25,6 @@ import {
 	TvPlayer,
 	tvSize,
 } from "./TvParts";
-import { ON_TV } from "./use-screen-heartbeat";
 
 /** Each team's colour on the TV, by team index. */
 const TEAM_HUES = [
@@ -99,8 +92,6 @@ function ClockScreen({
 		session.hostParticipantId,
 		now,
 	);
-	useSoundCues(clockSoundState(state, null), ON_TV);
-	useCountdownSound(clockCountdownEnd(state), ON_TV, serverClock.now);
 	const name = (id: string | undefined) => tvName(view.name(id));
 	const host = name(session.hostParticipantId);
 	const teamName = (team: number | undefined) => teams[team ?? 0] ?? "";

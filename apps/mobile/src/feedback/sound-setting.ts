@@ -9,6 +9,10 @@ import {
 	SOUND_METADATA_KEY,
 	type SoundSetting,
 } from "@arcadeclub/core/sound";
+import {
+	metadataWritePending,
+	patchUserMetadata,
+} from "@arcadeclub/core/user-metadata";
 import { useUser } from "@clerk/expo";
 import { useEffect, useSyncExternalStore } from "react";
 import { readText, STORAGE_KEYS, writeText } from "../storage/local-store";
@@ -34,6 +38,11 @@ function subscribe(listener: () => void) {
 	};
 }
 
+/** Calls `react` with each new setting. */
+export function onSoundSetting(react: (setting: SoundSetting) => void) {
+	return subscribe(() => react(snapshot()));
+}
+
 export function soundIsOn(): boolean {
 	return snapshot() === "on";
 }
@@ -47,13 +56,10 @@ export function useSoundSetting(): [
 	const { user } = useUser();
 	function choose(next: SoundSetting) {
 		setSoundSetting(next);
-		user
-			?.update({
-				unsafeMetadata: { ...user.unsafeMetadata, [SOUND_METADATA_KEY]: next },
-			})
-			.catch(() => {
-				// Non-fatal: the setting already applies on this phone.
-			});
+		if (!user) return;
+		patchUserMetadata(user, { [SOUND_METADATA_KEY]: next }).catch(() => {
+			// Non-fatal: the setting already applies on this phone.
+		});
 	}
 	return [setting, choose];
 }
@@ -62,7 +68,8 @@ export function useSoundSetting(): [
 export function useSoundSync() {
 	const { isLoaded, isSignedIn, user } = useUser();
 	useEffect(() => {
-		if (!isLoaded || !isSignedIn || !user) return;
+		// A choice still saving outranks the account's older copy.
+		if (!isLoaded || !isSignedIn || !user || metadataWritePending()) return;
 		const next = reconcileSound(
 			user.unsafeMetadata?.[SOUND_METADATA_KEY],
 			snapshot(),

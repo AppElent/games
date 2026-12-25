@@ -157,7 +157,8 @@ const SOUNDS = {
 		return out;
 	},
 	"round-won": () => {
-		const out = buffer(0.95);
+		// The encoder adds about 70 ms, so this stays well inside one second.
+		const out = buffer(0.86);
 		[0, 4, 7].forEach((n, i) => {
 			tone(out, {
 				at: i * 0.11,
@@ -167,7 +168,7 @@ const SOUNDS = {
 				decay: 7,
 			});
 		});
-		tone(out, { at: 0.33, freq: NOTE(12), dur: 0.6, gain: 0.42, decay: 4.5 });
+		tone(out, { at: 0.33, freq: NOTE(12), dur: 0.53, gain: 0.42, decay: 5 });
 		return out;
 	},
 	"game-won": () => {

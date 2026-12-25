@@ -68,7 +68,11 @@ export function SignalWordsRoom({
 		api.signalWords.getKey,
 		amClueGiver && seat && state && state.phase !== "lobby" ? seat : "skip",
 	);
-	useSoundCues(state ? signalWordsSoundState(state, me?.seat) : null);
+	useSoundCues(
+		state ? signalWordsSoundState(state, me?.seat) : null,
+		// A new seat (or team) starts a fresh baseline, so nothing replays.
+		`${participantId}:${me?.seat ?? ""}`,
+	);
 
 	if (!state) {
 		return <RoomLoading />;

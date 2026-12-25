@@ -45,6 +45,20 @@ function subscribe(listener: () => void) {
 	};
 }
 
+/** Calls `react` with each new setting, also one made in another tab. */
+export function onSoundSetting(react: (setting: SoundSetting) => void) {
+	return subscribe(() => react(snapshot()));
+}
+
+// Another tab's change reaches this one through the storage event.
+if (typeof window !== "undefined") {
+	window.addEventListener("storage", (event) => {
+		if (event.key !== STORAGE_KEY) return;
+		current = readSoundSetting(event.newValue);
+		for (const listener of listeners) listener();
+	});
+}
+
 export function useSoundSetting(): SoundSetting {
 	return useSyncExternalStore(subscribe, snapshot, () => "on");
 }

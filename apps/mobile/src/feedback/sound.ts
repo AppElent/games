@@ -6,8 +6,8 @@
  * effects. Every call is fire-and-forget: a sound that fails is silence.
  */
 import {
+	SOUND_EVENTS,
 	type SoundEvent,
-	stopsWinSounds,
 	WIN_SOUNDS,
 } from "@arcadeclub/core/sound";
 import {
@@ -17,7 +17,7 @@ import {
 	setAudioModeAsync,
 } from "expo-audio";
 import { bestEffort } from "../observability/report";
-import { soundIsOn } from "./sound-setting";
+import { onSoundSetting, soundIsOn } from "./sound-setting";
 
 const SOURCES: Record<SoundEvent, AudioSource> = {
 	deal: require("@arcadeclub/core/sounds/deal.mp3"),
@@ -52,13 +52,29 @@ function player(event: SoundEvent): AudioPlayer {
 	return found;
 }
 
-function stopWinSounds() {
-	for (const event of WIN_SOUNDS) players.get(event)?.pause();
+function pause(events: readonly SoundEvent[]) {
+	for (const event of events) {
+		try {
+			players.get(event)?.pause();
+		} catch {
+			// A player that is gone has nothing to stop.
+		}
+	}
 }
 
+/** Cuts a win sound short, so it never runs into the next round. */
+export function stopWinSounds() {
+	pause(WIN_SOUNDS);
+}
+
+// Sound off cuts whatever is playing.
+onSoundSetting((setting) => {
+	if (setting === "off") pause(SOUND_EVENTS);
+});
+
+/** Plays one sound now; skipped with Sound off. */
 export function playSound(event: SoundEvent) {
 	try {
-		if (stopsWinSounds(event)) stopWinSounds();
 		if (!soundIsOn()) return;
 		if (!modeSet) {
 			modeSet = true;

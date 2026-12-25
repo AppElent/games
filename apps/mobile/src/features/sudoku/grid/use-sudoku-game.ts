@@ -118,9 +118,10 @@ export function useSudokuGame(
 		[cages],
 	);
 
+	/** Applies `next`; true when it solved the puzzle (its cue then buzzes). */
 	const commit = useCallback(
 		(next: SudokuHistory, previous: SudokuHistory) => {
-			if (next === previous) return;
+			if (next === previous) return false;
 			setHistory(next);
 			setHint(null);
 			setNoHint(false);
@@ -131,7 +132,9 @@ export function useSudokuGame(
 				);
 				setSelectedCell(null);
 				cue("gameWon");
+				return true;
 			}
+			return false;
 		},
 		[solved, complete],
 	);
@@ -145,7 +148,7 @@ export function useSudokuGame(
 				return;
 			}
 			const before = effectiveGrid(history.current);
-			commit(next, history);
+			const won = commit(next, history);
 			const answer =
 				daily && dailySolution(digitsToString(history.current.givens));
 			const wrong = answer
@@ -157,6 +160,7 @@ export function useSudokuGame(
 						counts && { ...counts, mistakes: counts.mistakes + wrong },
 				);
 			}
+			if (won) return;
 			if (action.type === "setDigit") {
 				const after = effectiveGrid(next.current);
 				const placed =

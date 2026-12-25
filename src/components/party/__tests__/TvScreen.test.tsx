@@ -166,10 +166,9 @@ function renderTv() {
 }
 
 function expectReadOnly() {
-	// It asks the server's time and says it is open (APP-1237), which moves
-	// room-wide sounds to it; it changes no game.
+	// Its one call asks the server's time; it changes nothing.
 	for (const [name] of backend.mutation.mock.calls) {
-		expect(["reactions:clock", "sessions:screenSeen"]).toContain(name);
+		expect(name).toBe("reactions:clock");
 	}
 	expect(backend.gameAction).not.toHaveBeenCalled();
 	expect(screen.queryAllByRole("button")).toHaveLength(0);
@@ -194,7 +193,6 @@ describe("TV screen (APP-1234)", () => {
 		expect(screen.queryByText("Kicked Kim")).toBeNull();
 		expect(screen.getByText("Waiting for Eric to start the game")).toBeTruthy();
 		expect(screen.getByText("ABC 234")).toBeTruthy();
-		expect(backend.mutation).toHaveBeenCalledWith("sessions:screenSeen");
 		expectReadOnly();
 	});
 

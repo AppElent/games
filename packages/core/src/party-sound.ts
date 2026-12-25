@@ -1,41 +1,33 @@
 /**
  * The `SoundState` and countdown of the party games (Beat the Clock, Music
- * Timeline), for a player's screen and for the room's TV screen. Web, the TV
- * and the phone all call these, so a room sounds the same everywhere.
+ * Timeline) for a player's screen. Web and the phone both call these, so a
+ * room sounds the same everywhere. The TV screen plays no sounds yet.
  */
 import type { SoundState } from "./sound";
 
 type ClockLike = {
 	phase: string;
-	scores: readonly number[];
 	winners: readonly number[];
 	deadline?: number;
 	paused: boolean;
 	turn?: { ticks: readonly boolean[] };
 };
 
-/** Who is looking at a Beat the Clock room: a player's team, or the TV (null). */
-export type ClockViewer = { myTeam: number | null; describing: boolean } | null;
+/** Who is looking at a Beat the Clock room: their team, and whether they describe now. */
+export type ClockViewer = { myTeam: number | null; describing: boolean };
 
-function sum(values: readonly number[]) {
-	return values.reduce((total, value) => total + value, 0);
-}
-
+/**
+ * A word guessed sounds for everyone in the room. A Beat the Clock round
+ * only ends the game when a team reaches the target, so it has no round won.
+ */
 export function clockSoundState(
 	state: ClockLike,
 	viewer: ClockViewer,
 ): SoundState {
-	const team = viewer?.myTeam ?? null;
+	const team = viewer.myTeam;
 	return {
-		myTurn: viewer ? viewer.describing : undefined,
+		myTurn: viewer.describing,
 		guessed: state.turn?.ticks.filter(Boolean).length ?? 0,
-		// A team wins a round when its turn scores; the TV hears every team's.
-		roundsWon:
-			viewer === null
-				? sum(state.scores)
-				: team === null
-					? undefined
-					: (state.scores[team] ?? 0),
 		won:
 			team === null
 				? undefined
@@ -62,26 +54,21 @@ type HitsterLike = {
 		roundNumber: number;
 		activeParticipantId: string;
 		placementCorrect: boolean;
-		cardWonByParticipantId?: string;
-		cardWonByTeam?: boolean;
 		stealResults: readonly { participantId: string; correct: boolean }[];
 	};
 };
 
 /**
- * A Music Timeline room for one participant, or the TV (`me` null). The
- * player who placed the card right hears it on their phone; the TV hears a
- * card won by anyone as a round won.
+ * A Music Timeline room for one participant: the player who placed a card
+ * right (or stole it right) hears it. A viewer outside the turn order hears
+ * nothing of their own, not even a co-op win.
  */
 export function hitsterSoundState(
 	state: HitsterLike,
-	me: string | null,
+	me: string | null | undefined,
 ): SoundState {
+	if (!me || !state.turnOrder.includes(me)) return {};
 	const recap = state.lastRecap;
-	if (me === null) {
-		const won = recap?.cardWonByParticipantId || recap?.cardWonByTeam;
-		return { roundsWon: recap && won ? recap.roundNumber : 0 };
-	}
 	const placedRight =
 		recap !== undefined &&
 		((recap.activeParticipantId === me && recap.placementCorrect) ||

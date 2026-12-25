@@ -12,19 +12,21 @@ const hapticCalls = () =>
 		0,
 	);
 
-function lastPlayer() {
+function playerAt(index: number) {
 	const results = jest.mocked(createAudioPlayer).mock.results;
-	return results.at(-1)?.value as { play: jest.Mock };
+	return results.at(index)?.value as { play: jest.Mock; pause: jest.Mock };
 }
 
 /** A fresh copy of the module, without players or audio mode from earlier tests. */
-function freshCue(): typeof import("./cue").cue {
+function freshModule(): typeof import("./cue") {
 	let loaded: typeof import("./cue") | undefined;
 	jest.isolateModules(() => {
 		loaded = require("./cue");
 	});
-	return (loaded as typeof import("./cue")).cue;
+	return loaded as typeof import("./cue");
 }
+
+const freshCue = () => freshModule().cue;
 
 describe("cue", () => {
 	let cue: typeof import("./cue").cue;
@@ -75,12 +77,20 @@ describe("cue", () => {
 		writeText("arcade:sound", "on");
 	});
 
-	it("leaves a room-wide sound to the TV while one is open", () => {
-		cue("wordGuessed", { tvOpen: true });
-		expect(createAudioPlayer).not.toHaveBeenCalled();
-		expect(notificationAsync).toHaveBeenCalledTimes(1);
-		cue("yourTurn", { tvOpen: true });
-		expect(lastPlayer().play).toHaveBeenCalled();
+	it("plays every sound of a change but buzzes once", () => {
+		freshModule().cues(["wordGuessed", "roundWon", "yourTurn"]);
+		expect(createAudioPlayer).toHaveBeenCalledTimes(3);
+		expect(hapticCalls()).toBe(1);
+	});
+
+	it("cuts a win sound when the next round starts, not for an error", () => {
+		const { cues } = freshModule();
+		cues(["gameWon"]);
+		const win = playerAt(-1);
+		cues(["error"]);
+		expect(win.pause).not.toHaveBeenCalled();
+		cues(["deal"]);
+		expect(win.pause).toHaveBeenCalled();
 	});
 });
 

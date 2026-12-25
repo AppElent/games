@@ -1,3 +1,4 @@
+import { patchUserMetadata } from "@arcadeclub/core/user-metadata";
 import { useUser } from "@clerk/react";
 import { Monitor, Moon, Sun, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -51,11 +52,9 @@ export function AppearanceSettings() {
 		setMode(next);
 		setThemeMode(next);
 		if (user) {
-			user
-				.update({ unsafeMetadata: { ...user.unsafeMetadata, theme: next } })
-				.catch(() => {
-					// non-fatal: local theme already applied
-				});
+			patchUserMetadata(user, { theme: next }).catch(() => {
+				// non-fatal: local theme already applied
+			});
 		}
 	}
 

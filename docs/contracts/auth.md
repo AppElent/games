@@ -228,6 +228,10 @@ every Convex call. The UI in `src/lib/auth` is copied from the shared
   `SoundSync` on web and `useSoundSync` (`apps/mobile/src/feedback/sound-setting.ts`) on
   the phone, both through `@arcadeclub/core/sound`'s `reconcileSound`. The account wins
   on sign-in; signed out, the device's own choice stands.
+- Every write to `unsafeMetadata` (theme, language, Sound) goes through
+  `@arcadeclub/core/user-metadata`'s `patchUserMetadata`, one at a time over the
+  metadata as it stands, so two settings saved together never undo each other. While one
+  saves (`metadataWritePending`), `ThemeSync` and the Sound syncs keep the device's choice.
 - Every Convex deployment needs `CLERK_JWT_ISSUER_DOMAIN`; without it Convex never
   validates the Clerk JWT and `ctx.auth.getUserIdentity()` silently returns
   `undefined` ([environment](../runbooks/environment.md)).

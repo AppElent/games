@@ -108,7 +108,8 @@ function DescriberTurn(props: ClockScreenProps) {
 							accessibilityState={{ checked: on, disabled: locked }}
 							disabled={locked}
 							onPress={() => {
-								haptics.valueEntered();
+								// A word ticked buzzes through the word-guessed cue.
+								if (on) haptics.valueEntered();
 								void room.tick(index, !on);
 							}}
 							style={[s.tickRow, on && s.tickRowOn, locked && s.locked]}

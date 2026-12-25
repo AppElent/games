@@ -9,7 +9,6 @@ import {
 	hitsterCountdownEnd,
 	hitsterSoundState,
 } from "@arcadeclub/core/party-sound";
-import { screenOpen } from "@arcadeclub/core/sound";
 import { useMutation } from "convex/react";
 import { useState } from "react";
 import { useGuestId } from "#/lib/games/sessions";
@@ -205,18 +204,11 @@ export function HitsterStage({
 	const state = bundle.state;
 	const [stealOpen, setStealOpen] = useState(false);
 	const remaining = useCountdown((state ?? { phase: "lobby" }) as HitsterState);
-	const soundPlace = {
-		tvOpen: screenOpen(bundle.session.screenSeenAt, serverClock.now()),
-	};
 	useSoundCues(
 		state ? hitsterSoundState(state, participantId) : null,
-		soundPlace,
+		participantId,
 	);
-	useCountdownSound(
-		state ? hitsterCountdownEnd(state) : null,
-		soundPlace,
-		serverClock.now,
-	);
+	useCountdownSound(state ? hitsterCountdownEnd(state) : null, serverClock.now);
 	if (!state) {
 		return (
 			<p className="text-[var(--club-muted)]">{stage.hostStillSettingUp}</p>

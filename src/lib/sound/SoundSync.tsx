@@ -1,4 +1,5 @@
 import { reconcileSound, SOUND_METADATA_KEY } from "@arcadeclub/core/sound";
+import { metadataWritePending } from "@arcadeclub/core/user-metadata";
 import { useUser } from "@clerk/react";
 import { useEffect } from "react";
 import { unlockOnFirstGesture } from "./player";
@@ -15,7 +16,8 @@ export function SoundSync() {
 	useEffect(() => unlockOnFirstGesture(), []);
 
 	useEffect(() => {
-		if (!isLoaded || !isSignedIn || !user) return;
+		// A choice still saving outranks the account's older copy.
+		if (!isLoaded || !isSignedIn || !user || metadataWritePending()) return;
 		const next = reconcileSound(
 			user.unsafeMetadata?.[SOUND_METADATA_KEY],
 			getSoundSetting(),

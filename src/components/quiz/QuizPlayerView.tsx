@@ -43,7 +43,11 @@ export function QuizPlayerView({
 					(answer.questionId !== question?.id || state.phase !== "question"),
 			).length
 		: 0;
-	useSoundCues(state ? { placed: revealedCorrect } : null);
+	// Silent until the seat resolves, so past answers never replay as new.
+	useSoundCues(
+		state && participantId ? { placed: revealedCorrect } : null,
+		participantId,
+	);
 
 	if (!participantId) {
 		return (

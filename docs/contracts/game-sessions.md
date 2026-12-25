@@ -79,12 +79,6 @@ skill.
   `@arcadeclub/core/presence`.
 - Those screens show "Reconnecting…" while the Convex connection is down for more than
   a second.
-- An open TV screen of a party room sends `sessions.screenSeen` every
-  `SCREEN_HEARTBEAT_MS`; the server stores it as `screenSeenAt`, at most once per half
-  heartbeat, and ignores a cancelled or non-party session. While `screenOpen` holds
-  (`SCREEN_FRESH_MS`), room-wide sounds (`ROOM_WIDE_SOUNDS`: the countdown, a word
-  guessed, a round won) play on the TV and on no phone or browser tab
-  (`@arcadeclub/core/sound`'s `playsHere`).
 - The host can lock, rename, remove a player and hand over hosting through
   `convex/sessions.ts`. A locked room refuses newcomers (`roomLocked`) and still lets
   its own players back in. A removed player keeps a marked row (`kickedAt`), which is

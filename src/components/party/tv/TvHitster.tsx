@@ -3,7 +3,6 @@
  * timeline and where they locked in), the reveal and game over. It reads the
  * watcher's bundle, which never carries the song before the reveal.
  */
-
 import {
 	getHitsterModeConfig,
 	hitsterTimelineFor,
@@ -14,17 +13,11 @@ import {
 } from "@arcadeclub/core/hitster-packs";
 import { nextHitsterSeat } from "@arcadeclub/core/hitster-round";
 import { fmt } from "@arcadeclub/core/i18n/format";
-import {
-	hitsterCountdownEnd,
-	hitsterSoundState,
-} from "@arcadeclub/core/party-sound";
 import { isRemovedParticipant } from "@arcadeclub/core/sessions";
 import { useQuery } from "convex/react";
 import { Check, Plus, X } from "lucide-react";
 import type { CSSProperties } from "react";
-import { serverClock } from "#/lib/games/use-presence-now";
 import { useMessages } from "#/lib/i18n";
-import { useCountdownSound, useSoundCues } from "#/lib/sound";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import {
@@ -44,7 +37,6 @@ import {
 	tvPlayers,
 	tvSize,
 } from "./TvParts";
-import { ON_TV } from "./use-screen-heartbeat";
 
 export function TvHitster({
 	sessionId,
@@ -83,12 +75,6 @@ function HitsterScreen({
 	const messages = useMessages();
 	const { state, session, participants } = bundle;
 	const hostName = tvNameOf(participants, session.hostParticipantId);
-	useSoundCues(state ? hitsterSoundState(state, null) : null, ON_TV);
-	useCountdownSound(
-		state ? hitsterCountdownEnd(state) : null,
-		ON_TV,
-		serverClock.now,
-	);
 	if (!state || state.phase === "lobby") {
 		const names = tvPlayers(participants).map((p) =>
 			tvNameOf(participants, p._id),

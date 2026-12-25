@@ -10,7 +10,6 @@ import {
 	hitsterCountdownEnd,
 	hitsterSoundState,
 } from "@arcadeclub/core/party-sound";
-import { screenOpen } from "@arcadeclub/core/sound";
 import { useKeepAwake } from "expo-keep-awake";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
@@ -121,11 +120,8 @@ function HitsterRoomLoaded({
 	useResetOnChange(live.roundNumber, () => setStealOpen(false));
 
 	const sound = hitsterSoundState(live, viewerId);
-	const soundPlace = {
-		tvOpen: screenOpen(bundle.session.screenSeenAt, Date.now()),
-	};
-	useSoundCues(sound, soundPlace);
-	useCountdownCue(hitsterCountdownEnd(live), soundPlace);
+	useSoundCues(sound, viewerId);
+	useCountdownCue(hitsterCountdownEnd(live));
 
 	const phase = live.phase;
 	// A right placement or a win buzzes through its cue instead.
@@ -134,8 +130,16 @@ function HitsterRoomLoaded({
 		(phase === "finished" && sound.won === true);
 	const buzzRef = useRef(cueBuzzes);
 	buzzRef.current = cueBuzzes;
+	// Only a reveal that happens while watching buzzes, not opening one.
+	const shownPhase = useRef(phase);
 	useEffect(() => {
-		if ((phase === "reveal" || phase === "finished") && !buzzRef.current) {
+		const arrived = shownPhase.current !== phase;
+		shownPhase.current = phase;
+		if (
+			arrived &&
+			(phase === "reveal" || phase === "finished") &&
+			!buzzRef.current
+		) {
 			haptics.answerRevealed();
 		}
 	}, [phase]);

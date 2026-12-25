@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
 	countdownDelays,
-	playsHere,
 	readSoundSetting,
 	reconcileSound,
-	SOUND_EVENTS,
 	soundCues,
 	stopsWinSounds,
+	tickStillDue,
 } from "../sound";
 
 describe("soundCues", () => {
@@ -54,25 +53,6 @@ describe("soundCues", () => {
 	});
 });
 
-describe("playsHere", () => {
-	it("plays everything on a phone when no TV is open", () => {
-		for (const event of SOUND_EVENTS) {
-			expect(playsHere(event, { onTv: false, tvOpen: false })).toBe(true);
-		}
-	});
-
-	it("moves room-wide sounds to the TV while it is open", () => {
-		const phone = { onTv: false, tvOpen: true };
-		const tv = { onTv: true, tvOpen: true };
-		for (const event of ["countdown", "wordGuessed", "roundWon"] as const) {
-			expect(playsHere(event, phone)).toBe(false);
-			expect(playsHere(event, tv)).toBe(true);
-		}
-		expect(playsHere("yourTurn", phone)).toBe(true);
-		expect(playsHere("yourTurn", tv)).toBe(false);
-	});
-});
-
 describe("the setting", () => {
 	it("defaults to on and lets the account win", () => {
 		expect(readSoundSetting(undefined)).toBe("on");
@@ -90,8 +70,24 @@ describe("countdownDelays", () => {
 		expect(countdownDelays(10_000, 10_000)).toEqual([]);
 	});
 
-	it("lets only a deal stop a win sound", () => {
-		expect(stopsWinSounds("deal")).toBe(true);
-		expect(stopsWinSounds("playCard")).toBe(false);
+	it("drops a tick that comes too late, as after a suspended tab", () => {
+		expect(tickStillDue(5000, 5100)).toBe(true);
+		expect(tickStillDue(5000, 6000)).toBe(false);
+	});
+});
+
+describe("stopsWinSounds", () => {
+	it("lets whatever starts play again cut a win short", () => {
+		expect(stopsWinSounds(["deal"])).toBe(true);
+		expect(stopsWinSounds(["diceRoll"])).toBe(true);
+		expect(stopsWinSounds(["yourTurn"])).toBe(true);
+		expect(stopsWinSounds(["countdown"])).toBe(true);
+	});
+
+	it("keeps a win ringing through another win or an error", () => {
+		expect(stopsWinSounds(["gameWon"])).toBe(false);
+		expect(stopsWinSounds(["roundWon"])).toBe(false);
+		expect(stopsWinSounds(["error"])).toBe(false);
+		expect(stopsWinSounds([])).toBe(false);
 	});
 });

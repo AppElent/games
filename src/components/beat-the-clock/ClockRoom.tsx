@@ -18,7 +18,6 @@ import {
 	clockCountdownEnd,
 	clockSoundState,
 } from "@arcadeclub/core/party-sound";
-import { screenOpen } from "@arcadeclub/core/sound";
 import { useRef, useState } from "react";
 import { AwayLine } from "#/components/games/AwayLine";
 import { ReconnectingBanner } from "#/components/games/ReconnectingBanner";
@@ -74,17 +73,14 @@ export function ClockRoom({
 		session.hostParticipantId,
 		seenCheck === state.turnNumber ? now + CLOCK_SCORE_DELAY_MS : now,
 	);
-	const soundPlace = {
-		tvOpen: screenOpen(session.screenSeenAt, serverClock.now()),
-	};
 	useSoundCues(
 		clockSoundState(state, {
 			myTeam: view.myTeam ?? null,
 			describing: view.role === "describer",
 		}),
-		soundPlace,
+		bundle.viewerId,
 	);
-	useCountdownSound(clockCountdownEnd(state), soundPlace, serverClock.now);
+	useCountdownSound(clockCountdownEnd(state), serverClock.now);
 	const away = useAwayPlayers(
 		bundle.participants.filter((p) => !state.left.includes(p._id)),
 		bundle.viewerId,

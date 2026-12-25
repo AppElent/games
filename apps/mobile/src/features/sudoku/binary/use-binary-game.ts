@@ -64,7 +64,9 @@ export function useBinaryGame(save: BinarySave) {
 			if (isBinarySolved(nextMerged, size)) {
 				complete();
 				cue("gameWon");
+				return true;
 			}
+			return false;
 		},
 		[entries, givens, size, complete],
 	);
@@ -78,8 +80,8 @@ export function useBinaryGame(save: BinarySave) {
 			}
 			const next = [...entries];
 			next[cell] = nextBinaryCell(entries[cell]);
-			replace(next);
-			haptics.selectionChanged();
+			// A solving move buzzes through its game-won cue.
+			if (!replace(next)) haptics.selectionChanged();
 		},
 		[entries, givens, replace, statusRef],
 	);

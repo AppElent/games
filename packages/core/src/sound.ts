@@ -34,44 +34,18 @@ export const SOUND_FILES: Record<SoundEvent, string> = {
 	error: "error",
 };
 
-/** The sounds that may still ring when the next round is dealt. */
+/** The sounds that may still ring when the next round starts. */
 export const WIN_SOUNDS: readonly SoundEvent[] = ["roundWon", "gameWon"];
 
-/** A new deal cuts a win sound short, so it never runs into the next round. */
-export function stopsWinSounds(event: SoundEvent): boolean {
-	return event === "deal";
-}
-
 /**
- * Sounds the whole room hears at once. While the room's TV screen is open they
- * play on the TV only; each phone keeps its own sounds, such as "your turn".
+ * Whether one change's sounds cut a ringing win short. Anything that starts
+ * play again (a deal, a roll, a turn, a timer) does, so a win never runs into
+ * the next round; a win itself, or an error, does not.
  */
-export const ROOM_WIDE_SOUNDS: readonly SoundEvent[] = [
-	"countdown",
-	"wordGuessed",
-	"roundWon",
-];
-
-/** How often an open TV screen says so, and how long that counts. */
-export const SCREEN_HEARTBEAT_MS = 30_000;
-export const SCREEN_FRESH_MS = 75_000;
-
-/** Whether a room's TV screen is open, from its last `screenSeenAt` (epoch ms). */
-export function screenOpen(
-	seenAt: number | null | undefined,
-	now: number,
-): boolean {
-	return seenAt != null && now - seenAt < SCREEN_FRESH_MS;
-}
-
-/** Whether this screen plays `event`, given where it is and whether a TV is open. */
-export function playsHere(
-	event: SoundEvent,
-	where: { onTv: boolean; tvOpen: boolean },
-): boolean {
-	const roomWide = ROOM_WIDE_SOUNDS.includes(event);
-	if (where.onTv) return roomWide;
-	return !(roomWide && where.tvOpen);
+export function stopsWinSounds(events: readonly SoundEvent[]): boolean {
+	return events.some(
+		(event) => !WIN_SOUNDS.includes(event) && event !== "error",
+	);
 }
 
 // ---------------------------------------------------------------------------
@@ -181,4 +155,12 @@ export function countdownDelays(endsAt: number, now: number): number[] {
 		if (delay >= 0) delays.push(delay);
 	}
 	return delays;
+}
+
+/** How late a countdown tick may still sound; later ones are skipped. */
+export const COUNTDOWN_LATE_MS = 400;
+
+/** Whether a tick meant for `target` still sounds at `now` (same clock). */
+export function tickStillDue(target: number, now: number): boolean {
+	return now - target <= COUNTDOWN_LATE_MS;
 }

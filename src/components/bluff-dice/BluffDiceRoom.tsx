@@ -43,7 +43,10 @@ export function BluffDiceRoom({
 		api.bluffDice.getMyDice,
 		seat && state && state.phase !== "lobby" ? seat : "skip",
 	);
-	useSoundCues(state ? bluffDiceSoundState(state, participantId) : null);
+	useSoundCues(
+		state ? bluffDiceSoundState(state, participantId) : null,
+		participantId,
+	);
 
 	if (!state) {
 		return <RoomLoading />;

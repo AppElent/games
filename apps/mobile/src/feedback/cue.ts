@@ -5,14 +5,16 @@
  */
 import {
 	countdownDelays,
-	playsHere,
 	type SoundEvent,
 	type SoundState,
 	soundCues,
+	stopsWinSounds,
+	tickStillDue,
 } from "@arcadeclub/core/sound";
 import { useEffect, useRef } from "react";
+import { serverClock } from "../features/sessions/room/use-presence-now";
 import { haptics } from "./haptics";
-import { playSound } from "./sound";
+import { playSound, stopWinSounds } from "./sound";
 
 type HapticName = keyof typeof haptics;
 
@@ -30,19 +32,28 @@ export const HAPTIC_FOR_CUE: Partial<Record<SoundEvent, HapticName>> = {
 	error: "actionFailed",
 };
 
-/** Whether a party room's TV screen is open: its room-wide sounds play there. */
-export type CuePlace = { tvOpen?: boolean };
-
 export function cue(
 	event: SoundEvent,
-	place: CuePlace = {},
 	{ buzz = true }: { buzz?: boolean } = {},
 ) {
-	if (playsHere(event, { onTv: false, tvOpen: place.tvOpen ?? false })) {
+	cues([event], { buzz });
+}
+
+/**
+ * One change's moments: anything that starts play again cuts a win short,
+ * each sound plays, and only the weightiest moment buzzes.
+ */
+export function cues(
+	events: readonly SoundEvent[],
+	{ buzz = true }: { buzz?: boolean } = {},
+) {
+	if (stopsWinSounds(events)) stopWinSounds();
+	const buzzing = buzz ? buzzingCue(events) : null;
+	for (const event of events) {
 		playSound(event);
+		const haptic = HAPTIC_FOR_CUE[event];
+		if (haptic && event === buzzing) haptics[haptic]();
 	}
-	const haptic = HAPTIC_FOR_CUE[event];
-	if (haptic && buzz) haptics[haptic]();
 }
 
 /** When one change makes several sounds, only the weightiest buzzes. */
@@ -55,45 +66,47 @@ const BUZZ_ORDER: readonly SoundEvent[] = [
 ];
 
 export function buzzingCue(events: readonly SoundEvent[]): SoundEvent | null {
-	return BUZZ_ORDER.find((event) => events.includes(event)) ?? null;
+	return (
+		BUZZ_ORDER.find((event) => events.includes(event)) ??
+		events.find((event) => HAPTIC_FOR_CUE[event] !== undefined) ??
+		null
+	);
 }
 
 /**
  * Cues each change in a game's `SoundState`. Pass null while the game loads;
- * the first state seen is silent.
+ * the first state seen is silent, and so is the first after a new `viewer`
+ * (another seat, or a seat found after loading).
  */
-export function useSoundCues(state: SoundState | null, place: CuePlace = {}) {
-	const before = useRef<SoundState | null>(null);
+export function useSoundCues(state: SoundState | null, viewer?: string | null) {
+	const before = useRef<{ viewer: unknown; state: SoundState } | null>(null);
 	// The state is a fresh object each render; its contents are what changed.
 	const key = state ? JSON.stringify(state) : null;
-	const { tvOpen } = place;
 	useEffect(() => {
 		if (key === null) return;
 		const after = JSON.parse(key) as SoundState;
-		const events = soundCues(before.current, after);
-		const buzzing = buzzingCue(events);
-		for (const event of events) {
-			cue(event, { tvOpen }, { buzz: event === buzzing });
-		}
-		before.current = after;
-	}, [key, tvOpen]);
+		const prev = before.current;
+		const last = prev && prev.viewer === viewer ? prev.state : null;
+		cues(soundCues(last, after));
+		before.current = { viewer, state: after };
+	}, [key, viewer]);
 }
 
-/** Cues each of the last five seconds before `endsAt` (epoch ms). */
-export function useCountdownCue(
-	endsAt: number | null | undefined,
-	place: CuePlace = {},
-) {
-	const { tvOpen } = place;
+/**
+ * Cues each of the last five seconds before `endsAt` (server epoch ms). A tick
+ * that comes too late, as when the app wakes from the background, is skipped.
+ */
+export function useCountdownCue(endsAt: number | null | undefined) {
 	useEffect(() => {
 		if (!endsAt) return;
-		// Deadlines are server time; like the timers these screens show, the
-		// ticks read the phone's clock as close enough.
-		const timers = countdownDelays(endsAt, Date.now()).map((delay) =>
-			setTimeout(() => cue("countdown", { tvOpen }), delay),
+		const start = serverClock.now();
+		const timers = countdownDelays(endsAt, start).map((delay) =>
+			setTimeout(() => {
+				if (tickStillDue(start + delay, serverClock.now())) cue("countdown");
+			}, delay),
 		);
 		return () => {
 			for (const timer of timers) clearTimeout(timer);
 		};
-	}, [endsAt, tvOpen]);
+	}, [endsAt]);
 }
