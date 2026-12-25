@@ -18,6 +18,7 @@ import {
 	restartLocalMatch,
 } from "@arcadeclub/core/backgammon-local";
 import { backgammonSituations } from "@arcadeclub/core/coach";
+import { backgammonScore } from "@arcadeclub/core/game-result";
 import { useEffect, useRef, useState } from "react";
 import {
 	BackgammonBoard,
@@ -223,6 +224,7 @@ export function BackgammonLocalMatch({
 						<ResultScreen
 							result={{
 								game: "backgammon",
+								finalScore: backgammonScore(messages, state.off),
 								title: status() ?? backgammon.localPlay.title,
 								winners: [{ name: colorLabel(backgammon.localPlay, winner) }],
 								celebrate: Boolean(computer && winner !== computer.color),

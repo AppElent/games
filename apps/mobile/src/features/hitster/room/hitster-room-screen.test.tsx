@@ -280,6 +280,8 @@ describe("HitsterRoomScreen", () => {
 
 	it("offers Play again to the host only", async () => {
 		const view = await openRoom({ viewer: "Ann", phase: "finished" });
+		expect(screen.getByTestId("results-winners")).toBeTruthy();
+		expect(screen.getByText(common.endScreen.shareResult)).toBeTruthy();
 		await fireEvent.press(screen.getByTestId("hitster-play-again"));
 		expect(mockMutate).toHaveBeenCalledWith(
 			"hitster:playAgain",

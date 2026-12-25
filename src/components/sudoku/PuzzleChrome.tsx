@@ -63,6 +63,7 @@ export function CompletedBanner({ elapsedLabel }: { elapsedLabel: string }) {
 			<ResultScreen
 				result={{
 					game: "sudoku",
+					celebrate: true,
 					title: sudoku.game.solvedTitle,
 					shareText: `Sudoku · ${elapsedLabel}`,
 				}}

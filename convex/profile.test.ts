@@ -524,7 +524,11 @@ describe("profile.overview", () => {
 				],
 			});
 			expect(await t.query(api.profile.results, { sessionId })).toEqual(
-				details?.players,
+				details?.players.map(({ rank, score, ...seat }) => {
+					expect(rank).toBeGreaterThan(0);
+					expect(score).toEqual(expect.any(Number));
+					return seat;
+				}),
 			);
 			const overview = await as(t).query(api.profile.overview, {});
 			expect(overview?.recent[0]).toMatchObject({

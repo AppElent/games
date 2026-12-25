@@ -1,3 +1,4 @@
+import { historyResult } from "@arcadeclub/core/game-result";
 import {
 	namedRecentPlayers,
 	recentGameName,
@@ -62,7 +63,7 @@ function SessionResultsPage() {
 	const { session, participants } = bundle;
 	// Everyone who played, the computer at a card or dice table too.
 	const players = namedRecentPlayers(messages, details.players);
-	const winners = players.filter((player) => player.won);
+	players.sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity));
 	const durationMinutes =
 		session.startedAt && session.endedAt
 			? Math.max(1, Math.round((session.endedAt - session.startedAt) / 60000))
@@ -93,24 +94,22 @@ function SessionResultsPage() {
 						? ` — ${plural(locale, players.length, messages.common.results.participants)}`
 						: ""}
 				</p>
-				{winners.length > 0 ? (
-					<ResultScreen
-						result={{
-							game: session.gameType,
-							title: fmt(messages.common.results.winnersAnnouncement, {
-								names: winners.map((w) => w.name).join(", "),
-							}),
-							winners,
-						}}
-					/>
-				) : null}
 			</div>
 
-			<SessionReport
-				session={session}
-				participants={participants}
-				players={players}
-			/>
+			<ResultScreen
+				result={historyResult(
+					messages,
+					session.gameType,
+					players,
+					details.coopResult,
+				)}
+			>
+				<SessionReport
+					session={session}
+					participants={participants}
+					players={players}
+				/>
+			</ResultScreen>
 		</main>
 	);
 }

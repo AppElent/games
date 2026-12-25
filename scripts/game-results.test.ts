@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { FEATURES } from "@arcadeclub/core/features";
 import {
+	historyResult,
+	rankedResults,
 	resultActions,
 	resultStat,
 	resultSummary,
@@ -96,4 +98,27 @@ it("keeps all tied winners, their seat identities and avatars, without celebrati
 	expect(tie.celebrate).toBe(false);
 	expect(tableResult({ ...input, winners: [0] }).celebrate).toBe(true);
 	expect(tableResult({ ...input, winners: [1] }).celebrate).toBe(false);
+});
+
+it("shares first place, then skips to third in either score direction", () => {
+	const scores = [24, 31, 31].map((score, seat) => ({ score, seat }));
+	expect(rankedResults(scores).map((row) => [row.seat, row.rank])).toEqual([
+		[1, 1],
+		[2, 1],
+		[0, 3],
+	]);
+	expect(rankedResults(scores, true).map((row) => row.rank)).toEqual([1, 2, 2]);
+});
+it("reports a collective loss in both languages without naming a winner", () => {
+	for (const t of [messages.en, messages.nl]) {
+		const result = historyResult(
+			t,
+			"hitster",
+			[{ name: "Anna", won: false }],
+			"lost",
+		);
+		expect(result.title).toBe(t.games.hitster.stage.coopLost);
+		expect(result.winners).toEqual([]);
+		expect(resultSummary(t, result)).not.toContain("Anna");
+	}
 });

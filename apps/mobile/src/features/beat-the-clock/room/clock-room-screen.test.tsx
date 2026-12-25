@@ -280,6 +280,18 @@ describe("ClockRoomScreen", () => {
 		expectTrayOn();
 	});
 
+	it("ranks the second team first when it wins and shares first on a tie", async () => {
+		const state = describing().state;
+		const view = await openRoom(endGame({ ...state, scores: [24, 31] }), "Ann");
+		expect(screen.getAllByTestId("clock-place")[0]).toHaveTextContent("1");
+		expect(
+			screen.getAllByText(/^(31|24)$/).map((node) => node.props.children),
+		).toEqual([31, 24]);
+		await view.unmount();
+		await openRoom(endGame({ ...state, scores: [24, 24] }), "Ann");
+		for (const rank of screen.getAllByTestId("clock-place"))
+			expect(rank).toHaveTextContent("1");
+	});
 	it("finished: a player can share the result but only the host can restart", async () => {
 		await openRoom(endGame(describing().state), "Bob");
 		expect(screen.getByTestId("results-winners")).toBeTruthy();

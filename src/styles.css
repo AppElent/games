@@ -398,3 +398,19 @@ code {
  .game-result { animation: result-fade 150ms ease-out; }
  .game-result[data-celebrate="true"] img { animation: none; }
 }
+@keyframes result-confetti {
+  0% { opacity: 0; transform: translateY(0); }
+  30% { opacity: 1; transform: translateY(-30px) rotate(110deg); }
+  100% { opacity: 0; transform: translateY(36px) rotate(300deg); }
+}
+.result-confetti { position: absolute; inset: 0; pointer-events: none; }
+.result-confetti i {
+  position: absolute;
+  top: 50%;
+  width: 6px;
+  height: 10px;
+  animation: result-confetti 1s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .result-confetti { display: none; }
+}

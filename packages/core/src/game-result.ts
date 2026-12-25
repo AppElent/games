@@ -20,6 +20,7 @@ export type ResultPlayer = AvatarChoice & {
 export type GameResult = {
 	game: GameType;
 	title: string;
+	finalScore?: string;
 	winners?: readonly ResultPlayer[];
 	celebrate?: boolean;
 	/** Daily puzzles supply a spoiler-free share card and streak of their own. */
@@ -68,4 +69,50 @@ export function tableResult({
 			name: nameOf(seat),
 		})),
 	};
+}
+
+/** Equal scores share a place. Keep the engine's seat order for equal scores. */
+export function rankedResults<T extends { score: number }>(
+	rows: readonly T[],
+	lowWins = false,
+) {
+	const sorted = [...rows].sort((a, b) =>
+		lowWins ? a.score - b.score : b.score - a.score,
+	);
+	let rank = 0;
+	return sorted.map((row, index) => {
+		if (row.score !== sorted[index - 1]?.score) rank = index + 1;
+		return { ...row, rank };
+	});
+}
+
+export function backgammonScore(
+	t: Messages,
+	off: { white: number; black: number },
+) {
+	const { board, localPlay } = t.games.backgammon;
+	return `${board.offLabel} · ${localPlay.colorWhite} ${off.white} – ${off.black} ${localPlay.colorBlack}`;
+}
+
+export function historyResult(
+	t: Messages,
+	game: GameType,
+	players: readonly (ResultPlayer & { won: boolean })[],
+	coopResult?: "won" | "lost" | null,
+): GameResult {
+	const winners = players.flatMap((player, index) =>
+		player.won ? [{ ...player, id: String(index) }] : [],
+	);
+	const title = coopResult
+		? coopResult === "won"
+			? t.games.hitster.stage.coopWon
+			: t.games.hitster.stage.coopLost
+		: game === "sudoku"
+			? t.games.sudoku.game.solvedTitle
+			: winners.length
+				? fmt(t.common.results.winnersAnnouncement, {
+						names: winners.map((w) => w.name).join(", "),
+					})
+				: t.common.results.kicker;
+	return { game, title, winners };
 }

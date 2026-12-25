@@ -1,3 +1,4 @@
+import { HUE_FILL, PLAYER_HUES } from "@arcadeclub/core/avatars";
 import {
 	type GameResult,
 	resultStat,
@@ -46,7 +47,21 @@ export function ResultScreen({
 			data-game={result.game}
 			data-celebrate={result.celebrate}
 		>
-			<div className="relative flex flex-wrap items-center justify-center gap-2 text-center">
+			<div className="result-head relative flex flex-wrap items-center justify-center gap-2 text-center">
+				{result.celebrate && (
+					<span aria-hidden="true" className="result-confetti">
+						{PLAYER_HUES.map((hue, i) => (
+							<i
+								key={hue}
+								style={{
+									backgroundColor: HUE_FILL[hue],
+									left: `${10 + i * 16}%`,
+									animationDelay: `${(i % 3) * 80}ms`,
+								}}
+							/>
+						))}
+					</span>
+				)}
 				{result.winners?.map((player) => (
 					<Avatar
 						key={player.id ?? player.name}
@@ -64,6 +79,11 @@ export function ResultScreen({
 					{result.title}
 				</h2>
 			</div>
+			{result.finalScore && (
+				<p className="text-center font-bold tabular-nums">
+					{result.finalScore}
+				</p>
+			)}
 			{stat ? (
 				<p className="text-center text-sm tabular-nums">
 					{t.catalog[result.game].title} · {stat}

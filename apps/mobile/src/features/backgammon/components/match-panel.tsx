@@ -9,6 +9,7 @@ import {
 	canEndBackgammonTurn,
 } from "@arcadeclub/core/backgammon";
 import type { ResultPlayer } from "@arcadeclub/core/game-result";
+import { backgammonScore } from "@arcadeclub/core/game-result";
 import type { ReactNode } from "react";
 import { haptics } from "../../../feedback/haptics";
 import { fmt, useI18n } from "../../../i18n";
@@ -50,6 +51,7 @@ export function MatchPanel({
 			<ResultScreen
 				result={{
 					game: "backgammon",
+					finalScore: backgammonScore(t, turn.off),
 					title: winner.isYou
 						? copy.waitingRoom.youWon
 						: fmt(copy.waitingRoom.winsTheMatch, { name: winner.name }),

@@ -42,6 +42,7 @@ export function PuzzleStatus({
 				<ResultScreen
 					result={{
 						game: "sudoku",
+						celebrate: true,
 						title: copy.solvedTitle,
 						shareText: `Sudoku · ${time}`,
 					}}

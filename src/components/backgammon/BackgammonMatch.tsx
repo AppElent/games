@@ -10,6 +10,7 @@ import {
 	DEFAULT_ONLINE_OPTIONS,
 	ONLINE_OPTION_KEYS,
 } from "@arcadeclub/core/backgammon-local";
+import { backgammonScore } from "@arcadeclub/core/game-result";
 import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
@@ -221,6 +222,9 @@ export function BackgammonMatch({
 							})}
 							result={{
 								game: "backgammon",
+								finalScore: bundle.state
+									? backgammonScore(messages, bundle.state.off)
+									: undefined,
 								title: fmt(backgammon.waitingRoom.winsTheMatch, {
 									name:
 										winner?.displayName ??
@@ -247,10 +251,11 @@ export function BackgammonMatch({
 										: backgammon.waitingRoom.subtitleLost
 									: undefined
 							}
-							onRematch={seatAction(
-								rematch,
-								messages.common.match.rematchError,
-							)}
+							onRematch={
+								localColor
+									? seatAction(rematch, messages.common.match.rematchError)
+									: undefined
+							}
 							newGameRoute={getGameRoute("backgammon")}
 						/>
 					</div>

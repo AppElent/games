@@ -5,7 +5,19 @@
  */
 
 import type { AvatarMotif, PlayerHue } from "@arcadeclub/core/avatars";
-import { DICE_GAMES, viewDiceGame } from "@arcadeclub/core/dice/engine";
+import {
+	getCardGame,
+	isCardGameId,
+	resolvedRules,
+	viewCardGame,
+} from "@arcadeclub/core/cards/engine";
+import {
+	DICE_GAMES,
+	getDiceGame,
+	isDiceGameId,
+	viewDiceGame,
+} from "@arcadeclub/core/dice/engine";
+import { rankedResults } from "@arcadeclub/core/game-result";
 import {
 	buildProfileStats,
 	type ProfileSeat,
@@ -334,6 +346,7 @@ type Lineup = {
 	seats: LineupSeat[];
 	winners: number[];
 	decided: boolean;
+	coopResult?: "won" | "lost";
 	/** The card or dice table, for its game and Yatzy totals. */
 	table: Doc<"cardGameStates"> | null;
 };
@@ -379,11 +392,14 @@ async function lineupOf(
 			if (!state) return null;
 			// A co-op team names no winner: its result is the whole team's.
 			return state.coopResult
-				? ofPlayers(
-						state.turnOrder,
-						() => state.coopResult === "won",
-						state.coopResult === "lost",
-					)
+				? {
+						coopResult: state.coopResult,
+						...ofPlayers(
+							state.turnOrder,
+							() => state.coopResult === "won",
+							state.coopResult === "lost",
+						),
+					}
 				: ofPlayers(state.turnOrder, namedWinner);
 		}
 		case "backgammon":
@@ -549,18 +565,66 @@ const rosterPlayerValidator = v.object({
 	won: v.boolean(),
 });
 
+/** Only public final totals leave the server. Use the same views as the live tables. */
+function tableStandings(table: Lineup["table"]) {
+	if (!table?.game || table.status !== "finished") return [];
+	const { gameId, options, game } = table;
+	let scores: number[];
+	let lowWins = false;
+	if (isDiceGameId(gameId)) {
+		const view = viewDiceGame(getDiceGame(gameId), options, game, null);
+		switch (view.family) {
+			case "scoresheet":
+				scores = view.sheets.map((sheet) => sheet.total);
+				break;
+			case "pushluck":
+				scores = view.scores;
+				break;
+			case "bidding":
+				// Eliminated players all have zero dice. The later round ranks higher.
+				return rankedResults(
+					view.outIn.map((round, seat) => ({ seat, score: round ?? Infinity })),
+				).map((row) => ({ ...row, score: view.diceCounts[row.seat] }));
+			case "mexen":
+				lowWins = view.scoring === "points";
+				if (!lowWins)
+					return rankedResults(
+						view.livesLeft.map((lives, seat) => ({
+							seat,
+							score: lives > 0 ? Infinity : view.eliminated.indexOf(seat),
+						})),
+					).map((row) => ({ ...row, score: view.livesLeft[row.seat] }));
+				scores = view.penalties;
+				break;
+		}
+	} else if (isCardGameId(gameId)) {
+		const definition = getCardGame(gameId);
+		const rules = resolvedRules(definition, options, table.seats.length);
+		const view = viewCardGame(definition, options, game, null);
+		scores = view.family === "shedding" ? view.handCounts : view.totals;
+		lowWins =
+			view.family === "shedding" ||
+			view.family === "rummy" ||
+			(rules.family === "tricks" && !rules.rules.highWins);
+	} else return [];
+	return rankedResults(
+		scores.map((score, seat) => ({ seat, score })),
+		lowWins,
+	);
+}
+
 /**
  * Who played a finished game and who won it, computers included, for its
  * results page. Null for a session that does not exist or is still on.
  * Deliberately public, as every game's own bundle: whoever holds the session
- * id sees its names, avatars and winners, nothing of anyone's account.
+ * id sees only public game results.
  */
 async function resultDetailsOf(ctx: QueryCtx, sessionId: Id<"gameSessions">) {
 	const session = await ctx.db.get(sessionId);
 	if (session?.status !== "completed") return null;
 	const lineup = await lineupOf(ctx, session);
 	return {
-		variant: lineup?.table?.gameId ?? null,
+		lineup,
 		players: await rosterOf(ctx, session, lineup),
 	};
 }
@@ -571,10 +635,39 @@ export const resultDetails = query({
 		v.null(),
 		v.object({
 			variant: v.union(v.string(), v.null()),
-			players: v.array(rosterPlayerValidator),
+			coopResult: v.union(v.literal("won"), v.literal("lost"), v.null()),
+			players: v.array(
+				v.object({
+					...rosterPlayerValidator.fields,
+					rank: v.optional(v.number()),
+					score: v.optional(v.number()),
+				}),
+			),
 		}),
 	),
-	handler: (ctx, { sessionId }) => resultDetailsOf(ctx, sessionId),
+	handler: async (ctx, { sessionId }) => {
+		const details = await resultDetailsOf(ctx, sessionId);
+		if (!details) return null;
+		const { players, lineup } = details;
+		const standings = tableStandings(lineup?.table ?? null);
+		return {
+			variant: lineup?.table?.gameId ?? null,
+			coopResult: lineup?.coopResult ?? null,
+			players: players.map(
+				(player): RosterPlayer & { rank?: number; score?: number } => {
+					const place = standings.find(({ seat }) => {
+						const entry = lineup?.seats[seat];
+						return player.participantId
+							? entry?.participantId === player.participantId
+							: entry?.botIndex === player.botIndex;
+					});
+					return place
+						? { ...player, rank: place.rank, score: place.score }
+						: player;
+				},
+			),
+		};
+	},
 });
 
 // Installed phone builds consume the roster as an array.

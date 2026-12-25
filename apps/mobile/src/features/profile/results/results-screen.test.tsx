@@ -36,10 +36,22 @@ function answer(bundle: unknown, roster: unknown) {
 	jest
 		.mocked(useQuery)
 		.mockImplementation(((fn: never) =>
-			getFunctionName(fn) === "profile:results" ? roster : bundle) as never);
+			getFunctionName(fn) === "profile:resultDetails"
+				? roster === null
+					? null
+					: { players: roster }
+				: bundle) as never);
 }
 
 describe("ResultsScreen", () => {
+	it("shares a solved puzzle even without a winner seat", async () => {
+		answer(session("sudoku", "Sudoku"), []);
+		await renderScreen(<ResultsScreen />);
+		expect(screen.getByTestId("results-winners")).toHaveTextContent(
+			"Solved! 🎉",
+		);
+		expect(screen.getByRole("button", { name: "Share result" })).toBeTruthy();
+	});
 	it("lists everyone who played and who won", async () => {
 		answer(session("live-quiz", "Friday quiz"), [
 			player("Anna", true),

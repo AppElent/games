@@ -120,7 +120,7 @@ function HitsterRoomLoaded({
 
 	const phase = live.phase;
 	useEffect(() => {
-		if (phase === "reveal" || phase === "finished") haptics.answerRevealed();
+		if (phase === "reveal") haptics.answerRevealed();
 	}, [phase]);
 
 	const modeLabel = copy.modes[live.mode].label;
@@ -378,33 +378,37 @@ function HitsterRoomLoaded({
 														viewerId && viewerId === live.winnerParticipantId,
 													),
 									}}
-								/>
-							) : null}
-							<RecapPanel bundle={bundle} state={live} />
-							{live.phase === "reveal" && !view.isHost ? (
-								<AppText variant="caption">
-									{copy.stage.waitingForNextRound}
-								</AppText>
-							) : null}
-							{live.phase === "finished" ? (
-								view.isHost ? (
-									<Button
-										label={t.common.actions.playAgain}
-										busy={room.busy}
-										onPress={() => void room.playAgain()}
-										testID="hitster-play-again"
-									/>
-								) : (
-									<AppText variant="caption">
-										{copy.stage.waitingForPlayAgain}
-									</AppText>
-								)
-							) : null}
+								>
+									<RecapPanel bundle={bundle} state={live} />
+									<Scoreboard bundle={bundle} state={live} />
+									{view.isHost ? (
+										<Button
+											label={t.common.actions.playAgain}
+											busy={room.busy}
+											onPress={() => void room.playAgain()}
+											testID="hitster-play-again"
+										/>
+									) : (
+										<AppText variant="caption">
+											{copy.stage.waitingForPlayAgain}
+										</AppText>
+									)}
+								</ResultScreen>
+							) : (
+								<>
+									<RecapPanel bundle={bundle} state={live} />
+									{!view.isHost ? (
+										<AppText variant="caption">
+											{copy.stage.waitingForNextRound}
+										</AppText>
+									) : null}
+								</>
+							)}
 						</View>
 					</Card>
 				) : null}
 
-				{live.phase === "finished" || live.phase === "reveal" ? (
+				{live.phase === "reveal" ? (
 					<Card>
 						<Scoreboard bundle={bundle} state={live} />
 					</Card>

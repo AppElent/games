@@ -7,6 +7,7 @@ import {
 	leadingTeams,
 	rankedTeams,
 } from "@arcadeclub/core/beat-the-clock";
+import { rankedResults } from "@arcadeclub/core/game-result";
 import { useRouter } from "expo-router";
 import { StyleSheet, View } from "react-native";
 import { fmt, plural } from "../../../i18n";
@@ -31,17 +32,22 @@ function Scoreboard({
 }) {
 	const s = useThemedStyles(createStyles);
 	const { copy, teams } = useClockCopy();
-	const ranked = rankedTeams({ scores });
+	const ranked = rankedResults(scores.map((score, team) => ({ team, score })));
 	const leaders = leadingTeams({ scores });
 	const top = ranked[0]?.score ?? 0;
 	return (
 		<View style={s.gapSm} accessibilityLabel={copy.score.list}>
-			{ranked.map(({ team, score }) => (
+			{ranked.map(({ team, score, rank }) => (
 				<View
 					key={team}
 					style={[s.row, top > 0 && leaders.includes(team) && s.leader]}
 				>
 					<View style={s.between}>
+						{players ? (
+							<AppText variant="secondary" testID="clock-place">
+								{rank}
+							</AppText>
+						) : null}
 						<View style={s.flex}>
 							<AppText variant="heading">{teams.team(team)}</AppText>
 							{players ? (
