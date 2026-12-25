@@ -72,14 +72,26 @@ onSoundSetting((setting) => {
 	if (setting === "off") pause(SOUND_EVENTS);
 });
 
+/**
+ * Puts the app in the ambient session. The root layout calls it at start-up,
+ * so the first sound already obeys the silent switch; `playSound` calls it
+ * too, in case it plays first.
+ */
+export function prepareAudio() {
+	if (modeSet) return;
+	modeSet = true;
+	try {
+		bestEffort(setAudioModeAsync(AMBIENT_AUDIO_MODE));
+	} catch {
+		// No audio on this device.
+	}
+}
+
 /** Plays one sound now; skipped with Sound off. */
 export function playSound(event: SoundEvent) {
 	try {
 		if (!soundIsOn()) return;
-		if (!modeSet) {
-			modeSet = true;
-			bestEffort(setAudioModeAsync(AMBIENT_AUDIO_MODE));
-		}
+		prepareAudio();
 		const sound = player(event);
 		bestEffort(sound.seekTo(0));
 		sound.play();

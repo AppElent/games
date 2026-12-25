@@ -46,6 +46,12 @@ describe("soundCues", () => {
 				{ roundsWon: 3, won: true, myTurn: true },
 			),
 		).toEqual(["gameWon"]);
+		expect(
+			soundCues(
+				{ guessed: 3, placed: 9, won: false },
+				{ guessed: 4, placed: 10, won: true },
+			),
+		).toEqual(["gameWon"]);
 	});
 
 	it("ignores a field one side does not have", () => {

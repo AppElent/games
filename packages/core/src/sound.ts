@@ -116,7 +116,8 @@ function rose(before: number | undefined, after: number | undefined): boolean {
 /**
  * The sounds for the change from `before` to `after`. A first look at a game
  * (`before` null) makes no sound, so opening a page is silent. A deal hides
- * the plays it resets, and a game won hides the round that won it.
+ * the plays it resets, and a game won hides the round, word or placement that
+ * won it.
  */
 export function soundCues(
 	before: SoundState | null,
@@ -129,8 +130,12 @@ export function soundCues(
 	if (dealt) cues.push("deal");
 	if (!dealt && rose(before.plays, after.plays)) cues.push("playCard");
 	if (rose(before.rolls, after.rolls)) cues.push("diceRoll");
-	if (rose(before.guessed, after.guessed)) cues.push("wordGuessed");
-	if (rose(before.placed, after.placed)) cues.push("correctPlacement");
+	if (!gameWon && rose(before.guessed, after.guessed)) {
+		cues.push("wordGuessed");
+	}
+	if (!gameWon && rose(before.placed, after.placed)) {
+		cues.push("correctPlacement");
+	}
 	if (!gameWon && rose(before.roundsWon, after.roundsWon)) {
 		cues.push("roundWon");
 	}

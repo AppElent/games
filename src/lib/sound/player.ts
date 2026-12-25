@@ -2,7 +2,8 @@
  * Plays the shared sound effects in the browser. Nothing loads or plays until
  * the first click, tap or key press on the page (`unlockOnFirstGesture`), so
  * the autoplay policy never logs a warning. A sound that has not loaded yet,
- * or Sound off, is silently skipped.
+ * or Sound off, is silently skipped. Audio the browser suspends later (a call,
+ * another app on iOS) starts again on the next gesture.
  */
 import {
 	SOUND_EVENTS,
@@ -35,6 +36,7 @@ const URLS: Record<SoundEvent, string> = {
 };
 
 let context: AudioContext | null = null;
+let watching = false;
 const buffers = new Map<SoundEvent, AudioBuffer>();
 /** Every sound still playing, and which of them are wins. */
 const playing = new Set<AudioBufferSourceNode>();
@@ -56,10 +58,13 @@ async function load(ctx: AudioContext, event: SoundEvent) {
 
 function unlock() {
 	if (!context) {
-		// Sound off cuts whatever is playing.
-		onSoundSetting((setting) => {
-			if (setting === "off") stopAll();
-		});
+		if (!watching) {
+			watching = true;
+			// Sound off cuts whatever is playing.
+			onSoundSetting((setting) => {
+				if (setting === "off") stopAll();
+			});
+		}
 		const Ctor = audioContextClass();
 		if (!Ctor) return;
 		context = new Ctor();
@@ -69,26 +74,28 @@ function unlock() {
 			load(ctx, event).catch(() => {});
 		}
 	}
-	if (context.state === "suspended") context.resume().catch(() => {});
+	// Safari reports "interrupted" after a call or an app switch.
+	if (context.state !== "running") context.resume().catch(() => {});
 }
 
 const GESTURES = ["pointerdown", "keydown", "touchend"] as const;
 
-/** Starts the audio on the first user gesture. Returns a cleanup. */
+/**
+ * Starts the audio on the first user gesture, and starts it again on any
+ * later gesture once the browser has suspended it. Returns a cleanup.
+ */
 export function unlockOnFirstGesture(): () => void {
 	const onGesture = () => {
-		unlock();
-		remove();
-	};
-	const remove = () => {
-		for (const name of GESTURES) {
-			document.removeEventListener(name, onGesture, true);
-		}
+		if (context?.state !== "running") unlock();
 	};
 	for (const name of GESTURES) {
 		document.addEventListener(name, onGesture, true);
 	}
-	return remove;
+	return () => {
+		for (const name of GESTURES) {
+			document.removeEventListener(name, onGesture, true);
+		}
+	};
 }
 
 function stop(sources: Set<AudioBufferSourceNode>) {
