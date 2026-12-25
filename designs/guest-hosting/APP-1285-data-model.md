@@ -18,7 +18,7 @@ not before. Build to this file and record every deviation here.
   seat's `lastSeen` (which `sessions.heartbeat` stamps while a screen is open).
 - **Signing in mid-session needs no change:** `profile.claimGuest` already
   gives the account the guest's open seats and sets `hostUserId` when the seat
-  hosts. From then on the room is an account's room and no limit applies.
+  hosts. From then on the host seat has an account and no limit applies.
 - **Which games:** `guestHost: true` on `GAME_SESSION_POLICY` (`hitster`,
   `beat-the-clock`). Every other multiplayer game still refuses a guest host
   (`signInToHost`).
@@ -39,7 +39,21 @@ Indexes:
 | built-in `by_creation_time` | `["_creationTime"]` | The hourly cap (`take(cap)` over the last hour) and the expiry sweep. |
 
 A row counts as **an open guest room** while its session is `lobby` or
-`active` and has no `hostUserId`.
+`active` and its host seat is that guest's seat without an account. The host
+seat decides, not `hostUserId`, so a host transfer moves the limit with it.
+
+Every way a guest can become a room's host keeps a row (`trackGuestHost`):
+
+- `createHostedSession` checks both limits, then inserts the row.
+- `sessions.transferHost` to a guest, and Play again (`reopenSession`), insert
+  a row when the room has none. They refuse with `guestRoomOpen` when that
+  guest already hosts another open room; they never hit the cap, since the
+  room already exists.
+- The legacy `sessions.create` refuses a guest unless the game itself is solo.
+
+A room the sweep closed is `cancelled`; every Beat the Clock and Music
+Timeline move refuses it (`requireNotCancelled`, error `gameCancelled`), and
+the Beat the Clock turn timer stops on it.
 
 ## Limits
 
@@ -54,12 +68,14 @@ text mentions does not exist; it stays out of scope.
 
 ## Expiry
 
-The hourly cron runs `guestRooms.expire` in pages of 100 rows, oldest first:
+The hourly cron runs `guestRooms.expire` in pages of 10 rows, oldest first,
+reading at most 1,000 seats per room, so a page stays far below the
+transaction read limit. Each page schedules the next before it works:
 
-- missing session → delete the row;
-- not an open guest room any more (finished, cancelled, or claimed by an
-  account) → delete the row once it is older than the cap window (an hour), so
-  it still counts toward the cap until then;
+- missing session, or not an open guest room any more (finished, cancelled,
+  claimed by an account, handed to someone else) → delete the row once it is
+  older than the cap window (an hour), so it still counts toward the cap until
+  then. A room deleted with its account so never gives a cap slot back early;
 - open and idle for 6 hours → the session becomes `cancelled` with
   `completedReason: "abandoned"` and `endedAt`; the row stays until the next
   sweep deletes it. Cancelled, the room refuses joins and starts, leaves every
@@ -86,6 +102,9 @@ seat and `hostUserId`, which deletion and export already cover; its leftover
 
 ## Way back
 
-Revert the code but keep the `guestRooms` table in the schema: guest hosts are
-refused again with `signInToHost`, and open guest rooms play on until they
-finish. Drop the table in a later PR once its rows are deleted.
+Revert the code but keep the `guestRooms` table in the schema and keep
+`guestRooms.hosting` as a query that always returns `{ fullUntil: null }`, so
+web pages and phone builds already out keep working: guest hosts are refused
+again with `signInToHost`, and open guest rooms play on until they finish.
+Drop the table and the query in a later PR, once its rows are deleted and no
+supported phone build calls it.

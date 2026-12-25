@@ -2,7 +2,6 @@ import { type GameType, guestsCanHost } from "@arcadeclub/core/games";
 import {
 	type GuestHosting,
 	guestHostingState,
-	msUntilGuestHostingOpens,
 } from "@arcadeclub/core/guest-hosting";
 import { useQuery } from "convex/react";
 import { useEffect, useState } from "react";
@@ -19,12 +18,15 @@ export function useGuestHosting(
 	const allowed =
 		gameType !== undefined && guestsCanHost(gameType) && !signedIn;
 	const hosting = useQuery(api.guestRooms.hosting, allowed ? {} : "skip");
-	const [now, setNow] = useState(() => Date.now());
-	const wait = msUntilGuestHostingOpens(hosting, now);
+	// Draws again when a full cap opens, measured from when the answer came.
+	const [, redraw] = useState(0);
+	const fullUntil = hosting?.fullUntil ?? null;
 	useEffect(() => {
-		if (wait === null) return;
-		const timer = setTimeout(() => setNow(Date.now()), wait);
+		if (fullUntil === null) return;
+		const wait = fullUntil - Date.now();
+		if (wait <= 0) return;
+		const timer = setTimeout(() => redraw((n) => n + 1), wait);
 		return () => clearTimeout(timer);
-	}, [wait]);
-	return guestHostingState(allowed, hosting, now);
+	}, [fullUntil]);
+	return guestHostingState(allowed, hosting, Date.now());
 }

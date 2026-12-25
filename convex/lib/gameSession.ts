@@ -14,6 +14,7 @@ import type { Doc, Id, TableNames } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { getOptionalUserId } from "./auth";
 import { gameError } from "./errors";
+import { trackGuestHost } from "./guestRooms";
 import { avatarFields, findProfile, seatOwner } from "./profiles";
 
 type ReadCtx = QueryCtx | MutationCtx;
@@ -375,11 +376,26 @@ export async function cancelSession(
 }
 
 /**
+ * Refuses a move in a cancelled session: called off by its host, or a guest
+ * room closed for idling (APP-1285), whatever phase its game was left in.
+ */
+export function requireNotCancelled(session: Doc<"gameSessions">) {
+	if (session.status === "cancelled") {
+		throw gameError("gameCancelled");
+	}
+}
+
+/**
  * Reverts a completed session back to active play (in-place rematch). The
  * finished game kept the avatars it was played with; the rematch takes each
  * returning player's current one.
  */
 export async function reopenSession(ctx: MutationCtx, sessionId: SessionId) {
+	const session = await ctx.db.get(sessionId);
+	if (session) {
+		// A guest's room reopens only as their one open room (APP-1285).
+		await trackGuestHost(ctx, session);
+	}
 	await ctx.db.patch(sessionId, {
 		status: "active",
 		endedAt: undefined,

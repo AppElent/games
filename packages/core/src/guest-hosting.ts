@@ -29,12 +29,3 @@ export function guestHostingState(
 	if (hosting === undefined) return "loading";
 	return (hosting.fullUntil ?? 0) > now ? "full" : "open";
 }
-
-/** How long until a full cap opens again, for a client to look again then. */
-export function msUntilGuestHostingOpens(
-	hosting: { fullUntil: number | null } | undefined,
-	now: number,
-) {
-	const until = hosting?.fullUntil ?? null;
-	return until !== null && until > now ? until - now : null;
-}

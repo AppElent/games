@@ -10,11 +10,18 @@ import {
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation, query } from "./_generated/server";
-import { lastActivityAt, listParticipants } from "./lib/gameSession";
-import { guestHostingFullUntil, isOpenGuestRoom } from "./lib/guestRooms";
+import { lastActivityAt } from "./lib/gameSession";
+import { guestHostingFullUntil, isOpenGuestRoomOf } from "./lib/guestRooms";
 
-/** Rows the sweep reads per run; it schedules itself for the rest. */
-export const EXPIRE_BATCH = 100;
+/** Rooms the sweep reads per run; it schedules itself for the rest. */
+export const EXPIRE_BATCH = 10;
+
+/**
+ * Seats read per room for its last activity, oldest first: the host's is the
+ * first. Ten rooms of this many stay well inside a mutation's read limit, so
+ * a crowded room can never stop the sweep.
+ */
+export const EXPIRE_SEATS = 1000;
 
 /**
  * Whether a guest may host now: `fullUntil` is null while they may, else the
@@ -31,8 +38,9 @@ export const hosting = query({
 
 /**
  * Closes a guest room nobody has played in for `GUEST_ROOM_IDLE_MS`, and
- * deletes the rows of rooms that stopped being a guest's (finished, cancelled
- * or claimed by an account) once the cap no longer counts them.
+ * deletes the rows of rooms that stopped being their guest's (finished,
+ * cancelled, deleted, claimed or handed over) once the cap no longer counts
+ * them.
  */
 export const expire = internalMutation({
 	args: { after: v.optional(v.number()) },
@@ -42,35 +50,34 @@ export const expire = internalMutation({
 			.query("guestRooms")
 			.withIndex("by_creation_time", (q) => q.gt("_creationTime", after ?? 0))
 			.take(EXPIRE_BATCH);
+		const last = rows.at(-1);
+		if (rows.length === EXPIRE_BATCH && last) {
+			await ctx.scheduler.runAfter(0, internal.guestRooms.expire, {
+				after: last._creationTime,
+			});
+		}
 		for (const row of rows) {
 			const session = await ctx.db.get(row.sessionId);
-			if (!session) {
-				await ctx.db.delete(row._id);
-				continue;
-			}
-			if (!isOpenGuestRoom(session)) {
+			if (!session || !(await isOpenGuestRoomOf(ctx, session, row.guestId))) {
 				if (now - row._creationTime >= GUEST_ROOM_CAP_WINDOW_MS) {
 					await ctx.db.delete(row._id);
 				}
 				continue;
 			}
-			const seats = await listParticipants(ctx, session._id);
-			const last = await lastActivityAt(ctx, session, seats);
-			if (now - last >= GUEST_ROOM_IDLE_MS) {
-				// Cancelled, the room refuses joins and starts, leaves every
-				// Continue list and never counts as a played game.
+			const seats = await ctx.db
+				.query("sessionParticipants")
+				.withIndex("by_session", (q) => q.eq("sessionId", session._id))
+				.take(EXPIRE_SEATS);
+			const lastActive = await lastActivityAt(ctx, session, seats);
+			if (now - lastActive >= GUEST_ROOM_IDLE_MS) {
+				// Cancelled, the room refuses joins, starts and moves, leaves
+				// every Continue list and never counts as a played game.
 				await ctx.db.patch(session._id, {
 					status: "cancelled",
 					endedAt: now,
 					completedReason: "abandoned",
 				});
 			}
-		}
-		const last = rows.at(-1);
-		if (rows.length === EXPIRE_BATCH && last) {
-			await ctx.scheduler.runAfter(0, internal.guestRooms.expire, {
-				after: last._creationTime,
-			});
 		}
 	},
 });

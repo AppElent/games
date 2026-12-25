@@ -53,7 +53,11 @@ skill.
   room per guest (`guestRoomOpen`) and `GUEST_ROOMS_PER_HOUR` new guest rooms
   across everyone (`guestHostingFull`), both counted in `guestRooms`. The
   hourly `guestRooms.expire` cancels a guest room with no sign of play for
-  `GUEST_ROOM_IDLE_MS` (`completedReason: "abandoned"`). Signing in
+  `GUEST_ROOM_IDLE_MS` (`completedReason: "abandoned"`), and a cancelled
+  room takes no more moves (`requireNotCancelled`). The host seat, not
+  `hostUserId`, makes an open guest room: handing a room to a guest or
+  reopening it with Play again tracks it too (`trackGuestHost`), and the
+  legacy `sessions.create` refuses a guest outside solo games. Signing in
   mid-session hands the room to the account through `profile.claimGuest`, and
   no limit applies from then on. Signed out, `guestRooms.hosting` tells the
   party landing pages and room settings (web `HostGate`, phone
