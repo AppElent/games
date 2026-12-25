@@ -12,6 +12,8 @@
 			"**/.vscode/**/*",
 			"**/vite.config.ts",
 			"vitest.config.ts",
+			"playwright.config.ts",
+			"e2e/**/*",
 			"!**/src/routeTree.gen.ts",
 			"!apps/mobile/src/updates/ota-label.mjs",
 			"apps/mobile/app/**/*",
