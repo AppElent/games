@@ -553,6 +553,22 @@ describe("profile.overview", () => {
 						?.placement,
 				).toEqual({ position: 2, count: 2 });
 			}
+			if (gameType !== "beat-the-clock") {
+				// Removing a player during play leaves just two competitors.
+				await t.run((ctx) =>
+					ctx.db.patch(players[1], { kickedAt: Date.now() - 1 }),
+				);
+				const remaining = (
+					await as(t, OTHER_USER).query(api.profile.overview, {})
+				)?.recent[0];
+				expect(remaining?.otherPlayers).toBe(1);
+				expect(remaining?.placement).toBeUndefined();
+				await t.run((ctx) => ctx.db.patch(players[1], { kickedAt: undefined }));
+				expect(
+					(await as(t, OTHER_USER).query(api.profile.overview, {}))?.recent[0]
+						?.placement,
+				).toEqual({ position: gameType === "hitster" ? 1 : 2, count: 3 });
+			}
 			if (gameType === "live-quiz") {
 				const host = (await as(t).query(api.profile.overview, {}))?.recent[0];
 				expect(host?.result).toBe("hosted");
@@ -615,16 +631,6 @@ describe("profile.overview", () => {
 				)?.recent[0];
 				expect(scoreless?.result).toBe("finished");
 				expect(scoreless?.placement).toBeUndefined();
-			}
-			if (gameType !== "beat-the-clock") {
-				// Removing a player during play leaves just two competitors.
-				await t.run((ctx) =>
-					ctx.db.patch(players[1], { kickedAt: Date.now() - 1 }),
-				);
-				expect(
-					(await as(t, OTHER_USER).query(api.profile.overview, {}))?.recent[0]
-						?.placement,
-				).toBeUndefined();
 			}
 		},
 	);
