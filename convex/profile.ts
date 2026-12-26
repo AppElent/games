@@ -5,6 +5,7 @@
  */
 
 import type { AvatarMotif, PlayerHue } from "@arcadeclub/core/avatars";
+import { teamMembers } from "@arcadeclub/core/beat-the-clock";
 import { DICE_GAMES, viewDiceGame } from "@arcadeclub/core/dice/engine";
 import {
 	buildProfileStats,
@@ -420,10 +421,7 @@ async function lineupOf(
 			if (!state) return null;
 			return {
 				clockTeams: Array.from({ length: state.teamCount }, (_, team) =>
-					state.members
-						.filter((member) => member.team === team)
-						.sort((a, b) => a.order - b.order)
-						.map((member) => member.participantId),
+					teamMembers(state, team).map((member) => member.participantId),
 				),
 				...ofPlayers(
 					[

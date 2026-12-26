@@ -48,8 +48,12 @@ describe("ResultsScreen", () => {
 			const names = ["Ava", "Bo", "Cal", "Dee"].slice(0, count);
 			answer(
 				session("beat-the-clock", "Clock"),
-				[player("Quinn"), ...names.map((name, i) => player(name, i < 2))],
-				names.map((name) => [`p-${name}`]),
+				[
+					player("Quinn"),
+					player("Eli"),
+					...names.map((name, i) => player(name, i < 2)),
+				],
+				names.map((name) => [`p-${name}`, "p-Eli"]),
 			);
 			await renderScreen(<ResultsScreen />);
 			expect(
@@ -59,8 +63,9 @@ describe("ResultsScreen", () => {
 				...["Comets", "Rockets", "Meteors", "Satellites"].slice(0, count),
 				"Team unknown",
 			]);
-			for (const name of [...names, "Quinn"])
+			for (const name of [...names, "Eli", "Quinn"])
 				expect(screen.getAllByText(name)).toHaveLength(1);
+			expect(screen.queryByTestId("results-winners")).toBeNull();
 			expect(screen.getAllByTestId("results-won")).toHaveLength(2);
 		},
 	);

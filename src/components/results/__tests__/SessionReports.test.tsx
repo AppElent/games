@@ -19,14 +19,16 @@ describe("SessionReport scoreboard", () => {
 					<SessionReport
 						session={{ _id: "s" as never, gameType: "beat-the-clock" }}
 						participants={[]}
-						players={[...names, "Quinn"].reverse().map((name) => ({
+						players={[...names, "Eli", "Quinn"].reverse().map((name) => ({
 							name,
 							participantId: name,
 							won: ["Ava", "Bo"].includes(name),
 							avatar: null,
 							hue: null,
 						}))}
-						clockTeams={names.map((name) => [name])}
+						clockTeams={names.map((name, i) =>
+							i === 0 ? [name, "Eli"] : [name, "Eli", name],
+						)}
 					/>
 				</LocaleProvider>,
 			);
@@ -36,7 +38,7 @@ describe("SessionReport scoreboard", () => {
 					.map((node) => node.parentElement?.textContent),
 			).toEqual([
 				...[
-					"CometsAvaWon",
+					"CometsAvaWonEli",
 					"RocketsBoWon",
 					"MeteorsCal",
 					"SatellitesDee",

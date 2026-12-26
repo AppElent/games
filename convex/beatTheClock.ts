@@ -83,6 +83,14 @@ export function toRules(doc: StateDoc): ClockState {
 		updatedAt: _updatedAt,
 		...state
 	} = doc;
+	// Finished rows keep the final teams for history. The room still shows
+	// only members who have not left, just as it did during play.
+	if (state.phase === "finished" && state.left.length) {
+		const left = new Set(state.left);
+		state.members = state.members.filter(
+			(member) => !left.has(member.participantId),
+		);
+	}
 	return state;
 }
 
@@ -128,6 +136,11 @@ async function save(
 	now: number,
 ) {
 	const patch = { ...next, updatedAt: now };
+	// Leaving changes presence, not the teams at the final whistle. A rematch
+	// replaces this roster with the new game’s members.
+	if (doc.phase === "finished" && next.phase === "finished") {
+		patch.members = doc.members;
+	}
 	if (next.phase === "finished" && doc.phase !== "finished") {
 		const winners = next.winners.flatMap((team) =>
 			teamMembers(next, team).map((m) => m.participantId),
