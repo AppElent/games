@@ -142,6 +142,15 @@ async function room(
 }
 
 describe("friend requests", () => {
+	it("excludes requests that can no longer be answered", async () => {
+		const t = setup();
+		await request(t, ANN, BOB);
+		const ann = await playerIdOf(t, ANN);
+		await t.run((ctx) => ctx.db.delete(ann));
+		expect((await overview(t, BOB)).incoming).toEqual([]);
+		expect(await as(t, BOB).query(api.friends.pendingCount, {})).toBe(0);
+	});
+
 	it("makes both players friends once the request is accepted", async () => {
 		const t = setup();
 		expect(await request(t, ANN, BOB)).toBe("sent");
@@ -160,6 +169,7 @@ describe("friend requests", () => {
 
 		const ann = await overview(t, ANN);
 		const bob = await overview(t, BOB);
+		expect(await as(t, BOB).query(api.friends.pendingCount, {})).toBe(0);
 		expect(ann.friends.map((f) => f.name)).toEqual(["Bob"]);
 		expect(bob.friends.map((f) => f.name)).toEqual(["Ann"]);
 		expect([ann.incoming, ann.outgoing, bob.incoming, bob.outgoing]).toEqual([
@@ -440,6 +450,51 @@ describe("friends today", () => {
 });
 
 describe("invites", () => {
+	it.each([
+		["card-games", "pesten"],
+		["dice-games", "yatzy"],
+	] as const)(
+		"counts actionable items and names the %s table",
+		async (gameType, gameId) => {
+			const t = setup();
+			await befriend(t, ANN, BOB);
+			await request(t, CAT, ANN);
+			const { sessionId } = await room(t, BOB, { gameType });
+			await t.run((ctx) =>
+				ctx.db.insert("cardGameStates", {
+					sessionId,
+					gameId,
+					options: [],
+					seats: [],
+					status: "lobby",
+					version: 1,
+					createdAt: Date.now(),
+					updatedAt: Date.now(),
+				}),
+			);
+			await as(t, BOB).mutation(api.friends.invite, {
+				sessionId,
+				playerId: await playerIdOf(t, ANN),
+			});
+			const count = () => as(t, ANN).query(api.friends.pendingCount, {});
+			expect(await count()).toBe(2);
+			expect(await as(t, CAT).query(api.friends.pendingCount, {})).toBe(0);
+			expect((await overview(t, ANN)).friends[0].room?.variant).toBe(gameId);
+			const [invite] = await as(t, ANN).query(api.friends.invites, {});
+			expect(invite.variant).toBe(gameId);
+			await as(t, ANN).mutation(api.friends.dismissInvite, {
+				inviteId: invite.inviteId,
+			});
+			expect(await count()).toBe(1);
+			await as(t, ANN).mutation(api.friends.respond, {
+				playerId: await playerIdOf(t, CAT),
+				accept: false,
+				displayName: "Ann",
+			});
+			expect(await count()).toBe(0);
+		},
+	);
+
 	it("lets a host invite a friend or a recent player, at most 10 an hour", async () => {
 		const t = setup();
 		await befriend(t, ANN, BOB);
@@ -563,6 +618,7 @@ describe("invites", () => {
 		expect(await invite(BOB)).toBe("sent");
 		expect(await invite(BOB)).toBe("sent");
 		expect(await as(t, BOB).query(api.friends.invites, {})).toHaveLength(1);
+		expect(await as(t, BOB).query(api.friends.pendingCount, {})).toBe(1);
 		// Bob joins: his invite is done with.
 		const seat = await t.run((ctx) =>
 			ctx.db.insert("sessionParticipants", {
@@ -575,6 +631,7 @@ describe("invites", () => {
 			}),
 		);
 		expect(await as(t, BOB).query(api.friends.invites, {})).toEqual([]);
+		expect(await as(t, BOB).query(api.friends.pendingCount, {})).toBe(0);
 		await t.run((ctx) =>
 			ctx.db.insert("sessionParticipants", {
 				sessionId: open.sessionId,
@@ -760,6 +817,7 @@ describe("signed out", () => {
 		expect(await t.query(api.friends.overview, {})).toBeNull();
 		expect(await t.query(api.friends.recentPlayers, {})).toEqual([]);
 		expect(await t.query(api.friends.invites, {})).toEqual([]);
+		expect(await t.query(api.friends.pendingCount, {})).toBe(0);
 		expect(await t.query(api.friends.friendsToday, { date: TODAY })).toBeNull();
 	});
 });

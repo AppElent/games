@@ -118,7 +118,7 @@ export const profile = {
 		add: "Vriend toevoegen",
 		emptyTitle: "Sneller spelen met vrienden",
 		emptyBody:
-			"Vrienden zien wanneer je in een room zit en doen met één tik mee.",
+			"Vrienden zien wat je speelt. Met één tik openen ze het scherm om mee te doen. De code staat al klaar. Daar bevestigen ze dat ze meedoen.",
 		shareLink: "Deel mijn vriendenlink",
 		linkCopied: "Vriendenlink gekopieerd",
 		wantsToBeFriends: "Wil vrienden worden",
@@ -127,7 +127,7 @@ export const profile = {
 		decline: "Weigeren",
 		cancelRequest: "Verzoek intrekken",
 		playing: "Speelt {game}",
-		join: "Meedoen",
+		join: "Naar ‘Meedoen’",
 		noRoom: "Geen open kamer",
 		more: "Meer voor {name}",
 		remove: "Vriend verwijderen",
@@ -174,9 +174,9 @@ export const profile = {
 		},
 		invites: {
 			title: "Uitnodigingen",
-			badge: "Uitnodigingen: {count}",
+			badge: "Uitnodigingen en vriendschapsverzoeken: {count}",
 			from: "{name} nodigt je uit voor {game}",
-			join: "Meedoen",
+			join: "Naar ‘Meedoen’",
 			dismiss: "Negeren",
 		},
 		invite: {

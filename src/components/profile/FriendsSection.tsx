@@ -24,7 +24,7 @@ import { Avatar } from "./Avatar";
 type Friends = NonNullable<FunctionReturnType<typeof api.friends.overview>>;
 type Invites = FunctionReturnType<typeof api.friends.invites>;
 
-const ROW = "club-panel flex items-center gap-3 rounded-xl px-4 py-3";
+const ROW = "club-panel flex flex-wrap items-center gap-3 rounded-xl px-4 py-3";
 const PRIMARY =
 	"min-h-11 shrink-0 rounded-full bg-[var(--club-cyan)] px-4 text-sm font-extrabold text-[var(--club-on-accent)] no-underline disabled:opacity-45 inline-flex items-center";
 const SECONDARY =
@@ -133,11 +133,11 @@ function Person({
 				hue={person.hue}
 				size={40}
 			/>
-			<span className="min-w-0 flex-1">
+			<span className="min-w-0 flex-[1_0_calc(100%-52px)] sm:basis-32">
 				<span className="block truncate font-bold text-[var(--club-text)]">
 					{person.name}
 				</span>
-				<span className="block truncate text-sm text-[var(--club-muted)]">
+				<span className="block wrap-anywhere text-sm text-[var(--club-muted)]">
 					{detail}
 				</span>
 			</span>
@@ -227,7 +227,11 @@ function FriendRow({
 				detail={
 					room
 						? fmt(copy.playing, {
-								game: recentGameName(messages, room.gameType, null),
+								game: recentGameName(
+									messages,
+									room.gameType,
+									room.variant ?? null,
+								),
 							})
 						: copy.noRoom
 				}
@@ -285,7 +289,7 @@ function PersonMenu({
 		};
 	}, [open]);
 	return (
-		<div ref={menu} className="relative">
+		<div ref={menu} className="relative ml-auto">
 			<button
 				type="button"
 				aria-label={fmt(copy.more, { name: person.name })}
@@ -313,7 +317,7 @@ function PersonMenu({
 					) : null}
 					{confirming ? (
 						<div className="space-y-2 p-2">
-							<p className="max-w-60 text-sm text-[var(--club-text)]">
+							<p className="max-w-60 wrap-anywhere text-sm text-[var(--club-text)]">
 								{fmt(copy.blockConfirm, { name: person.name })}
 							</p>
 							<button
@@ -373,7 +377,7 @@ function ShareTimes({
 	const { busy, run } = useAction(onError);
 	const id = useId();
 	return (
-		<div className="club-panel flex items-center gap-3 rounded-xl px-4 py-3">
+		<div className="club-panel flex flex-wrap items-center gap-3 rounded-xl px-4 py-3">
 			<span className="min-w-0 flex-1">
 				<span
 					id={`${id}-label`}
@@ -435,10 +439,14 @@ function InviteList({
 								hue={invite.from.hue}
 								size={40}
 							/>
-							<span className="min-w-0 flex-1 font-bold text-[var(--club-text)]">
+							<span className="min-w-0 flex-[1_0_calc(100%-52px)] sm:basis-36 wrap-anywhere font-bold text-[var(--club-text)]">
 								{fmt(copy.from, {
 									name: invite.from.name,
-									game: recentGameName(messages, invite.gameType, null),
+									game: recentGameName(
+										messages,
+										invite.gameType,
+										invite.variant ?? null,
+									),
 								})}
 							</span>
 							<button

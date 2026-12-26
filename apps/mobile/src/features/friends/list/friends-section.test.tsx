@@ -91,14 +91,18 @@ describe("FriendsSection", () => {
 		);
 	});
 
-	it("shows what a friend plays and joins their room", async () => {
+	it.each([
+		{ variant: "pesten", name: "Pesten" },
+		{ variant: null, name: messages.en.catalog["card-games"].title },
+	])("opens a friend's $name room", async ({ variant, name }) => {
 		answer({
 			...EMPTY,
 			friends: [
 				{
 					...person("p_noor", "Noor"),
 					room: {
-						gameType: "beat-the-clock",
+						gameType: "card-games",
+						variant,
 						joinCode: "ABC234",
 						lastSeen: Date.now(),
 					},
@@ -108,14 +112,7 @@ describe("FriendsSection", () => {
 		});
 		await renderScreen(<FriendsSection />);
 		expect(screen.getByText("FRIENDS · 2")).toBeTruthy();
-		expect(
-			screen.getByText(
-				copy.playing.replace(
-					"{game}",
-					messages.en.catalog["beat-the-clock"].title,
-				),
-			),
-		).toBeTruthy();
+		expect(screen.getByText(copy.playing.replace("{game}", name))).toBeTruthy();
 		expect(screen.getByText(copy.noRoom)).toBeTruthy();
 		// Only the friend in an open room can be joined.
 		expect(screen.getAllByText(copy.join)).toHaveLength(1);
@@ -148,18 +145,15 @@ describe("FriendsSection", () => {
 				{
 					inviteId: "i1",
 					from: { name: "Noor", avatar: null, hue: null },
-					gameType: "hitster",
+					gameType: "dice-games",
+					variant: "yatzy",
 					joinCode: "XYZ789",
 					createdAt: 1,
 				},
 			],
 		);
 		await renderScreen(<FriendsSection />);
-		expect(
-			screen.getByText(
-				`Noor invites you to ${messages.en.catalog.hitster.title}`,
-			),
-		).toBeTruthy();
+		expect(screen.getByText("Noor invites you to Yatzy")).toBeTruthy();
 		await fireEvent.press(screen.getByTestId("friends-invite-join-0"));
 		expect(mockRouter.push).toHaveBeenCalledWith({
 			pathname: "/join",

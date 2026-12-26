@@ -31,7 +31,7 @@ export function InvitesList() {
 						person={invite.from}
 						detail={fmt(copy.invites.from, {
 							name: invite.from.name,
-							game: recentGameName(t, invite.gameType, null),
+							game: recentGameName(t, invite.gameType, invite.variant ?? null),
 						})}
 						first={index === 0}
 						testID={`friends-invite-${index}`}

@@ -30,6 +30,7 @@ import {
 import { RATE_WINDOW_MS } from "./lib/accountDeletion";
 import { getOptionalUserId, requireUserId } from "./lib/auth";
 import { gameError } from "./lib/errors";
+import { findGameState } from "./lib/gameSession";
 import { findProfile } from "./lib/profiles";
 import { dailyRow } from "./lib/sudokuDaily";
 import { playedSeats } from "./profile";
@@ -73,6 +74,7 @@ const person = {
 
 const liveRoom = v.object({
 	gameType: gameTypeValidator,
+	variant: v.union(v.string(), v.null()),
 	// Only for a lobby that still takes players.
 	joinCode: v.union(v.string(), v.null()),
 	lastSeen: v.number(),
@@ -204,6 +206,13 @@ async function userOfPlayer(ctx: ReadCtx, playerId: PlayerId) {
 	return profile?.userId ?? null;
 }
 
+async function tableVariant(ctx: ReadCtx, session: Doc<"gameSessions">) {
+	if (session.gameType !== "card-games" && session.gameType !== "dice-games")
+		return null;
+	const table = await findGameState(ctx, session.gameType, session._id);
+	return table?.gameId ?? null;
+}
+
 /**
  * A friend's open room, from their latest seats: the lobby or game they
  * still sit in and were last seen at. The client decides from `lastSeen`
@@ -227,7 +236,7 @@ async function liveRoomOf(ctx: ReadCtx, userId: string) {
 		)
 			continue;
 		room = {
-			gameType: session.gameType,
+			session,
 			joinCode:
 				session.status === "lobby" && !session.locked && session.joinCode
 					? session.joinCode
@@ -235,7 +244,13 @@ async function liveRoomOf(ctx: ReadCtx, userId: string) {
 			lastSeen: seat.lastSeen,
 		};
 	}
-	return room;
+	if (!room) return null;
+	const { session, ...presence } = room;
+	return {
+		...presence,
+		gameType: session.gameType,
+		variant: await tableVariant(ctx, session),
+	};
 }
 
 // ---------------------------------------------------------------------------
@@ -547,6 +562,49 @@ export const friendsToday = query({
 	},
 });
 
+async function openInvites(ctx: QueryCtx, userId: string) {
+	// Dismissed invites stay for the limits; they are not read here.
+	const rows = ctx.db
+		.query("roomInvites")
+		.withIndex("by_to_open", (q) =>
+			q.eq("toUserId", userId).eq("dismissedAt", undefined),
+		)
+		.order("desc");
+	const shown = [];
+	let read = 0;
+	for await (const invite of rows) {
+		if (shown.length >= INVITES_SHOWN || ++read > INVITES_READ) break;
+		const session = await ctx.db.get(invite.sessionId);
+		if (
+			!session?.joinCode ||
+			session.locked ||
+			(session.status !== "lobby" && session.status !== "active")
+		)
+			continue;
+		// Already in the room, or removed from it: nothing to join.
+		if (await seatIn(ctx, session._id, userId)) continue;
+		if (await blockedEitherWay(ctx, userId, invite.fromUserId)) continue;
+		shown.push({ invite, session, joinCode: session.joinCode });
+	}
+	return shown;
+}
+
+/** Navigation needs no names, table states or subscriptions to friends' heartbeats. */
+export const pendingCount = query({
+	args: {},
+	returns: v.number(),
+	handler: async (ctx) => {
+		const userId = await getOptionalUserId(ctx);
+		if (!userId) return 0;
+		const incoming = await linksOf(ctx, userId, "incoming");
+		let count = (await openInvites(ctx, userId)).length;
+		// Match overview: only requests with a profile can be answered.
+		for (const link of incoming)
+			if (await profileOfUser(ctx, link.otherUserId)) count++;
+		return count;
+	},
+});
+
 /**
  * Open invites to rooms that still take players, newest first, from nobody
  * blocked. A locked room's invite shows again once the host unlocks it.
@@ -558,6 +616,7 @@ export const invites = query({
 			inviteId: v.id("roomInvites"),
 			from: v.object(person),
 			gameType: gameTypeValidator,
+			variant: v.union(v.string(), v.null()),
 			joinCode: v.string(),
 			createdAt: v.number(),
 		}),
@@ -565,33 +624,18 @@ export const invites = query({
 	handler: async (ctx) => {
 		const userId = await getOptionalUserId(ctx);
 		if (!userId) return [];
-		// Dismissed invites stay for the limits; they are not read here.
-		const rows = ctx.db
-			.query("roomInvites")
-			.withIndex("by_to_open", (q) =>
-				q.eq("toUserId", userId).eq("dismissedAt", undefined),
-			)
-			.order("desc");
 		const shown = [];
-		let read = 0;
-		for await (const invite of rows) {
-			if (shown.length >= INVITES_SHOWN || ++read > INVITES_READ) break;
-			const session = await ctx.db.get(invite.sessionId);
-			if (
-				!session?.joinCode ||
-				session.locked ||
-				(session.status !== "lobby" && session.status !== "active")
-			)
-				continue;
-			// Already in the room, or removed from it: nothing to join.
-			if (await seatIn(ctx, session._id, userId)) continue;
-			if (await blockedEitherWay(ctx, userId, invite.fromUserId)) continue;
+		for (const { invite, session, joinCode } of await openInvites(
+			ctx,
+			userId,
+		)) {
 			const from = await personOf(ctx, invite.fromUserId);
 			shown.push({
 				inviteId: invite._id,
 				from: { name: from.name, avatar: from.avatar, hue: from.hue },
 				gameType: session.gameType,
-				joinCode: session.joinCode,
+				joinCode,
+				variant: await tableVariant(ctx, session),
 				createdAt: invite.createdAt,
 			});
 		}
