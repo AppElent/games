@@ -7,6 +7,7 @@ import {
 } from "@arcadeclub/core/hitster";
 import { useMutation } from "convex/react";
 import { useState } from "react";
+import { ResultScreen } from "#/components/games/ResultScreen";
 import { useGuestId } from "#/lib/games/sessions";
 import { useGameAction } from "#/lib/games/use-game-action";
 import { fmt, plural, useI18n } from "#/lib/i18n";
@@ -221,6 +222,16 @@ export function HitsterStage({
 	);
 	const isPlaying = state.turnOrder.includes(participantId);
 
+	const winner = bundle.participants.find(
+		(player) => player._id === state.winnerParticipantId,
+	);
+	const winnerName = state.winnerParticipantId
+		? participantName(
+				bundle,
+				state.winnerParticipantId,
+				messages.games.hitster.bits,
+			)
+		: null;
 	const status =
 		state.phase === "lobby"
 			? stage.statusWaitingForHost
@@ -353,20 +364,44 @@ export function HitsterStage({
 
 			{state.phase === "finished" ? (
 				<section className="space-y-4">
-					{state.coopResult ? (
-						<div className="rounded-3xl border border-[var(--club-line)] bg-[var(--club-panel)] p-8 text-center">
-							<h2 className="text-4xl font-bold tracking-tight text-[var(--club-text)]">
-								{state.coopResult === "won" ? stage.coopWon : stage.coopLost}
-							</h2>
-						</div>
-					) : null}
-					{state.lastRecap ? <RecapPanel bundle={bundle} /> : null}
-					<HitsterScoreboard bundle={bundle} />
-					{bundle.session.hostParticipantId === participantId ? null : (
-						<p className="text-sm text-[var(--club-soft)]">
-							{stage.waitingForPlayAgain}
-						</p>
-					)}
+					<ResultScreen
+						result={{
+							game: "hitster",
+							title: state.coopResult
+								? state.coopResult === "won"
+									? stage.coopWon
+									: stage.coopLost
+								: winnerName
+									? fmt(messages.common.results.winnersAnnouncement, {
+											names: winnerName,
+										})
+									: stage.statusGameOver,
+							winners: winnerName
+								? [
+										{
+											name: winnerName,
+											avatar: winner?.avatar,
+											hue: winner?.hue,
+										},
+									]
+								: [],
+							celebrate:
+								state.coopResult === "won"
+									? state.turnOrder.includes(participantId)
+									: Boolean(
+											participantId &&
+												participantId === state.winnerParticipantId,
+										),
+						}}
+					>
+						{state.lastRecap ? <RecapPanel bundle={bundle} /> : null}
+						<HitsterScoreboard bundle={bundle} />
+						{bundle.session.hostParticipantId === participantId ? null : (
+							<p className="text-sm text-[var(--club-soft)]">
+								{stage.waitingForPlayAgain}
+							</p>
+						)}
+					</ResultScreen>
 				</section>
 			) : null}
 

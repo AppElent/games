@@ -22,6 +22,7 @@ import { AppText } from "../../../ui/text";
 import { useResetOnChange } from "../../../ui/use-reset-on-change";
 import { RoomHeader } from "../../party/components/room-header";
 import { ReactionsFrame } from "../../party/reactions/reactions-frame";
+import { ResultScreen } from "../../profile/results/result-screen";
 import { OnlineScreenFrame } from "../../sessions/components/online-screen-frame";
 import { AwayLine } from "../../sessions/room/away-line";
 import { RoomClosedScreen } from "../../sessions/room/room-closed-screen";
@@ -119,7 +120,7 @@ function HitsterRoomLoaded({
 
 	const phase = live.phase;
 	useEffect(() => {
-		if (phase === "reveal" || phase === "finished") haptics.answerRevealed();
+		if (phase === "reveal") haptics.answerRevealed();
 	}, [phase]);
 
 	const modeLabel = copy.modes[live.mode].label;
@@ -132,6 +133,16 @@ function HitsterRoomLoaded({
 		? timelineCards(live, view.myTimeline.cardIds)
 		: [];
 
+	const winner = bundle.participants.find(
+		(player) => player._id === live.winnerParticipantId,
+	);
+	const winnerName = live.winnerParticipantId
+		? participantName(
+				bundle,
+				live.winnerParticipantId,
+				copy.bits.participantFallbackPlayer,
+			)
+		: null;
 	const status =
 		live.phase === "lobby"
 			? modeLabel
@@ -338,38 +349,66 @@ function HitsterRoomLoaded({
 				{live.phase === "reveal" || live.phase === "finished" ? (
 					<Card>
 						<View style={styles.section}>
-							{live.coopResult ? (
-								<AppText variant="title">
-									{live.coopResult === "won"
-										? copy.stage.coopWon
-										: copy.stage.coopLost}
-								</AppText>
-							) : null}
-							<RecapPanel bundle={bundle} state={live} />
-							{live.phase === "reveal" && !view.isHost ? (
-								<AppText variant="caption">
-									{copy.stage.waitingForNextRound}
-								</AppText>
-							) : null}
 							{live.phase === "finished" ? (
-								view.isHost ? (
-									<Button
-										label={t.common.actions.playAgain}
-										busy={room.busy}
-										onPress={() => void room.playAgain()}
-										testID="hitster-play-again"
-									/>
-								) : (
-									<AppText variant="caption">
-										{copy.stage.waitingForPlayAgain}
-									</AppText>
-								)
-							) : null}
+								<ResultScreen
+									result={{
+										game: "hitster",
+										title: live.coopResult
+											? live.coopResult === "won"
+												? copy.stage.coopWon
+												: copy.stage.coopLost
+											: winnerName
+												? fmt(t.common.results.winnersAnnouncement, {
+														names: winnerName,
+													})
+												: copy.stage.statusGameOver,
+										winners: winnerName
+											? [
+													{
+														name: winnerName,
+														avatar: winner?.avatar,
+														hue: winner?.hue,
+													},
+												]
+											: [],
+										celebrate:
+											live.coopResult === "won"
+												? view.isPlaying
+												: Boolean(
+														viewerId && viewerId === live.winnerParticipantId,
+													),
+									}}
+								>
+									<RecapPanel bundle={bundle} state={live} />
+									<Scoreboard bundle={bundle} state={live} />
+									{view.isHost ? (
+										<Button
+											label={t.common.actions.playAgain}
+											busy={room.busy}
+											onPress={() => void room.playAgain()}
+											testID="hitster-play-again"
+										/>
+									) : (
+										<AppText variant="caption">
+											{copy.stage.waitingForPlayAgain}
+										</AppText>
+									)}
+								</ResultScreen>
+							) : (
+								<>
+									<RecapPanel bundle={bundle} state={live} />
+									{!view.isHost ? (
+										<AppText variant="caption">
+											{copy.stage.waitingForNextRound}
+										</AppText>
+									) : null}
+								</>
+							)}
 						</View>
 					</Card>
 				) : null}
 
-				{live.phase === "finished" || live.phase === "reveal" ? (
+				{live.phase === "reveal" ? (
 					<Card>
 						<Scoreboard bundle={bundle} state={live} />
 					</Card>

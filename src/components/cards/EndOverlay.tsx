@@ -1,21 +1,12 @@
-import { isRedSuit } from "@arcadeclub/core/cards/art";
-import { SUITS } from "@arcadeclub/core/cards/deck";
+import { seatName } from "@arcadeclub/core/cards/table-view";
+import { tableResult } from "@arcadeclub/core/game-result";
 import { Link } from "@tanstack/react-router";
-import { type CSSProperties, type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
+import { ResultScreen } from "#/components/games/ResultScreen";
 import { useMessages } from "#/lib/i18n";
-import { SuitIcon } from "./PlayingCard";
 import type { CardTableBundle, CardTableControls } from "./useCardTable";
 
-const CASCADE = Array.from({ length: 16 }, (_, index) => ({
-	suit: SUITS[index % SUITS.length],
-	x: (index * 37) % 100,
-	size: 16 + ((index * 7) % 18),
-	duration: 3.4 + ((index * 3) % 5) * 0.5,
-	wait: ((index * 11) % 20) / 10,
-	spin: 150 + ((index * 43) % 240),
-}));
-
-/** The final table: who won, a modest shower of suits for a win, and what next. */
+/** The final table: the winner, standings and next actions. */
 export function EndOverlay({
 	table,
 	winners,
@@ -32,7 +23,6 @@ export function EndOverlay({
 	const cards = useMessages().games.cards;
 	const dialog = useRef<HTMLDialogElement>(null);
 	const heading = useRef<HTMLHeadingElement>(null);
-	const won = table.you !== null && winners.includes(table.you);
 
 	// Modal, so nothing on the table behind it can be reached.
 	useEffect(() => {
@@ -49,56 +39,39 @@ export function EndOverlay({
 			// Browsers can close a dialog despite the cancelled event above.
 			onClose={() => dialog.current?.showModal()}
 		>
-			{won ? (
-				<div className="cascade" aria-hidden="true">
-					{CASCADE.map((item) => (
-						<span
-							key={`${item.x}-${item.size}`}
-							style={
-								{
-									"--x": `${item.x}%`,
-									"--s": `${item.size}px`,
-									"--d": `${item.duration}s`,
-									"--w": `${item.wait}s`,
-									"--r": `${item.spin}deg`,
-									"--c": isRedSuit(item.suit) ? "#ef5a65" : "#f8f2e2",
-								} as CSSProperties
-							}
-						>
-							<SuitIcon suit={item.suit} />
-						</span>
-					))}
-				</div>
-			) : null}
 			<section className="cards-panel end-panel" aria-labelledby="cards-end">
-				<h2
-					id="cards-end"
-					ref={heading}
-					tabIndex={-1}
-					className="cards-title text-3xl outline-none"
+				<ResultScreen
+					headingId="cards-end"
+					headingRef={heading}
+					result={tableResult({
+						game: "card-games",
+						title,
+						table,
+						winners,
+						nameOf: (seat) => seatName(cards, { ...table, you: null }, seat),
+					})}
 				>
-					{title}
-				</h2>
-				{children}
-				<div className="end-actions mt-2 flex flex-wrap items-center justify-center gap-2">
-					{table.you !== null ? (
-						<button
-							type="button"
-							className="btn-gold"
-							disabled={controls.pending}
-							onClick={controls.rematch}
-						>
-							{cards.table.playAgain}
-						</button>
-					) : (
-						<p className="w-full text-sm text-[var(--ivory-muted)]">
-							{cards.table.waitingRematch}
-						</p>
-					)}
-					<Link to="/cards" className="btn-ghost">
-						{cards.table.newGame}
-					</Link>
-				</div>
+					{children}
+					<div className="end-actions mt-2 flex flex-wrap items-center justify-center gap-2">
+						{table.you !== null ? (
+							<button
+								type="button"
+								className="btn-gold"
+								disabled={controls.pending}
+								onClick={controls.rematch}
+							>
+								{cards.table.playAgain}
+							</button>
+						) : (
+							<p className="w-full text-sm text-[var(--ivory-muted)]">
+								{cards.table.waitingRematch}
+							</p>
+						)}
+						<Link to="/cards" className="btn-ghost">
+							{cards.table.newGame}
+						</Link>
+					</div>
+				</ResultScreen>
 			</section>
 		</dialog>
 	);

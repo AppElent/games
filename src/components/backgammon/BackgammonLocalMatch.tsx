@@ -18,6 +18,7 @@ import {
 	restartLocalMatch,
 } from "@arcadeclub/core/backgammon-local";
 import { backgammonSituations } from "@arcadeclub/core/coach";
+import { backgammonScore } from "@arcadeclub/core/game-result";
 import { useEffect, useRef, useState } from "react";
 import {
 	BackgammonBoard,
@@ -29,6 +30,7 @@ import { colorLabel } from "#/components/backgammon/color-label";
 import { CoachTip } from "#/components/games/CoachTip";
 import { FullscreenGameShell } from "#/components/games/FullscreenGameShell";
 import { MatchStatus } from "#/components/games/match/MatchStage";
+import { ResultScreen } from "#/components/games/ResultScreen";
 import {
 	type LocalBackgammonMode,
 	loadLocalBackgammonGame,
@@ -218,6 +220,17 @@ export function BackgammonLocalMatch({
 				}
 			>
 				<div className="px-3 pb-2">
+					{winner ? (
+						<ResultScreen
+							result={{
+								game: "backgammon",
+								finalScore: backgammonScore(messages, state.off),
+								title: status() ?? backgammon.localPlay.title,
+								winners: [{ name: colorLabel(backgammon.localPlay, winner) }],
+								celebrate: Boolean(computer && winner !== computer.color),
+							}}
+						/>
+					) : null}
 					<div className="mb-1 flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
 						{computer ? (
 							<p className="text-xs text-slate-400">

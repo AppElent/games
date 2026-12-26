@@ -5,9 +5,11 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "#/lib/i18n";
 import { ClockLobby } from "../ClockLobby";
+import { ClockWinner } from "../ClockResult";
 import type { ClockScreenProps } from "../ClockRoom";
 
 vi.mock("convex/react", () => ({
+	useQuery: () => null,
 	useConvexAuth: () => ({ isLoading: false, isAuthenticated: false }),
 }));
 vi.mock("qrcode", () => ({
@@ -66,4 +68,31 @@ describe("Beat the Clock lobby teams", () => {
 		expect(anna.querySelector("img")).not.toBeNull();
 		expect(bram.querySelector("img")).not.toBeNull();
 	});
+});
+
+it("shows the winning team first, then the host replay action", () => {
+	const props = lobby();
+	const playAgain = vi.fn();
+	const state = {
+		...props.bundle.state,
+		phase: "finished" as const,
+		scores: [24, 31],
+		winners: [1],
+	};
+	render(
+		<LocaleProvider initialLocale="en">
+			<ClockWinner
+				{...props}
+				bundle={{ ...props.bundle, state }}
+				actions={{ ...props.actions, playAgain }}
+			/>
+		</LocaleProvider>,
+	);
+	const rows = screen.getAllByRole("listitem");
+	expect(rows[0].textContent).toContain("Bram");
+	expect(rows[0].textContent).toContain("31");
+	expect(rows[1].textContent).toContain("24");
+	expect(screen.getByRole("button", { name: "Share result" })).toBeTruthy();
+	screen.getByRole("button", { name: "Play again" }).click();
+	expect(playAgain).toHaveBeenCalledWith(false);
 });

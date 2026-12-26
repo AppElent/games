@@ -1,10 +1,12 @@
+import { historyResult } from "@arcadeclub/core/game-result";
 import {
 	namedRecentPlayers,
 	recentGameName,
 } from "@arcadeclub/core/profile-text";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
-import { ArrowLeft, Trophy } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
+import { ResultScreen } from "#/components/games/ResultScreen";
 import { SessionReport } from "#/components/results/SessionReports";
 import { fmt, plural, useI18n } from "#/lib/i18n";
 import { pageHead } from "#/lib/page-title";
@@ -61,7 +63,7 @@ function SessionResultsPage() {
 	const { session, participants } = bundle;
 	// Everyone who played, the computer at a card or dice table too.
 	const players = namedRecentPlayers(messages, details.players);
-	const winners = players.filter((player) => player.won);
+	players.sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity));
 	const durationMinutes =
 		session.startedAt && session.endedAt
 			? Math.max(1, Math.round((session.endedAt - session.startedAt) / 60000))
@@ -92,21 +94,17 @@ function SessionResultsPage() {
 						? ` — ${plural(locale, players.length, messages.common.results.participants)}`
 						: ""}
 				</p>
-				{winners.length > 0 ? (
-					<p className="mt-2 inline-flex items-center gap-2 rounded-md border border-[var(--club-amber)] bg-[var(--club-amber-dim)] px-3 py-1.5 text-[var(--club-amber)]">
-						<Trophy className="h-4 w-4" />
-						{fmt(messages.common.results.winnersAnnouncement, {
-							names: winners.map((winner) => winner.name).join(", "),
-						})}
-					</p>
-				) : null}
 			</div>
 
-			<SessionReport
-				session={session}
-				participants={participants}
-				players={players}
-			/>
+			<ResultScreen
+				result={historyResult(messages, session.gameType, players, details)}
+			>
+				<SessionReport
+					session={session}
+					participants={participants}
+					players={players}
+				/>
+			</ResultScreen>
 		</main>
 	);
 }

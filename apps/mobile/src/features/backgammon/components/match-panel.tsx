@@ -8,10 +8,13 @@ import {
 	type BackgammonTurnState,
 	canEndBackgammonTurn,
 } from "@arcadeclub/core/backgammon";
+import type { ResultPlayer } from "@arcadeclub/core/game-result";
+import { backgammonScore } from "@arcadeclub/core/game-result";
 import type { ReactNode } from "react";
 import { haptics } from "../../../feedback/haptics";
 import { fmt, useI18n } from "../../../i18n";
 import { Button } from "../../../ui/button";
+import { ResultScreen } from "../../profile/results/result-screen";
 import { TurnPanel } from "./turn-panel";
 
 export function MatchPanel({
@@ -28,7 +31,7 @@ export function MatchPanel({
 }: {
 	turn: BackgammonTurnState;
 	/** Set once the match is over: who won and how to say it. */
-	winner: { color: BackgammonColor; name: string; isYou?: boolean } | null;
+	winner: (ResultPlayer & { color: BackgammonColor; isYou?: boolean }) | null;
 	/** The heading while the match is still on. */
 	heading: string;
 	message: string | null;
@@ -43,23 +46,32 @@ export function MatchPanel({
 }) {
 	const { t } = useI18n();
 	const copy = t.games.backgammon;
+	if (winner)
+		return (
+			<ResultScreen
+				result={{
+					game: "backgammon",
+					finalScore: backgammonScore(t, turn.off),
+					title: winner.isYou
+						? copy.waitingRoom.youWon
+						: fmt(copy.waitingRoom.winsTheMatch, { name: winner.name }),
+					winners: [winner],
+					celebrate: winner.isYou,
+				}}
+			>
+				{finishedAction}
+				{children}
+			</ResultScreen>
+		);
 	return (
 		<TurnPanel
-			color={winner?.color ?? turn.activeColor}
-			heading={
-				winner
-					? winner.isYou
-						? copy.waitingRoom.youWon
-						: fmt(copy.waitingRoom.winsTheMatch, { name: winner.name })
-					: heading
-			}
+			color={turn.activeColor}
+			heading={heading}
 			message={message}
 			dice={turn.dice}
 			used={turn.used}
 		>
-			{winner ? (
-				finishedAction
-			) : !canAct ? null : turn.dice.length === 0 ? (
+			{!canAct ? null : turn.dice.length === 0 ? (
 				<Button
 					label={copy.board.rollButton}
 					onPress={() => {

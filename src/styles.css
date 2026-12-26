@@ -382,3 +382,35 @@ code {
     border: 1px solid rgb(125 211 252 / 0.4);
   }
 }
+
+@keyframes result-enter {
+ from { opacity: 0; transform: translateY(24px); }
+}
+@keyframes result-fade {
+ from { opacity: 0; }
+}
+@keyframes result-pop {
+ 50% { transform: scale(1.08); }
+}
+.game-result { animation: result-enter 220ms ease-out; }
+.game-result[data-celebrate="true"] img { animation: result-pop 400ms ease-out; }
+@media (prefers-reduced-motion: reduce) {
+ .game-result { animation: result-fade 150ms ease-out; }
+ .game-result[data-celebrate="true"] img { animation: none; }
+}
+@keyframes result-confetti {
+  0% { opacity: 0; transform: translateY(0); }
+  30% { opacity: 1; transform: translateY(-30px) rotate(110deg); }
+  100% { opacity: 0; transform: translateY(36px) rotate(300deg); }
+}
+.result-confetti { position: absolute; inset: 0; pointer-events: none; }
+.result-confetti i {
+  position: absolute;
+  top: 50%;
+  width: 6px;
+  height: 10px;
+  animation: result-confetti 1s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .result-confetti { display: none; }
+}

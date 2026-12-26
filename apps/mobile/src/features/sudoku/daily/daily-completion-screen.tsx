@@ -18,7 +18,8 @@ import { Notice } from "../../../ui/notice";
 import { Screen } from "../../../ui/screen";
 import { AppText } from "../../../ui/text";
 import { FriendsTodayCard } from "../../friends/today/friends-today-card";
-import { CheckIcon, DailyStrip, FlameIcon } from "./daily-parts";
+import { ResultScreen } from "../../profile/results/result-screen";
+import { DailyStrip, FlameIcon } from "./daily-parts";
 import { useDailyCopy, useSudokuDaily } from "./use-sudoku-daily";
 
 export function DailyCompletionScreen({ date }: { date: string }) {
@@ -44,120 +45,114 @@ export function DailyCompletionScreen({ date }: { date: string }) {
 		<>
 			{title}
 			<Screen>
-				<View style={styles.head}>
-					<View style={styles.check}>
-						<CheckIcon size={24} />
-					</View>
-					<View style={styles.grow}>
-						<AppText variant="title" accessibilityRole="header">
-							{daily.doneTitle}
-						</AppText>
-						<AppText variant="secondary">{view.subtitle}</AppText>
-					</View>
-				</View>
-				<View style={styles.row}>
-					{view.stats.map(({ label, value }) => (
-						<Card key={label} style={styles.stat}>
-							<View accessible accessibilityLabel={`${label}: ${value}`}>
-								<AppText variant="label" style={styles.statLabel}>
-									{label}
-								</AppText>
-								<AppText variant="title" style={styles.tabular}>
-									{value}
-								</AppText>
-							</View>
-						</Card>
-					))}
-				</View>
-				{view.streak ? (
-					<Card style={styles.card}>
-						<View style={styles.streakHead}>
-							<View style={styles.streak}>
-								<FlameIcon size={20} color={tokens.orange} />
-								<AppText variant="heading" style={styles.orange}>
-									{view.streak.label}
-								</AppText>
-							</View>
-							{view.streak.newBest ? (
-								<View style={styles.pill}>
-									<AppText variant="label" style={styles.orange}>
-										{daily.newBest}
+				<ResultScreen
+					result={{ game: "sudoku", daily: true, title: daily.doneTitle }}
+				>
+					<AppText variant="secondary">{view.subtitle}</AppText>
+					<View style={styles.row}>
+						{view.stats.map(({ label, value }) => (
+							<Card key={label} style={styles.stat}>
+								<View accessible accessibilityLabel={`${label}: ${value}`}>
+									<AppText variant="label" style={styles.statLabel}>
+										{label}
+									</AppText>
+									<AppText variant="title" style={styles.tabular}>
+										{value}
 									</AppText>
 								</View>
-							) : (
-								<AppText variant="secondary">{view.streak.bestLabel}</AppText>
-							)}
-						</View>
-						<DailyStrip strip={view.streak.strip} />
-					</Card>
-				) : (
-					<Card>
-						<View style={styles.streak}>
-							<FlameIcon size={20} color={tokens.textMuted} />
-							<AppText variant="heading" style={styles.shrink}>
-								{view.staysLabel}
+							</Card>
+						))}
+					</View>
+					{view.streak ? (
+						<Card style={styles.card}>
+							<View style={styles.streakHead}>
+								<View style={styles.streak}>
+									<FlameIcon size={20} color={tokens.orange} />
+									<AppText variant="heading" style={styles.orange}>
+										{view.streak.label}
+									</AppText>
+								</View>
+								{view.streak.newBest ? (
+									<View style={styles.pill}>
+										<AppText variant="label" style={styles.orange}>
+											{daily.newBest}
+										</AppText>
+									</View>
+								) : (
+									<AppText variant="secondary">{view.streak.bestLabel}</AppText>
+								)}
+							</View>
+							<DailyStrip strip={view.streak.strip} />
+						</Card>
+					) : (
+						<Card>
+							<View style={styles.streak}>
+								<FlameIcon size={20} color={tokens.textMuted} />
+								<AppText variant="heading" style={styles.shrink}>
+									{view.staysLabel}
+								</AppText>
+							</View>
+							<AppText variant="secondary">{daily.archiveNoCount}</AppText>
+						</Card>
+					)}
+					{loaded.signedIn ? (
+						<FriendsTodayCard date={date} />
+					) : (
+						<Notice
+							tone="info"
+							icon={
+								<Icon
+									ios="person.crop.circle"
+									android="account_circle"
+									size={20}
+									color={tokens.accent}
+								/>
+							}
+							message={daily.guestPhone}
+							action={{
+								label: daily.signIn,
+								onPress: () => router.push("/sign-in"),
+							}}
+						/>
+					)}
+					<View style={styles.share}>
+						<AppText variant="label" accessibilityRole="header">
+							{daily.shareLabel}
+						</AppText>
+						<View style={styles.shareText}>
+							<AppText variant="secondary" tone="default">
+								{view.shareText}
 							</AppText>
 						</View>
-						<AppText variant="secondary">{daily.archiveNoCount}</AppText>
-					</Card>
-				)}
-				{loaded.signedIn ? (
-					<FriendsTodayCard date={date} />
-				) : (
-					<Notice
-						tone="info"
+					</View>
+					<Button
+						label={daily.share}
 						icon={
 							<Icon
-								ios="person.crop.circle"
-								android="account_circle"
-								size={20}
-								color={tokens.accent}
+								ios="square.and.arrow.up"
+								android="share"
+								size={18}
+								color={tokens.onAccent}
 							/>
 						}
-						message={daily.guestPhone}
-						action={{
-							label: daily.signIn,
-							onPress: () => router.push("/sign-in"),
-						}}
+						onPress={() => bestEffort(Share.share({ message: view.shareText }))}
+						testID="sudoku-daily-share"
 					/>
-				)}
-				<View style={styles.share}>
-					<AppText variant="label" accessibilityRole="header">
-						{daily.shareLabel}
-					</AppText>
-					<View style={styles.shareText}>
-						<AppText variant="secondary" tone="default">
-							{view.shareText}
-						</AppText>
-					</View>
-				</View>
-				<Button
-					label={daily.share}
-					icon={
-						<Icon
-							ios="square.and.arrow.up"
-							android="share"
-							size={18}
-							color={tokens.onAccent}
+					<View style={styles.row}>
+						<Button
+							variant="secondary"
+							label={daily.archiveTitle}
+							onPress={() => router.dismissTo("/sudoku/daily")}
+							style={styles.secondary}
 						/>
-					}
-					onPress={() => bestEffort(Share.share({ message: view.shareText }))}
-					testID="sudoku-daily-share"
-				/>
-				<View style={styles.row}>
-					<Button
-						variant="secondary"
-						label={daily.archiveTitle}
-						onPress={() => router.dismissTo("/sudoku/daily")}
-						style={styles.secondary}
-					/>
-					<Button
-						variant="secondary"
-						label={daily.done}
-						onPress={() => router.dismissTo("/sudoku")}
-						style={styles.secondary}
-					/>
-				</View>
+						<Button
+							variant="secondary"
+							label={daily.done}
+							onPress={() => router.dismissTo("/sudoku")}
+							style={styles.secondary}
+						/>
+					</View>
+				</ResultScreen>
 			</Screen>
 		</>
 	);
