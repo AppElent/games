@@ -244,6 +244,7 @@ export const common = {
 		kicker: "Results",
 		participants: { one: "{count} participant", other: "{count} participants" },
 		durationMinutes: "{count} min",
+		unknownTeam: "Team unknown",
 		winnersAnnouncement: "{names} won",
 		scoreboard: "Scoreboard",
 		players: "Players",

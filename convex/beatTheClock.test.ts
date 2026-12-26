@@ -25,11 +25,12 @@ const SETTINGS = {
 	teamCount: 2,
 };
 
-async function newRoom(t: T) {
+async function newRoom(t: T, teamCount = SETTINGS.teamCount) {
 	const host = signedInHost(t);
 	const created = await host.mutation(api.beatTheClock.create, {
 		...HOSTED,
 		...SETTINGS,
+		teamCount,
 	});
 	return {
 		sessionId: created.sessionId,
@@ -256,6 +257,58 @@ describe("a game", () => {
 });
 
 describe("leaving", () => {
+	it.each([2, 3, 4])(
+		"preserves all %i teams when guests exit a finished tie",
+		async (teamCount) => {
+			const t = setup();
+			const { sessionId, joinCode, hostId } = await newRoom(t, teamCount);
+			const host = seat(sessionId, hostId);
+			const teams: ParticipantId[][] = [];
+			for (let team = 0; team < teamCount; team++) {
+				const pair: ParticipantId[] = [];
+				for (let index = 0; index < 2; index++) {
+					const id =
+						team === 0 && index === 0
+							? hostId
+							: (
+									await joinWithCode(
+										t,
+										joinCode,
+										guestIdOf(`guest-${team}-${index}`),
+									)
+								).participantId;
+					await t.mutation(api.beatTheClock.pickTeam, {
+						...seat(sessionId, id),
+						team,
+					});
+					pair.push(id);
+				}
+				teams.push(pair);
+			}
+			await t.mutation(api.beatTheClock.start, host);
+			await t.mutation(api.beatTheClock.end, host);
+			// Stored array position need not match describer rotation order.
+			const row = await stateOf(t, sessionId);
+			await t.run((ctx) =>
+				ctx.db.patch(row._id, { members: [...row.members].reverse() }),
+			);
+			const result = () => t.query(api.profile.resultDetails, { sessionId });
+			const before = await result();
+			expect(before?.clockTeams).toEqual(teams);
+			expect(before?.players.filter((p) => p.won)).toHaveLength(teamCount * 2);
+			for (const id of teams.flat().slice(1))
+				await t.mutation(api.beatTheClock.leave, seat(sessionId, id));
+			expect(await result()).toEqual(before);
+			expect(
+				(await viewAs(t, sessionId, hostId)).state.members.map(
+					(m) => m.participantId,
+				),
+			).toEqual([hostId]);
+			await t.mutation(api.beatTheClock.playAgain, { ...host, newTeams: true });
+			expect(await result()).toBeNull();
+			expect((await stateOf(t, sessionId)).members).toEqual([]);
+		},
+	);
 	it("lets a player leave but not the host", async () => {
 		const t = setup();
 		const room = await startedRoom(t);

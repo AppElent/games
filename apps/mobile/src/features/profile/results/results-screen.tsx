@@ -3,7 +3,10 @@
  * and everyone who played, the computer at a card or dice table too.
  */
 
-import { namedRecentPlayers } from "@arcadeclub/core/profile-text";
+import {
+	namedRecentPlayers,
+	resultGroups,
+} from "@arcadeclub/core/profile-text";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { StyleSheet, View } from "react-native";
 import { api, type Id } from "../../../convex/api";
@@ -23,13 +26,13 @@ export function ResultsScreen() {
 	const bundle = useQuery(api.sessions.getBundle, {
 		sessionId: sessionId as Id<"gameSessions">,
 	});
-	const roster = useQuery(api.profile.results, {
+	const details = useQuery(api.profile.resultDetails, {
 		sessionId: sessionId as Id<"gameSessions">,
 	});
 	const header = (
 		<Stack.Screen options={{ title: copy.kicker, headerLargeTitle: false }} />
 	);
-	if (bundle === undefined || roster === undefined) {
+	if (bundle === undefined || details === undefined) {
 		return (
 			<>
 				{header}
@@ -45,7 +48,7 @@ export function ResultsScreen() {
 			</>
 		);
 	}
-	if (roster === null) {
+	if (details === null) {
 		return (
 			<>
 				{header}
@@ -54,7 +57,7 @@ export function ResultsScreen() {
 		);
 	}
 	const { session } = bundle;
-	const players = namedRecentPlayers(t, roster);
+	const players = namedRecentPlayers(t, details.players);
 	const winners = players.filter((player) => player.won);
 	const date = new Date(session.endedAt ?? session._creationTime);
 	return (
@@ -73,7 +76,7 @@ export function ResultsScreen() {
 					})}{" "}
 					· {plural(locale, players.length, copy.participants)}
 				</AppText>
-				{winners.length > 0 ? (
+				{!details.clockTeams && winners.length > 0 ? (
 					<AppText variant="heading" testID="results-winners">
 						{fmt(copy.winnersAnnouncement, {
 							names: winners.map((winner) => winner.name).join(", "),
@@ -81,29 +84,41 @@ export function ResultsScreen() {
 					</AppText>
 				) : null}
 			</View>
-			<Card>
-				{players.map((player, index) => (
-					<View
-						key={player.participantId ?? `bot-${index}`}
-						style={styles.player}
-					>
-						<Avatar
-							name={player.name}
-							avatar={player.avatar}
-							hue={player.hue}
-							size={32}
-						/>
-						<AppText variant="body" style={styles.name} numberOfLines={1}>
-							{player.name}
+			{resultGroups(
+				players,
+				details.clockTeams,
+				t.games.beatTheClock.teams,
+				copy.unknownTeam,
+			).map((group) => (
+				<Card key={group.title}>
+					{group.title && (
+						<AppText variant="heading" accessibilityRole="header">
+							{group.title}
 						</AppText>
-						{player.won ? (
-							<AppText variant="secondary" testID="results-won">
-								{t.profile.me.result.won}
+					)}
+					{group.players.map((player, index) => (
+						<View
+							key={player.participantId ?? `bot-${index}`}
+							style={styles.player}
+						>
+							<Avatar
+								name={player.name}
+								avatar={player.avatar}
+								hue={player.hue}
+								size={32}
+							/>
+							<AppText variant="body" style={styles.name} numberOfLines={1}>
+								{player.name}
 							</AppText>
-						) : null}
-					</View>
-				))}
-			</Card>
+							{player.won ? (
+								<AppText variant="secondary" testID="results-won">
+									{t.profile.me.result.won}
+								</AppText>
+							) : null}
+						</View>
+					))}
+				</Card>
+			))}
 		</Screen>
 	);
 }

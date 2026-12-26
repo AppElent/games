@@ -175,7 +175,7 @@ export function createClockState(settings: ClockSettings): ClockState {
 // ---------------------------------------------------------------- roster
 
 /** Members of a team, describer rotation order. */
-export function teamMembers(state: ClockState, team: number) {
+export function teamMembers(state: Pick<ClockState, "members">, team: number) {
 	return state.members
 		.filter((member) => member.team === team)
 		.sort((a, b) => a.order - b.order);
