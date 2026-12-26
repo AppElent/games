@@ -92,7 +92,21 @@ export function recentResult(
 	me: MeMessages,
 	result: "won" | "lost" | "solved" | "finished" | "hosted",
 	seconds: number | null,
+	placement?: { position: number; count: number },
 ): string {
+	if (placement) {
+		const n = placement.position;
+		const digit = n % 100 >= 11 && n % 100 <= 13 ? 0 : n % 10;
+		const key =
+			digit === 1
+				? "first"
+				: digit === 2
+					? "second"
+					: digit === 3
+						? "third"
+						: "other";
+		return fmt(me.result[key], placement);
+	}
 	if (result === "solved" && seconds !== null) {
 		return fmt(me.result.solved, { time: formatElapsed(seconds) });
 	}

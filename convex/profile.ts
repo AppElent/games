@@ -10,6 +10,7 @@ import {
 	buildProfileStats,
 	type ProfileSeat,
 } from "@arcadeclub/core/profile-stats";
+import { summarizeScores } from "@arcadeclub/core/quiz";
 import {
 	isUnguessableGuestId,
 	removedBefore,
@@ -38,6 +39,7 @@ import {
 	listParticipants,
 } from "./lib/gameSession";
 import { finishedQuizOutcome } from "./lib/liveQuiz";
+import { type Placement, placement, tablePlacement } from "./lib/placement";
 import { findProfile, type ProfileOwner } from "./lib/profiles";
 import { dailyRow } from "./lib/sudokuDaily";
 import {
@@ -256,6 +258,9 @@ const overviewValidator = v.union(
 				/** Which game of a card or dice table it was, such as "mexen". */
 				variant: v.union(v.string(), v.null()),
 				endedAt: v.number(),
+				placement: v.optional(
+					v.object({ position: v.number(), count: v.number() }),
+				),
 				result: v.union(
 					v.literal("won"),
 					v.literal("lost"),
@@ -331,6 +336,11 @@ type LineupSeat = {
  * there `playedSeat` decides.
  */
 type Lineup = {
+	// Only compute standings for the recent rows, after filtering removed seats.
+	rank?: (
+		id: Id<"sessionParticipants">,
+		players: Set<string>,
+	) => Placement | null | Promise<Placement | null>;
 	seats: LineupSeat[];
 	winners: number[];
 	decided: boolean;
@@ -369,6 +379,7 @@ async function lineupOf(
 			const winners = [...(table.game?.winners ?? [])];
 			return {
 				seats: table.seats,
+				rank: (id, kept) => tablePlacement(table, id, kept),
 				winners,
 				decided: winners.length > 0,
 				table,
@@ -384,7 +395,22 @@ async function lineupOf(
 						() => state.coopResult === "won",
 						state.coopResult === "lost",
 					)
-				: ofPlayers(state.turnOrder, namedWinner);
+				: {
+						...ofPlayers(state.turnOrder, namedWinner),
+						rank: (id, players) => {
+							const rows = state.timelines.flatMap(
+								({ participantId, cardIds }) =>
+									participantId && players.has(participantId)
+										? [{ participantId, cardIds }]
+										: [],
+							);
+							// The deck-empty result compares cards only. Tokens do not break ties.
+							return placement(
+								rows.map((row) => row.cardIds.length),
+								rows.findIndex((row) => row.participantId === id),
+							);
+						},
+					};
 		}
 		case "backgammon":
 		case "chess":
@@ -401,12 +427,36 @@ async function lineupOf(
 		}
 		case "live-quiz": {
 			// Who answered: its host only asks, also when the hosting moved.
+			const quiz = await findGameState(ctx, "live-quiz", session._id);
 			const { players, winners } = await finishedQuizOutcome(
 				ctx,
 				session,
-				await findGameState(ctx, "live-quiz", session._id),
+				quiz,
 			);
-			return ofPlayers(players, (id) => winners.includes(id));
+			return {
+				...ofPlayers(players, (id) => winners.includes(id)),
+				rank: async (id, kept) => {
+					if (!winners.length) return null;
+					let standings = quiz?.standings;
+					// Between saving the answering players and saving totals, quizzes
+					// only kept the roster. Bound this fallback across the 20 recent rows.
+					if (!standings && quiz?.players) {
+						const answers = await ctx.db
+							.query("liveQuizAnswers")
+							.withIndex("by_session", (q) => q.eq("sessionId", session._id))
+							.take(501);
+						if (answers.length > 500) return null;
+						standings = summarizeScores(answers).ranking;
+					}
+					const rows =
+						standings?.filter((row) => kept.has(row.participantId)) ?? [];
+					if (rows.length !== kept.size) return null;
+					return placement(
+						rows.map((row) => row.score),
+						rows.findIndex((row) => row.participantId === id),
+					);
+				},
+			};
 		}
 		case "bluff-dice": {
 			const state = await findGameState(ctx, "bluff-dice", session._id);
@@ -417,14 +467,21 @@ async function lineupOf(
 			// `played` keeps who left mid-game; a game stored before it was kept
 			// has only who was still on a team at the end.
 			return (
-				state &&
-				ofPlayers(
-					[
-						...(state.played ?? []),
-						...state.members.map((member) => member.participantId),
-					],
-					namedWinner,
-				)
+				state && {
+					rank: (id) =>
+						placement(
+							state.scores,
+							state.members.find((member) => member.participantId === id)
+								?.team ?? -1,
+						),
+					...ofPlayers(
+						[
+							...(state.played ?? []),
+							...state.members.map((member) => member.participantId),
+						],
+						namedWinner,
+					),
+				}
 			);
 		}
 		default:
@@ -684,6 +741,13 @@ export const overview = query({
 			recent: await Promise.all(
 				recent.map(async ({ session, seat, lineup, won, hosted, seconds }) => {
 					const roster = await rosterOf(ctx, session, lineup);
+					const kept = new Set<string>(
+						roster.flatMap((player) => player.participantId ?? []),
+					);
+					const place =
+						hosted || roster.length < 3
+							? null
+							: await lineup?.rank?.(seat._id, kept);
 					const others = roster
 						.filter((player) => player.participantId !== seat._id)
 						.map(({ name, botIndex, avatar, hue }) => ({
@@ -696,6 +760,7 @@ export const overview = query({
 						sessionId: session._id,
 						gameType: session.gameType,
 						variant: lineup?.table?.gameId ?? null,
+						...(place ? { placement: place } : {}),
 						endedAt: finishedAt({ session }),
 						result: hosted
 							? ("hosted" as const)

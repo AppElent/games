@@ -378,6 +378,9 @@ describe("advancePhase", () => {
 			second.participantId,
 		]);
 		expect(quizState?.players).toEqual([second.participantId]);
+		expect(quizState?.standings).toEqual([
+			{ participantId: second.participantId, score: answers[0].score },
+		]);
 		// A second removal after the end keeps the first time, so the result stands.
 		const kickedAt = (await getDoc(t, player))?.kickedAt;
 		advance(60_000);
