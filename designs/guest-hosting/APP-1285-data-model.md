@@ -1,0 +1,124 @@
+# Guest hosting: data model (APP-1285)
+
+A guest (no account) can host a Beat the Clock or Music Timeline room, within
+limits that keep abuse down. It extends [convex/schema.ts](../../convex/schema.ts).
+Settled by the owner under RUNBOOK § Decisions; Eric sees it on the merge card,
+which carries the `access` reason because guests get to do something they could
+not before. Build to this file and record every deviation here.
+
+## Summary
+
+- **One new table, `guestRooms`:** one row per room a guest opened as host. It
+  answers "does this guest already have an open room?" and "how many guest
+  rooms opened in the last hour?" without reading `gameSessions` or exposing
+  the guest id on it.
+- **No new field on `gameSessions` or `sessionParticipants`; one new index**,
+  `sessionParticipants.by_session_last_seen`. A room's last activity is worked
+  out as account deletion already does it: the latest of the session's
+  creation and start, the game state's `updatedAt` and the seats' `lastSeen`
+  (which `sessions.heartbeat` stamps while a screen is open). The index gives
+  the sweep the seat seen last in one read, however crowded the room.
+- **Signing in mid-session needs no change:** `profile.claimGuest` already
+  gives the account the guest's open seats and sets `hostUserId` when the seat
+  hosts. From then on the host seat has an account and no limit applies.
+- **Which games:** `guestHost: true` on `GAME_SESSION_POLICY` (`hitster`,
+  `beat-the-clock`). Every other multiplayer game still refuses a guest host
+  (`signInToHost`).
+- **Nothing is backfilled.** Existing rooms all have an account host.
+
+## `guestRooms` (new)
+
+| Field | Validator | Required | Meaning |
+| --- | --- | --- | --- |
+| `guestId` | `v.string()` | yes | The host's unguessable guest id (`requireGuestProof`). Never returned by a query. |
+| `sessionId` | `v.id("gameSessions")` | yes | The room. |
+| `opened` | `v.boolean()` | yes | True when a guest opened the room, which the hourly cap counts; false when the room was handed to a guest or reopened with Play again, tracked only so it idles out. |
+
+Indexes:
+
+| Index | Fields | Serves |
+| --- | --- | --- |
+| `by_guest` | `["guestId"]` | Whether a room already has its guest's row. |
+| `by_opened` | `["opened"]` (+ `_creationTime`) | The hourly cap: `take(cap)` over the last hour's opened rooms. |
+| built-in `by_creation_time` | `["_creationTime"]` | The expiry sweep. |
+
+A room is **an open guest room** while its session is `lobby` or `active`,
+its game sets `guestHost`, and its host seat is a guest's seat without an
+account. The host seat decides, not `hostUserId`, so a host transfer moves the
+limit with it. The one-room check reads the guest's own seats
+(`sessionParticipants.by_guest`, newest 500), not `guestRooms`, so a room
+handed to a guest before this shipped counts too.
+
+Every way a guest can become a room's host keeps a row (`trackGuestHost`):
+
+- `createHostedSession` checks both limits, then inserts the row.
+- `sessions.transferHost` to a guest, and Play again (`reopenSession`), insert
+  a row (`opened: false`) when the room has none. They refuse with
+  `guestRoomOpen` when that guest already hosts another open room. The room
+  is not new, so the cap neither refuses nor counts it.
+- Handing hosting of another game (Live Quiz, say) to a signed-out player
+  stays as it was before this change: no limit, no row. Only creating a room
+  is new for guests.
+- The legacy `sessions.create` refuses a guest unless the game itself is solo.
+
+A room the sweep closed is `cancelled`; every Beat the Clock and Music
+Timeline move refuses it (`requireNotCancelled`, error `gameCancelled`), and
+the Beat the Clock turn timer stops on it.
+
+## Limits
+
+| Limit | Value (`@arcadeclub/core/guest-hosting`) | Where |
+| --- | --- | --- |
+| Open rooms per guest | 1 | `createHostedSession`, error `guestRoomOpen` |
+| New guest rooms per hour, all guests | `GUEST_ROOMS_PER_HOUR = 200` | `createHostedSession`, error `guestHostingFull`; `guestRooms.hosting` tells the landing pages |
+| Idle time before a guest room closes | `GUEST_ROOM_IDLE_MS = 6 h` | `guestRooms.expire`, hourly cron |
+
+An account host is never counted or limited. The join rate limit the original
+text mentions does not exist; it stays out of scope.
+
+## Expiry
+
+The hourly cron runs `guestRooms.expire` in pages of 10 rows, oldest first,
+reading one seat per room (the one seen last), so a page stays far below the
+transaction read limit. Each page schedules the next before it works:
+
+- missing session, or not an open guest room any more (finished, cancelled,
+  claimed by an account, handed to someone else) → delete the row once it is
+  older than the cap window (an hour), so it still counts toward the cap until
+  then. A room deleted with its account so never gives a cap slot back early;
+- open and idle for 6 hours → the session becomes `cancelled` with
+  `completedReason: "abandoned"` and `endedAt`; the row stays until the next
+  sweep deletes it. Cancelled, the room refuses joins and starts, leaves every
+  Continue list and never counts as a played game on a profile.
+
+So the table holds at most the open guest rooms plus the last hour's closed
+ones. A room handed to a guest before this shipped has no row, so the sweep
+never closes it, as before; Play again or another handover tracks it.
+
+## The landing pages at the cap
+
+`guestRooms.hosting` (public, no arguments) returns `{ fullUntil: number | null }`:
+null while guests can host; at the cap, the time the oldest of the last hour's
+rooms leaves the window. Clients compare it with their own clock, so the page
+reopens guest hosting on time without the query rerunning. Signed out, the
+landing page then shows "Sign in to host right now" in place of "Host a room",
+and the room settings page shows its sign-in prompt.
+
+## Account deletion and export
+
+`guestRooms` holds a guest id, never an account id, so both registries list it
+as `excluded`, with that reason. A claimed room is the account's through its
+seat and `hostUserId`, which deletion and export already cover; its leftover
+`guestRooms` row is deleted by the sweep within the hour after the claim.
+
+## Way back
+
+Revert the code but keep the `guestRooms` table in the schema and keep
+`guestRooms.hosting` as a query that always returns `{ fullUntil: null }`, so
+web pages and phone builds already out keep working: guest hosts are refused
+again with `signInToHost`, and open guest rooms play on until they finish.
+Keep `requireNotCancelled` in the Beat the Clock and Music Timeline moves and
+the turn timer's cancelled check too: without them a room the sweep closed
+mid-game could take a final move that overwrites `abandoned` with `finished`.
+Drop the table and the query in a later PR, once its rows are deleted and no
+supported phone build calls it.

@@ -14,6 +14,7 @@ import {
 	expectCode,
 	fields,
 	freezeClock,
+	getDoc,
 	guestIdOf,
 	HOST_USER,
 	HOSTED,
@@ -1308,9 +1309,21 @@ describe("create", () => {
 		expect(joined.sessionId).toBe(created.sessionId);
 	});
 
-	it("needs an account to host, and leaves nothing behind without one", async () => {
+	it("lets a guest host with their guest id (APP-1285)", async () => {
 		const t = setup();
-		await expectCode(t.mutation(api.hitster.create, ARGS), "signInToHost");
+		const created = await t.mutation(api.hitster.create, ARGS);
+		const session = await getDoc(t, created.sessionId);
+		expect(session?.hostUserId).toBeUndefined();
+		const host = await getDoc(t, created.participantId);
+		expect(host?.guestId).toBe(ARGS.guestId);
+	});
+
+	it("refuses a guest without a guest id, and leaves nothing behind", async () => {
+		const t = setup();
+		await expectCode(
+			t.mutation(api.hitster.create, { ...ARGS, guestId: undefined }),
+			"guestIdInvalid",
+		);
 		expect(await sessionCount(t)).toBe(0);
 	});
 
@@ -1338,15 +1351,6 @@ describe("create", () => {
 			);
 			expect(joined.participantId).toBeDefined();
 		}
-		await expectCode(
-			t.mutation(api.sessions.create, {
-				gameType: "hitster",
-				joinMode: "room",
-				authPolicy: "guestAllowed",
-				...HOSTED,
-			}),
-			"signInToHost",
-		);
 	});
 });
 

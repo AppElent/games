@@ -56,6 +56,7 @@ import {
 	loadGame,
 	reopenSession,
 	requireHost,
+	requireNotCancelled,
 	requireOwnParticipant,
 	type SeatArgs,
 	seatArgs,
@@ -105,6 +106,7 @@ function packSize(state: ClockState) {
 /** Loads the room, with kicked players already off their teams. */
 async function load(ctx: MutationCtx, sessionId: SeatArgs["sessionId"]) {
 	const { session, state: doc } = await loadGame(ctx, GAME, sessionId);
+	requireNotCancelled(session);
 	const players = await presentPlayers(ctx, doc);
 	return {
 		session,
@@ -380,6 +382,9 @@ export const playAgain = mutation({
 export const timeout = internalMutation({
 	args: { sessionId: v.id("gameSessions"), deadline: v.number() },
 	handler: async (ctx, args) => {
+		if ((await ctx.db.get(args.sessionId))?.status === "cancelled") {
+			return;
+		}
 		const { session, doc, state } = await load(ctx, args.sessionId);
 		if (state.paused || state.deadline !== args.deadline) {
 			return;

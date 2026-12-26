@@ -180,6 +180,9 @@ export const common = {
 		heading: "Log in om te hosten",
 		body: "Je hebt een account nodig om een spel te starten. Je spelers kunnen meedoen met een code of link — zij hebben geen account nodig.",
 		signIn: "Inloggen",
+		fullHeading: "Log in om meteen te hosten",
+		fullBody:
+			"Er hosten nu veel gasten tegelijk. Met een account start je meteen een kamer, en je spelers doen nog steeds mee zonder account.",
 	},
 	participants: {
 		heading: "Spelers",

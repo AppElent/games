@@ -5,7 +5,7 @@ export const party = {
 		eyebrow: "Partyspel",
 		eyebrowTeams: "Partyspel in teams",
 		hostRoom: "Start een kamer",
-		logInToHost: "Log in om te hosten",
+		signInToHostNow: "Log in om meteen te hosten",
 		joinWithCode: "Meedoen met een code",
 		howItWorks: "Zo gaat een spel",
 		howToPlay: "Hoe speel je het",

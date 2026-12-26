@@ -29,6 +29,7 @@ import {
 	loadSession,
 	reopenSession,
 	requireHost,
+	requireNotCancelled,
 	requireOwnParticipant,
 	seatArgs,
 	startSession,
@@ -47,6 +48,7 @@ async function getSessionAndState(
 	sessionId: Id<"gameSessions">,
 ) {
 	const session = await loadSession(ctx, "hitster", sessionId);
+	requireNotCancelled(session);
 	const state = await findGameState(ctx, "hitster", sessionId);
 	return { session, state };
 }

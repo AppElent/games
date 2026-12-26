@@ -103,6 +103,10 @@ export const serverErrors = {
 	accountDeleteAgain:
 		"Your Arcade Club data is deleted, but your AppElent account isn't yet. Delete your account again to finish.",
 	signInToHost: "Sign in to host a game.",
+	guestRoomOpen:
+		"You already have a room open as a guest. Finish that one, or sign in to host another.",
+	guestHostingFull:
+		"Lots of guests are hosting right now. Sign in to host right now.",
 	guestIdInvalid:
 		"Your guest profile on this device is invalid. Reload and try again.",
 	friendCodeTooMany: "Too many friend codes tried. Try again in an hour.",

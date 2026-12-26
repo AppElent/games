@@ -35,7 +35,7 @@ verify the app with the [mobile runbook](../../docs/runbooks/mobile.md).
 | Rule | Scope | Replacement | Reason |
 | --- | --- | --- | --- |
 | Convex query caching | Mobile reads | `retention` flavour in `src/convex/query-cache.tsx`: 5 min expiration, 20 idle entries, both 0 in background; no disk cache. Biome forbids `useQuery` from `convex/react`. | Same binding as Foundry. Keeps game subscriptions alive across short navigation gaps. |
-| Auth gate | Whole app | No signed-in gate. Guests play and join with a local guest id; only hosting an online game asks for sign-in (`HostGate`). | A game's `create` requires an identity for online sessions; joining does not. Matches web. |
+| Auth gate | Whole app | No signed-in gate. Guests play and join with a local guest id; only hosting an online game asks for sign-in (`HostGate`), except Beat the Clock and Music Timeline rooms within the guest limits (APP-1285). | A game's `create` requires an identity for online sessions, except where `GAME_SESSION_POLICY` sets `guestHost`; joining does not. Matches web. |
 
 ## Tests
 

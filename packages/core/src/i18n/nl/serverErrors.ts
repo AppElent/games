@@ -107,6 +107,10 @@ export const serverErrors = {
 	accountDeleteAgain:
 		"Je Arcade Club-gegevens zijn verwijderd, maar je AppElent-account nog niet. Verwijder je account opnieuw om af te ronden.",
 	signInToHost: "Log in om een spel te hosten.",
+	guestRoomOpen:
+		"Je hebt als gast al een kamer open. Maak die eerst af, of log in om er nog een te starten.",
+	guestHostingFull:
+		"Er hosten nu veel gasten tegelijk. Log in om meteen te hosten.",
 	guestIdInvalid:
 		"Je gastprofiel op dit apparaat is ongeldig. Laad opnieuw en probeer het nog eens.",
 	friendCodeTooMany:

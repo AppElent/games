@@ -4,6 +4,7 @@ import { fireEvent, screen } from "@testing-library/react-native";
 import { useRouter } from "expo-router";
 import { StyleSheet } from "react-native";
 import { renderScreen } from "../../../../test/render-screen";
+import { useQuery } from "../../../convex/query-cache";
 import { darkColors, lightColors } from "../../../theme/tokens";
 import { PartyLandingScreen } from "./party-landing-screen";
 
@@ -20,6 +21,12 @@ jest.mock("expo-router", () => ({
 	useRouter: jest.fn(),
 }));
 jest.mock("@clerk/expo", () => ({ useAuth: jest.fn() }));
+jest.mock("../../../convex/query-cache", () => ({ useQuery: jest.fn() }));
+
+/** `guestRooms.hosting` as the server answers it (APP-1285). */
+function guestCap(fullUntil: number | null) {
+	jest.mocked(useQuery).mockReturnValue({ fullUntil });
+}
 
 function signIn(isSignedIn: boolean) {
 	jest.mocked(useAuth).mockReturnValue({ isLoaded: true, isSignedIn } as never);
@@ -42,6 +49,7 @@ beforeEach(() => {
 	push.mockClear();
 	jest.mocked(useRouter).mockReturnValue({ push } as never);
 	signIn(false);
+	guestCap(null);
 });
 
 describe("PartyLandingScreen", () => {
@@ -58,15 +66,15 @@ describe("PartyLandingScreen", () => {
 		}
 	});
 
-	it("signed out: Join with a code first, then Log in to host and How to play", async () => {
+	it("signed out: Join with a code first, then Host a room and How to play", async () => {
 		await renderScreen(<PartyLandingScreen id="hitster" />);
-		expect(screen.queryByText(party.hostRoom)).toBeNull();
 		expect(actions()).toEqual([
 			{ id: "landing-join", primary: true },
-			{ id: "landing-log-in", primary: false },
+			{ id: "landing-host", primary: false },
 		]);
-		await fireEvent.press(screen.getByText(party.logInToHost));
-		expect(push).toHaveBeenLastCalledWith("/sign-in");
+		// A guest hosts too (APP-1285).
+		await fireEvent.press(screen.getByText(party.hostRoom));
+		expect(push).toHaveBeenLastCalledWith("/hitster/new");
 		await fireEvent.press(screen.getByText(party.joinWithCode));
 		expect(push).toHaveBeenLastCalledWith("/join");
 
@@ -79,10 +87,23 @@ describe("PartyLandingScreen", () => {
 		).toBeTruthy();
 	});
 
+	it("signed out at the guest cap: Sign in to host right now", async () => {
+		guestCap(Date.now() + 60_000);
+		await renderScreen(<PartyLandingScreen id="beat-the-clock" />);
+		expect(screen.queryByText(party.hostRoom)).toBeNull();
+		expect(actions()).toEqual([
+			{ id: "landing-join", primary: true },
+			{ id: "landing-log-in", primary: false },
+		]);
+		await fireEvent.press(screen.getByText(party.signInToHostNow));
+		expect(push).toHaveBeenLastCalledWith("/sign-in");
+	});
+
 	it("signed in: Host a room opens the room settings", async () => {
 		signIn(true);
+		guestCap(Date.now() + 60_000);
 		await renderScreen(<PartyLandingScreen id="beat-the-clock" />);
-		expect(screen.queryByText(party.logInToHost)).toBeNull();
+		expect(screen.queryByText(party.signInToHostNow)).toBeNull();
 		expect(actions()).toEqual([
 			{ id: "landing-host", primary: true },
 			{ id: "landing-join", primary: false },

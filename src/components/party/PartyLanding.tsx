@@ -6,6 +6,7 @@ import { Link } from "@tanstack/react-router";
 import type { CSSProperties } from "react";
 import { authPageHref } from "#/lib/auth";
 import { authConfig } from "#/lib/auth-config";
+import { useGuestHosting } from "#/lib/games/use-guest-hosting";
 import { useMessages } from "#/lib/i18n";
 
 export type PartyGame = "hitster" | "beat-the-clock";
@@ -90,12 +91,7 @@ export function PartyLanding({ game }: { game: PartyGame }) {
 							<Link to="/join" className={primary}>
 								{landing.joinWithCode}
 							</Link>
-							<a
-								href={authPageHref(authConfig.paths.signIn, settings)}
-								className={secondary}
-							>
-								{landing.logInToHost}
-							</a>
+							<GuestHostAction game={game} />
 						</Show>
 					</div>
 				</div>
@@ -148,6 +144,30 @@ export function PartyLanding({ game }: { game: PartyGame }) {
 				{landing.alsoInApp}
 			</p>
 		</main>
+	);
+}
+
+/**
+ * A guest hosts a party room too (APP-1285); at the hourly cap on guest rooms
+ * they are asked to sign in instead, back to the room settings afterwards.
+ */
+function GuestHostAction({ game }: { game: PartyGame }) {
+	const landing = useMessages().party.landing;
+	const settings = SETTINGS[game];
+	if (useGuestHosting(game, false) === "full") {
+		return (
+			<a
+				href={authPageHref(authConfig.paths.signIn, settings)}
+				className={secondary}
+			>
+				{landing.signInToHostNow}
+			</a>
+		);
+	}
+	return (
+		<Link to={settings} className={secondary}>
+			{landing.hostRoom}
+		</Link>
 	);
 }
 

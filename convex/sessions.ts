@@ -3,7 +3,11 @@ import {
 	type CoachGame,
 	coachGameOf,
 } from "@arcadeclub/core/coach";
-import { seatsCarrySecret } from "@arcadeclub/core/games";
+import {
+	GAME_SESSION_POLICY,
+	type SessionGameType,
+	seatsCarrySecret,
+} from "@arcadeclub/core/games";
 import {
 	isJoinCodeLike,
 	MAX_TITLE_LENGTH,
@@ -26,6 +30,7 @@ import {
 	publicSession,
 	requireHost,
 } from "./lib/gameSession";
+import { trackGuestHost } from "./lib/guestRooms";
 import { createHostedSession } from "./lib/hostedSession";
 import { findOpenSession, joinSession } from "./lib/join";
 import { literals } from "./lib/validators";
@@ -51,6 +56,16 @@ export const create = mutation({
 		// moment, so only its own `createTable` creates one.
 		if (seatsCarrySecret(args.gameType)) {
 			throw gameError("gameUnavailable");
+		}
+		// Installed builds host only signed in here; a guest only plays a solo
+		// game, never a room of a game without its state (APP-1285).
+		if (
+			!(await getOptionalUserId(ctx)) &&
+			(args.joinMode !== "solo" ||
+				GAME_SESSION_POLICY[args.gameType as SessionGameType]?.joinMode !==
+					"solo")
+		) {
+			throw gameError("signInToHost");
 		}
 		const { session, participantId } = await createHostedSession(ctx, args);
 		return {
@@ -365,6 +380,11 @@ export const transferHost = mutation({
 			hostParticipantId: args.targetParticipantId,
 			hostUserId: target.userId ?? session.hostUserId,
 		});
+		// A guest who takes over hosting takes the guest limits with it (APP-1285).
+		const moved = await ctx.db.get(session._id);
+		if (moved) {
+			await trackGuestHost(ctx, moved);
+		}
 	},
 });
 

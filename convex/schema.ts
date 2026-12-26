@@ -322,9 +322,24 @@ export default defineSchema({
 		hue: v.optional(playerHueValidator),
 	})
 		.index("by_session", ["sessionId"])
+		.index("by_session_last_seen", ["sessionId", "lastSeen"])
 		.index("by_session_user", ["sessionId", "userId"])
 		.index("by_user", ["userId"])
 		.index("by_guest", ["guestId"]),
+
+	// A room a guest hosts without an account, for the guest limits
+	// (designs/guest-hosting/APP-1285-data-model.md). The cap counts opened
+	// rooms by `by_opened`; the sweep walks the built-in `by_creation_time`.
+	guestRooms: defineTable({
+		// The host's proof of their seat: never returned by a query.
+		guestId: v.string(),
+		sessionId: v.id("gameSessions"),
+		// True for a room a guest opened, which the hourly cap counts; false
+		// for a room handed to a guest or reopened, tracked only to idle out.
+		opened: v.boolean(),
+	})
+		.index("by_guest", ["guestId"])
+		.index("by_opened", ["opened"]),
 
 	// A player's avatar and hue: an account's (`userId`) or a guest's
 	// (`guestId`), never both (designs/profile/APP-1233-data-model.md).

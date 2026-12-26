@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing how online games create, join, seat, start, finish or reopen a session, or how a game route renders.
-version: 1.7.0
+version: 1.8.0
 status: current
 ---
 
@@ -45,6 +45,25 @@ skill.
   client-side). Hosting or joining signed out needs the `guest_<uuid>` every client
   makes (`requireGuestProof`, else `guestIdInvalid`). Read identity with `getOptionalUserId`/`requireUserId` from
   `convex/lib/auth.ts`.
+- Hosting a room needs an account (`signInToHost`), except the games whose
+  `GAME_SESSION_POLICY` entry sets `guestHost` (Beat the Clock, Music
+  Timeline), which a guest hosts with their guest id within the guest limits
+  in `@arcadeclub/core/guest-hosting` (APP-1285,
+  [data model](../../designs/guest-hosting/APP-1285-data-model.md)): one open
+  room per guest (`guestRoomOpen`) and `GUEST_ROOMS_PER_HOUR` new guest rooms
+  across everyone (`guestHostingFull`), both counted in `guestRooms`. The
+  hourly `guestRooms.expire` cancels a guest room with no sign of play for
+  `GUEST_ROOM_IDLE_MS` (`completedReason: "abandoned"`), and a cancelled
+  room takes no more moves (`requireNotCancelled`). The host seat, not
+  `hostUserId`, makes an open guest room: handing a room to a guest or
+  reopening it with Play again tracks it too (`trackGuestHost`), and the
+  legacy `sessions.create` refuses a guest outside solo games. Neither a
+  handover nor Play again counts toward the cap. Handing a room of another
+  game to a signed-out player is unchanged and unlimited. Signing in
+  mid-session hands the room to the account through `profile.claimGuest`, and
+  no limit applies from then on. Signed out, `guestRooms.hosting` tells the
+  party landing pages and room settings (web `HostGate`, phone
+  `useHostSession`) to show "Sign in to host right now" while the cap is full.
 - Participant ids are public, so every call acting for a seat takes `seatArgs` and
   proves the seat is the caller's with `requireOwnParticipant` (or `requireHost`) from
   `convex/lib/gameSession.ts`: the same account, or for a guest, the same guest id.
@@ -138,5 +157,5 @@ skill.
 ## Acceptance
 
 - `convex/sessions.test.ts` and each `convex/<game>.test.ts` cover create, join and
-  seat checks; `src/lib/games/__tests__/{seat,use-host-session,use-game-action,catalog}`
+  seat checks; `convex/guestRooms.test.ts` covers guest hosting and its limits; `src/lib/games/__tests__/{seat,use-host-session,use-game-action,catalog}`
   cover the web client.

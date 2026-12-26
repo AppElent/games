@@ -1,6 +1,6 @@
 /**
  * No dead ends: every game the Play tab lists opens on a screen that offers a
- * way in (play, join, or log in to host) and How to play, signed in or out.
+ * way in (play, join, host, or sign in to host) and How to play, signed in or out.
  */
 import { messages } from "@arcadeclub/core/messages";
 import { useAuth } from "@clerk/expo";
@@ -38,7 +38,7 @@ const en = messages.en;
 /** The words a way into a game starts with, as the player reads them. */
 const WAYS_IN = [
 	en.party.landing.joinWithCode,
-	en.party.landing.logInToHost,
+	en.party.landing.signInToHostNow,
 	en.party.landing.hostRoom,
 	en.games.cards.hub.joinWithCode,
 	en.games.dice.hub.joinWithCode,

@@ -1,7 +1,7 @@
 /**
  * Hitster's room settings (`/hitster/new`, behind its landing): pick a mode, pack, target and timer, then open a
- * room friends join with its code. Hosting needs an account; joining a room
- * goes through the Join tab.
+ * room friends join with its code. A guest hosts within the guest limits
+ * (APP-1285); joining a room goes through the Join tab.
  */
 import { gameErrorMessage } from "@arcadeclub/core/errors";
 import {
@@ -62,7 +62,7 @@ export function HitsterSetupScreen() {
 
 	return (
 		<GameScreen id="hitster">
-			{hosting.isSignedIn ? (
+			{hosting.mayHost ? (
 				<>
 					<Section label={copy.setupForm.gameModeLabel}>
 						<ChoiceList
@@ -140,7 +140,7 @@ export function HitsterSetupScreen() {
 					/>
 				</>
 			) : (
-				<HostGate />
+				<HostGate full={hosting.guestsFull} />
 			)}
 			<Button
 				variant="plain"

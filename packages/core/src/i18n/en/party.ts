@@ -8,7 +8,7 @@ export const party = {
 		eyebrow: "Party game",
 		eyebrowTeams: "Team party game",
 		hostRoom: "Host a room",
-		logInToHost: "Log in to host",
+		signInToHostNow: "Sign in to host right now",
 		joinWithCode: "Join with a code",
 		howItWorks: "How a game goes",
 		howToPlay: "How to play",
