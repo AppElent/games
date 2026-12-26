@@ -10,6 +10,7 @@ import {
 	buildProfileStats,
 	type ProfileSeat,
 } from "@arcadeclub/core/profile-stats";
+import { summarizeScores } from "@arcadeclub/core/quiz";
 import {
 	isUnguessableGuestId,
 	removedBefore,
@@ -38,7 +39,7 @@ import {
 	listParticipants,
 } from "./lib/gameSession";
 import { finishedQuizOutcome } from "./lib/liveQuiz";
-import { type Placement, placement, tableScores } from "./lib/placement";
+import { type Placement, placement, tablePlacement } from "./lib/placement";
 import { findProfile, type ProfileOwner } from "./lib/profiles";
 import { dailyRow } from "./lib/sudokuDaily";
 import {
@@ -339,7 +340,7 @@ type Lineup = {
 	rank?: (
 		id: Id<"sessionParticipants">,
 		players: Set<string>,
-	) => Placement | null;
+	) => Placement | null | Promise<Placement | null>;
 	seats: LineupSeat[];
 	winners: number[];
 	decided: boolean;
@@ -378,6 +379,7 @@ async function lineupOf(
 			const winners = [...(table.game?.winners ?? [])];
 			return {
 				seats: table.seats,
+				rank: (id, kept) => tablePlacement(table, id, kept),
 				winners,
 				decided: winners.length > 0,
 				table,
@@ -440,9 +442,21 @@ async function lineupOf(
 			);
 			return {
 				...ofPlayers(players, (id) => winners.includes(id)),
-				rank: (id, kept) => {
+				rank: async (id, kept) => {
+					let standings = quiz?.standings;
+					// Between saving the answering players and saving totals, quizzes
+					// only kept the roster. Bound this fallback across the 20 recent rows.
+					if (!standings && quiz?.players) {
+						const answers = await ctx.db
+							.query("liveQuizAnswers")
+							.withIndex("by_session", (q) => q.eq("sessionId", session._id))
+							.take(501);
+						if (answers.length > 500) return null;
+						standings = summarizeScores(answers).ranking;
+					}
 					const rows =
-						quiz?.standings?.filter((row) => kept.has(row.participantId)) ?? [];
+						standings?.filter((row) => kept.has(row.participantId)) ?? [];
+					if (rows.length !== kept.size) return null;
 					return placement(
 						rows.map((row) => row.score),
 						rows.findIndex((row) => row.participantId === id),
@@ -736,19 +750,10 @@ export const overview = query({
 					const kept = new Set<string>(
 						roster.flatMap((player) => player.participantId ?? []),
 					);
-					let place = hosted ? null : lineup?.rank?.(seat._id, kept);
-					if (lineup?.table && roster.length >= 3) {
-						const scores = tableScores(lineup.table);
-						const seats = lineup.seats.flatMap(({ participantId }, index) =>
-							!participantId || kept.has(participantId) ? [index] : [],
-						);
-						place = placement(
-							seats.map((index) => scores[index]),
-							seats.findIndex(
-								(index) => lineup.seats[index].participantId === seat._id,
-							),
-						);
-					}
+					const place =
+						hosted || roster.length < 3
+							? null
+							: await lineup?.rank?.(seat._id, kept);
 					const others = roster
 						.filter((player) => player.participantId !== seat._id)
 						.map(({ name, botIndex, avatar, hue }) => ({

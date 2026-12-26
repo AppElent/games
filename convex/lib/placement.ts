@@ -4,6 +4,7 @@ import {
 	isCardGameId,
 	viewCardGame,
 } from "@arcadeclub/core/cards/engine";
+import { teamsOf } from "@arcadeclub/core/cards/tricks";
 import {
 	getDiceGame,
 	isDiceGameId,
@@ -19,7 +20,7 @@ export function placement(
 	index: number,
 ): Placement | null {
 	const mine = scores[index];
-	if (mine === undefined || scores.length < 3) return null;
+	if (mine === undefined || scores.length < 2) return null;
 	return {
 		position: 1 + scores.filter((score) => score > mine).length,
 		count: scores.length,
@@ -27,7 +28,33 @@ export function placement(
 }
 
 /** Higher is better here, even for games scored in penalty points. */
-export function tableScores({
+export function tablePlacement(
+	table: Doc<"cardGameStates">,
+	id: string,
+	kept: Set<string>,
+): Placement | null {
+	const { gameId, options, seats } = table;
+	const scores = tableScores(table);
+	if (scores.length !== seats.length) return null;
+	// Opposite partners share one row in the final standings.
+	const rules = isCardGameId(gameId)
+		? familyRules(getCardGame(gameId), options, seats.length, "tricks")
+		: null;
+	const teams = rules
+		? teamsOf(rules, seats.length)
+		: seats.map((_, seat) => seat);
+	const totals = new Map<number, number>();
+	const mine = seats.findIndex((seat) => seat.participantId === id);
+	for (const [index, seat] of seats.entries()) {
+		if (!seat.participantId || kept.has(seat.participantId))
+			totals.set(teams[index], scores[index]);
+	}
+	return placement(
+		[...totals.values()],
+		[...totals.keys()].indexOf(teams[mine]),
+	);
+}
+function tableScores({
 	gameId,
 	game,
 	options,

@@ -325,18 +325,19 @@ describe("profile.overview", () => {
 	});
 
 	it.each([
-		["yatzy", { sheets: [{ ones: 3 }, { ones: 5 }, { ones: 3 }] }, 2],
-		["tienduizend", { scores: [200, 900, 500] }, 3],
-		["mexen", { penalties: [2, 3, 0], eliminated: [1, 0] }, 2],
-		["liars-dice", { outIn: [3, 3, null] }, 2],
-		["pesten", { hands: [["h2"], ["h3"], []] }, 2],
-		["jokeren", { scores: [[20, 10, 5]] }, 3],
-		["eenentwintigen", { results: [[3, 3, 1]] }, 1],
-		["hartenjagen", { scores: [[4, 4, 8]] }, 1],
-		["boerenbridge", { scores: [[4, 4, 8]] }, 2],
+		["yatzy", { sheets: [{ ones: 3 }, { ones: 5 }, { ones: 3 }] }, 2, [1]],
+		["tienduizend", { scores: [200, 900, 500] }, 3, [1]],
+		["mexen", { penalties: [2, 3, 0], eliminated: [1, 0] }, 2, [2]],
+		["liars-dice", { outIn: [3, 3, null] }, 2, [2]],
+		["pesten", { hands: [["h2"], ["h3"], []] }, 2, [2]],
+		["jokeren", { scores: [[20, 10, 5]] }, 3, [2]],
+		["eenentwintigen", { results: [[3, 3, 1]] }, 1, [0, 1]],
+		["hartenjagen", { scores: [[4, 4, 8]] }, 1, [0, 1]],
+		["boerenbridge", { scores: [[4, 4, 8]] }, 2, [2]],
+		["klaverjassen", { scores: [[50, 112, 50, 112]] }, 2, [1, 3]],
 	] as const)(
 		"ranks %s against computers, sharing ties",
-		async (gameId, final, position) => {
+		async (gameId, final, position, winners) => {
 			const t = setup();
 			const { createDiceGame, getDiceGame, isDiceGameId } = await import(
 				"@arcadeclub/core/dice/engine"
@@ -349,9 +350,10 @@ describe("profile.overview", () => {
 				isDiceGameId(gameId) ? "dice-games" : "card-games",
 				"room",
 			);
+			const size = gameId === "klaverjassen" ? 4 : 3;
 			const game = isDiceGameId(gameId)
-				? createDiceGame(getDiceGame(gameId), [], 3)
-				: createCardGame(getCardGame(gameId), [], 3);
+				? createDiceGame(getDiceGame(gameId), [], size)
+				: createCardGame(getCardGame(gameId), [], size);
 			await t.run(async (ctx) => {
 				await ctx.db.insert("cardGameStates", {
 					sessionId,
@@ -361,13 +363,14 @@ describe("profile.overview", () => {
 						{ participantId: hostId, autopilot: false },
 						{ botIndex: 0, autopilot: true },
 						{ botIndex: 1, autopilot: true },
+						...(size === 4 ? [{ botIndex: 2, autopilot: true }] : []),
 					],
 					status: "finished",
 					game: {
 						...game,
 						...final,
 						phase: "finished",
-						winners: position === 1 ? [0, 1] : [2],
+						winners,
 					},
 					version: 1,
 					createdAt: 0,
@@ -377,7 +380,7 @@ describe("profile.overview", () => {
 			});
 			expect(
 				(await as(t).query(api.profile.overview, {}))?.recent[0]?.placement,
-			).toEqual({ position, count: 3 });
+			).toEqual({ position, count: size === 4 ? 2 : 3 });
 		},
 	);
 
@@ -471,6 +474,39 @@ describe("profile.overview", () => {
 				(await as(t, OTHER_USER).query(api.profile.overview, {}))?.recent[0]
 					?.placement,
 			).toEqual({ position: 2, count: 3 });
+			if (gameType === "live-quiz") {
+				await t.run(async (ctx) => {
+					const quiz = await ctx.db
+						.query("liveQuizStates")
+						.withIndex("by_session", (q) => q.eq("sessionId", sessionId))
+						.unique();
+					if (!quiz) throw new Error("Missing quiz");
+					await ctx.db.patch(quiz._id, { standings: undefined });
+					for (const row of quiz.standings ?? [])
+						await ctx.db.insert("liveQuizAnswers", {
+							...row,
+							sessionId,
+							questionId: "q",
+							selectedChoiceIds: ["a"],
+							correct: true,
+							answeredAt: 1,
+						});
+				});
+				expect(
+					(await as(t, OTHER_USER).query(api.profile.overview, {}))?.recent[0]
+						?.placement,
+				).toEqual({ position: 2, count: 3 });
+			}
+			if (gameType !== "beat-the-clock") {
+				// Kicking the leader during play leaves just two competitors.
+				await t.run((ctx) =>
+					ctx.db.patch(players[1], { kickedAt: Date.now() - 1 }),
+				);
+				expect(
+					(await as(t, OTHER_USER).query(api.profile.overview, {}))?.recent[0]
+						?.placement,
+				).toBeUndefined();
+			}
 		},
 	);
 	it("counts a live quiz for those who answered, not its host", async () => {
