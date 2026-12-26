@@ -289,7 +289,7 @@ function PersonMenu({
 		};
 	}, [open]);
 	return (
-		<div ref={menu} className="relative">
+		<div ref={menu} className="relative ml-auto">
 			<button
 				type="button"
 				aria-label={fmt(copy.more, { name: person.name })}
@@ -317,7 +317,7 @@ function PersonMenu({
 					) : null}
 					{confirming ? (
 						<div className="space-y-2 p-2">
-							<p className="max-w-60 text-sm text-[var(--club-text)]">
+							<p className="max-w-60 wrap-anywhere text-sm text-[var(--club-text)]">
 								{fmt(copy.blockConfirm, { name: person.name })}
 							</p>
 							<button

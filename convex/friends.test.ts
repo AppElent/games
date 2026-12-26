@@ -142,6 +142,15 @@ async function room(
 }
 
 describe("friend requests", () => {
+	it("excludes requests that can no longer be answered", async () => {
+		const t = setup();
+		await request(t, ANN, BOB);
+		const ann = await playerIdOf(t, ANN);
+		await t.run((ctx) => ctx.db.delete(ann));
+		expect((await overview(t, BOB)).incoming).toEqual([]);
+		expect(await as(t, BOB).query(api.friends.pendingCount, {})).toBe(0);
+	});
+
 	it("makes both players friends once the request is accepted", async () => {
 		const t = setup();
 		expect(await request(t, ANN, BOB)).toBe("sent");
@@ -160,6 +169,7 @@ describe("friend requests", () => {
 
 		const ann = await overview(t, ANN);
 		const bob = await overview(t, BOB);
+		expect(await as(t, BOB).query(api.friends.pendingCount, {})).toBe(0);
 		expect(ann.friends.map((f) => f.name)).toEqual(["Bob"]);
 		expect(bob.friends.map((f) => f.name)).toEqual(["Ann"]);
 		expect([ann.incoming, ann.outgoing, bob.incoming, bob.outgoing]).toEqual([
@@ -608,6 +618,7 @@ describe("invites", () => {
 		expect(await invite(BOB)).toBe("sent");
 		expect(await invite(BOB)).toBe("sent");
 		expect(await as(t, BOB).query(api.friends.invites, {})).toHaveLength(1);
+		expect(await as(t, BOB).query(api.friends.pendingCount, {})).toBe(1);
 		// Bob joins: his invite is done with.
 		const seat = await t.run((ctx) =>
 			ctx.db.insert("sessionParticipants", {
@@ -620,6 +631,7 @@ describe("invites", () => {
 			}),
 		);
 		expect(await as(t, BOB).query(api.friends.invites, {})).toEqual([]);
+		expect(await as(t, BOB).query(api.friends.pendingCount, {})).toBe(0);
 		await t.run((ctx) =>
 			ctx.db.insert("sessionParticipants", {
 				sessionId: open.sessionId,
@@ -805,6 +817,7 @@ describe("signed out", () => {
 		expect(await t.query(api.friends.overview, {})).toBeNull();
 		expect(await t.query(api.friends.recentPlayers, {})).toEqual([]);
 		expect(await t.query(api.friends.invites, {})).toEqual([]);
+		expect(await t.query(api.friends.pendingCount, {})).toBe(0);
 		expect(await t.query(api.friends.friendsToday, { date: TODAY })).toBeNull();
 	});
 });

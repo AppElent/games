@@ -91,7 +91,10 @@ describe("FriendsSection", () => {
 		);
 	});
 
-	it("shows what a friend plays and joins their room", async () => {
+	it.each([
+		{ variant: "pesten", name: "Pesten" },
+		{ variant: null, name: messages.en.catalog["card-games"].title },
+	])("opens a friend's $name room", async ({ variant, name }) => {
 		answer({
 			...EMPTY,
 			friends: [
@@ -99,7 +102,7 @@ describe("FriendsSection", () => {
 					...person("p_noor", "Noor"),
 					room: {
 						gameType: "card-games",
-						variant: "pesten",
+						variant,
 						joinCode: "ABC234",
 						lastSeen: Date.now(),
 					},
@@ -109,9 +112,7 @@ describe("FriendsSection", () => {
 		});
 		await renderScreen(<FriendsSection />);
 		expect(screen.getByText("FRIENDS · 2")).toBeTruthy();
-		expect(
-			screen.getByText(copy.playing.replace("{game}", "Pesten")),
-		).toBeTruthy();
+		expect(screen.getByText(copy.playing.replace("{game}", name))).toBeTruthy();
 		expect(screen.getByText(copy.noRoom)).toBeTruthy();
 		// Only the friend in an open room can be joined.
 		expect(screen.getAllByText(copy.join)).toHaveLength(1);
