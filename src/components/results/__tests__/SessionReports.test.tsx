@@ -10,6 +10,41 @@ vi.mock("convex/react", () => ({ useQuery: () => undefined }));
 afterEach(cleanup);
 
 describe("SessionReport scoreboard", () => {
+	it.each([2, 3, 4])(
+		"shows %i teams in order with former players separate",
+		(count) => {
+			const names = ["Ava", "Bo", "Cal", "Dee"].slice(0, count);
+			render(
+				<LocaleProvider initialLocale="en">
+					<SessionReport
+						session={{ _id: "s" as never, gameType: "beat-the-clock" }}
+						participants={[]}
+						players={[...names, "Quinn"].reverse().map((name) => ({
+							name,
+							participantId: name,
+							won: ["Ava", "Bo"].includes(name),
+							avatar: null,
+							hue: null,
+						}))}
+						clockTeams={names.map((name) => [name])}
+					/>
+				</LocaleProvider>,
+			);
+			expect(
+				screen
+					.getAllByRole("heading", { level: 3 })
+					.map((node) => node.parentElement?.textContent),
+			).toEqual([
+				...[
+					"CometsAvaWon",
+					"RocketsBoWon",
+					"MeteorsCal",
+					"SatellitesDee",
+				].slice(0, count),
+				"Team unknownQuinn",
+			]);
+		},
+	);
 	it("lists who played a table in seat order, the computer too, and marks who won", () => {
 		const { container } = render(
 			<LocaleProvider initialLocale="en">

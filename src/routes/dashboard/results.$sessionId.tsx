@@ -92,7 +92,7 @@ function SessionResultsPage() {
 						? ` — ${plural(locale, players.length, messages.common.results.participants)}`
 						: ""}
 				</p>
-				{winners.length > 0 ? (
+				{!details.clockTeams && winners.length > 0 ? (
 					<p className="mt-2 inline-flex items-center gap-2 rounded-md border border-[var(--club-amber)] bg-[var(--club-amber-dim)] px-3 py-1.5 text-[var(--club-amber)]">
 						<Trophy className="h-4 w-4" />
 						{fmt(messages.common.results.winnersAnnouncement, {
@@ -106,6 +106,7 @@ function SessionResultsPage() {
 				session={session}
 				participants={participants}
 				players={players}
+				clockTeams={details.clockTeams}
 			/>
 		</main>
 	);

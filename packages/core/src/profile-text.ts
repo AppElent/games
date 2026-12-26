@@ -98,3 +98,27 @@ export function recentResult(
 	}
 	return result === "solved" ? me.result.finished : me.result[result];
 }
+
+/** Match the live rotation order. Former players may only have a played record. */
+export function resultGroups<P extends { participantId: string | null }>(
+	players: P[],
+	teams: string[][] | undefined,
+	names: readonly string[],
+	unknownTeam: string,
+) {
+	if (!teams) return [{ title: null, players }];
+	const remaining = new Map(
+		players.map((player) => [player.participantId, player]),
+	);
+	const groups = teams.map((ids, team) => ({
+		title: names[team] ?? unknownTeam,
+		players: ids.flatMap((id) => {
+			const player = remaining.get(id);
+			remaining.delete(id);
+			return player ? [player] : [];
+		}),
+	}));
+	if (remaining.size)
+		groups.push({ title: unknownTeam, players: [...remaining.values()] });
+	return groups;
+}

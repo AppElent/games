@@ -758,6 +758,7 @@ describe("profile.overview", () => {
 			[OTHER_USER, "Daan"],
 			["user_quit", "Quinn"],
 			["user_lobby", "Lou"],
+			["user_removed", "Rae"],
 		] as const;
 		for (const [subject, displayName] of users) {
 			await as(t, subject).mutation(api.sessions.joinByCode, {
@@ -780,9 +781,11 @@ describe("profile.overview", () => {
 				.withIndex("by_session", (q) => q.eq("sessionId", clock.sessionId))
 				.unique();
 			if (!state) throw new Error("no state");
+			await ctx.db.patch(id("user_removed"), { kickedAt: 1 });
 			await ctx.db.patch(state._id, {
 				phase: "finished",
 				members: [
+					{ participantId: id("user_removed"), team: 1, order: 2 },
 					{ participantId: id(HOST_USER), team: 0, order: 0 },
 					{ participantId: id(OTHER_USER), team: 1, order: 1 },
 				],
@@ -795,6 +798,16 @@ describe("profile.overview", () => {
 				winnerParticipantIds: [id(HOST_USER)],
 			});
 		});
+		const details = await t.query(api.profile.resultDetails, {
+			sessionId: clock.sessionId,
+		});
+		expect(details?.clockTeams).toEqual([
+			[details?.players[0]?.participantId],
+			[details?.players[1]?.participantId],
+		]);
+		expect(details?.players).toEqual(
+			await t.query(api.profile.results, { sessionId: clock.sessionId }),
+		);
 		const lobby = await as(t, "user_lobby").query(api.profile.overview, {});
 		expect(lobby?.stats.gamesPlayed).toBe(0);
 		const quit = await as(t, "user_quit").query(api.profile.overview, {});

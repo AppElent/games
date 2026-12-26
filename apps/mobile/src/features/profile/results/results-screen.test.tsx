@@ -32,14 +32,38 @@ function player(
 	};
 }
 
-function answer(bundle: unknown, roster: unknown) {
+function answer(bundle: unknown, roster: unknown, clockTeams?: string[][]) {
 	jest
 		.mocked(useQuery)
 		.mockImplementation(((fn: never) =>
-			getFunctionName(fn) === "profile:results" ? roster : bundle) as never);
+			getFunctionName(fn) === "profile:resultDetails"
+				? roster && { players: roster, clockTeams }
+				: bundle) as never);
 }
 
 describe("ResultsScreen", () => {
+	it.each([2, 3, 4])(
+		"groups %i teams including tied winners and former players",
+		async (count) => {
+			const names = ["Ava", "Bo", "Cal", "Dee"].slice(0, count);
+			answer(
+				session("beat-the-clock", "Clock"),
+				[player("Quinn"), ...names.map((name, i) => player(name, i < 2))],
+				names.map((name) => [`p-${name}`]),
+			);
+			await renderScreen(<ResultsScreen />);
+			expect(
+				screen.getAllByRole("header").map((node) => node.props.children),
+			).toEqual([
+				"Clock",
+				...["Comets", "Rockets", "Meteors", "Satellites"].slice(0, count),
+				"Team unknown",
+			]);
+			for (const name of [...names, "Quinn"])
+				expect(screen.getAllByText(name)).toHaveLength(1);
+			expect(screen.getAllByTestId("results-won")).toHaveLength(2);
+		},
+	);
 	it("lists everyone who played and who won", async () => {
 		answer(session("live-quiz", "Friday quiz"), [
 			player("Anna", true),
