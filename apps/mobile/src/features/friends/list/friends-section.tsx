@@ -198,7 +198,9 @@ export function FriendsSection() {
 					))}
 					{friends.map((friend, index) => {
 						const room = liveFriendRoom(friend.room, now);
-						const game = room ? recentGameName(t, room.gameType, null) : null;
+						const game = room
+							? recentGameName(t, room.gameType, room.variant ?? null)
+							: null;
 						const joinCode = room?.joinCode;
 						return (
 							<PersonRow

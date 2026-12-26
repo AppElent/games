@@ -11,6 +11,7 @@ import { getFunctionName } from "convex/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "#/lib/i18n";
 import { FriendsSection } from "../FriendsSection";
+import { InvitesBadge } from "../InvitesBadge";
 
 const results = new Map<string, unknown>();
 const mutations = new Map<string, ReturnType<typeof vi.fn>>();
@@ -20,6 +21,7 @@ const mutation = (name: string) => {
 	return mutations.get(name) as ReturnType<typeof vi.fn>;
 };
 vi.mock("convex/react", () => ({
+	useConvexAuth: () => ({ isAuthenticated: true }),
 	useQuery: (ref: never) => results.get(getFunctionName(ref)),
 	useMutation: (ref: never) => mutation(getFunctionName(ref)),
 	useConvexConnectionState: () => ({ isWebSocketConnected: true }),
@@ -53,6 +55,23 @@ describe("FriendsSection", () => {
 		mutations.clear();
 	});
 
+	it("updates the navigation badge and removes it when nothing is pending", () => {
+		const badge = () => (
+			<LocaleProvider initialLocale="en">
+				<InvitesBadge />
+			</LocaleProvider>
+		);
+		const { rerender, container } = render(badge());
+		expect(container.textContent).toBe("");
+		for (const count of [2, 1, 0]) {
+			results.set("friends:pendingCount", count);
+			rerender(badge());
+			expect(container.textContent).toBe(
+				count ? `${count}Invites and friend requests: ${count}` : "",
+			);
+		}
+	});
+
 	it("explains friends and offers the link when there are none", () => {
 		show({ ...none, friends: [] });
 		expect(screen.getByText("Play with friends faster")).toBeTruthy();
@@ -76,37 +95,49 @@ describe("FriendsSection", () => {
 		});
 	});
 
-	it("shows a friend's open room with Join, and nothing once their screen went quiet", () => {
-		show({
-			...none,
-			friends: [
-				{
-					playerId: "p_bo",
-					name: "Bo",
-					avatar: null,
-					hue: null,
-					room: { gameType: "beat-the-clock", joinCode: "ABCD", lastSeen: NOW },
-				},
-				{
-					playerId: "p_cy",
-					name: "Cy",
-					avatar: null,
-					hue: null,
-					room: {
-						gameType: "live-quiz",
-						joinCode: "WXYZ",
-						lastSeen: NOW - 120_000,
+	it.each([
+		["card-games", "pesten", "Pesten"],
+		["beat-the-clock", null, "Beat the Clock"],
+		["dice-games", null, messages.en.catalog["dice-games"].title],
+	])(
+		"names a live %s room and hides silent ones",
+		(gameType, variant, name) => {
+			show({
+				...none,
+				friends: [
+					{
+						playerId: "p_bo",
+						name: "Bo",
+						avatar: null,
+						hue: null,
+						room: {
+							gameType,
+							variant,
+							joinCode: "ABCD",
+							lastSeen: NOW,
+						},
 					},
-				},
-			],
-		});
-		expect(screen.getByRole("heading", { name: "Friends · 2" })).toBeTruthy();
-		expect(screen.getByText("Playing Beat the Clock")).toBeTruthy();
-		const joins = screen.getAllByRole("link", { name: "Join" });
-		expect(joins).toHaveLength(1);
-		expect(joins[0]?.getAttribute("href")).toBe("/join?code=ABCD");
-		expect(screen.getByText("No open room")).toBeTruthy();
-	});
+					{
+						playerId: "p_cy",
+						name: "Cy",
+						avatar: null,
+						hue: null,
+						room: {
+							gameType: "live-quiz",
+							joinCode: "WXYZ",
+							lastSeen: NOW - 120_000,
+						},
+					},
+				],
+			});
+			expect(screen.getByRole("heading", { name: "Friends · 2" })).toBeTruthy();
+			expect(screen.getByText(`Playing ${name}`)).toBeTruthy();
+			const joins = screen.getAllByRole("link", { name: "Open join screen" });
+			expect(joins).toHaveLength(1);
+			expect(joins[0]?.getAttribute("href")).toBe("/join?code=ABCD");
+			expect(screen.getByText("No open room")).toBeTruthy();
+		},
+	);
 
 	it("blocks only after the confirm inside the menu", () => {
 		show({
@@ -140,14 +171,17 @@ describe("FriendsSection", () => {
 			{
 				inviteId: "i1",
 				from: { name: "Bo", avatar: null, hue: null },
-				gameType: "live-quiz",
+				gameType: "dice-games",
+				variant: "yatzy",
 				joinCode: "QRST",
 				createdAt: NOW,
 			},
 		]);
-		expect(screen.getByText(/Bo invites you to/)).toBeTruthy();
+		expect(screen.getByText(/Bo invites you to Yatzy/)).toBeTruthy();
 		expect(
-			screen.getByRole("link", { name: "Join" }).getAttribute("href"),
+			screen
+				.getByRole("link", { name: "Open join screen" })
+				.getAttribute("href"),
 		).toBe("/join?code=QRST");
 	});
 
@@ -157,7 +191,8 @@ describe("FriendsSection", () => {
 			{
 				inviteId: "i1",
 				from: { name: "Bo", avatar: null, hue: null },
-				gameType: "live-quiz",
+				gameType: "dice-games",
+				variant: "yatzy",
 				joinCode: "QRST",
 				createdAt: NOW,
 			},
@@ -167,7 +202,7 @@ describe("FriendsSection", () => {
 			await screen.findByText(messages.en.profile.friends.failed),
 		).toBeTruthy();
 		await waitFor(() =>
-			expect(screen.getByText(/Bo invites you to/)).toBeTruthy(),
+			expect(screen.getByText(/Bo invites you to Yatzy/)).toBeTruthy(),
 		);
 	});
 });

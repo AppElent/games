@@ -98,7 +98,8 @@ describe("FriendsSection", () => {
 				{
 					...person("p_noor", "Noor"),
 					room: {
-						gameType: "beat-the-clock",
+						gameType: "card-games",
+						variant: "pesten",
 						joinCode: "ABC234",
 						lastSeen: Date.now(),
 					},
@@ -109,12 +110,7 @@ describe("FriendsSection", () => {
 		await renderScreen(<FriendsSection />);
 		expect(screen.getByText("FRIENDS · 2")).toBeTruthy();
 		expect(
-			screen.getByText(
-				copy.playing.replace(
-					"{game}",
-					messages.en.catalog["beat-the-clock"].title,
-				),
-			),
+			screen.getByText(copy.playing.replace("{game}", "Pesten")),
 		).toBeTruthy();
 		expect(screen.getByText(copy.noRoom)).toBeTruthy();
 		// Only the friend in an open room can be joined.
@@ -148,18 +144,15 @@ describe("FriendsSection", () => {
 				{
 					inviteId: "i1",
 					from: { name: "Noor", avatar: null, hue: null },
-					gameType: "hitster",
+					gameType: "dice-games",
+					variant: "yatzy",
 					joinCode: "XYZ789",
 					createdAt: 1,
 				},
 			],
 		);
 		await renderScreen(<FriendsSection />);
-		expect(
-			screen.getByText(
-				`Noor invites you to ${messages.en.catalog.hitster.title}`,
-			),
-		).toBeTruthy();
+		expect(screen.getByText("Noor invites you to Yatzy")).toBeTruthy();
 		await fireEvent.press(screen.getByTestId("friends-invite-join-0"));
 		expect(mockRouter.push).toHaveBeenCalledWith({
 			pathname: "/join",

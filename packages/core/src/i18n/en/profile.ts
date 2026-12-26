@@ -114,7 +114,8 @@ export const profile = {
 		titleCount: "Friends · {count}",
 		add: "Add friend",
 		emptyTitle: "Play with friends faster",
-		emptyBody: "Friends see when you're in a room and can join in one tap.",
+		emptyBody:
+			"Friends can see what you’re playing. One tap opens the join screen with the code filled in. They confirm there to join.",
 		shareLink: "Share my friend link",
 		linkCopied: "Friend link copied",
 		wantsToBeFriends: "Wants to be friends",
@@ -123,7 +124,7 @@ export const profile = {
 		decline: "Decline",
 		cancelRequest: "Cancel request",
 		playing: "Playing {game}",
-		join: "Join",
+		join: "Open join screen",
 		noRoom: "No open room",
 		more: "More for {name}",
 		remove: "Remove friend",
@@ -168,9 +169,9 @@ export const profile = {
 		},
 		invites: {
 			title: "Invites",
-			badge: "Invites: {count}",
+			badge: "Invites and friend requests: {count}",
 			from: "{name} invites you to {game}",
-			join: "Join",
+			join: "Open join screen",
 			dismiss: "Dismiss",
 		},
 		invite: {

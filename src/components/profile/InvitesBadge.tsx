@@ -2,13 +2,15 @@ import { useConvexAuth, useQuery } from "convex/react";
 import { fmt, useMessages } from "#/lib/i18n";
 import { api } from "../../../convex/_generated/api";
 
-/** The number of open room invites, on the My games link; nothing for none or a guest. */
+/** The number of open invites and incoming friend requests, on the My games link; nothing for none or a guest. */
 export function InvitesBadge() {
 	const { isAuthenticated } = useConvexAuth();
-	const invites = useQuery(api.friends.invites, isAuthenticated ? {} : "skip");
+	const count = useQuery(
+		api.friends.pendingCount,
+		isAuthenticated ? {} : "skip",
+	);
 	const copy = useMessages().profile.friends.invites;
-	const count = invites?.length ?? 0;
-	if (count === 0) return null;
+	if (!count) return null;
 	return (
 		<span className="ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-[var(--club-cyan)] px-1.5 text-xs font-extrabold text-[var(--club-on-accent)] tabular-nums">
 			<span aria-hidden="true">{count}</span>

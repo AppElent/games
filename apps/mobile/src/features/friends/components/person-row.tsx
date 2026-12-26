@@ -51,11 +51,7 @@ export function PersonRow({
 				<AppText variant="body" numberOfLines={1}>
 					{person.name}
 				</AppText>
-				{detail ? (
-					<AppText variant="caption" numberOfLines={2}>
-						{detail}
-					</AppText>
-				) : null}
+				{detail ? <AppText variant="caption">{detail}</AppText> : null}
 			</View>
 			{children ? <View style={styles.actions}>{children}</View> : null}
 		</View>
@@ -64,6 +60,7 @@ export function PersonRow({
 
 const styles = StyleSheet.create({
 	row: {
+		flexWrap: "wrap",
 		flexDirection: "row",
 		alignItems: "center",
 		gap: spacing.md,
@@ -71,6 +68,12 @@ const styles = StyleSheet.create({
 		paddingVertical: spacing.sm,
 		minHeight: 56,
 	},
-	text: { flex: 1, gap: spacing.xxs },
-	actions: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
+	text: { flexGrow: 1, flexBasis: 120, gap: spacing.xxs },
+	actions: {
+		flexWrap: "wrap",
+		marginLeft: "auto",
+		flexDirection: "row",
+		alignItems: "center",
+		gap: spacing.xs,
+	},
 });
