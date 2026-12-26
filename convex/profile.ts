@@ -404,16 +404,9 @@ async function lineupOf(
 										? [{ participantId, cardIds }]
 										: [],
 							);
-							const tokens = new Map(
-								state.tokens.map((row) => [row.participantId, row.tokens]),
-							);
-							const stride = 1 + Math.max(0, ...tokens.values());
+							// The deck-empty result compares cards only. Tokens do not break ties.
 							return placement(
-								rows.map(
-									(row) =>
-										row.cardIds.length * stride +
-										(tokens.get(row.participantId) ?? 0),
-								),
+								rows.map((row) => row.cardIds.length),
 								rows.findIndex((row) => row.participantId === id),
 							);
 						},
@@ -443,6 +436,7 @@ async function lineupOf(
 			return {
 				...ofPlayers(players, (id) => winners.includes(id)),
 				rank: async (id, kept) => {
+					if (!winners.length) return null;
 					let standings = quiz?.standings;
 					// Between saving the answering players and saving totals, quizzes
 					// only kept the roster. Bound this fallback across the 20 recent rows.

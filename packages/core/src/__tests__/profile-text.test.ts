@@ -14,6 +14,18 @@ import {
 const named = (...names: string[]) => names.map((name) => ({ name }));
 
 describe("profile text", () => {
+	it.each(["2nd", "12th", "13th", "21st", "22nd", "23rd"])(
+		"formats %s place",
+		(label) => {
+			const position = Number.parseInt(label, 10);
+			expect(recentResult(en.me, "lost", null, { position, count: 24 })).toBe(
+				`${label} of 24`,
+			);
+			expect(recentResult(nl.me, "lost", null, { position, count: 24 })).toBe(
+				`${position}e van 24`,
+			);
+		},
+	);
 	it("rounds completed game win rates and omits the rate without games", () => {
 		expect(gameRecord(en.me, { played: 0, won: 0 })).toBe("0 played · 0 won");
 		expect(gameRecord(en.me, { played: 3, won: 0 })).toBe(

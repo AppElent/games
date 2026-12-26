@@ -384,6 +384,54 @@ describe("profile.overview", () => {
 		},
 	);
 
+	it("reranks a table after a removed leader, keeping the computers", async () => {
+		const t = setup();
+		const { sessionId, hostId, joinCode } = await hostSession(
+			t,
+			"dice-games",
+			"room",
+		);
+		const joined = await as(t, OTHER_USER).mutation(api.sessions.joinByCode, {
+			joinCode: joinCode ?? "",
+			displayName: "Daan",
+		});
+		const removed = joined.participantId as ParticipantId;
+		const { createDiceGame, DICE_GAMES } = await import(
+			"@arcadeclub/core/dice/engine"
+		);
+		await t.run(async (ctx) => {
+			await ctx.db.patch(removed, { kickedAt: Date.now() - 1 });
+			await ctx.db.insert("cardGameStates", {
+				sessionId,
+				gameId: "yatzy",
+				options: [],
+				seats: [
+					{ participantId: hostId, autopilot: false },
+					{ participantId: removed, autopilot: false },
+					{ botIndex: 0, autopilot: true },
+					{ botIndex: 1, autopilot: true },
+				],
+				status: "finished",
+				game: {
+					...createDiceGame(DICE_GAMES.yatzy, [], 4),
+					phase: "finished",
+					sheets: [4, 5, 1, 2].map((ones) => ({ ones })),
+					winners: [0],
+				},
+				version: 1,
+				createdAt: 0,
+				updatedAt: 0,
+			});
+			await ctx.db.patch(sessionId, {
+				status: "completed",
+				endedAt: Date.now(),
+			});
+		});
+		expect(
+			(await as(t).query(api.profile.overview, {}))?.recent[0]?.placement,
+		).toEqual({ position: 1, count: 3 });
+	});
+
 	it.each(["beat-the-clock", "hitster", "live-quiz"] as const)(
 		"ranks %s by its final standings",
 		async (gameType) => {
@@ -454,9 +502,9 @@ describe("profile.overview", () => {
 					await ctx.db.patch(state._id, {
 						phase: "finished",
 						turnOrder: players,
-						timelines: players.map((participantId) => ({
+						timelines: players.map((participantId, i) => ({
 							participantId,
-							cardIds: ["a"],
+							cardIds: i === 2 ? ["a"] : ["a", "b"],
 						})),
 						tokens: players.map((participantId, i) => ({
 							participantId,
@@ -467,14 +515,48 @@ describe("profile.overview", () => {
 				await ctx.db.patch(sessionId, {
 					status: "completed",
 					endedAt: Date.now(),
-					winnerParticipantIds: [players[1]],
+					winnerParticipantIds: [players[gameType === "hitster" ? 0 : 1]],
 				});
 			});
 			expect(
 				(await as(t, OTHER_USER).query(api.profile.overview, {}))?.recent[0]
 					?.placement,
-			).toEqual({ position: 2, count: 3 });
+			).toEqual({ position: gameType === "hitster" ? 1 : 2, count: 3 });
+			if (gameType === "hitster") {
+				expect(
+					(await as(t, "p2").query(api.profile.overview, {}))?.recent[0]
+						?.placement,
+				).toEqual({ position: 1, count: 3 });
+				expect(
+					(await as(t, "p3").query(api.profile.overview, {}))?.recent[0]
+						?.placement,
+				).toEqual({ position: 3, count: 3 });
+			}
+			if (gameType === "beat-the-clock") {
+				await t.run(async (ctx) => {
+					const state = await ctx.db
+						.query("beatTheClockStates")
+						.withIndex("by_session", (q) => q.eq("sessionId", sessionId))
+						.unique();
+					if (!state) throw new Error("Missing clock");
+					await ctx.db.patch(state._id, {
+						scores: [2, 4],
+						teamCount: 2,
+						members: state.members.map((member) => ({
+							...member,
+							team: member.team % 2,
+						})),
+					});
+				});
+				expect(
+					(await as(t, OTHER_USER).query(api.profile.overview, {}))?.recent[0]
+						?.placement,
+				).toEqual({ position: 2, count: 2 });
+			}
 			if (gameType === "live-quiz") {
+				const host = (await as(t).query(api.profile.overview, {}))?.recent[0];
+				expect(host?.result).toBe("hosted");
+				expect(host?.placement).toBeUndefined();
 				await t.run(async (ctx) => {
 					const quiz = await ctx.db
 						.query("liveQuizStates")
@@ -496,9 +578,46 @@ describe("profile.overview", () => {
 					(await as(t, OTHER_USER).query(api.profile.overview, {}))?.recent[0]
 						?.placement,
 				).toEqual({ position: 2, count: 3 });
+
+				await t.run(async (ctx) => {
+					for (let i = 3; i < 501; i++)
+						await ctx.db.insert("liveQuizAnswers", {
+							sessionId,
+							participantId: players[i % 3],
+							questionId: String(i),
+							selectedChoiceIds: ["a"],
+							correct: false,
+							score: 0,
+							answeredAt: i,
+						});
+				});
+				const row = (await as(t, OTHER_USER).query(api.profile.overview, {}))
+					?.recent[0];
+				expect(row?.result).toBe("lost");
+				expect(row?.placement).toBeUndefined();
+				// No correct answers means no winner, even with a complete scoreboard.
+				await t.run(async (ctx) => {
+					const state = await ctx.db
+						.query("liveQuizStates")
+						.withIndex("by_session", (q) => q.eq("sessionId", sessionId))
+						.unique();
+					if (!state) throw new Error("Missing quiz");
+					await ctx.db.patch(state._id, {
+						standings: players.map((participantId) => ({
+							participantId,
+							score: 0,
+						})),
+					});
+					await ctx.db.patch(sessionId, { winnerParticipantIds: [] });
+				});
+				const scoreless = (
+					await as(t, OTHER_USER).query(api.profile.overview, {})
+				)?.recent[0];
+				expect(scoreless?.result).toBe("finished");
+				expect(scoreless?.placement).toBeUndefined();
 			}
 			if (gameType !== "beat-the-clock") {
-				// Kicking the leader during play leaves just two competitors.
+				// Removing a player during play leaves just two competitors.
 				await t.run((ctx) =>
 					ctx.db.patch(players[1], { kickedAt: Date.now() - 1 }),
 				);
@@ -829,6 +948,10 @@ describe("profile.overview", () => {
 				joinCode: joinCode ?? "",
 				displayName: "Daan",
 			});
+			await as(t, "user_third").mutation(api.sessions.joinByCode, {
+				joinCode: joinCode ?? "",
+				displayName: "Sam",
+			});
 			await t.mutation(api.hitster.start, { sessionId, participantId: hostId });
 			await t.run(async (ctx) => {
 				const state = await ctx.db
@@ -845,6 +968,10 @@ describe("profile.overview", () => {
 			});
 		}
 		const daan = await as(t, OTHER_USER).query(api.profile.overview, {});
+		expect(daan?.recent.map((game) => game.placement)).toEqual([
+			undefined,
+			undefined,
+		]);
 		expect(daan?.stats).toMatchObject({ gamesPlayed: 2, wins: 1 });
 		expect(daan?.recent.map((game) => game.result)).toEqual(["lost", "won"]);
 	});
