@@ -448,6 +448,15 @@ export default defineSchema({
 		showCorrectAnswer: v.boolean(),
 		// Who answered, set as the quiz ends; unset on quizzes from before it.
 		players: v.optional(v.array(v.id("sessionParticipants"))),
+		// Keep profile reads independent of the number of questions.
+		standings: v.optional(
+			v.array(
+				v.object({
+					participantId: v.id("sessionParticipants"),
+					score: v.number(),
+				}),
+			),
+		),
 	}).index("by_session", ["sessionId"]),
 
 	liveQuizAnswers: defineTable({

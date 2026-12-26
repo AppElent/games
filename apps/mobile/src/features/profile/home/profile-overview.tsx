@@ -261,7 +261,12 @@ function RecentGames({ recent }: { recent: Overview["recent"] }) {
 			</AppText>
 			<Card style={styles.list}>
 				{recent.map((game, index) => {
-					const result = recentResult(me, game.result, game.seconds);
+					const result = recentResult(
+						me,
+						game.result,
+						game.seconds,
+						game.placement,
+					);
 					const name = recentGameName(t, game.gameType, game.variant);
 					const players = namedRecentPlayers(t, game.players);
 					const line = `${recentPlayersLine(me, locale, players, game.otherPlayers)} · ${new Date(
