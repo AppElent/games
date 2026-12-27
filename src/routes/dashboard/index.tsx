@@ -99,7 +99,7 @@ function MyGames() {
 	}
 	if (overview === null) return null;
 	return (
-		<div className="grid gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+		<div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
 			<div className="space-y-6">
 				<ProfileCard
 					name={name}
@@ -213,7 +213,7 @@ function PerGame({ stats }: { stats: Overview["stats"] }) {
 	);
 }
 
-function RecentGames({ recent }: { recent: Overview["recent"] }) {
+export function RecentGames({ recent }: { recent: Overview["recent"] }) {
 	const { messages, locale } = useI18n();
 	const me = messages.profile.me;
 	if (recent.length === 0) {
@@ -266,7 +266,7 @@ function RecentGames({ recent }: { recent: Overview["recent"] }) {
 									</span>
 								</span>
 								<span className="shrink-0 text-sm font-bold text-[var(--club-text)]">
-									{recentResult(me, game.result, game.seconds)}
+									{recentResult(me, game.result, game.seconds, game.placement)}
 								</span>
 								<ChevronRight className="h-4 w-4 shrink-0 text-[var(--club-muted)]" />
 							</Link>

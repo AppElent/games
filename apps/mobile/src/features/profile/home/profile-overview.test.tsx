@@ -49,6 +49,17 @@ const OVERVIEW = {
 			players: [],
 			otherPlayers: 0,
 		},
+		{
+			sessionId: "s2",
+			gameType: "hitster",
+			variant: null,
+			endedAt: 1,
+			result: "lost",
+			seconds: null,
+			players: [],
+			otherPlayers: 3,
+			placement: { position: 3, count: 4 },
+		},
 	],
 };
 
@@ -74,6 +85,7 @@ describe("ProfileOverview", () => {
 		expect(screen.getByTestId("profile-stat-most")).toHaveTextContent(
 			/Music Timeline/,
 		);
+		expect(screen.getByText("3rd of 4")).toBeTruthy();
 		expect(screen.getByText("Solved 9:48")).toBeTruthy();
 		expect(screen.getByTestId("profile-game-hitster")).toHaveTextContent(
 			"Music Timeline60 played · 20 won (33%)",

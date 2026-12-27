@@ -35,6 +35,7 @@ import type * as lib_guestRooms from "../lib/guestRooms.js";
 import type * as lib_hostedSession from "../lib/hostedSession.js";
 import type * as lib_join from "../lib/join.js";
 import type * as lib_liveQuiz from "../lib/liveQuiz.js";
+import type * as lib_placement from "../lib/placement.js";
 import type * as lib_profiles from "../lib/profiles.js";
 import type * as lib_sudokuDaily from "../lib/sudokuDaily.js";
 import type * as lib_tableGames from "../lib/tableGames.js";
@@ -83,6 +84,7 @@ declare const fullApi: ApiFromModules<{
   "lib/hostedSession": typeof lib_hostedSession;
   "lib/join": typeof lib_join;
   "lib/liveQuiz": typeof lib_liveQuiz;
+  "lib/placement": typeof lib_placement;
   "lib/profiles": typeof lib_profiles;
   "lib/sudokuDaily": typeof lib_sudokuDaily;
   "lib/tableGames": typeof lib_tableGames;

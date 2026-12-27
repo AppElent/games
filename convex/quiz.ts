@@ -3,6 +3,7 @@ import {
 	getNextQuizPhase,
 	isCorrectAnswer,
 	quizOutcome,
+	summarizeScores,
 } from "@arcadeclub/core/quiz";
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
@@ -241,15 +242,20 @@ export const advancePhase = mutation({
 			// Who the host removed is off the quiz: no win, as in its report.
 			const session = await loadSession(ctx, "live-quiz", args.sessionId);
 			const participants = await listParticipants(ctx, args.sessionId);
+			const answers = await countedQuizAnswers(ctx, session, participants);
 			const outcome = quizOutcome(
 				participants.map((participant) => participant._id),
-				await countedQuizAnswers(ctx, session, participants),
+				answers,
 			);
 			await finishSession(
 				ctx,
 				quizState,
 				// Its players for the profile, in join order, read in one go.
-				{ ...next, players: outcome.players },
+				{
+					...next,
+					players: outcome.players,
+					standings: summarizeScores(answers).ranking,
+				},
 				{ now, winners: outcome.winners },
 			);
 		} else {

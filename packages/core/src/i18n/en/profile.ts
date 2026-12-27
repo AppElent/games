@@ -220,6 +220,11 @@ export const profile = {
 		and: "and",
 		alone: "Solo",
 		result: {
+			first: "{position}st of {count}",
+			second: "{position}nd of {count}",
+			third: "{position}rd of {count}",
+			other: "{position}th of {count}",
+
 			won: "Won",
 			lost: "Lost",
 			solved: "Solved {time}",

@@ -13,6 +13,7 @@ import {
 	freezeClock,
 	guestIdOf,
 	HOST_USER,
+	HOSTED,
 	hostSession,
 	type ParticipantId,
 	type SessionId,
@@ -214,6 +215,80 @@ describe("account.exportMyData", () => {
 			expect(text).not.toContain(secret);
 		}
 	});
+
+	it.each(["won", "lost", "competitive"] as const)(
+		"matches both Music Timeline profiles for a %s result",
+		async (result) => {
+			const t = setup();
+			const { sessionId, participantId, joinCode } = await t
+				.withIdentity({ subject: HOST_USER })
+				.mutation(api.hitster.create, {
+					...HOSTED,
+					mode: result === "competitive" ? "original" : "coop",
+					packId: "normal",
+					targetCards: 5,
+					turnTimerSeconds: 30,
+					playbackMode: "hostDevice",
+				});
+			await t
+				.withIdentity({ subject: OTHER_USER })
+				.mutation(api.sessions.joinByCode, {
+					joinCode: joinCode ?? "",
+					displayName: "Rival",
+				});
+			await t.mutation(api.hitster.start, { sessionId, participantId });
+			await t.run(async (ctx) => {
+				const state = await ctx.db
+					.query("hitsterGameStates")
+					.withIndex("by_session", (q) => q.eq("sessionId", sessionId))
+					.unique();
+				if (!state) throw new Error("Missing Music Timeline state");
+				await ctx.db.patch(state._id, {
+					phase: "finished",
+					...(result === "competitive"
+						? { winnerParticipantId: participantId }
+						: { coopResult: result }),
+				});
+				await ctx.db.patch(sessionId, {
+					status: "completed",
+					endedAt: Date.now(),
+					winnerParticipantIds: result === "competitive" ? [participantId] : [],
+				});
+			});
+			for (const subject of [HOST_USER, OTHER_USER]) {
+				const won =
+					result === "won" ||
+					(result === "competitive" && subject === HOST_USER);
+				const profile = await t
+					.withIdentity({ subject })
+					.query(api.profile.overview, {});
+				expect(profile?.recent[0]?.result).toBe(won ? "won" : "lost");
+				const tables = await exportAll(t, subject);
+				expect(tables.gameSessions).toMatchObject([{ won }]);
+				expect(tables.hitsterGameStates).toMatchObject([{ won }]);
+			}
+		},
+	);
+
+	it.each([0, 1])(
+		"counts a legacy quiz winner only if removed after the finish (offset %i)",
+		async (offset) => {
+			const t = setup();
+			const { sessionId, rivalId } = await sharedRoom(t);
+			const endedAt = Date.now();
+			await t.run(async (ctx) => {
+				await ctx.db.patch(sessionId, { status: "completed", endedAt });
+				await ctx.db.patch(rivalId, { kickedAt: endedAt + offset });
+			});
+			const profile = await t
+				.withIdentity({ subject: OTHER_USER })
+				.query(api.profile.overview, {});
+			expect(profile?.stats.wins).toBe(offset);
+			expect((await exportAll(t, OTHER_USER)).gameSessions).toMatchObject([
+				{ won: offset > 0 },
+			]);
+		},
+	);
 
 	it("never includes another account's data", async () => {
 		const t = setup();
