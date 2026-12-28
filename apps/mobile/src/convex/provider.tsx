@@ -1,10 +1,16 @@
 /** The phone as a second client of the web app's Convex deployment. */
 import { reportConvexCallFailures } from "@arcadeclub/core/convex-failures";
 import { useAuth } from "@clerk/expo";
-import { ConvexReactClient } from "convex/react";
-import { ConvexProviderWithClerk } from "convex/react-clerk";
+import { ConvexProviderWithAuth, ConvexReactClient } from "convex/react";
 import { getFunctionName } from "convex/server";
-import type { ReactNode } from "react";
+import {
+	type ReactNode,
+	useCallback,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import { env } from "../env";
 import { reportConvexCallFailure } from "../observability/report";
 
@@ -45,8 +51,66 @@ reportConvexCallFailures(convex, {
 
 export function AppConvexProvider({ children }: { children: ReactNode }) {
 	return (
-		<ConvexProviderWithClerk client={convex} useAuth={useAuth}>
+		<ConvexProviderWithAuth client={convex} useAuth={useConvexAuthFromClerk}>
 			{children}
-		</ConvexProviderWithClerk>
+		</ConvexProviderWithAuth>
+	);
+}
+
+type ConnectionSource = Pick<
+	ConvexReactClient,
+	"connectionState" | "subscribeToConnectionState"
+>;
+
+/**
+ * `convex/react-clerk`'s hook, plus a second try once the network is back.
+ *
+ * Convex gives up on auth after a token fetch comes back empty twice (as it
+ * does offline, say after an offline start) and only asks again when this
+ * hook hands it a new `fetchAccessToken`. So when the socket connects again
+ * after an empty fetch, the hook makes a new one, and the signed-in player's
+ * queries run as them again instead of as a guest.
+ */
+export function useConvexAuthFromClerk(source: ConnectionSource = convex) {
+	const { isLoaded, isSignedIn, getToken, orgId, orgRole, sessionId } =
+		useAuth();
+	const [attempt, setAttempt] = useState(0);
+	const tokenMissing = useRef(false);
+
+	useEffect(() => {
+		if (!isSignedIn) return;
+		let connected = source.connectionState().isWebSocketConnected;
+		return source.subscribeToConnectionState((state) => {
+			const reconnected = !connected && state.isWebSocketConnected;
+			connected = state.isWebSocketConnected;
+			if (reconnected && tokenMissing.current) setAttempt((n) => n + 1);
+		});
+	}, [isSignedIn, source]);
+
+	// A new function on each change makes Convex call setAuth again. Clerk's
+	// Expo `getToken` is a new function every render, so it stays out.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: see above; `attempt` is the retry.
+	const fetchAccessToken = useCallback(
+		async ({ forceRefreshToken }: { forceRefreshToken: boolean }) => {
+			let token: string | null = null;
+			try {
+				token = await getToken({
+					template: "convex",
+					skipCache: forceRefreshToken,
+				});
+			} catch {}
+			tokenMissing.current = !token;
+			return token;
+		},
+		[orgId, orgRole, sessionId, attempt],
+	);
+
+	return useMemo(
+		() => ({
+			isLoading: !isLoaded,
+			isAuthenticated: isSignedIn ?? false,
+			fetchAccessToken,
+		}),
+		[isLoaded, isSignedIn, fetchAccessToken],
 	);
 }

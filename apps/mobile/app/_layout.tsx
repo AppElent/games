@@ -39,6 +39,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { publishableKey } from "../src/auth/config";
 import { takeReturnTarget } from "../src/auth/return-target";
+import { useAdoptRestoredSession } from "../src/auth/use-adopt-restored-session";
 import { AppConvexProvider } from "../src/convex/provider";
 import { AppQueryCacheProvider } from "../src/convex/query-cache";
 import { useGuestClaim } from "../src/features/profile/avatar/use-guest-claim";
@@ -143,6 +144,7 @@ function ThemedRoot() {
  */
 function ScopedQueryCache({ children }: { children: ReactNode }) {
 	const { userId } = useAuth();
+	useAdoptRestoredSession();
 	useForgetProfileOnLeave(userId);
 	return (
 		<AppQueryCacheProvider scope={userId ?? "guest"}>

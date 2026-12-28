@@ -15,10 +15,11 @@ import {
 	deleteAccount as runDeletion,
 } from "@arcadeclub/core/account-deletion";
 import { GameRuleError } from "@arcadeclub/core/errors";
-import { useAuth, useClerk, useUser } from "@clerk/expo";
+import { useClerk, useUser } from "@clerk/expo";
 import { useMutation } from "convex/react";
 import { useEffect, useRef, useState } from "react";
 import { signOutToReturn } from "../../../auth/return-target";
+import { useSignOut } from "../../../auth/sign-out";
 import { api } from "../../../convex/api";
 import { useBackendAuthReady } from "../../sessions/use-backend-auth-ready";
 import { useSessionAction } from "../../sessions/use-session-action";
@@ -35,7 +36,7 @@ export function useDeleteAccount(
 ) {
 	const { user } = useUser();
 	const clerk = useClerk();
-	const { signOut } = useAuth();
+	const signOut = useSignOut();
 	const backendAuth = useBackendAuthReady();
 	const deleteMyData = useMutation(api.account.deleteMyData);
 	/**

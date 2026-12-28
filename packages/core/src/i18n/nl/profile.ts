@@ -5,6 +5,8 @@ export const profile = {
 	accountMenu: "Accountmenu",
 	signedInAs: "Ingelogd als {email}",
 	signOut: "Uitloggen",
+	signOutOffline:
+		"Uitloggen kan alleen met internet. Probeer het opnieuw als je online bent.",
 	loading: "Laden…",
 	profileTitle: "Profiel",
 	email: "E-mail: {email}",

@@ -15,6 +15,7 @@ import * as Updates from "expo-updates";
 import * as WebBrowser from "expo-web-browser";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
+import { SignOutOfflineError, useSignOut } from "../../../auth/sign-out";
 import { env } from "../../../env";
 import { fmt, type Locale, useI18n } from "../../../i18n";
 import { openFeedbackForm, sentryEnabled } from "../../../observability/init";
@@ -49,7 +50,9 @@ export function ProfileScreen() {
 	const router = useRouter();
 	const { t, locale, setLocale } = useI18n();
 	const copy = t.profile;
-	const { isSignedIn, signOut } = useAuth();
+	const { isSignedIn } = useAuth();
+	const signOut = useSignOut();
+	const [signOutOffline, setSignOutOffline] = useState(false);
 	const { user } = useUser();
 	const identity = usePlayerIdentity();
 	const appearance = useAppearance();
@@ -116,14 +119,19 @@ export function ProfileScreen() {
 							busy={signingOut}
 							onPress={async () => {
 								setSigningOut(true);
+								setSignOutOffline(false);
 								try {
 									await signOut();
+								} catch (caught) {
+									if (!(caught instanceof SignOutOfflineError)) throw caught;
+									setSignOutOffline(true);
 								} finally {
 									setSigningOut(false);
 								}
 							}}
 							testID="profile-sign-out"
 						/>
+						<Notice message={signOutOffline ? copy.signOutOffline : null} />
 						<Button
 							variant="secondary"
 							label={copy.exportData.action}

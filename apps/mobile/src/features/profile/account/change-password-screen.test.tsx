@@ -1,9 +1,10 @@
 import { messages } from "@arcadeclub/core/messages";
-import { useAuth, useClerk, useUser } from "@clerk/expo";
+import { useClerk, useUser } from "@clerk/expo";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { Alert } from "react-native";
 import { renderScreen } from "../../../../test/render-screen";
 import { takeReturnTarget } from "../../../auth/return-target";
+import { useSignOut } from "../../../auth/sign-out";
 import { ChangePasswordScreen } from "./change-password-screen";
 
 const copy = messages.en.profile.password;
@@ -16,8 +17,8 @@ jest.mock("expo-router", () => ({
 	Stack: { Screen: () => null },
 	useRouter: () => ({ push: mockPush, dismissTo: mockDismissTo, back() {} }),
 }));
+jest.mock("../../../auth/sign-out", () => ({ useSignOut: jest.fn() }));
 jest.mock("@clerk/expo", () => ({
-	useAuth: jest.fn(),
 	useClerk: jest.fn(),
 	useUser: jest.fn(),
 }));
@@ -65,9 +66,7 @@ describe("ChangePasswordScreen", () => {
 			mock.mockReset();
 		}
 		signOut.mockResolvedValue(undefined);
-		jest
-			.mocked(useAuth)
-			.mockReturnValue({ signOut } as unknown as ReturnType<typeof useAuth>);
+		jest.mocked(useSignOut).mockReturnValue(signOut);
 		takeReturnTarget("user_1");
 		jest
 			.spyOn(Alert, "alert")

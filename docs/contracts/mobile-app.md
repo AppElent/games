@@ -53,11 +53,18 @@ the [mobile runbook](../runbooks/mobile.md).
   same identity (`profile-cache.ts`); leaving or deleting the account drops it.
   `useGuestClaim` (mounted at the root) moves the guest's online seats and
   avatar to the account on sign-in, beside the Sudoku sync below.
-- The app starts offline. The splash waits for Clerk, which restores the last
-  signed-in client from its resource cache (`__experimental_resourceCache` in
-  `app/_layout.tsx`) when the network does not answer, and checks it again once
-  the network is back. Removing that option makes an offline cold start hang on
-  the splash.
+- The app starts offline. The splash waits for Clerk, which loads the last
+  client it kept (`__experimental_resourceCache` in `app/_layout.tsx`) when the
+  network does not answer; without that option an offline cold start hangs on
+  the splash. With nothing kept yet (the first start of such a build) it starts
+  signed out, and `useAdoptRestoredSession` activates the account's session once
+  Clerk's background retry brings it back. Once Convex's socket connects again
+  after an empty token fetch, `useConvexAuthFromClerk` (`src/convex/provider.tsx`)
+  asks for a token again, so the account's queries do not stay a guest's.
+- Signing out needs a connection (`src/auth/sign-out.ts`): offline Profile says
+  so and stays signed in, and a sign-out whose request was lost puts the session
+  back. Clerk would otherwise sign out only on the phone, and the kept client
+  would sign the account back in at the next start.
 - Sudoku saves on the phone first, so play works offline. A guest's puzzles stay on
   the phone. A signed-in player's puzzles also go to their account through the web's
   `api.sudoku` functions (`saves/sudoku-cloud-sync.ts`, mounted at the root): each

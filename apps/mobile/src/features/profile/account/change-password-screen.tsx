@@ -19,11 +19,12 @@
  * An account with no password (social sign-in or emailed codes only) has
  * nothing to change; Profile hides the link and this screen explains.
  */
-import { useAuth, useUser } from "@clerk/expo";
+import { useUser } from "@clerk/expo";
 import { Stack, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Alert, type TextInputInstance } from "react-native";
 import { signOutToReturn } from "../../../auth/return-target";
+import { useSignOut } from "../../../auth/sign-out";
 import { useI18n } from "../../../i18n";
 import { Button } from "../../../ui/button";
 import { CenteredState } from "../../../ui/centered-state";
@@ -41,7 +42,7 @@ import { useChangePassword } from "./use-change-password";
 
 export function ChangePasswordScreen() {
 	const { user, isLoaded } = useUser();
-	const { signOut } = useAuth();
+	const signOut = useSignOut();
 	const { t } = useI18n();
 	const copy = t.profile.password;
 	const router = useRouter();

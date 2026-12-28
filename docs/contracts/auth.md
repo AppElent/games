@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing sign-in, sign-up, account, theme sync, or how the Clerk session reaches Convex.
-version: 1.11.0
+version: 1.12.0
 status: current
 ---
 
@@ -22,7 +22,10 @@ every Convex call. The UI in `src/lib/auth` is copied from the shared
   forgot-password and account, and the `afterAuth` redirect).
 - `src/integrations/convex/provider.tsx` must use `ConvexProviderWithClerk` (from
   `convex/react-clerk`) with Clerk's `useAuth`, not a bare `ConvexProvider`; otherwise
-  the JWT never reaches Convex.
+  the JWT never reaches Convex. The phone's `apps/mobile/src/convex/provider.tsx` uses
+  `ConvexProviderWithAuth` with `useConvexAuthFromClerk`, the same hook plus a new
+  token fetch when the socket reconnects after an empty one (offline starts, see
+  [mobile app](mobile-app.md)).
 - Web sign-in (`SignInForm`) takes email and password, or "Email me a sign-in code"
   (`useEmailCodeSignIn`, Clerk's `emailCode` first factor, as on the phone) for
   accounts without a password: the code step replaces the password step on the same

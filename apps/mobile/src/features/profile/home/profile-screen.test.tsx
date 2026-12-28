@@ -13,12 +13,16 @@ const mockRouter = {
 };
 
 jest.mock("expo-router", () => ({ useRouter: () => mockRouter }));
+const mockSignOut = jest.fn();
+jest.mock("../../../auth/sign-out", () => ({
+	...jest.requireActual("../../../auth/sign-out"),
+	useSignOut: () => mockSignOut,
+}));
 jest.mock("@clerk/expo", () => ({
 	useAuth: () => ({
 		isLoaded: true,
 		isSignedIn: mockSignedIn,
 		getToken: jest.fn(),
-		signOut: jest.fn(),
 	}),
 	useUser: () => ({
 		isLoaded: true,
@@ -59,6 +63,28 @@ describe("ProfileScreen for a guest", () => {
 		expect(mockRouter.push).toHaveBeenCalledWith("/sign-in");
 		expect(mockRouter.replace).not.toHaveBeenCalled();
 		expect(mockRouter.dismissTo).not.toHaveBeenCalled();
+	});
+});
+
+describe("ProfileScreen sign-out", () => {
+	beforeEach(() => mockSignOut.mockReset());
+
+	it("says sign-out needs a connection when it could not reach Clerk", async () => {
+		const { SignOutOfflineError } = jest.requireActual<
+			typeof import("../../../auth/sign-out")
+		>("../../../auth/sign-out");
+		mockSignOut.mockRejectedValueOnce(new SignOutOfflineError());
+		await renderScreen(<ProfileScreen />);
+		const { signOutOffline } = messages.en.profile;
+		expect(screen.queryByText(signOutOffline)).toBeNull();
+
+		await fireEvent.press(screen.getByTestId("profile-sign-out"));
+		expect(await screen.findByText(signOutOffline)).toBeTruthy();
+
+		// Online again, the next try clears it.
+		mockSignOut.mockResolvedValueOnce(undefined);
+		await fireEvent.press(screen.getByTestId("profile-sign-out"));
+		expect(screen.queryByText(signOutOffline)).toBeNull();
 	});
 });
 

@@ -3,6 +3,8 @@ export const profile = {
 	accountMenu: "Account menu",
 	signedInAs: "Signed in as {email}",
 	signOut: "Sign out",
+	signOutOffline:
+		"Signing out needs a connection. Try again once you're online.",
 	loading: "Loading…",
 	profileTitle: "Profile",
 	email: "Email: {email}",

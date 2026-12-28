@@ -15,9 +15,12 @@ let mockRecentSignIn: boolean;
 /** What Clerk offers to verify the session with. */
 let mockFactors: Record<string, unknown>[];
 
+jest.mock("../../../auth/sign-out", () => ({
+	...jest.requireActual("../../../auth/sign-out"),
+	useSignOut: () => mockSignOut,
+}));
 jest.mock("@clerk/expo", () => ({
 	useUser: () => ({ user: mockUser }),
-	useAuth: () => ({ signOut: mockSignOut }),
 	useClerk: () => ({
 		get session() {
 			return (
