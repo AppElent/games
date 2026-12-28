@@ -65,6 +65,9 @@ describe("friendCodeFromLink", () => {
 		expect(friendCodeFromLink(link("K7QM2XEXTRA"))).toBeNull();
 		expect(friendCodeFromLink(link("K7Q-M2X"))).toBeNull();
 		expect(friendCodeFromLink(link("K7QM20"))).toBeNull();
+		expect(friendCodeFromLink(link("K7QM2X?EXTRA"))).toBeNull();
+		expect(friendCodeFromLink(link("K7QM2X=EXTRA"))).toBeNull();
+		expect(friendCodeFromLink(`${link("K7QM2X")}&from=qr`)).toBe("K7QM2X");
 		expect(
 			friendCodeFromLink("https://arcade.test/x/friend?code=K7QM2X"),
 		).toBeNull();

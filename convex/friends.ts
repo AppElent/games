@@ -12,6 +12,7 @@ import {
 	isFriendCode,
 	makeFriendCode,
 	normalizeFriendCode,
+	PHONE_TURN_GAME_TYPES,
 	RECENT_PLAYERS_LIMIT,
 	TURN_GAME_TYPES,
 	type TurnGameType,
@@ -312,6 +313,23 @@ async function gamesWaitingOn(ctx: ReadCtx, userId: string) {
 }
 
 /**
+ * The game shared with this friend that waits on the caller, the newest
+ * first, one the phone offers too ahead of a web-only one.
+ */
+function turnWith(
+	games: Awaited<ReturnType<typeof gamesWaitingOn>>,
+	friendUserId: string,
+) {
+	const shared = games.filter(({ players }) => players.has(friendUserId));
+	return (
+		(
+			shared.find(({ turn }) => PHONE_TURN_GAME_TYPES.has(turn.gameType)) ??
+			shared[0]
+		)?.turn ?? null
+	);
+}
+
+/**
  * The game in this session, when it waits on this seat to move, with the
  * participants seated at it; null otherwise.
  */
@@ -519,9 +537,7 @@ export const overview = query({
 				avatar: other.avatar,
 				hue: other.hue,
 				room: await liveRoomOf(ctx, link.otherUserId),
-				yourTurn:
-					waiting.find(({ players }) => players.has(link.otherUserId))?.turn ??
-					null,
+				yourTurn: turnWith(waiting, link.otherUserId),
 			});
 		}
 		friends.sort((a, b) => a.name.localeCompare(b.name));

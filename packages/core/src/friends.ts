@@ -4,7 +4,7 @@
  * designs/profile/APP-1233-data-model.md.
  */
 import { isSilent } from "./presence";
-import { JOIN_CODE_ALPHABET, queryParam } from "./sessions";
+import { JOIN_CODE_ALPHABET } from "./sessions";
 
 /** The same alphabet as room codes: no 0/O or 1/I, which read alike. */
 export const FRIEND_CODE_ALPHABET = JOIN_CODE_ALPHABET;
@@ -81,6 +81,16 @@ export const TURN_GAME_TYPES = [
 ] as const;
 export type TurnGameType = (typeof TURN_GAME_TYPES)[number];
 
+/**
+ * The turn games the phone app offers too (`features.ts`). A friend row
+ * names one of these over a web-only game, so both apps can open it.
+ */
+export const PHONE_TURN_GAME_TYPES: ReadonlySet<TurnGameType> = new Set([
+	"card-games",
+	"dice-games",
+	"backgammon",
+]);
+
 /** A friend link: any web origin's `/friend`, or one of the app's schemes. */
 const FRIEND_LINK =
 	/^(https?:\/\/[^/?#]+\/|arcadeclub(-preview|-dev)?:\/\/)friend\/?$/i;
@@ -91,10 +101,22 @@ const FRIEND_LINK =
  * else, a room's invite link or a code of the wrong length included.
  */
 export function friendCodeFromLink(text: string): string | null {
-	const [before, after = ""] = text.trim().split("?", 2);
-	if (!FRIEND_LINK.test(before)) return null;
-	const code = queryParam(after.split("#", 1)[0], "code")?.toUpperCase();
-	if (code?.length !== FRIEND_CODE_LENGTH) return null;
+	const trimmed = text.trim().split("#", 1)[0];
+	const mark = trimmed.indexOf("?");
+	if (mark < 0 || !FRIEND_LINK.test(trimmed.slice(0, mark))) return null;
+	// Every character after `code=` up to the next pair counts: a value with
+	// more in it is refused, never cut down to a code.
+	const pair = trimmed
+		.slice(mark + 1)
+		.split("&")
+		.find((part) => part.startsWith("code="));
+	let code: string;
+	try {
+		code = decodeURIComponent(pair?.slice("code=".length) ?? "").toUpperCase();
+	} catch {
+		return null;
+	}
+	if (code.length !== FRIEND_CODE_LENGTH) return null;
 	return code.split("").every((char) => FRIEND_CODE_ALPHABET.includes(char))
 		? code
 		: null;

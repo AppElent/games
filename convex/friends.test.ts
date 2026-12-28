@@ -1,6 +1,7 @@
 import { collectAccountExport } from "@arcadeclub/core/account-export";
 import { createInitialBackgammonState } from "@arcadeclub/core/backgammon";
 import { CARD_ENGINE } from "@arcadeclub/core/cards/engine";
+import { createConnectFourBoard } from "@arcadeclub/core/connect-four";
 import {
 	FRIEND_CODE_TRIES_PER_HOUR,
 	INVITES_PER_HOUR,
@@ -877,6 +878,38 @@ describe("your turn", () => {
 		}
 		expect(await turnOf(t, ANN)).toEqual([
 			expect.objectContaining({ sessionId }),
+		]);
+	});
+
+	it("names a game the phone offers over a newer web-only one", async () => {
+		const t = setup();
+		await befriend(t, ANN, BOB);
+		const pesten = await table(t);
+		const four = await room(t, ANN, {
+			gameType: "connect-four",
+			status: "active",
+			players: [{ userId: BOB }],
+		});
+		await t.run((ctx) =>
+			ctx.db.insert("connectFourStates", {
+				sessionId: four.sessionId,
+				phase: "active",
+				redParticipantId: four.seats[ANN],
+				yellowParticipantId: four.seats[BOB],
+				board: createConnectFourBoard(),
+				activeColor: "red",
+				createdAt: Date.now(),
+				updatedAt: Date.now(),
+			}),
+		);
+		expect(await turnOf(t, ANN)).toEqual([
+			expect.objectContaining({ sessionId: pesten.sessionId }),
+		]);
+		await t.run((ctx) =>
+			ctx.db.patch(pesten.sessionId, { status: "completed" }),
+		);
+		expect(await turnOf(t, ANN)).toEqual([
+			{ sessionId: four.sessionId, gameType: "connect-four", variant: null },
 		]);
 	});
 
