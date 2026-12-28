@@ -49,7 +49,7 @@
     "@arcadeclub/chess": "workspace:*",
     "@arcadeclub/core": "workspace:*",
     "@clerk/react": "^6.22.1",
-    "@cloudflare/vite-plugin": "^1.72.2",
+    "@cloudflare/vite-plugin": "^1.72.3",
     "@sentry/cloudflare": "11.27.0",
     "@sentry/react": "11.27.0",
     "@tailwindcss/vite": "^4.3.5",
@@ -92,6 +92,6 @@
     "vite": "^8.4.4",
     "vitest": "^4.1.12",
     "workbox-build": "^7.4.1",
-    "wrangler": "^4.173.1"
+    "wrangler": "^4.176.0"
   }
 }
