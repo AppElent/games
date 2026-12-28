@@ -1,7 +1,7 @@
 ---
 type: runbook
 description: Read when deploying Arcade Club, or changing the CI, deploy, preview or mobile build workflows.
-version: 4.0.0
+version: 4.1.0
 ---
 
 # Deploy
@@ -57,11 +57,13 @@ Project facts for the [deployments](../standards/deployments.md),
   run unless the Clerk key is `pk_test_` and `VITE_CONVEX_URL` is
   `zany-parakeet-507`; `Guard Worker name` fails any build that is not `games-dev`,
   so it can never replace `games-staging` or `games`; the smoke check needs
-  `/version` to report the commit and `/` to answer 200. Only `Deploy Worker` gets
+  `/version` to report the commit, this build's `deployedAt` and
+  `zany-parakeet-507`, and `/` to answer 200. Only `Deploy Worker` gets
   the Cloudflare token. Its own concurrency group (`deploy-dev-worker`) keeps it
   apart from `deploy.yml` and `convex-dev.yml`, so the dev Worker can run a few
-  minutes ahead of dev Convex. A failed run shows red on `main`; start a new run on
-  `main`, or run `pnpm deploy:dev`.
+  minutes ahead of dev Convex. Every run publishes `main`'s head when it starts,
+  so a re-run of an older run still ends on the latest `main`. A failed run shows
+  red on `main`; start a new run on `main`, or run `pnpm deploy:dev`.
 - `mobile-update-production.yml`: once a day (05:30 UTC) publishes the production
   app's OTA update; see [mobile](mobile.md#over-the-air-updates).
 - `preview.yml`: per-PR Convex and Worker preview, opt-in with the `preview:web`
