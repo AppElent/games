@@ -1,4 +1,5 @@
 import { collectAccountExport } from "@arcadeclub/core/account-export";
+import { CARD_ENGINE } from "@arcadeclub/core/cards/engine";
 import {
 	FRIEND_CODE_TRIES_PER_HOUR,
 	INVITES_PER_HOUR,
@@ -779,6 +780,101 @@ describe("friends' rooms", () => {
 		);
 		const [friend] = (await overview(t, ANN)).friends;
 		expect(friend.room?.joinCode).toBe(joinCode);
+	});
+});
+
+describe("your turn", () => {
+	/** A started Pesten table: Ann in seat 0, Bob in seat 1, Ann to play. */
+	async function table(t: T) {
+		const { sessionId, seats } = await room(t, ANN, {
+			gameType: "card-games",
+			status: "active",
+			players: [{ userId: BOB }],
+		});
+		const game = CARD_ENGINE.create("pesten", [], 2, () => 0.5, 0);
+		const tableId = await t.run((ctx) =>
+			ctx.db.insert("cardGameStates", {
+				sessionId,
+				gameId: "pesten",
+				options: [],
+				seats: [ANN, BOB].map((userId) => ({
+					participantId: seats[userId],
+					secret: "s",
+					autopilot: false,
+				})),
+				status: "playing",
+				game,
+				version: 1,
+				createdAt: Date.now(),
+				updatedAt: Date.now(),
+			}),
+		);
+		const patchGame = (patch: Record<string, unknown>) =>
+			t.run(async (ctx) => {
+				const row = await ctx.db.get(tableId);
+				await ctx.db.patch(tableId, { game: { ...row?.game, ...patch } });
+			});
+		return { sessionId, tableId, patchGame };
+	}
+
+	const turnOf = async (t: T, subject: string) =>
+		(await overview(t, subject)).friends.map((friend) => friend.yourTurn);
+
+	it("shows the table on the friend's row while it waits on you, and only then", async () => {
+		const t = setup();
+		await befriend(t, ANN, BOB);
+		const { sessionId, patchGame } = await table(t);
+		expect(await turnOf(t, ANN)).toEqual([
+			{ sessionId, gameType: "card-games", variant: "pesten" },
+		]);
+		expect(await turnOf(t, BOB)).toEqual([null]);
+		await patchGame({ turn: 1 });
+		expect(await turnOf(t, ANN)).toEqual([null]);
+		expect(await turnOf(t, BOB)).toEqual([
+			{ sessionId, gameType: "card-games", variant: "pesten" },
+		]);
+	});
+
+	it("shows nothing once the game is over, or with the computer on your seat", async () => {
+		const t = setup();
+		await befriend(t, ANN, BOB);
+		const { sessionId, tableId, patchGame } = await table(t);
+		await patchGame({ phase: "finished" });
+		expect(await turnOf(t, ANN)).toEqual([null]);
+		await patchGame({ phase: "playing" });
+		await t.run(async (ctx) => {
+			const row = await ctx.db.get(tableId);
+			if (!row) return;
+			await ctx.db.patch(tableId, {
+				seats: row.seats.map((seat, index) => ({
+					...seat,
+					autopilot: index === 0,
+				})),
+			});
+		});
+		expect(await turnOf(t, ANN)).toEqual([null]);
+		await t.run((ctx) => ctx.db.patch(sessionId, { status: "completed" }));
+		expect(await turnOf(t, ANN)).toEqual([null]);
+	});
+
+	it("shows nothing on a friend who is not at that table, or was removed from it", async () => {
+		const t = setup();
+		await befriend(t, ANN, BOB);
+		await befriend(t, ANN, CAT);
+		const { sessionId } = await table(t);
+		const [bob, cat] = await turnOf(t, ANN);
+		expect(bob).toEqual(expect.objectContaining({ sessionId }));
+		expect(cat).toBeNull();
+		await t.run(async (ctx) => {
+			const seat = await ctx.db
+				.query("sessionParticipants")
+				.withIndex("by_session_user", (q) =>
+					q.eq("sessionId", sessionId).eq("userId", BOB),
+				)
+				.first();
+			if (seat) await ctx.db.patch(seat._id, { kickedAt: Date.now() });
+		});
+		expect(await turnOf(t, ANN)).toEqual([null, null]);
 	});
 });
 

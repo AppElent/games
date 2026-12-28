@@ -1,10 +1,11 @@
 /**
  * My games' friends: requests to answer, friends with the room they're in
- * (Join while its lobby still takes players), the switch for sharing daily
+ * (Join while its lobby still takes players, Play while a table you share
+ * with them waits on your move), the switch for sharing daily
  * times, and invites to rooms. An account with no friends and no requests
  * sees why to add some and its friend link.
  */
-import { liveFriendRoom } from "@arcadeclub/core/friends";
+import { liveFriendRoom, tablePath } from "@arcadeclub/core/friends";
 import { recentGameName } from "@arcadeclub/core/profile-text";
 import { buildInviteUrl } from "@arcadeclub/core/sessions";
 import { useMutation, useQuery } from "convex/react";
@@ -218,6 +219,7 @@ function FriendRow({
 	const copy = messages.profile.friends;
 	const now = usePresenceNow();
 	const room = liveFriendRoom(friend.room, now);
+	const turn = friend.yourTurn;
 	return (
 		// Rows are their own stacking contexts: lift this one over the cards
 		// below while its menu is open.
@@ -225,18 +227,26 @@ function FriendRow({
 			<Person
 				person={friend}
 				detail={
-					room
-						? fmt(copy.playing, {
-								game: recentGameName(
-									messages,
-									room.gameType,
-									room.variant ?? null,
-								),
+					turn
+						? fmt(copy.yourTurn, {
+								game: recentGameName(messages, turn.gameType, turn.variant),
 							})
-						: copy.noRoom
+						: room
+							? fmt(copy.playing, {
+									game: recentGameName(
+										messages,
+										room.gameType,
+										room.variant ?? null,
+									),
+								})
+							: copy.noRoom
 				}
 			/>
-			{room?.joinCode ? (
+			{turn ? (
+				<a href={tablePath(turn)} className={PRIMARY}>
+					{copy.play}
+				</a>
+			) : room?.joinCode ? (
 				<a
 					href={buildInviteUrl("", { code: room.joinCode })}
 					className={PRIMARY}

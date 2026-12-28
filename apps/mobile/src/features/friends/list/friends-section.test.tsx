@@ -123,6 +123,50 @@ describe("FriendsSection", () => {
 		});
 	});
 
+	it("says when a shared table waits on you, and opens it", async () => {
+		answer({
+			...EMPTY,
+			friends: [
+				{
+					...person("p_noor", "Noor"),
+					room: {
+						gameType: "dice-games",
+						variant: "yatzy",
+						joinCode: null,
+						lastSeen: Date.now(),
+					},
+					yourTurn: {
+						sessionId: "s_1",
+						gameType: "dice-games",
+						variant: "yatzy",
+					},
+				},
+				{
+					...person("p_sam", "Sam"),
+					room: {
+						gameType: "dice-games",
+						variant: "yatzy",
+						joinCode: null,
+						lastSeen: Date.now(),
+					},
+				},
+			],
+		});
+		await renderScreen(<FriendsSection />);
+		expect(
+			screen.getByText(copy.yourTurn.replace("{game}", "Yatzy")),
+		).toBeTruthy();
+		expect(
+			screen.getByText(copy.playing.replace("{game}", "Yatzy")),
+		).toBeTruthy();
+		expect(screen.getAllByText(copy.play)).toHaveLength(1);
+		await fireEvent.press(screen.getByTestId("friends-play-0"));
+		expect(mockRouter.push).toHaveBeenCalledWith({
+			pathname: "/dice/table/[sessionId]",
+			params: { sessionId: "s_1" },
+		});
+	});
+
 	it("hides a room whose player went silent", async () => {
 		answer({
 			...EMPTY,

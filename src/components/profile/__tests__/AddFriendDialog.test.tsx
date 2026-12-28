@@ -44,6 +44,15 @@ describe("AddFriendDialog", () => {
 		expect(calls.ensureCode).not.toHaveBeenCalled();
 	});
 
+	it("shows the friend link as a QR code to scan", async () => {
+		open();
+		const qr = await screen.findByRole("img", {
+			name: "QR code of your friend link",
+		});
+		const svg = decodeURIComponent(qr.getAttribute("src") ?? "");
+		expect(svg).toContain("<svg");
+	});
+
 	it("makes a code for an account that has none", async () => {
 		calls.ensureCode.mockResolvedValue("ABCDEF");
 		open(null);

@@ -183,7 +183,8 @@ export function buildInviteUrl(origin: string, invite: Invite) {
 	return `${base}/join?${query}`;
 }
 
-function queryParam(query: string, name: string) {
+/** One value from a URL's query string (after the `?`), decoded, or null. */
+export function queryParam(query: string, name: string) {
 	for (const pair of query.split("&")) {
 		const [key, value = ""] = pair.split("=");
 		if (key !== name) continue;

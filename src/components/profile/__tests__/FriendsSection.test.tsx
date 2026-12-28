@@ -95,6 +95,50 @@ describe("FriendsSection", () => {
 		});
 	});
 
+	it("says when a table you share with a friend waits on you, and opens it", () => {
+		show({
+			...none,
+			friends: [
+				{
+					playerId: "p_bo",
+					name: "Bo",
+					avatar: null,
+					hue: null,
+					room: {
+						gameType: "card-games",
+						variant: "pesten",
+						joinCode: null,
+						lastSeen: NOW,
+					},
+					yourTurn: {
+						sessionId: "s_1",
+						gameType: "card-games",
+						variant: "pesten",
+					},
+				},
+				{
+					playerId: "p_cy",
+					name: "Cy",
+					avatar: null,
+					hue: null,
+					room: {
+						gameType: "card-games",
+						variant: "pesten",
+						joinCode: null,
+						lastSeen: NOW,
+					},
+					yourTurn: null,
+				},
+			],
+		});
+		expect(screen.getByText("Your turn in Pesten")).toBeTruthy();
+		expect(screen.getByText("Playing Pesten")).toBeTruthy();
+		expect(
+			screen.getByRole("link", { name: "Play" }).getAttribute("href"),
+		).toBe("/cards/table/s_1");
+		expect(screen.getAllByRole("link")).toHaveLength(1);
+	});
+
 	it.each([
 		["card-games", "pesten", "Pesten"],
 		["beat-the-clock", null, "Beat the Clock"],

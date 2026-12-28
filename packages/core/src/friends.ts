@@ -4,7 +4,7 @@
  * designs/profile/APP-1233-data-model.md.
  */
 import { isSilent } from "./presence";
-import { JOIN_CODE_ALPHABET } from "./sessions";
+import { JOIN_CODE_ALPHABET, queryParam } from "./sessions";
 
 /** The same alphabet as room codes: no 0/O or 1/I, which read alike. */
 export const FRIEND_CODE_ALPHABET = JOIN_CODE_ALPHABET;
@@ -57,6 +57,26 @@ export function formatFriendCode(code: string) {
 /** The web path a friend link opens; both apps read the same `code`. */
 export function friendLinkPath(code: string) {
 	return `/friend?code=${normalizeFriendCode(code)}`;
+}
+
+/** The table a friend row's "Your turn" opens, the same path on web and the phone. */
+export function tablePath(turn: {
+	gameType: "card-games" | "dice-games";
+	sessionId: string;
+}) {
+	return `/${turn.gameType === "card-games" ? "cards" : "dice"}/table/${turn.sessionId}`;
+}
+
+/**
+ * The code in a friend link (`friendLinkPath` on any origin, or the app's
+ * scheme form), as a scanned QR or pasted text carries it; null for anything
+ * else, a room's invite link included.
+ */
+export function friendCodeFromLink(text: string): string | null {
+	const [before, after = ""] = text.trim().split("?", 2);
+	if (!before.includes("://") || !/(^|\/)friend\/?$/i.test(before)) return null;
+	const code = queryParam(after.split("#", 1)[0], "code");
+	return code && isFriendCode(code) ? normalizeFriendCode(code) : null;
 }
 
 /** A new random code from `random` (n values in [0, 1)). */

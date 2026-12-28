@@ -1,7 +1,8 @@
 /**
  * Profile's Friends section for an account: requests to answer, requests
  * sent, friends with the room they are playing in (Join while it still takes
- * players), invites to rooms, and whether friends see this player's daily
+ * players, Play while a table shared with them waits on this player's move),
+ * invites to rooms, and whether friends see this player's daily
  * times. With nobody yet, it asks to share the friend link.
  */
 import { gameErrorMessage } from "@arcadeclub/core/errors";
@@ -198,6 +199,7 @@ export function FriendsSection() {
 					))}
 					{friends.map((friend, index) => {
 						const room = liveFriendRoom(friend.room, now);
+						const turn = friend.yourTurn;
 						const game = room
 							? recentGameName(t, room.gameType, room.variant ?? null)
 							: null;
@@ -206,11 +208,34 @@ export function FriendsSection() {
 							<PersonRow
 								key={friend.playerId}
 								person={friend}
-								detail={game ? fmt(copy.playing, { game }) : copy.noRoom}
+								detail={
+									turn
+										? fmt(copy.yourTurn, {
+												game: recentGameName(t, turn.gameType, turn.variant),
+											})
+										: game
+											? fmt(copy.playing, { game })
+											: copy.noRoom
+								}
 								first={incoming.length === 0 && index === 0}
 								testID={`friends-friend-${index}`}
 							>
-								{joinCode ? (
+								{turn ? (
+									<Button
+										compact
+										label={copy.play}
+										onPress={() =>
+											router.push({
+												pathname:
+													turn.gameType === "card-games"
+														? "/cards/table/[sessionId]"
+														: "/dice/table/[sessionId]",
+												params: { sessionId: turn.sessionId },
+											})
+										}
+										testID={`friends-play-${index}`}
+									/>
+								) : joinCode ? (
 									<Button
 										compact
 										variant="secondary"

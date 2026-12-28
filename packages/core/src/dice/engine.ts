@@ -346,6 +346,8 @@ export const DICE_ENGINE: TableEngine<DiceGameState, DiceAction, DiceView> = {
 	view: (gameId, options, state, seat) =>
 		viewDiceGame(getDiceGame(gameId), options, state, seat),
 	nextStarter: (state) => familyOf(state.family).nextStarter(state),
+	// Every dice family plays one turn at a time.
+	waitingOn: (state) => (state.phase === "playing" ? [state.turn] : []),
 	outcome: (state) => ({
 		finished: state.phase === "finished",
 		winners: state.winners,

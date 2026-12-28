@@ -124,6 +124,8 @@ export const profile = {
 		decline: "Decline",
 		cancelRequest: "Cancel request",
 		playing: "Playing {game}",
+		yourTurn: "Your turn in {game}",
+		play: "Play",
 		join: "Open join screen",
 		noRoom: "No open room",
 		more: "More for {name}",
@@ -152,6 +154,16 @@ export const profile = {
 			own: "That's your own code.",
 			full: "Your list or theirs is full: a list holds up to 200 friends and 200 requests.",
 			invalid: "A friend code has 6 letters or numbers.",
+			qrAlt: "QR code of your friend link",
+			qrHint: "Let a friend scan this with Arcade Club on their phone.",
+			scan: "Scan their code",
+		},
+		scan: {
+			hint: "Point the camera at the QR code on your friend's Add friend screen.",
+			invalid: "That QR code isn't a friend code.",
+			cameraDenied:
+				"Allow camera access in Settings to scan a friend code, or type their code instead.",
+			typeInstead: "Type their code",
 		},
 		link: {
 			title: "Add a friend",

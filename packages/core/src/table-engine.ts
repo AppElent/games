@@ -180,5 +180,11 @@ export type TableEngine<State, Action, View> = {
 	) => View;
 	/** Who starts the rematch. */
 	nextStarter: (state: State) => number;
+	/**
+	 * The seats the game waits on to move: the player whose turn it is, or
+	 * everyone yet to answer in a phase they play at once. None between
+	 * rounds, when anyone may deal on, or once the game is over.
+	 */
+	waitingOn: (state: State) => readonly number[];
 	outcome: (state: State) => TableOutcome;
 };

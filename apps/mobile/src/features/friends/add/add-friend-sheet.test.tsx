@@ -1,10 +1,18 @@
 import { messages } from "@arcadeclub/core/messages";
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { ConvexError } from "convex/values";
 import { renderScreen } from "../../../../test/render-screen";
 import { AddFriendSheet } from "./add-friend-sheet";
 
 const sheet = messages.en.profile.friends.sheet;
+const scan = messages.en.profile.friends.scan;
+const mockCamera = {
+	permission: { granted: true, canAskAgain: true } as {
+		granted: boolean;
+		canAskAgain: boolean;
+	},
+	onScan: null as null | ((result: { data: string }) => void),
+};
 const mockEnsure = jest.fn(() => Promise.resolve("NEW234"));
 const mockSend = jest.fn();
 
@@ -20,6 +28,24 @@ jest.mock("convex/react", () => {
 			getFunctionName(fn) === "friends:ensureCode" ? mockEnsure : mockSend,
 	};
 });
+
+jest.mock("../../../env", () => ({
+	env: {
+		...jest.requireActual("../../../env").env,
+		webOrigin: "https://arcade.test",
+	},
+}));
+jest.mock("expo-camera", () => ({
+	useCameraPermissions: () => [mockCamera.permission, jest.fn()],
+	CameraView: ({
+		onBarcodeScanned,
+	}: {
+		onBarcodeScanned: (result: { data: string }) => void;
+	}) => {
+		mockCamera.onScan = onBarcodeScanned;
+		return null;
+	},
+}));
 
 async function sendCode(code: string) {
 	await fireEvent.changeText(screen.getByTestId("add-friend-code"), code);
@@ -40,6 +66,54 @@ describe("AddFriendSheet", () => {
 			"K7Q M2X",
 		);
 		expect(mockEnsure).not.toHaveBeenCalled();
+	});
+
+	it("shows the player's friend link as a QR code", async () => {
+		await renderScreen(
+			<AddFriendSheet open code="K7QM2X" onClose={jest.fn()} />,
+		);
+		expect(screen.getByTestId("add-friend-qr")).toBeTruthy();
+		expect(screen.getByLabelText(sheet.qrAlt)).toBeTruthy();
+	});
+
+	it("sends the code a scanned friend QR carries, as if it were typed", async () => {
+		mockSend.mockResolvedValue("sent");
+		await renderScreen(
+			<AddFriendSheet open code="K7QM2X" onClose={jest.fn()} />,
+		);
+		await fireEvent.press(screen.getByTestId("add-friend-scan"));
+		await act(() =>
+			mockCamera.onScan?.({ data: "https://arcade.test/join?code=WX2YZ3" }),
+		);
+		expect(screen.getByText(scan.invalid)).toBeTruthy();
+		expect(mockSend).not.toHaveBeenCalled();
+		await act(() =>
+			mockCamera.onScan?.({ data: "https://arcade.test/friend?code=wx2yz3" }),
+		);
+		await waitFor(() =>
+			expect(screen.getByText("Request sent to WX2 YZ3.")).toBeTruthy(),
+		);
+		expect(mockSend).toHaveBeenCalledWith({
+			code: "WX2YZ3",
+			displayName: "Eric",
+		});
+		expect(screen.queryByTestId("friend-scan-camera")).toBeNull();
+	});
+
+	it("falls back to typing when the camera is refused", async () => {
+		mockCamera.permission = { granted: false, canAskAgain: false };
+		try {
+			await renderScreen(
+				<AddFriendSheet open code="K7QM2X" onClose={jest.fn()} />,
+			);
+			await fireEvent.press(screen.getByTestId("add-friend-scan"));
+			expect(screen.getByText(scan.cameraDenied)).toBeTruthy();
+			await fireEvent.press(screen.getByTestId("friend-scan-cancel"));
+			expect(screen.getByTestId("add-friend-code")).toBeTruthy();
+			expect(screen.getByTestId("add-friend-scan")).toBeTruthy();
+		} finally {
+			mockCamera.permission = { granted: true, canAskAgain: true };
+		}
 	});
 
 	it("makes a code on first open", async () => {

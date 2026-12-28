@@ -3,6 +3,7 @@ import {
 	editFriendCode,
 	FRIEND_CODE_ALPHABET,
 	formatFriendCode,
+	friendCodeFromLink,
 	friendLinkPath,
 	friendsTodayBoard,
 	isFriendCode,
@@ -31,6 +32,31 @@ describe("friend codes", () => {
 		expect(makeFriendCode(() => 0.9999)).toBe(
 			FRIEND_CODE_ALPHABET.slice(-1).repeat(6),
 		);
+	});
+});
+
+describe("friendCodeFromLink", () => {
+	it("reads the code from a friend link on any origin or the app scheme", () => {
+		expect(
+			friendCodeFromLink("https://arcade-club.appelent.nl/friend?code=K7QM2X"),
+		).toBe("K7QM2X");
+		expect(
+			friendCodeFromLink(" http://localhost:3000/friend/?code=k7qm2x#x "),
+		).toBe("K7QM2X");
+		expect(friendCodeFromLink("arcadeclub://friend?code=K7QM2X")).toBe(
+			"K7QM2X",
+		);
+	});
+
+	it("refuses a room invite, a bare code and a link without a whole code", () => {
+		expect(
+			friendCodeFromLink("https://arcade-club.appelent.nl/join?code=K7QM2X"),
+		).toBeNull();
+		expect(friendCodeFromLink("K7QM2X")).toBeNull();
+		expect(
+			friendCodeFromLink("https://arcade-club.appelent.nl/friend?code=K7Q"),
+		).toBeNull();
+		expect(friendCodeFromLink("https://example.com/friend")).toBeNull();
 	});
 });
 

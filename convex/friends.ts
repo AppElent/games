@@ -33,6 +33,7 @@ import { gameError } from "./lib/errors";
 import { findGameState } from "./lib/gameSession";
 import { findProfile } from "./lib/profiles";
 import { dailyRow } from "./lib/sudokuDaily";
+import { occupiedSeatIndex, TABLE_ENGINES } from "./lib/tableSeats";
 import { playedSeats } from "./profile";
 import {
 	avatarMotifValidator,
@@ -80,10 +81,18 @@ const liveRoom = v.object({
 	lastSeen: v.number(),
 });
 
+/** A table game the caller shares with a friend and the game waits on the caller to move in. */
+const yourTurn = v.object({
+	sessionId: v.id("gameSessions"),
+	gameType: v.union(v.literal("card-games"), v.literal("dice-games")),
+	variant: v.string(),
+});
+
 const friendRow = v.object({
 	playerId: v.id("playerProfiles"),
 	...person,
 	room: v.union(liveRoom, v.null()),
+	yourTurn: v.union(yourTurn, v.null()),
 });
 
 const requestRow = v.object({ playerId: v.id("playerProfiles"), ...person });
@@ -253,6 +262,49 @@ async function liveRoomOf(ctx: ReadCtx, userId: string) {
 	};
 }
 
+/**
+ * The table games, from the caller's latest seats, that wait on the caller
+ * to move (`TableEngine.waitingOn`), each with the accounts seated at it.
+ * Only turn-based tables count: other games have no turn to wait on. A seat
+ * on autopilot is left out, since the computer moves for it.
+ */
+async function tablesWaitingOn(ctx: ReadCtx, userId: string) {
+	const seats = await ctx.db
+		.query("sessionParticipants")
+		.withIndex("by_user", (q) => q.eq("userId", userId))
+		.order("desc")
+		.take(LIVE_SEATS);
+	const tables = [];
+	for (const seat of seats) {
+		if (seat.kickedAt) continue;
+		const session = await ctx.db.get(seat.sessionId);
+		if (
+			session?.status !== "active" ||
+			(session.gameType !== "card-games" && session.gameType !== "dice-games")
+		)
+			continue;
+		const gameType = session.gameType;
+		const table = await findGameState(ctx, gameType, session._id);
+		if (table?.status !== "playing" || !table.game) continue;
+		const index = occupiedSeatIndex(table, seat._id);
+		if (index < 0 || table.seats[index].autopilot) continue;
+		const waiting = TABLE_ENGINES[gameType].waitingOn(table.game);
+		if (!waiting.includes(index)) continue;
+		const players = new Set<string>();
+		for (const other of table.seats) {
+			if (!other.participantId) continue;
+			const participant = await ctx.db.get(other.participantId);
+			if (participant?.userId && !participant.kickedAt)
+				players.add(participant.userId);
+		}
+		tables.push({
+			turn: { sessionId: session._id, gameType, variant: table.gameId },
+			players,
+		});
+	}
+	return tables;
+}
+
 // ---------------------------------------------------------------------------
 // Writing the caller's own profile
 
@@ -402,6 +454,7 @@ export const overview = query({
 			}
 			return rows;
 		};
+		const waiting = await tablesWaitingOn(ctx, userId);
 		const friends = [];
 		for (const { other, link, playerId } of await rowsOf("friends")) {
 			friends.push({
@@ -410,6 +463,9 @@ export const overview = query({
 				avatar: other.avatar,
 				hue: other.hue,
 				room: await liveRoomOf(ctx, link.otherUserId),
+				yourTurn:
+					waiting.find(({ players }) => players.has(link.otherUserId))?.turn ??
+					null,
 			});
 		}
 		friends.sort((a, b) => a.name.localeCompare(b.name));
