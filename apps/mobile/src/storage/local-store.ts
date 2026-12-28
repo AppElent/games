@@ -32,6 +32,8 @@ export const STORAGE_KEYS = {
 	continueHidden: "arcade:continue:hidden",
 	/** The release "What's new" last showed after an update (`seenReleaseKey`). */
 	whatsNewSeen: "arcade:whats-new-seen",
+	/** The last profile Convex answered, for one identity (`profile-cache`). */
+	profile: "arcade:profile",
 } as const;
 
 /** What was stored under this key, or `null` if nothing readable was. */

@@ -39,6 +39,7 @@ import { takeReturnTarget } from "../src/auth/return-target";
 import { AppConvexProvider } from "../src/convex/provider";
 import { AppQueryCacheProvider } from "../src/convex/query-cache";
 import { useGuestClaim } from "../src/features/profile/avatar/use-guest-claim";
+import { useForgetProfileOnLeave } from "../src/features/profile/home/use-forget-profile-on-leave";
 import { useSudokuCloudSync } from "../src/features/sudoku/saves/use-sudoku-cloud-sync";
 import { LocaleProvider } from "../src/i18n";
 import { sentryEnabled } from "../src/observability/init";
@@ -129,9 +130,13 @@ function ThemedRoot() {
 	);
 }
 
-/** A sign-in or sign-out drops every retained subscription. */
+/**
+ * A sign-in or sign-out drops every retained subscription; leaving an account
+ * also drops its kept profile, however the sign-out came.
+ */
 function ScopedQueryCache({ children }: { children: ReactNode }) {
 	const { userId } = useAuth();
+	useForgetProfileOnLeave(userId);
 	return (
 		<AppQueryCacheProvider scope={userId ?? "guest"}>
 			{children}

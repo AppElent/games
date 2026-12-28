@@ -1,8 +1,9 @@
 /**
  * The top of Profile: the avatar on the player hue (it and its label open
  * the picker), the name, then for an account four stats, the per-game
- * breakdown and the recent games; a guest is asked to sign in for those. Offline, what the app
- * already loaded stays, under a note.
+ * breakdown and the recent games; a guest is asked to sign in for those. Until
+ * Convex answers, and offline, the last answer this phone kept shows, under a
+ * note when offline.
  */
 
 import { resolveAvatar } from "@arcadeclub/core/avatars";
@@ -18,9 +19,8 @@ import {
 import { SUDOKU_DIFFICULTIES } from "@arcadeclub/core/sudoku";
 import { useAuth } from "@clerk/expo";
 import { useConvexConnectionState } from "convex/react";
-import type { FunctionReturnType } from "convex/server";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { api } from "../../../convex/api";
 import { useQuery } from "../../../convex/query-cache";
@@ -32,8 +32,14 @@ import { AppText } from "../../../ui/text";
 import { useBackendAuthReady } from "../../sessions/use-backend-auth-ready";
 import { Avatar } from "../avatar/avatar";
 import { AvatarPickerSheet } from "../avatar/avatar-picker-sheet";
+import {
+	type ProfileOverviewData,
+	profileScope,
+	readCachedProfile,
+	writeCachedProfile,
+} from "./profile-cache";
 
-type Overview = NonNullable<FunctionReturnType<typeof api.profile.overview>>;
+type Overview = ProfileOverviewData;
 
 export function ProfileOverview({
 	name,
@@ -47,7 +53,7 @@ export function ProfileOverview({
 	const { t, locale } = useI18n();
 	const me = t.profile.me;
 	const tokens = useTokens();
-	const { isSignedIn } = useAuth();
+	const { isSignedIn, userId } = useAuth();
 	const { ready } = useBackendAuthReady();
 	// A guest reads its avatar by guest id; a signed-in player waits for Convex
 	// to hold its token, or the query would answer as a guest.
@@ -59,21 +65,39 @@ export function ProfileOverview({
 		api.profile.overview,
 		ready && isSignedIn ? {} : "skip",
 	);
+	const scope = profileScope(isSignedIn ? userId : null, guestId);
+	const cached = useMemo(() => readCachedProfile(scope), [scope]);
+	useEffect(() => {
+		// A signed-in overview of null is Convex not holding the token yet.
+		const liveOverview = isSignedIn ? (overview ?? undefined) : null;
+		if (choice === undefined && liveOverview === undefined) return;
+		const kept = readCachedProfile(scope);
+		writeCachedProfile(scope, {
+			choice: choice ?? kept?.choice ?? null,
+			overview:
+				liveOverview === undefined ? (kept?.overview ?? null) : liveOverview,
+		});
+	}, [scope, isSignedIn, choice, overview]);
+	// The live answer wins; the kept one fills in until it comes.
+	const shownChoice = choice ?? cached?.choice ?? undefined;
+	const shownOverview = isSignedIn
+		? (overview ?? cached?.overview ?? null)
+		: null;
 	const connection = useConvexConnectionState();
 	const offline =
 		!connection.isWebSocketConnected &&
 		(connection.hasEverConnected || connection.connectionRetries > 0);
 	const [picking, setPicking] = useState(false);
 
-	const resolved = resolveAvatar(name, choice ?? {});
+	const resolved = resolveAvatar(name, shownChoice ?? {});
 	const sinceLine = !isSignedIn
 		? me.guestPhone
-		: overview?.since == null
-			? overview
+		: shownOverview?.since == null
+			? shownOverview
 				? me.playingSinceToday
 				: ""
 			: fmt(me.playingSince, {
-					date: new Date(overview.since).toLocaleDateString(locale, {
+					date: new Date(shownOverview.since).toLocaleDateString(locale, {
 						month: "long",
 						year: "numeric",
 					}),
@@ -99,8 +123,8 @@ export function ProfileOverview({
 				>
 					<Avatar
 						name={name}
-						avatar={choice?.avatar}
-						hue={choice?.hue}
+						avatar={shownChoice?.avatar}
+						hue={shownChoice?.hue}
 						size={88}
 					/>
 				</Pressable>
@@ -131,11 +155,11 @@ export function ProfileOverview({
 				/>
 			) : null}
 			{isSignedIn ? (
-				overview ? (
+				shownOverview ? (
 					<>
-						<StatTiles stats={overview.stats} />
-						<PerGame stats={overview.stats} />
-						<RecentGames recent={overview.recent} />
+						<StatTiles stats={shownOverview.stats} />
+						<PerGame stats={shownOverview.stats} />
+						<RecentGames recent={shownOverview.recent} />
 					</>
 				) : null
 			) : (

@@ -3,10 +3,16 @@ import { fireEvent, screen } from "@testing-library/react-native";
 import { getFunctionName } from "convex/server";
 import { renderScreen } from "../../../../test/render-screen";
 import { useQuery } from "../../../convex/query-cache";
+import {
+	forgetCachedProfile,
+	readCachedProfile,
+	writeCachedProfile,
+} from "./profile-cache";
 import { ProfileOverview } from "./profile-overview";
 
 const me = messages.en.profile.me;
 let mockSignedIn = true;
+let mockUserId = "user_ada";
 const mockRouter = { push: jest.fn() };
 const mockSave = jest.fn(() => Promise.resolve(null));
 
@@ -14,7 +20,7 @@ jest.mock("expo-router", () => ({ useRouter: () => mockRouter }));
 jest.mock("@clerk/expo", () => ({
 	useAuth: () => ({
 		isSignedIn: mockSignedIn,
-		userId: mockSignedIn ? "user_ada" : null,
+		userId: mockSignedIn ? mockUserId : null,
 	}),
 }));
 jest.mock("convex/react", () => ({
@@ -73,6 +79,8 @@ function answer(choice: unknown, overview: unknown) {
 describe("ProfileOverview", () => {
 	beforeEach(() => {
 		mockSignedIn = true;
+		mockUserId = "user_ada";
+		forgetCachedProfile();
 		mockSave.mockClear();
 		mockRouter.push.mockClear();
 	});
@@ -163,5 +171,66 @@ describe("ProfileOverview", () => {
 			hue: "pink",
 			expectedSubject: "user_ada",
 		});
+	});
+
+	it("shows the kept profile before Convex answers, with the picker waiting", async () => {
+		writeCachedProfile("user:user_ada", {
+			choice: { avatar: "fox", hue: "pink" },
+			overview: OVERVIEW as never,
+		});
+		answer(undefined, undefined);
+		await renderScreen(<ProfileOverview name="Eric" guestId="guest_x" />);
+		expect(screen.getByText("Pink · Fox")).toBeTruthy();
+		expect(screen.getByText("128")).toBeTruthy();
+		expect(screen.getByText("Solved 9:48")).toBeTruthy();
+		// A kept copy is for display: the picker opens on the live answer only.
+		expect(
+			screen.getByTestId("profile-avatar").props.accessibilityState?.disabled,
+		).toBe(true);
+	});
+
+	it("replaces the kept profile with the live answer and keeps that", async () => {
+		writeCachedProfile("user:user_ada", {
+			choice: { avatar: "fox", hue: "pink" },
+			overview: OVERVIEW as never,
+		});
+		const live = {
+			...OVERVIEW,
+			stats: { ...OVERVIEW.stats, gamesPlayed: 129 },
+		};
+		answer({ avatar: "owl", hue: "green" }, live);
+		await renderScreen(<ProfileOverview name="Eric" guestId="guest_x" />);
+		expect(screen.getByText("Green · Owl")).toBeTruthy();
+		expect(screen.getByText("129")).toBeTruthy();
+		expect(screen.queryByText("128")).toBeNull();
+		expect(readCachedProfile("user:user_ada")).toEqual({
+			choice: { avatar: "owl", hue: "green" },
+			overview: live,
+		});
+	});
+
+	it("never shows another account's kept profile", async () => {
+		writeCachedProfile("user:user_ada", {
+			choice: { avatar: "fox", hue: "pink" },
+			overview: OVERVIEW as never,
+		});
+		mockUserId = "user_bo";
+		answer(undefined, undefined);
+		await renderScreen(<ProfileOverview name="Bo" guestId="guest_x" />);
+		expect(screen.queryByText("Pink · Fox")).toBeNull();
+		expect(screen.queryByText("128")).toBeNull();
+		expect(screen.getByText(me.chooseAvatar)).toBeTruthy();
+	});
+
+	it("shows a guest only the guest's kept avatar, never the account's stats", async () => {
+		writeCachedProfile("user:user_ada", {
+			choice: { avatar: "fox", hue: "pink" },
+			overview: OVERVIEW as never,
+		});
+		mockSignedIn = false;
+		answer(undefined, undefined);
+		await renderScreen(<ProfileOverview name="Noor" guestId="guest_x" />);
+		expect(screen.queryByText("Pink · Fox")).toBeNull();
+		expect(screen.getByText(me.guestTitle)).toBeTruthy();
 	});
 });

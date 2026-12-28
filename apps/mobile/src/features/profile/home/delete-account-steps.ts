@@ -16,6 +16,7 @@ import { reportError } from "../../../observability/report";
 import { forgetAccountHistory } from "../../sudoku/daily/daily-store";
 import { forgetAccountSaves } from "../../sudoku/saves/sudoku-save-store";
 import type { ReverifyOutcome } from "../reverify/use-reverify";
+import { forgetCachedProfile } from "./profile-cache";
 
 type Clerk = LiveClerk & {
 	readonly user?: { id: string; delete: () => Promise<unknown> } | null;
@@ -58,10 +59,11 @@ export function deletionSteps({
 		},
 		deleteBatch,
 		signOut: async () => {
-			// The account's puzzles and dailies are gone from the server; their
-			// copies on this phone go with them.
+			// The account's puzzles, dailies and profile are gone from the server;
+			// their copies on this phone go with them.
 			forgetAccountSaves(account.userId);
 			forgetAccountHistory();
+			forgetCachedProfile();
 			await signOut();
 		},
 	};
