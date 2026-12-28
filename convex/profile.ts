@@ -5,6 +5,7 @@
  */
 
 import type { AvatarMotif, PlayerHue } from "@arcadeclub/core/avatars";
+import { teamMembers } from "@arcadeclub/core/beat-the-clock";
 import { DICE_GAMES, viewDiceGame } from "@arcadeclub/core/dice/engine";
 import {
 	buildProfileStats,
@@ -336,6 +337,7 @@ type LineupSeat = {
  * there `playedSeat` decides.
  */
 type Lineup = {
+	clockTeams?: string[][];
 	// Only compute standings for the recent rows, after filtering removed seats.
 	rank?: (
 		id: Id<"sessionParticipants">,
@@ -468,6 +470,9 @@ async function lineupOf(
 			// has only who was still on a team at the end.
 			return (
 				state && {
+					clockTeams: Array.from({ length: state.teamCount }, (_, team) =>
+						teamMembers(state, team).map((member) => member.participantId),
+					),
 					rank: (id) =>
 						placement(
 							state.scores,
@@ -616,9 +621,17 @@ async function resultDetailsOf(ctx: QueryCtx, sessionId: Id<"gameSessions">) {
 	const session = await ctx.db.get(sessionId);
 	if (session?.status !== "completed") return null;
 	const lineup = await lineupOf(ctx, session);
+	const players = await rosterOf(ctx, session, lineup);
+	// Only expose team membership for people still visible in the roster.
+	const visible = new Set<string | null>(
+		players.map((player) => player.participantId),
+	);
 	return {
+		clockTeams: lineup?.clockTeams?.map((ids) =>
+			ids.filter((id) => visible.has(id)),
+		),
 		variant: lineup?.table?.gameId ?? null,
-		players: await rosterOf(ctx, session, lineup),
+		players,
 	};
 }
 
@@ -627,6 +640,7 @@ export const resultDetails = query({
 	returns: v.union(
 		v.null(),
 		v.object({
+			clockTeams: v.optional(v.array(v.array(v.string()))),
 			variant: v.union(v.string(), v.null()),
 			players: v.array(rosterPlayerValidator),
 		}),

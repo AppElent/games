@@ -256,6 +256,7 @@ export const common = {
 		kicker: "Resultaten",
 		participants: { one: "{count} deelnemer", other: "{count} deelnemers" },
 		durationMinutes: "{count} min",
+		unknownTeam: "Team onbekend",
 		winnersAnnouncement: "{names} gewonnen",
 		scoreboard: "Scorebord",
 		players: "Spelers",
