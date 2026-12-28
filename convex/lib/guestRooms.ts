@@ -64,39 +64,56 @@ export async function guestHostingFullUntil(ctx: ReadCtx, now: number) {
 }
 
 /**
- * Seats of a guest read for the one-room check, newest first. An open room
- * is recent, so older seats never hide one; the bound keeps the read small.
+ * Rows of one guest read for the one-room check. A guest has at most one
+ * open room, and the sweep deletes a closed room's row after an hour; rooms
+ * opened are capped at `GUEST_ROOMS_PER_HOUR` across all guests, so a guest
+ * never comes near this many rows.
  */
-export const GUEST_SEATS_CHECKED = 500;
+export const GUEST_ROWS_CHECKED = 500;
 
 /**
- * The open room of a guest game this guest hosts, other than `except`; null
- * when none. It reads the guest's host seats, not `guestRooms`, so a room
- * handed to the guest before guest hosting shipped counts too.
+ * The open room of a guest game this guest hosts, other than `except`, with
+ * its host seat; null when none. Every way a guest becomes a host tracks the
+ * room in `guestRooms` (rooms handed over before that, by the
+ * `trackHandedGuestRooms` migration), so the guest's rows find it.
  */
 export async function findOpenGuestRoom(
 	ctx: ReadCtx,
 	guestId: string,
 	except?: Doc<"gameSessions">["_id"],
 ) {
-	const seats = await ctx.db
-		.query("sessionParticipants")
-		.withIndex("by_guest", (q) => q.eq("guestId", guestId))
-		.order("desc")
-		.take(GUEST_SEATS_CHECKED);
-	for (const seat of seats) {
-		if (seat.userId || seat.sessionId === except) continue;
-		const session = await ctx.db.get(seat.sessionId);
+	const rows = await ctx.db
+		.query("guestRooms")
+		.withIndex("by_guest_session", (q) => q.eq("guestId", guestId))
+		.take(GUEST_ROWS_CHECKED);
+	for (const row of rows) {
+		if (row.sessionId === except) continue;
+		const session = await ctx.db.get(row.sessionId);
 		if (
 			session &&
-			isOpen(session) &&
-			session.hostParticipantId === seat._id &&
-			guestsCanHost(session.gameType)
+			guestsCanHost(session.gameType) &&
+			(await isOpenGuestRoomOf(ctx, session, guestId)) &&
+			session.hostParticipantId
 		) {
-			return { session, seat };
+			return { session, hostParticipantId: session.hostParticipantId };
 		}
 	}
 	return null;
+}
+
+/** Whether `guestRooms` already tracks this guest hosting this room. */
+export async function isTracked(
+	ctx: ReadCtx,
+	guestId: string,
+	sessionId: Doc<"gameSessions">["_id"],
+) {
+	const row = await ctx.db
+		.query("guestRooms")
+		.withIndex("by_guest_session", (q) =>
+			q.eq("guestId", guestId).eq("sessionId", sessionId),
+		)
+		.first();
+	return row !== null;
 }
 
 /** Refuses a guest who already hosts an open room other than `except`. */
@@ -136,11 +153,7 @@ export async function trackGuestHost(
 	const guestId = await guestHostOf(ctx, session);
 	if (guestId === undefined) return;
 	await requireNoOtherOpenRoom(ctx, guestId, session._id);
-	const rows = await ctx.db
-		.query("guestRooms")
-		.withIndex("by_guest", (q) => q.eq("guestId", guestId))
-		.collect();
-	if (!rows.some((row) => row.sessionId === session._id)) {
+	if (!(await isTracked(ctx, guestId, session._id))) {
 		await ctx.db.insert("guestRooms", {
 			guestId,
 			sessionId: session._id,

@@ -41,6 +41,7 @@ import type * as lib_sudokuDaily from "../lib/sudokuDaily.js";
 import type * as lib_tableGames from "../lib/tableGames.js";
 import type * as lib_tableSeats from "../lib/tableSeats.js";
 import type * as lib_validators from "../lib/validators.js";
+import type * as migrations from "../migrations.js";
 import type * as profile from "../profile.js";
 import type * as quiz from "../quiz.js";
 import type * as reactions from "../reactions.js";
@@ -90,6 +91,7 @@ declare const fullApi: ApiFromModules<{
   "lib/tableGames": typeof lib_tableGames;
   "lib/tableSeats": typeof lib_tableSeats;
   "lib/validators": typeof lib_validators;
+  migrations: typeof migrations;
   profile: typeof profile;
   quiz: typeof quiz;
   reactions: typeof reactions;
@@ -126,4 +128,6 @@ export declare const internal: FilterApi<
   FunctionReference<any, "internal">
 >;
 
-export declare const components: {};
+export declare const components: {
+  migrations: import("@convex-dev/migrations/_generated/component.js").ComponentApi<"migrations">;
+};

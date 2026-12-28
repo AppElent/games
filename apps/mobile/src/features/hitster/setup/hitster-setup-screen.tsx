@@ -3,8 +3,7 @@
  * room friends join with its code. A guest hosts within the guest limits
  * (APP-1285); joining a room goes through the Join tab.
  */
-import { gameErrorData, gameErrorMessage } from "@arcadeclub/core/errors";
-import { isGuestLimitError } from "@arcadeclub/core/guest-hosting";
+import { gameErrorMessage } from "@arcadeclub/core/errors";
 import {
 	HITSTER_MODES,
 	HITSTER_SETUP_DEFAULTS,
@@ -28,7 +27,10 @@ import { Segmented } from "../../../ui/segmented";
 import { AppText } from "../../../ui/text";
 import { onlineSessionHref } from "../../play/app-games";
 import { GameScreen } from "../../play/game-header";
-import { GuestLimitActions } from "../../sessions/host/guest-limit-actions";
+import {
+	GuestLimitActions,
+	useGuestRoomLimit,
+} from "../../sessions/host/guest-limit-actions";
 import { HostGate } from "../../sessions/host/host-gate";
 import { useHostSession } from "../../sessions/host/use-host-session";
 
@@ -40,7 +42,9 @@ export function HitsterSetupScreen() {
 	const { t, locale } = useI18n();
 	const copy = t.games.hitster;
 	const hosting = useHostSession("hitster");
-	const limit = gameErrorData(hosting.error)?.code;
+	const limit = useGuestRoomLimit(hosting.error);
+	// A refusal for a room that has since closed is stale: hide it (APP-2218).
+	const error = limit.stale ? null : hosting.error;
 	const [mode, setMode] = useState<HitsterMode>(HITSTER_SETUP_DEFAULTS.mode);
 	const [packId, setPackId] = useState<string>(HITSTER_SETUP_DEFAULTS.packId);
 	const [target, setTarget] = useState(
@@ -125,17 +129,13 @@ export function HitsterSetupScreen() {
 					<AppText variant="caption">{copy.setupForm.playbackNote}</AppText>
 					<Notice
 						message={
-							hosting.error
-								? gameErrorMessage(
-										t,
-										hosting.error,
-										copy.setupForm.createRoomError,
-									)
+							error
+								? gameErrorMessage(t, error, copy.setupForm.createRoomError)
 								: null
 						}
 					/>
-					{isGuestLimitError(limit) ? (
-						<GuestLimitActions code={limit} />
+					{limit.blocked ? (
+						<GuestLimitActions room={limit.room} />
 					) : (
 						<Button
 							label={copy.setupForm.createRoom}

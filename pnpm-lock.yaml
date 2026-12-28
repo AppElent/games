@@ -56,6 +56,9 @@ importers:
       '@cloudflare/vite-plugin':
         specifier: ^1.72.3
         version: 1.72.3(@types/node@22.20.8)(vite@8.4.4(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(workerd@1.20261216.1)(wrangler@4.176.0(@types/node@22.20.8)(vitest@4.1.12(@edge-runtime/vm@5.0.0)(@opentelemetry/api@1.10.0)(@types/node@22.20.8)(jsdom@29.1.1(@noble/hashes@1.8.0))(vite@8.4.4(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))))
+      '@convex-dev/migrations':
+        specifier: 0.3.9
+        version: 0.3.9(convex-helpers@0.1.140(@standard-schema/spec@1.1.0)(convex@1.52.0(@clerk/react@6.22.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0))(prettier@3.10.3)(react@19.3.0)(typescript@6.0.3)(zod@4.6.7))(convex@1.52.0(@clerk/react@6.22.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0))
       '@sentry/cloudflare':
         specifier: 11.28.0
         version: 11.28.0(@cloudflare/workers-types@5.20261216.1)(rollup@4.62.2)(vite@8.4.4(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(wrangler@4.176.0(@types/node@22.20.8)(vitest@4.1.12(@edge-runtime/vm@5.0.0)(@opentelemetry/api@1.10.0)(@types/node@22.20.8)(jsdom@29.1.1(@noble/hashes@1.8.0))(vite@8.4.4(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))))
@@ -1806,6 +1809,12 @@ packages:
 
   '@coinbase/wallet-sdk@4.3.7':
     resolution: {integrity: sha512-z6e5XDw6EF06RqkeyEa+qD0dZ2ZbLci99vx3zwDY//XO8X7166tqKJrR2XlQnzVmtcUuJtCd5fCvr9Cu6zzX7w==}
+
+  '@convex-dev/migrations@0.3.9':
+    resolution: {integrity: sha512-fU+S9FeF7Zb0ley8GHd4L7GgSY8/qFCsSoq64qKiPXp3bgCKf6fDOehlB3c6b3SU3wCtTTroQJStXiSvRVDmOQ==}
+    peerDependencies:
+      convex: ^1.42.0
+      convex-helpers: ^0.1.115
 
   '@cspotcode/source-map-support@0.8.1':
     resolution: {integrity: sha512-IchNf6dN4tHoMFIn/7OE8LWZ19Y6q/67Bmf6vnGREv8RSbBVb9LPJxEcnwrcwX6ixSvaiGoomAUvu4YSxXrVgw==}
@@ -12191,6 +12200,11 @@ snapshots:
       - typescript
       - utf-8-validate
       - zod
+
+  '@convex-dev/migrations@0.3.9(convex-helpers@0.1.140(@standard-schema/spec@1.1.0)(convex@1.52.0(@clerk/react@6.22.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0))(prettier@3.10.3)(react@19.3.0)(typescript@6.0.3)(zod@4.6.7))(convex@1.52.0(@clerk/react@6.22.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0))':
+    dependencies:
+      convex: 1.52.0(@clerk/react@6.22.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)
+      convex-helpers: 0.1.140(@standard-schema/spec@1.1.0)(convex@1.52.0(@clerk/react@6.22.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0))(prettier@3.10.3)(react@19.3.0)(typescript@6.0.3)(zod@4.6.7)
 
   '@cspotcode/source-map-support@0.8.1':
     dependencies:

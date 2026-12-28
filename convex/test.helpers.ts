@@ -4,6 +4,7 @@
  * name keep it out of the Convex deployment, like the `.test.ts` files.
  */
 import type { GameErrorCode, GameErrorParams } from "@arcadeclub/core/errors";
+import migrationsTest from "@convex-dev/migrations/test";
 import { getFunctionName } from "convex/server";
 import { ConvexError, type Value } from "convex/values";
 import { convexTest, type TestConvex } from "convex-test";
@@ -63,6 +64,7 @@ export function setup(
 	transactionLimits?: { documentsRead?: number; databaseQueries?: number },
 ) {
 	const backend = convexTest({ schema, modules, transactionLimits });
+	migrationsTest.register(backend);
 	const t = intercept(backend, async (fn, args) => {
 		const named = args.participantId ?? args.hostParticipantId;
 		if (

@@ -338,7 +338,7 @@ export default defineSchema({
 		// for a room handed to a guest or reopened, tracked only to idle out.
 		opened: v.boolean(),
 	})
-		.index("by_guest", ["guestId"])
+		.index("by_guest_session", ["guestId", "sessionId"])
 		.index("by_opened", ["opened"]),
 
 	// A player's avatar and hue: an account's (`userId`) or a guest's

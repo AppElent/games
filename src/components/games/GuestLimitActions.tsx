@@ -1,6 +1,6 @@
-import type { GuestLimitError } from "@arcadeclub/core/guest-hosting";
 import { useRouterState } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
 import { authPageHref, returnTarget } from "#/lib/auth";
 import { authConfig } from "#/lib/auth-config";
 import { useGuestId } from "#/lib/games/sessions";
@@ -8,19 +8,32 @@ import { reloadIntoSession } from "#/lib/games/use-host-session";
 import { useMessages } from "#/lib/i18n";
 import { api } from "../../../convex/_generated/api";
 
+type OpenRoom = NonNullable<FunctionReturnType<typeof api.guestRooms.openRoom>>;
+
 /**
- * What a guest refused by a guest limit (APP-2218) can do instead of trying
- * again: go back to the room they already host, and sign in to host more.
+ * Whether a guest refused a second room (`guestRoomOpen`, APP-2218) is still
+ * blocked. The room they host is watched live: once it closes, the refusal is
+ * `stale`, so the screen hides it and offers Create again. While the room is
+ * still loading the guest counts as blocked.
  */
-export function GuestLimitActions({ code }: { code: GuestLimitError }) {
-	const messages = useMessages();
-	const gate = messages.common.hostGate;
-	const here = useRouterState({ select: (s) => s.location.href });
+export function useGuestRoomLimit(errorCode: string | null) {
 	const guestId = useGuestId();
+	const refused = errorCode === "guestRoomOpen";
 	const room = useQuery(
 		api.guestRooms.openRoom,
-		code === "guestRoomOpen" && guestId ? { guestId } : "skip",
+		refused && guestId ? { guestId } : "skip",
 	);
+	const stale = refused && room === null;
+	return { blocked: refused && !stale, stale, room: room ?? null };
+}
+
+/**
+ * What a guest refused a second room can do instead of trying again: go back
+ * to the room they already host, or sign in to host more.
+ */
+export function GuestLimitActions({ room }: { room: OpenRoom | null }) {
+	const gate = useMessages().common.hostGate;
+	const here = useRouterState({ select: (s) => s.location.href });
 	return (
 		<div className="flex flex-wrap gap-3">
 			{room ? (
@@ -34,11 +47,7 @@ export function GuestLimitActions({ code }: { code: GuestLimitError }) {
 			) : null}
 			<a
 				href={authPageHref(authConfig.paths.signIn, returnTarget(here))}
-				className={
-					room
-						? "inline-flex min-h-11 items-center rounded-md border border-[var(--club-line)] px-5 py-2.5 font-bold text-[var(--club-text)] no-underline hover:bg-[var(--club-panel-strong)]"
-						: "inline-flex min-h-11 items-center rounded-md bg-cyan-300 px-5 py-2.5 font-bold text-slate-950 no-underline hover:bg-cyan-200"
-				}
+				className="inline-flex min-h-11 items-center rounded-md club-btn-outline px-5 py-2.5 font-bold text-[var(--club-text)] no-underline hover:bg-[var(--club-panel-strong)]"
 			>
 				{gate.signIn}
 			</a>

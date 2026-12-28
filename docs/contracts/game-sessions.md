@@ -63,13 +63,17 @@ skill.
   mid-session hands the room to the account through `profile.claimGuest`, and
   no limit applies from then on. When the account already has a seat in the
   room, hosting moves to that seat (`moveHost`, as `sessions.transferHost`
-  does) and the guest's seat plays on as a player with its team and progress
-  (APP-2218). Signed out, `guestRooms.hosting` tells the
+  does) and the guest's seat plays on as a player with its team and progress,
+  in any game and unless the host removed that seat (APP-2218). A room handed
+  to a guest before guest hosting shipped gets its row from the deploy-run
+  migration `trackHandedGuestRooms` (`convex/migrations.ts`). Signed out, `guestRooms.hosting` tells the
   party landing pages and room settings (web `HostGate`, phone
   `useHostSession`) to show "Sign in to host right now" while the cap is full.
-  A guest refused by a limit gets no retry: the room settings (web
-  `GuestLimitActions`, phone `guest-limit-actions`) offer "Back to your room"
-  through `guestRooms.openRoom` (its guest id is the proof) and sign-in.
+  A guest refused a second room (`guestRoomOpen`) gets no retry: the room
+  settings (web `GuestLimitActions`, phone `guest-limit-actions`) offer "Back
+  to your room" through `guestRooms.openRoom` (its guest id is the proof) and
+  sign-in, until that room closes; then the refusal clears and Create returns
+  (`useGuestRoomLimit`). At the hourly cap `HostGate` shows sign-in instead.
 - Joining has no limit of its own, apart from hosting's: the same identity
   joining again gets its own row back (`admitParticipant`), so repeats add
   nothing, but each new guest id adds a seat, with no cap on seats per room

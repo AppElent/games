@@ -23,11 +23,17 @@ not before. Build to this file and record every deviation here.
   the host seat has an account and no limit applies. When the account already
   sits in the room, the claim skips that seat (nothing counts twice) but moves
   hosting to the account's own seat, as a handover does; the guest's seat
-  plays on as a player (APP-2218).
+  plays on as a player (APP-2218). This holds in every game, not only the two
+  a guest can open: a Live Quiz handed to a signed-out player who then signs
+  in with an account already seated there moves to that account's seat too,
+  which is what the player means by signing in. A removed account seat
+  (`kickedAt`) never takes over.
 - **Which games:** `guestHost: true` on `GAME_SESSION_POLICY` (`hitster`,
   `beat-the-clock`). Every other multiplayer game still refuses a guest host
   (`signInToHost`).
-- **Nothing is backfilled.** Existing rooms all have an account host.
+- **One backfill:** the migration `trackHandedGuestRooms` gives an open room
+  handed to a guest before this shipped its `opened: false` row (APP-2218,
+  see Expiry).
 
 ## `guestRooms` (new)
 
@@ -41,16 +47,18 @@ Indexes:
 
 | Index | Fields | Serves |
 | --- | --- | --- |
-| `by_guest` | `["guestId"]` | Whether a room already has its guest's row. |
+| `by_guest_session` | `["guestId", "sessionId"]` | The guest's open room (the one-room check, `guestRooms.openRoom`) and whether a room already has its guest's row. |
 | `by_opened` | `["opened"]` (+ `_creationTime`) | The hourly cap: `take(cap)` over the last hour's opened rooms. |
 | built-in `by_creation_time` | `["_creationTime"]` | The expiry sweep. |
 
 A room is **an open guest room** while its session is `lobby` or `active`,
 its game sets `guestHost`, and its host seat is a guest's seat without an
 account. The host seat decides, not `hostUserId`, so a host transfer moves the
-limit with it. The one-room check reads the guest's own seats
-(`sessionParticipants.by_guest`, newest 500), not `guestRooms`, so a room
-handed to a guest before this shipped counts too.
+limit with it. The one-room check reads the guest's `guestRooms` rows (at
+most 500; each is checked against its session, so a row left from a closed or
+claimed room never blocks). Every way to become a guest host writes a row,
+and the backfill writes one for rooms from before, so no open room is missed
+however many seats the guest has held.
 
 Every way a guest can become a room's host keeps a row (`trackGuestHost`):
 
@@ -116,12 +124,15 @@ transaction read limit. Each page schedules the next before it works:
   Continue list and never counts as a played game on a profile.
 
 So the table holds at most the open guest rooms plus the last hour's closed
-ones. A room handed to a guest before this shipped has no row. It still
-counts once toward its guest's one room (the check reads seats), and the
-one-off `guestRooms.trackHandedRooms` (APP-2218) gives each such open room an
-`opened: false` row, so the sweep closes it after six idle hours like any
-other. Run it once per deployment from the Convex dashboard; it is safe to
-repeat, and is deleted once it has run on production.
+ones. A room handed to a guest before this shipped had no row. The
+`@convex-dev/migrations` migration `trackHandedGuestRooms` in
+`convex/migrations.ts` (APP-2218) walks `gameSessions` and gives each such
+open room an `opened: false` row, so it counts once toward its guest's one
+room, never toward the cap, and the sweep closes it after six idle hours like
+any other. The deploy runs it (Run migrations in `convex-dev.yml` and
+`deploy-target.yml`, staging and production each), and a second run changes
+nothing. It is removed from the series once every deployment's run shows it
+`success`.
 
 ## The landing pages at the cap
 
@@ -148,5 +159,8 @@ again with `signInToHost`, and open guest rooms play on until they finish.
 Keep `requireNotCancelled` in the Beat the Clock and Music Timeline moves and
 the turn timer's cancelled check too: without them a room the sweep closed
 mid-game could take a final move that overwrites `abandoned` with `finished`.
-Drop the table and the query in a later PR, once its rows are deleted and no
-supported phone build calls it.
+Keep `guestRooms.openRoom` too, returning null, since phone builds call it
+from the limit error, and keep the migrations component with an empty series
+so the deploy's Run migrations step still finds `status`. Drop the table and
+the queries in a later PR, once its rows are deleted and no supported phone
+build calls them.

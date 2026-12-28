@@ -1,8 +1,9 @@
 /**
- * What a guest refused by a guest limit (APP-2218) can do instead of trying
- * again: go back to the room they already host, and sign in to host more.
+ * What a guest refused a second room (APP-2218) can do instead of trying
+ * again: go back to the room they already host, or sign in to host more.
  */
-import type { GuestLimitError } from "@arcadeclub/core/guest-hosting";
+import { gameErrorData } from "@arcadeclub/core/errors";
+import type { FunctionReturnType } from "convex/server";
 import { useRouter } from "expo-router";
 import { StyleSheet, View } from "react-native";
 import { api } from "../../../convex/api";
@@ -14,14 +15,28 @@ import { isOnlineAppGame, onlineSessionHref } from "../../play/app-games";
 import { usePlayerIdentity } from "../../players/identity/use-player-identity";
 import { rememberSeat } from "../session-seats";
 
-export function GuestLimitActions({ code }: { code: GuestLimitError }) {
-	const router = useRouter();
-	const { t } = useI18n();
+type OpenRoom = NonNullable<FunctionReturnType<typeof api.guestRooms.openRoom>>;
+
+/**
+ * Whether a host error is a `guestRoomOpen` refusal that still holds. The room
+ * the guest hosts is watched live: once it closes the refusal is `stale`, so
+ * the screen hides it and offers Create again. While the room is still
+ * loading the guest counts as blocked.
+ */
+export function useGuestRoomLimit(error: unknown) {
 	const { guestId } = usePlayerIdentity();
+	const refused = gameErrorData(error)?.code === "guestRoomOpen";
 	const room = useQuery(
 		api.guestRooms.openRoom,
-		code === "guestRoomOpen" ? { guestId } : "skip",
+		refused ? { guestId } : "skip",
 	);
+	const stale = refused && room === null;
+	return { blocked: refused && !stale, stale, room: room ?? null };
+}
+
+export function GuestLimitActions({ room }: { room: OpenRoom | null }) {
+	const router = useRouter();
+	const { t } = useI18n();
 	const back =
 		room && isOnlineAppGame(room.gameType)
 			? { ...room, gameType: room.gameType }

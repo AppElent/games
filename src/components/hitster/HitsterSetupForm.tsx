@@ -1,4 +1,3 @@
-import { isGuestLimitError } from "@arcadeclub/core/guest-hosting";
 import {
 	HITSTER_MODES,
 	HITSTER_SETUP_DEFAULTS,
@@ -12,7 +11,10 @@ import {
 } from "@arcadeclub/core/hitster-packs";
 import { useMutation } from "convex/react";
 import { useState } from "react";
-import { GuestLimitActions } from "#/components/games/GuestLimitActions";
+import {
+	GuestLimitActions,
+	useGuestRoomLimit,
+} from "#/components/games/GuestLimitActions";
 import { useHostSession } from "#/lib/games/use-host-session";
 import { fmt, plural, useI18n } from "#/lib/i18n";
 import { api } from "../../../convex/_generated/api";
@@ -21,7 +23,11 @@ export function HitsterSetupForm() {
 	const { locale, messages } = useI18n();
 	const setupForm = messages.games.hitster.setupForm;
 	const create = useMutation(api.hitster.create);
-	const { busy, error, errorCode, host } = useHostSession("hitster");
+	const hosting = useHostSession("hitster");
+	const { busy, errorCode, host } = hosting;
+	const limit = useGuestRoomLimit(errorCode);
+	// A refusal for a room that has since closed is stale: hide it (APP-2218).
+	const error = limit.stale ? "" : hosting.error;
 	const [mode, setMode] = useState<HitsterMode>(HITSTER_SETUP_DEFAULTS.mode);
 	const [packId, setPackId] = useState<string>(HITSTER_SETUP_DEFAULTS.packId);
 	const [targetCards, setTargetCards] = useState<number>(
@@ -112,8 +118,8 @@ export function HitsterSetupForm() {
 			</div>
 
 			{error ? <p className="text-sm text-orange-300">{error}</p> : null}
-			{isGuestLimitError(errorCode) ? (
-				<GuestLimitActions code={errorCode} />
+			{limit.blocked ? (
+				<GuestLimitActions room={limit.room} />
 			) : (
 				<button
 					type="button"
