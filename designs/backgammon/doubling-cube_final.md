@@ -64,10 +64,12 @@ or "White passed the double. Black wins 2 points." (`cubeResultMessage`).
   or a `double`/`take`/`pass` move: Convex refuses a schema that existing documents break.
   Roll back in two steps instead:
   1. Stop new cube games: hide the cube switch and challenge option, have `create` ignore
-     `doublingCube`, and have `rematch` write no cube (`cube: undefined`). Keep the widened
+     `doublingCube`, have `rematch` write no cube (`cube: undefined`), and have a local
+     new game or reset clear the `doublingCube` option, which a reset otherwise keeps. Keep the widened
      schema, `BACKGAMMON_MOVE_TYPES` and the cube handlers, so games already in play still
      settle.
-  2. Drain: wait until no unfinished `backgammonGameStates` row holds a cube (local games
-     drop the cube on their next new game, since the switch is hidden).
+  2. Drain: wait until no unfinished `backgammonGameStates` row of a live session holds a
+     cube. A cancelled or abandoned challenge never finishes, so leave those rows to the
+     cleanup in step 3 instead of waiting on them.
   3. Later, in a reviewed cleanup, unset `cube` on `backgammonGameStates`, delete the
      `double`/`take`/`pass` moves, then narrow the schema and remove the code.
