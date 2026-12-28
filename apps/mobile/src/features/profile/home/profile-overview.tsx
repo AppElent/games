@@ -20,7 +20,7 @@ import { SUDOKU_DIFFICULTIES } from "@arcadeclub/core/sudoku";
 import { useAuth } from "@clerk/expo";
 import { useConvexConnectionState } from "convex/react";
 import { useRouter } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { api } from "../../../convex/api";
 import { useQuery } from "../../../convex/query-cache";
@@ -33,6 +33,8 @@ import { useBackendAuthReady } from "../../sessions/use-backend-auth-ready";
 import { Avatar } from "../avatar/avatar";
 import { AvatarPickerSheet } from "../avatar/avatar-picker-sheet";
 import {
+	answerFor,
+	keepable,
 	type ProfileOverviewData,
 	profileScope,
 	readCachedProfile,
@@ -55,33 +57,41 @@ export function ProfileOverview({
 	const tokens = useTokens();
 	const { isSignedIn, userId } = useAuth();
 	const { ready } = useBackendAuthReady();
+	const account = isSignedIn ? (userId ?? null) : null;
 	// A guest reads its avatar by guest id; a signed-in player waits for Convex
-	// to hold its token, or the query would answer as a guest.
-	const choice = useQuery(
-		api.profile.get,
-		!isSignedIn || ready ? { guestId } : "skip",
+	// to hold its token, or the query would answer as a guest. An answer for
+	// another identity (Convex lagging a sign-out or switch) counts as none.
+	const choice = answerFor(
+		useQuery(api.profile.get, !isSignedIn || ready ? { guestId } : "skip"),
+		account,
 	);
-	const overview = useQuery(
-		api.profile.overview,
-		ready && isSignedIn ? {} : "skip",
+	const overview = answerFor(
+		useQuery(api.profile.overview, ready && isSignedIn ? {} : "skip"),
+		account,
 	);
-	const scope = profileScope(isSignedIn ? userId : null, guestId);
-	const cached = useMemo(() => readCachedProfile(scope), [scope]);
+	const scope = profileScope(account, guestId);
+	const [kept, setKept] = useState(() => ({
+		scope,
+		profile: readCachedProfile(scope),
+	}));
+	const fallback =
+		kept.scope === scope ? kept.profile : readCachedProfile(scope);
 	useEffect(() => {
-		// A signed-in overview of null is Convex not holding the token yet.
-		const liveOverview = isSignedIn ? (overview ?? undefined) : null;
-		if (choice === undefined && liveOverview === undefined) return;
-		const kept = readCachedProfile(scope);
-		writeCachedProfile(scope, {
-			choice: choice ?? kept?.choice ?? null,
-			overview:
-				liveOverview === undefined ? (kept?.overview ?? null) : liveOverview,
-		});
-	}, [scope, isSignedIn, choice, overview]);
+		const keptChoice = keepable(choice);
+		const keptOverview = keepable(overview);
+		if (keptChoice === undefined && keptOverview === undefined) return;
+		const before = readCachedProfile(scope);
+		const profile = {
+			choice: keptChoice ?? before?.choice ?? null,
+			overview: account ? (keptOverview ?? before?.overview ?? null) : null,
+		};
+		writeCachedProfile(scope, profile);
+		setKept({ scope, profile });
+	}, [scope, account, choice, overview]);
 	// The live answer wins; the kept one fills in until it comes.
-	const shownChoice = choice ?? cached?.choice ?? undefined;
-	const shownOverview = isSignedIn
-		? (overview ?? cached?.overview ?? null)
+	const shownChoice = choice ?? fallback?.choice ?? undefined;
+	const shownOverview = account
+		? (overview ?? fallback?.overview ?? null)
 		: null;
 	const connection = useConvexConnectionState();
 	const offline =

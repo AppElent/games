@@ -1,16 +1,13 @@
-import { useEffect, useRef } from "react";
-import { forgetCachedProfile } from "./profile-cache";
+import { useEffect } from "react";
+import { forgetOtherAccounts } from "./profile-cache";
 
 /**
- * Drops the kept profile once the phone leaves an account, by sign-out,
- * another account or a lapsed session. `userId` is Clerk's: `undefined` while
- * it loads, `null` signed out.
+ * Drops an account's kept profile once Clerk resolves to anyone else: a
+ * sign-out, another account, or a session that lapsed while the app was
+ * closed. `userId` is Clerk's: `undefined` while it loads, `null` signed out.
  */
 export function useForgetProfileOnLeave(userId: string | null | undefined) {
-	const account = useRef(userId);
 	useEffect(() => {
-		if (userId === undefined) return;
-		if (account.current && account.current !== userId) forgetCachedProfile();
-		account.current = userId;
+		if (userId !== undefined) forgetOtherAccounts(userId);
 	}, [userId]);
 }

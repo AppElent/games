@@ -69,11 +69,30 @@ const OVERVIEW = {
 	],
 };
 
-function answer(choice: unknown, overview: unknown) {
+/** Convex's answers, given for `userId` (by default whoever is signed in). */
+function answer(
+	choice: object | undefined,
+	overview: object | undefined,
+	userId: string | null = mockSignedIn ? mockUserId : null,
+) {
+	// Stable like Convex's: one object per answer, not one per render.
+	const stamped = {
+		choice: choice && { ...choice, userId },
+		overview: overview && { ...overview, userId },
+	};
 	jest.mocked(useQuery).mockImplementation(((fn: never, args: unknown) => {
 		if (args === "skip") return undefined;
-		return getFunctionName(fn) === "profile:get" ? choice : overview;
+		return getFunctionName(fn) === "profile:get"
+			? stamped.choice
+			: stamped.overview;
 	}) as never);
+}
+
+function keep(userId: string) {
+	writeCachedProfile(`user:${userId}`, {
+		choice: { avatar: "fox", hue: "pink", userId },
+		overview: { ...OVERVIEW, userId } as never,
+	});
 }
 
 describe("ProfileOverview", () => {
@@ -174,10 +193,7 @@ describe("ProfileOverview", () => {
 	});
 
 	it("shows the kept profile before Convex answers, with the picker waiting", async () => {
-		writeCachedProfile("user:user_ada", {
-			choice: { avatar: "fox", hue: "pink" },
-			overview: OVERVIEW as never,
-		});
+		keep("user_ada");
 		answer(undefined, undefined);
 		await renderScreen(<ProfileOverview name="Eric" guestId="guest_x" />);
 		expect(screen.getByText("Pink · Fox")).toBeTruthy();
@@ -190,30 +206,29 @@ describe("ProfileOverview", () => {
 	});
 
 	it("replaces the kept profile with the live answer and keeps that", async () => {
-		writeCachedProfile("user:user_ada", {
-			choice: { avatar: "fox", hue: "pink" },
-			overview: OVERVIEW as never,
-		});
+		keep("user_ada");
 		const live = {
 			...OVERVIEW,
 			stats: { ...OVERVIEW.stats, gamesPlayed: 129 },
 		};
 		answer({ avatar: "owl", hue: "green" }, live);
-		await renderScreen(<ProfileOverview name="Eric" guestId="guest_x" />);
+		const view = await renderScreen(
+			<ProfileOverview name="Eric" guestId="guest_x" />,
+		);
 		expect(screen.getByText("Green · Owl")).toBeTruthy();
 		expect(screen.getByText("129")).toBeTruthy();
-		expect(screen.queryByText("128")).toBeNull();
 		expect(readCachedProfile("user:user_ada")).toEqual({
-			choice: { avatar: "owl", hue: "green" },
-			overview: live,
+			choice: { avatar: "owl", hue: "green", userId: "user_ada" },
+			overview: { ...live, userId: "user_ada" },
 		});
+		// Convex stops answering (the token lapsed): the newest answer stays.
+		answer(undefined, undefined);
+		await view.rerender(<ProfileOverview name="Eric" guestId="guest_x" />);
+		expect(screen.getByText("129")).toBeTruthy();
 	});
 
 	it("never shows another account's kept profile", async () => {
-		writeCachedProfile("user:user_ada", {
-			choice: { avatar: "fox", hue: "pink" },
-			overview: OVERVIEW as never,
-		});
+		keep("user_ada");
 		mockUserId = "user_bo";
 		answer(undefined, undefined);
 		await renderScreen(<ProfileOverview name="Bo" guestId="guest_x" />);
@@ -222,15 +237,28 @@ describe("ProfileOverview", () => {
 		expect(screen.getByText(me.chooseAvatar)).toBeTruthy();
 	});
 
-	it("shows a guest only the guest's kept avatar, never the account's stats", async () => {
-		writeCachedProfile("user:user_ada", {
-			choice: { avatar: "fox", hue: "pink" },
-			overview: OVERVIEW as never,
-		});
+	it("ignores and never keeps Convex still answering for the account before", async () => {
+		keep("user_ada");
+		mockUserId = "user_bo";
+		// Clerk switched to Bo; Convex still holds Ada's token.
+		answer({ avatar: "fox", hue: "pink" }, OVERVIEW, "user_ada");
+		await renderScreen(<ProfileOverview name="Bo" guestId="guest_x" />);
+		expect(screen.queryByText("Pink · Fox")).toBeNull();
+		expect(screen.queryByText("128")).toBeNull();
+		expect(
+			screen.getByTestId("profile-avatar").props.accessibilityState?.disabled,
+		).toBe(true);
+		expect(readCachedProfile("user:user_bo")).toBeNull();
+	});
+
+	it("shows a guest neither the account's avatar nor its stats after sign-out", async () => {
+		keep("user_ada");
 		mockSignedIn = false;
-		answer(undefined, undefined);
+		// Convex still answers as the account a moment after the sign-out.
+		answer({ avatar: "fox", hue: "pink" }, undefined, "user_ada");
 		await renderScreen(<ProfileOverview name="Noor" guestId="guest_x" />);
 		expect(screen.queryByText("Pink · Fox")).toBeNull();
 		expect(screen.getByText(me.guestTitle)).toBeTruthy();
+		expect(readCachedProfile("guest:guest_x")).toBeNull();
 	});
 });

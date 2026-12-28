@@ -5,7 +5,8 @@
  * the avatar picker still waits for the live answer.
  *
  * One identity's copy at a time, under its scope: another identity reads
- * nothing. Signing out and deleting the account remove it.
+ * nothing, and only an answer Convex gave for this identity is kept. Leaving
+ * the account and deleting it remove it.
  */
 
 import { isAvatarMotif, isPlayerHue } from "@arcadeclub/core/avatars";
@@ -39,6 +40,27 @@ export function profileScope(
 	return userId ? `user:${userId}` : `guest:${guestId}`;
 }
 
+/**
+ * The live answer unless Convex gave it for another identity than `userId`
+ * (null: the guest): after a sign-out or switch Convex may still answer as the
+ * account before. A server from before `userId` answers without one.
+ */
+export function answerFor<T extends { userId?: string | null }>(
+	answer: T | null | undefined,
+	userId: string | null,
+): T | undefined {
+	return answer && (answer.userId === undefined || answer.userId === userId)
+		? answer
+		: undefined;
+}
+
+/** Only an answer that says whose it is may be kept. */
+export function keepable<T extends { userId?: string | null }>(
+	answer: T | undefined,
+): T | undefined {
+	return answer?.userId === undefined ? undefined : answer;
+}
+
 /** What `scope` last saw, or `null` for another identity or a value that does not parse. */
 export function readCachedProfile(scope: string): CachedProfile | null {
 	return readJson(STORAGE_KEYS.profile, (value) => {
@@ -56,9 +78,24 @@ export function writeCachedProfile(scope: string, profile: CachedProfile) {
 	writeJson(STORAGE_KEYS.profile, { scope, ...profile });
 }
 
-/** On sign-out and account deletion: no other identity sees it. */
+/** On account deletion: its profile leaves the phone. */
 export function forgetCachedProfile() {
 	remove(STORAGE_KEYS.profile);
+}
+
+/**
+ * Once Clerk knows who is signed in (`null`: nobody): drops an account's copy
+ * kept for anyone else, after a sign-out, a switch or a lapsed session. A
+ * guest's copy stays; it is this phone's own.
+ */
+export function forgetOtherAccounts(userId: string | null) {
+	const stored = readJson(STORAGE_KEYS.profile, (value) => {
+		const scope = (value as { scope?: unknown } | null)?.scope;
+		return typeof scope === "string" ? scope : null;
+	});
+	if (stored?.startsWith("user:") && stored !== `user:${userId}`) {
+		forgetCachedProfile();
+	}
 }
 
 type Shape = Record<string, unknown>;
@@ -80,15 +117,22 @@ const RESULTS = ["won", "lost", "solved", "finished", "hosted"];
 function parseChoice(value: unknown): ProfileChoice | undefined {
 	return isObject(value) &&
 		orNull(isAvatarMotif)(value.avatar) &&
-		orNull(isPlayerHue)(value.hue)
-		? { avatar: value.avatar, hue: value.hue }
+		orNull(isPlayerHue)(value.hue) &&
+		(value.userId === null || typeof value.userId === "string")
+		? { avatar: value.avatar, hue: value.hue, userId: value.userId }
 		: undefined;
 }
 
 // Every field Profile renders is checked: an old or damaged copy must read as
 // nothing rather than break the screen.
 function parseOverview(value: unknown): ProfileOverviewData | undefined {
-	if (!isObject(value) || !orNull(isNumber)(value.since)) return undefined;
+	if (
+		!isObject(value) ||
+		typeof value.userId !== "string" ||
+		!orNull(isNumber)(value.since)
+	) {
+		return undefined;
+	}
 	const { stats, recent } = value;
 	if (
 		!isObject(stats) ||
