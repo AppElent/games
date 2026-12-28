@@ -1,0 +1,80 @@
+// @vitest-environment jsdom
+import { createInitialBackgammonState } from "@arcadeclub/core/backgammon";
+import { cleanup, fireEvent, render } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { LocaleProvider } from "#/lib/i18n";
+import { BackgammonBoard, type BackgammonBoardCube } from "../BackgammonBoard";
+
+function board(cube?: BackgammonBoardCube) {
+	return render(
+		<LocaleProvider initialLocale="en">
+			<BackgammonBoard
+				state={createInitialBackgammonState()}
+				interactive
+				canRoll
+				canEndTurn={false}
+				options={{
+					showNumbers: false,
+					autoCombine: false,
+					autoSwitchTurn: false,
+				}}
+				onPlan={vi.fn()}
+				onRoll={vi.fn()}
+				cube={cube}
+			/>
+		</LocaleProvider>,
+	);
+}
+
+describe("BackgammonBoard doubling cube", () => {
+	afterEach(cleanup);
+
+	it("shows the stake and offers a double before the roll", () => {
+		const onDouble = vi.fn();
+		const { getByTestId } = board({ value: 2, owner: "white", onDouble });
+		expect(getByTestId("bg-cube").textContent).toContain(
+			"Cube 2 · White owns it",
+		);
+		fireEvent.click(getByTestId("bg-double"));
+		expect(onDouble).toHaveBeenCalledTimes(1);
+		expect(getByTestId("bg-double").textContent).toBe("Double to 4");
+	});
+
+	it("offers take and pass only to the player answering", () => {
+		const onTake = vi.fn();
+		const onPass = vi.fn();
+		const { getByTestId, queryByTestId, rerender } = board({
+			value: 1,
+			onTake,
+			onPass,
+		});
+		fireEvent.click(getByTestId("bg-take"));
+		fireEvent.click(getByTestId("bg-pass"));
+		expect(onTake).toHaveBeenCalledTimes(1);
+		expect(onPass).toHaveBeenCalledTimes(1);
+		rerender(
+			<LocaleProvider initialLocale="en">
+				<BackgammonBoard
+					state={createInitialBackgammonState()}
+					interactive={false}
+					canRoll={false}
+					canEndTurn={false}
+					options={{
+						showNumbers: false,
+						autoCombine: false,
+						autoSwitchTurn: false,
+					}}
+					onPlan={vi.fn()}
+					cube={{ value: 1 }}
+				/>
+			</LocaleProvider>,
+		);
+		expect(queryByTestId("bg-take")).toBeNull();
+		expect(queryByTestId("bg-double")).toBeNull();
+	});
+
+	it("draws no cube in a game without it", () => {
+		const { queryByTestId } = board();
+		expect(queryByTestId("bg-cube")).toBeNull();
+	});
+});

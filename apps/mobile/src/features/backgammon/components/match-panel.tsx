@@ -1,7 +1,9 @@
 /**
  * The turn panel both match screens show under the board: the heading (or
  * who won), the dice, the next hint, and Roll or End turn when this phone may
- * act. Each screen adds its own finished action and extra buttons.
+ * act. With the doubling cube it also shows the stake, Double before a roll,
+ * and Take or Pass while a double waits. Each screen adds its own finished
+ * action and extra buttons.
  */
 import {
 	type BackgammonColor,
@@ -12,7 +14,19 @@ import type { ReactNode } from "react";
 import { haptics } from "../../../feedback/haptics";
 import { fmt, useI18n } from "../../../i18n";
 import { Button } from "../../../ui/button";
+import { colorLabel } from "./color-label";
 import { TurnPanel } from "./turn-panel";
+
+/** The cube in a game played with it; handlers only for what this phone may do now. */
+export type MatchPanelCube = {
+	value: number;
+	owner?: BackgammonColor;
+	/** Set while a double waits for an answer: the side that offered it. */
+	offeredBy?: BackgammonColor;
+	onDouble?: () => void;
+	onTake?: () => void;
+	onPass?: () => void;
+};
 
 export function MatchPanel({
 	turn,
@@ -24,6 +38,7 @@ export function MatchPanel({
 	onRoll,
 	onEndTurn,
 	finishedAction,
+	cube,
 	children,
 }: {
 	turn: BackgammonTurnState;
@@ -39,13 +54,21 @@ export function MatchPanel({
 	onEndTurn: () => void;
 	/** What to offer once someone has won (a new match, a rematch). */
 	finishedAction: ReactNode;
+	cube?: MatchPanelCube;
 	children?: ReactNode;
 }) {
 	const { t } = useI18n();
 	const copy = t.games.backgammon;
 	return (
 		<TurnPanel
-			color={winner?.color ?? turn.activeColor}
+			color={
+				winner?.color ??
+				(cube?.offeredBy
+					? cube.offeredBy === "white"
+						? "black"
+						: "white"
+					: turn.activeColor)
+			}
 			heading={
 				winner
 					? winner.isYou
@@ -54,11 +77,36 @@ export function MatchPanel({
 					: heading
 			}
 			message={message}
+			detail={
+				cube &&
+				(cube.owner
+					? fmt(copy.cube.owned, {
+							value: cube.value,
+							color: colorLabel(copy, cube.owner),
+						})
+					: fmt(copy.cube.middle, { value: cube.value }))
+			}
 			dice={turn.dice}
 			used={turn.used}
 		>
 			{winner ? (
 				finishedAction
+			) : cube?.onTake && cube.onPass ? (
+				<>
+					<Button
+						label={copy.cube.takeButton}
+						onPress={cube.onTake}
+						busy={busy}
+						testID="bg-take"
+					/>
+					<Button
+						variant="secondary"
+						label={copy.cube.passButton}
+						onPress={cube.onPass}
+						busy={busy}
+						testID="bg-pass"
+					/>
+				</>
 			) : !canAct ? null : turn.dice.length === 0 ? (
 				<Button
 					label={copy.board.rollButton}
@@ -75,6 +123,15 @@ export function MatchPanel({
 					onPress={onEndTurn}
 					busy={busy}
 					testID="bg-end-turn"
+				/>
+			) : null}
+			{!winner && cube?.onDouble ? (
+				<Button
+					variant="secondary"
+					label={fmt(copy.cube.doubleButton, { value: cube.value * 2 })}
+					onPress={cube.onDouble}
+					busy={busy}
+					testID="bg-double"
 				/>
 			) : null}
 			{children}

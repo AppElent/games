@@ -7,6 +7,7 @@
  * them, so a transition is deterministic (React may run an updater twice). Only
  * moves enter the undo history; rolling and ending a turn do not. Against the
  * computer, only the player's own moves in the current turn can be undone.
+ * Offering a double clears the history: the stake is settled, not undone.
  */
 import {
 	applyBackgammonPlan,
@@ -17,13 +18,26 @@ import {
 	type BackgammonTurnState,
 	canEndBackgammonTurn,
 	createInitialBackgammonState,
-	getBackgammonWinner,
 	isTurnSpent,
 	planBackgammonMove,
 	rollBackgammonDice,
 	withBackgammonDice,
 } from "./backgammon";
 import { chooseBackgammonTurn } from "./backgammon-bot";
+import {
+	answerDouble,
+	type BackgammonCube,
+	type BackgammonOutcome,
+	backgammonActor,
+	backgammonOutcome,
+	canOfferDouble,
+	computerTakes,
+	computerWantsToDouble,
+	isDoublePending,
+	MAX_CUBE_VALUE,
+	newBackgammonCube,
+	offerDouble,
+} from "./backgammon-cube";
 import { type BotStrength, isBotStrength } from "./bot-strength";
 import { opponent } from "./duel";
 import type { Rng } from "./random";
@@ -33,6 +47,8 @@ export type BackgammonOptions = {
 	autoRoll: boolean;
 	autoSwitchTurn: boolean;
 	autoCombine: boolean;
+	/** Play with the doubling cube; off keeps the game as it always was. */
+	doublingCube: boolean;
 };
 
 export const DEFAULT_BACKGAMMON_OPTIONS: BackgammonOptions = {
@@ -40,12 +56,23 @@ export const DEFAULT_BACKGAMMON_OPTIONS: BackgammonOptions = {
 	autoRoll: false,
 	autoSwitchTurn: true,
 	autoCombine: true,
+	doublingCube: false,
 };
 
-/** The server rolls when the player asks, so online games never auto-roll. */
-export type OnlineOptions = Omit<BackgammonOptions, "autoRoll">;
+/**
+ * The server rolls when the player asks, so online games never auto-roll, and
+ * the cube is chosen when the challenge is created, not by each player.
+ */
+export type OnlineOptions = Omit<
+	BackgammonOptions,
+	"autoRoll" | "doublingCube"
+>;
 
-const { autoRoll: _autoRoll, ...onlineDefaults } = DEFAULT_BACKGAMMON_OPTIONS;
+const {
+	autoRoll: _autoRoll,
+	doublingCube: _doublingCube,
+	...onlineDefaults
+} = DEFAULT_BACKGAMMON_OPTIONS;
 export const DEFAULT_ONLINE_OPTIONS: OnlineOptions = onlineDefaults;
 
 /** The options menu's toggles per mode, in the order of each mode's defaults. */
@@ -77,12 +104,17 @@ export type LocalMatch = {
 	startedAt?: number;
 	/** Set when the computer plays one side. */
 	computer?: BackgammonComputer;
+	/** Set while the game is played with the doubling cube. */
+	cube?: BackgammonCube;
 };
 
 export type LocalMatchAction =
 	| { type: "roll"; dice: number[] }
 	| { type: "move"; plan: BackgammonMovePlan; dice: number[] }
 	| { type: "endTurn"; dice: number[] }
+	| { type: "double" }
+	| { type: "take"; dice: number[] }
+	| { type: "pass" }
 	| { type: "undo" }
 	| { type: "redo" }
 	| {
@@ -105,6 +137,7 @@ export function newLocalMatch(
 		updatedAt: now,
 		startedAt: now,
 		...(computer ? { computer } : {}),
+		...(options.doublingCube ? { cube: newBackgammonCube() } : {}),
 	};
 }
 
@@ -137,36 +170,99 @@ export function hasLocalMatchMoved(match: LocalMatch) {
 	);
 }
 
+/** How the game ended, or null while it goes on: all 15 borne off, or a double passed. */
+export function localMatchOutcome(match: LocalMatch): BackgammonOutcome | null {
+	return backgammonOutcome(match.state, match.cube);
+}
+
+/** The winning side, or null while the game goes on. */
+export function localMatchWinner(match: LocalMatch): BackgammonColor | null {
+	return localMatchOutcome(match)?.winner ?? null;
+}
+
 /**
  * Whether the saved match is worth continuing: not won, and someone has
  * rolled or moved. Starting another match over it asks first.
  */
 export function isLocalMatchInProgress(match: LocalMatch) {
 	return (
-		getBackgammonWinner(match.state.off) === null &&
+		localMatchWinner(match) === null &&
 		(hasLocalMatchMoved(match) || match.state.dice.length > 0)
 	);
 }
 
-/** Whether the computer is to move: its turn in a match not yet won. */
+/** Who acts now: the side answering a double, or the side to move. */
+export function localMatchActor(match: LocalMatch) {
+	return backgammonActor(match.state, match.cube);
+}
+
+/** Whether the computer is to act: its turn, or its answer to a double, in a match not yet won. */
 export function isComputerTurn(match: LocalMatch) {
 	return (
 		match.computer !== undefined &&
-		match.state.activeColor === match.computer.color &&
-		getBackgammonWinner(match.state.off) === null
+		localMatchActor(match) === match.computer.color &&
+		localMatchWinner(match) === null
 	);
 }
 
-/** Hands the turn over, rolling for the next player when asked to. */
+/** Whether the player to move may offer a double now. */
+export function canDoubleLocal(match: LocalMatch) {
+	return canOfferDouble(
+		match.state,
+		match.cube,
+		match.state.activeColor,
+		hasLocalMatchMoved(match),
+	);
+}
+
+/**
+ * Whether the Roll button is the player's to press: before rolling, with no
+ * double waiting. Auto-roll waits too while the player could double first.
+ */
+export function canRollLocal(match: LocalMatch) {
+	return (
+		localMatchWinner(match) === null &&
+		!isDoublePending(match.cube) &&
+		match.state.dice.length === 0 &&
+		(!match.options.autoRoll || canDoubleLocal(match))
+	);
+}
+
+/** Whether `color` may turn the cube at the start of a turn of an opened game. */
+function mayDoubleAtTurnStart(
+	cube: BackgammonCube | undefined,
+	color: BackgammonColor,
+) {
+	return Boolean(
+		cube &&
+			cube.value < MAX_CUBE_VALUE &&
+			(!cube.owner || cube.owner === color),
+	);
+}
+
+/**
+ * Hands the turn over, rolling for the next player when asked to, unless they
+ * may double first: a double is offered before the roll.
+ */
 function passTurn(
 	state: BackgammonTurnState,
 	options: BackgammonOptions,
+	cube: BackgammonCube | undefined,
 	dice: number[],
 ): BackgammonTurnState {
-	return withBackgammonDice(
-		{ ...state, activeColor: opponent(BACKGAMMON_COLORS, state.activeColor) },
-		options.autoRoll ? dice : [],
-	);
+	const next = opponent(BACKGAMMON_COLORS, state.activeColor);
+	const roll = options.autoRoll && !mayDoubleAtTurnStart(cube, next);
+	return withBackgammonDice({ ...state, activeColor: next }, roll ? dice : []);
+}
+
+/** A cube nobody has turned or offered yet: switching the cube off loses nothing. */
+function isCubeUntouched(cube: BackgammonCube) {
+	return cube.value === 1 && !cube.owner && !cube.offeredBy && !cube.passedBy;
+}
+
+/** Whether the Doubling cube switch may change: not once the cube is in play. */
+export function canToggleCube(match: LocalMatch) {
+	return !match.cube || isCubeUntouched(match.cube);
 }
 
 export function reduceLocalMatch(
@@ -174,8 +270,9 @@ export function reduceLocalMatch(
 	action: LocalMatchAction,
 	now: number,
 ): LocalMatch {
-	const { state, options, computer } = match;
-	const finished = getBackgammonWinner(state.off) !== null;
+	const { state, options, computer, cube } = match;
+	const finished = localMatchWinner(match) !== null;
+	const pending = isDoublePending(cube);
 	const touch = (next: Partial<LocalMatch>): LocalMatch => ({
 		...match,
 		...next,
@@ -185,20 +282,39 @@ export function reduceLocalMatch(
 	const turnPassed = computer ? { history: [], future: [] } : {};
 	switch (action.type) {
 		case "roll":
-			if (finished || state.dice.length > 0) return match;
+			if (finished || pending || state.dice.length > 0) return match;
 			return touch({ state: withBackgammonDice(state, action.dice) });
 		case "endTurn":
-			if (finished || !canEndBackgammonTurn(state)) return match;
+			if (finished || pending || !canEndBackgammonTurn(state)) return match;
 			return touch({
-				state: passTurn(state, options, action.dice),
+				state: passTurn(state, options, cube, action.dice),
 				...turnPassed,
 			});
+		case "double":
+			if (!canDoubleLocal(match)) return match;
+			return touch({
+				cube: offerDouble(state, cube, state.activeColor, true),
+				history: [],
+				future: [],
+			});
+		case "take":
+		case "pass": {
+			if (finished || !cube?.offeredBy) return match;
+			const take = action.type === "take";
+			const answered = answerDouble(cube, localMatchActor(match), take);
+			// The doubler still has to roll; auto-roll does it now.
+			const rollNow = take && options.autoRoll;
+			return touch({
+				cube: answered,
+				state: rollNow ? withBackgammonDice(state, action.dice) : state,
+			});
+		}
 		case "move": {
-			if (finished) return match;
+			if (finished || pending) return match;
 			const moved = applyBackgammonPlan(state, action.plan);
 			if (options.autoSwitchTurn && isTurnSpent(moved)) {
 				return touch({
-					state: passTurn(moved, options, action.dice),
+					state: passTurn(moved, options, cube, action.dice),
 					history: [...match.history, state].slice(-HISTORY_LIMIT),
 					future: [],
 					...turnPassed,
@@ -231,14 +347,30 @@ export function reduceLocalMatch(
 			});
 		}
 		case "setOption": {
-			// Turning auto-roll on mid-turn rolls for the waiting player.
+			if (action.key === "doublingCube") {
+				if (!canToggleCube(match) || finished) return match;
+				const { cube: _cube, ...rest } = match;
+				return {
+					...rest,
+					options: { ...options, doublingCube: action.value },
+					...(action.value ? { cube: cube ?? newBackgammonCube() } : {}),
+					updatedAt: now,
+				};
+			}
+			const next = {
+				...match,
+				options: { ...options, [action.key]: action.value },
+			};
+			// Turning auto-roll on mid-turn rolls for the waiting player, unless they may double first.
 			const rollNow =
 				action.key === "autoRoll" &&
 				action.value &&
 				!finished &&
-				state.dice.length === 0;
+				!pending &&
+				state.dice.length === 0 &&
+				!canDoubleLocal(next);
 			return touch({
-				options: { ...options, [action.key]: action.value },
+				options: next.options,
 				state: rollNow ? withBackgammonDice(state, action.dice) : state,
 			});
 		}
@@ -249,6 +381,22 @@ function isCounters(value: unknown) {
 	const counters = value as BackgammonTurnState["off"] | null | undefined;
 	return (
 		typeof counters?.white === "number" && typeof counters.black === "number"
+	);
+}
+
+function isColor(value: unknown) {
+	return (BACKGAMMON_COLORS as readonly unknown[]).includes(value);
+}
+
+function isCube(value: unknown): value is BackgammonCube {
+	const cube = value as BackgammonCube | null;
+	return (
+		typeof cube === "object" &&
+		cube !== null &&
+		typeof cube.value === "number" &&
+		[cube.owner, cube.offeredBy, cube.passedBy].every(
+			(color) => color === undefined || isColor(color),
+		)
 	);
 }
 
@@ -279,7 +427,8 @@ function isLocalMatch(value: unknown): value is LocalMatch {
 		Array.isArray(match.future) &&
 		typeof match.updatedAt === "number" &&
 		(match.startedAt === undefined || typeof match.startedAt === "number") &&
-		(match.computer === undefined || isComputer(match.computer))
+		(match.computer === undefined || isComputer(match.computer)) &&
+		(match.cube === undefined || isCube(match.cube))
 	);
 }
 
@@ -290,7 +439,12 @@ export function parseLocalMatch(raw: string): LocalMatch | null {
 		if (!isLocalMatch(parsed)) return null;
 		return {
 			...parsed,
-			options: { ...DEFAULT_BACKGAMMON_OPTIONS, ...parsed.options },
+			// A save from before the cube has no switch for it: the cube stays off.
+			options: {
+				...DEFAULT_BACKGAMMON_OPTIONS,
+				...parsed.options,
+				doublingCube: parsed.cube !== undefined,
+			},
 		};
 	} catch {
 		return null;
@@ -317,9 +471,24 @@ export function computerAction(
 	random: Rng,
 ): { action: LocalMatchAction; queue: BackgammonStep[] } | null {
 	if (!match.computer || !isComputerTurn(match)) return null;
-	const { state } = match;
+	const { state, cube } = match;
+	const { color } = match.computer;
 	const dice = rollBackgammonDice(random);
+	if (cube?.offeredBy) {
+		const take = computerTakes(state, color);
+		return {
+			action: take ? { type: "take", dice } : { type: "pass" },
+			queue: [],
+		};
+	}
 	if (state.dice.length === 0) {
+		if (
+			cube &&
+			canDoubleLocal(match) &&
+			computerWantsToDouble(state, cube, color)
+		) {
+			return { action: { type: "double" }, queue: [] };
+		}
 		return { action: { type: "roll", dice }, queue: [] };
 	}
 	if (canEndBackgammonTurn(state)) {

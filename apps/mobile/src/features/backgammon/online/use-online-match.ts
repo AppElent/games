@@ -45,6 +45,8 @@ export function useOnlineMatch(sessionId: string) {
 	const applyMove = useMutation(api.backgammon.applyMove);
 	const endTurnMutation = useMutation(api.backgammon.endTurn);
 	const rematchMutation = useMutation(api.backgammon.rematch);
+	const offerDouble = useMutation(api.backgammon.offerDouble);
+	const answerDouble = useMutation(api.backgammon.answerDouble);
 
 	const live = useMemo<LiveMatch | null>(() => {
 		const state = bundle?.state;
@@ -97,6 +99,9 @@ export function useOnlineMatch(sessionId: string) {
 		play,
 		endTurn: () => run((seat) => endTurnMutation(seat)),
 		rematch: () => run((seat) => rematchMutation(seat)),
+		double: () => run((seat) => offerDouble(seat)),
+		answerDouble: (take: boolean) =>
+			run((seat) => answerDouble({ ...seat, take })),
 	};
 }
 
