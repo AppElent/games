@@ -9,9 +9,10 @@ import {
 	GUEST_ROOMS_PER_HOUR,
 	guestHostingState,
 } from "@arcadeclub/core/guest-hosting";
+import type { ConvexError, Value } from "convex/values";
 import { describe, expect, it, vi } from "vitest";
 import { api, internal } from "./_generated/api";
-import { GUEST_ROWS_MAX } from "./lib/guestRooms";
+import { GUEST_ROWS_MAX, UNTRACKED_SEATS_BEFORE } from "./lib/guestRooms";
 import {
 	advance,
 	expectCode,
@@ -793,10 +794,54 @@ describe("a room handed to a guest before guest hosting shipped", () => {
 		return room;
 	}
 
+	/** `count` seats of this guest in a finished room, made now. */
+	async function oldSeats(t: T, count: number) {
+		await t.run(async (ctx) => {
+			const sessionId = await ctx.db.insert("gameSessions", {
+				gameType: "beat-the-clock",
+				status: "completed",
+				joinMode: "room",
+				authPolicy: "guestAllowed",
+				title: "Old",
+			});
+			for (let index = 0; index < count; index += 1) {
+				await ctx.db.insert("sessionParticipants", {
+					sessionId,
+					guestId: GUEST,
+					displayName: "Sam",
+					role: "player",
+					connected: false,
+					lastSeen: T0,
+				});
+			}
+		});
+	}
+
 	async function migrate(t: T) {
 		await t.mutation(internal.migrations.runAll, {});
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
 	}
+
+	it("counts behind many newer seats before the migration reaches it", async () => {
+		const t = setup();
+		const room = await handedRoom(t);
+		// Seats joined after guest hosting shipped never hide an untracked room.
+		advance(UNTRACKED_SEATS_BEFORE - Date.now() + 1);
+		await oldSeats(t, 600);
+		await expectCode(hostClock(t), "guestRoomOpen");
+		expect(
+			(await t.query(api.guestRooms.openRoom, { guestId: GUEST }))?.sessionId,
+		).toBe(room.sessionId);
+	});
+
+	it("refuses, rather than guesses, a guest with more old seats than it reads", async () => {
+		const t = setup();
+		await oldSeats(t, 500);
+		await expectCode(hostClock(t), "guestHostingFull");
+		expect(await t.query(api.guestRooms.openRoom, { guestId: GUEST })).toBe(
+			null,
+		);
+	});
 
 	it("counts before the migration reaches it", async () => {
 		const t = setup();
@@ -925,6 +970,43 @@ describe("the guest's rows", () => {
 		expect(
 			(await t.query(api.guestRooms.openRoom, { guestId: GUEST }))?.sessionId,
 		).toBe(room.sessionId);
+	});
+
+	it("refuse every way to host when more rows than the bound hide the open room", async () => {
+		const t = setup();
+		// Rows written before the bound existed can exceed it.
+		await hostClock(t);
+		await closedRows(t, GUEST_ROWS_MAX + 1);
+		const account = await signedInHost(t).mutation(api.hitster.create, {
+			...TIMELINE,
+		});
+		const joined = await joinWithCode(t, account.joinCode as string, GUEST);
+		// The guest hosted this room before: its row is still there.
+		await t.run((ctx) =>
+			ctx.db.insert("guestRooms", {
+				guestId: GUEST,
+				sessionId: account.sessionId,
+				opened: false,
+			}),
+		);
+		const refused = async (action: Promise<unknown>) =>
+			expect(
+				((await action.catch((error) => error)) as ConvexError<Value>).data,
+			).toSatisfy(
+				(data: { code: string }) =>
+					data.code === "guestRoomOpen" || data.code === "guestHostingFull",
+			);
+		await refused(hostClock(t));
+		await refused(
+			signedInHost(t).mutation(api.sessions.transferHost, {
+				sessionId: account.sessionId,
+				hostParticipantId: account.participantId,
+				targetParticipantId: joined.participantId,
+			}),
+		);
+		expect((await getDoc(t, account.sessionId))?.hostParticipantId).toBe(
+			account.participantId,
+		);
 	});
 
 	it("stop at the bound: no more rooms for the guest until the sweep clears old rows", async () => {

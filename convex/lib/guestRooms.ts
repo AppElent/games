@@ -65,18 +65,18 @@ export async function guestHostingFullUntil(ctx: ReadCtx, now: number) {
 
 /**
  * The most `guestRooms` rows one guest may hold. A new row past it is refused
- * (`requireRowRoom`), so the one-room check reading this many reads them all.
- * The sweep deletes a closed room's row an hour after it closes, so only a
- * script handing rooms to one guest over and over comes near it, and it waits
- * an hour.
+ * (`requireRowRoom`). The sweep deletes a closed room's row an hour after it
+ * closes, so only a script handing rooms to one guest over and over comes
+ * near it, and it waits an hour.
  */
 export const GUEST_ROWS_MAX = 100;
 
+/** One more row than the bound, so a lookup can tell it read them all. */
 function guestRows(ctx: ReadCtx, guestId: string) {
 	return ctx.db
 		.query("guestRooms")
 		.withIndex("by_guest_session", (q) => q.eq("guestId", guestId))
-		.take(GUEST_ROWS_MAX);
+		.take(GUEST_ROWS_MAX + 1);
 }
 
 /** Refuses another row for a guest already holding `GUEST_ROWS_MAX`. */
@@ -86,22 +86,26 @@ async function requireRowRoom(ctx: MutationCtx, guestId: string) {
 	}
 }
 
+type OpenGuestRoom = NonNullable<Awaited<ReturnType<typeof openRoomOf>>>;
+
 /**
  * The open room of a guest game this guest hosts, other than `except`, with
- * its host seat; null when none. Every way a guest becomes a host tracks the
- * room in `guestRooms`, and a guest holds at most `GUEST_ROWS_MAX` rows, so
- * the guest's rows find it.
+ * its host seat; null when none; `"unknown"` when a bounded read stopped
+ * before it could rule one out (more rows than `GUEST_ROWS_MAX`, or the seat
+ * fallback full), which the limits treat as refused, never as free.
  */
 export async function findOpenGuestRoom(
 	ctx: ReadCtx,
 	guestId: string,
 	except?: Doc<"gameSessions">["_id"],
-) {
-	for (const row of await guestRows(ctx, guestId)) {
+): Promise<OpenGuestRoom | null | "unknown"> {
+	const rows = await guestRows(ctx, guestId);
+	for (const row of rows) {
 		if (row.sessionId === except) continue;
 		const room = await openRoomOf(ctx, row.sessionId, guestId);
 		if (room) return room;
 	}
+	if (rows.length > GUEST_ROWS_MAX) return "unknown";
 	return findUntrackedRoom(ctx, guestId, except);
 }
 
@@ -121,17 +125,23 @@ async function openRoomOf(
 	return null;
 }
 
-/**
- * Seats read for a room handed to a guest before guest hosting shipped, newest
- * first: an open room is recent, so older seats never hide one.
- */
+/** Seats read for a room handed to a guest before guest hosting shipped. */
 const UNTRACKED_SEATS_CHECKED = 500;
+
+/**
+ * A day after guest hosting (APP-1285, #328) merged on 26 December 2026 and
+ * deployed: from then on every handover to a guest writes a row, so only a
+ * seat from before can host a room without one.
+ */
+export const UNTRACKED_SEATS_BEFORE = Date.UTC(2026, 11, 27);
 
 /**
  * A room handed to this guest before guest hosting shipped has no row until
  * the `trackHandedGuestRooms` migration reaches it, which runs after the new
- * functions are live; the guest's host seats find it meanwhile. Removed with
- * that migration, once every deployment's run shows it `success`.
+ * functions are live; the guest's host seats from before guest hosting find
+ * it meanwhile, and a guest with more of those than it reads is refused until
+ * then. Removed with that
+ * migration, once every deployment's run shows it `success`.
  */
 async function findUntrackedRoom(
 	ctx: ReadCtx,
@@ -140,7 +150,9 @@ async function findUntrackedRoom(
 ) {
 	const seats = await ctx.db
 		.query("sessionParticipants")
-		.withIndex("by_guest", (q) => q.eq("guestId", guestId))
+		.withIndex("by_guest", (q) =>
+			q.eq("guestId", guestId).lt("_creationTime", UNTRACKED_SEATS_BEFORE),
+		)
 		.order("desc")
 		.take(UNTRACKED_SEATS_CHECKED);
 	for (const seat of seats) {
@@ -148,7 +160,8 @@ async function findUntrackedRoom(
 		const room = await openRoomOf(ctx, seat.sessionId, guestId);
 		if (room?.hostParticipantId === seat._id) return room;
 	}
-	return null;
+	// Older seats were not read: one of them may still host.
+	return seats.length < UNTRACKED_SEATS_CHECKED ? null : "unknown";
 }
 
 /** Whether `guestRooms` already tracks this guest hosting this room. */
@@ -166,15 +179,18 @@ export async function isTracked(
 	return row !== null;
 }
 
-/** Refuses a guest who already hosts an open room other than `except`. */
+/**
+ * Refuses a guest who already hosts an open room other than `except`, and,
+ * as at the cap, one whose rooms could not all be read.
+ */
 async function requireNoOtherOpenRoom(
 	ctx: MutationCtx,
 	guestId: string,
 	except?: Doc<"gameSessions">["_id"],
 ) {
-	if (await findOpenGuestRoom(ctx, guestId, except)) {
-		throw gameError("guestRoomOpen");
-	}
+	const room = await findOpenGuestRoom(ctx, guestId, except);
+	if (room === "unknown") throw gameError("guestHostingFull");
+	if (room) throw gameError("guestRoomOpen");
 }
 
 /** Refuses a guest who already hosts an open room, and any guest at the cap. */

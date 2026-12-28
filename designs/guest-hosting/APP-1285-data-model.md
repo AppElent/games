@@ -58,12 +58,15 @@ limit with it. The one-room check reads the guest's `guestRooms` rows, each
 checked against its session, so a row left from a closed or claimed room never
 blocks. A guest holds at most `GUEST_ROWS_MAX` (100) rows: a new one past it
 is refused with `guestHostingFull` until the sweep deletes old ones an hour
-after their rooms closed, so the check always reads every row. Only a script
-handing rooms to one guest over and over reaches the bound. Every way to
-become a guest host writes a row, and the backfill writes one for rooms from
-before. Until the backfill has reached a deployment's old rooms, the check
-also reads the guest's newest 500 seats for a room hosted without a row; that
-fallback goes with the migration.
+after their rooms closed. Only a script handing rooms to one guest over and
+over reaches the bound. Every way to become a guest host writes a row, and
+the backfill writes one for rooms from before. Until the backfill has reached
+a deployment's old rooms, the check also reads the guest's seats from before
+guest hosting shipped (`UNTRACKED_SEATS_BEFORE`, newest 500) for a room
+hosted without a row; that fallback goes with the migration. Each read is
+bounded, and a read that stops before it can rule out an open room (more
+than 100 rows, or 500 old seats) refuses hosting with `guestHostingFull`
+rather than allowing a second room.
 
 Every way a guest can become a room's host keeps a row (`trackGuestHost`):
 

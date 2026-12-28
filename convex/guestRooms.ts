@@ -55,7 +55,7 @@ export const openRoom = query({
 	handler: async (ctx, { guestId }) => {
 		if (!isUnguessableGuestId(guestId)) return null;
 		const room = await findOpenGuestRoom(ctx, guestId);
-		return room
+		return room && room !== "unknown"
 			? {
 					sessionId: room.session._id,
 					participantId: room.hostParticipantId,
