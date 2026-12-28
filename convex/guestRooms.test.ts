@@ -11,6 +11,7 @@ import {
 } from "@arcadeclub/core/guest-hosting";
 import { describe, expect, it, vi } from "vitest";
 import { api, internal } from "./_generated/api";
+import { GUEST_ROWS_MAX } from "./lib/guestRooms";
 import {
 	advance,
 	expectCode,
@@ -797,6 +798,16 @@ describe("a room handed to a guest before guest hosting shipped", () => {
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
 	}
 
+	it("counts before the migration reaches it", async () => {
+		const t = setup();
+		const room = await handedRoom(t);
+		expect(await guestRoomCount(t)).toBe(0);
+		await expectCode(hostClock(t), "guestRoomOpen");
+		expect(
+			(await t.query(api.guestRooms.openRoom, { guestId: GUEST }))?.sessionId,
+		).toBe(room.sessionId);
+	});
+
 	it("is tracked once by the migration, counts once and idles out", async () => {
 		const t = setup();
 		const room = await handedRoom(t);
@@ -881,6 +892,64 @@ describe("the one-room check", () => {
 		expect(
 			(await t.query(api.guestRooms.openRoom, { guestId: GUEST }))?.sessionId,
 		).toBe(room.sessionId);
+	});
+});
+
+describe("the guest's rows", () => {
+	/** `count` rows of this guest for a finished room, as handovers leave them. */
+	async function closedRows(t: T, count: number) {
+		await t.run(async (ctx) => {
+			const sessionId = await ctx.db.insert("gameSessions", {
+				gameType: "beat-the-clock",
+				status: "completed",
+				joinMode: "room",
+				authPolicy: "guestAllowed",
+				title: "Old",
+			});
+			for (let index = 0; index < count; index += 1) {
+				await ctx.db.insert("guestRooms", {
+					guestId: GUEST,
+					sessionId,
+					opened: false,
+				});
+			}
+		});
+	}
+
+	it("are all read, so the open room is found however many closed ones there are", async () => {
+		const t = setup();
+		await closedRows(t, GUEST_ROWS_MAX - 1);
+		const room = await hostClock(t);
+		expect(await guestRoomCount(t)).toBe(GUEST_ROWS_MAX);
+		await expectCode(hostClock(t), "guestRoomOpen");
+		expect(
+			(await t.query(api.guestRooms.openRoom, { guestId: GUEST }))?.sessionId,
+		).toBe(room.sessionId);
+	});
+
+	it("stop at the bound: no more rooms for the guest until the sweep clears old rows", async () => {
+		const t = setup();
+		await closedRows(t, GUEST_ROWS_MAX);
+		await expectCode(hostClock(t), "guestHostingFull");
+		const account = await signedInHost(t).mutation(api.hitster.create, {
+			...TIMELINE,
+		});
+		const joined = await joinWithCode(t, account.joinCode as string, GUEST);
+		await expectCode(
+			signedInHost(t).mutation(api.sessions.transferHost, {
+				sessionId: account.sessionId,
+				hostParticipantId: account.participantId,
+				targetParticipantId: joined.participantId,
+			}),
+			"guestHostingFull",
+		);
+		expect(await guestRoomCount(t)).toBe(GUEST_ROWS_MAX);
+
+		// The sweep deletes a closed room's rows after the cap window.
+		advance(GUEST_ROOM_CAP_WINDOW_MS + 1);
+		await expire(t);
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+		await hostClock(t);
 	});
 });
 

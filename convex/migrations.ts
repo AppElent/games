@@ -20,8 +20,9 @@ export const migrations = new Migrations<DataModel, typeof schema>(
  * to a guest before guest hosting shipped (APP-1285). Tracked, it counts
  * once toward its guest's one room and the sweep closes it after six idle
  * hours. `opened: false`, so the hourly cap never counts it. Every write path
- * already tracks new guest hosts, so a second run changes nothing. Retire it
- * once every deployment's run shows it complete.
+ * already tracks new guest hosts, so a second run changes nothing. Retire it,
+ * with `findUntrackedRoom` in lib/guestRooms.ts, once every deployment's run
+ * shows it complete.
  */
 export const trackHandedGuestRooms = migrations.define({
 	table: "gameSessions",

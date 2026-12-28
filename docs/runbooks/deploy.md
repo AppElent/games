@@ -20,7 +20,7 @@ Project facts for the [deployments](../standards/deployments.md),
 | Convex | `chatty-ram-217` (production), `blessed-blackbird-8` (`eric-jansen:games:staging`), `zany-parakeet-507` (dev) |
 | Quality gate | `.github/workflows/ci.yml`, job `check`; the `main` ruleset requires it and a PR for every change |
 | Shared job setup | `.github/actions/setup` (pnpm, Node version, frozen install) after each checkout; bump Node there |
-| Local fallback | `pnpm run deploy:staging`, `pnpm run deploy:production` (= `pnpm run deploy`), `pnpm run deploy:dev` |
+| Local fallback | `pnpm run deploy:staging`, `pnpm run deploy:production` (= `pnpm run deploy`), `pnpm run deploy:dev`; none runs migrations, so a workflow run on `main` follows while the series lists one |
 
 ## Workflows
 
@@ -31,7 +31,9 @@ Project facts for the [deployments](../standards/deployments.md),
   publishes the preview app's OTA update when an installed build can load it
   (`apps/mobile/scripts/ci-publish-update.mjs gate|publish preview`, repo secret
   `PREVIEW_EXPO_TOKEN`), because that app calls the production backend. Each target
-  ends with a smoke check: `/version` must report the run's commit within two
+  runs the `convex/migrations.ts` series after `convex deploy` and before the Worker
+  (Run migrations; a failed migration stops the target with the new backend serving
+  the old Worker until it is fixed), and ends with a smoke check: `/version` must report the run's commit within two
   minutes, and `/` must answer 200. Production runs only after staging passed. "Run workflow"
   on `main` redeploys `main` through the same chain; don't dispatch it for a merge
   that is already shipping.
@@ -39,15 +41,18 @@ Project facts for the [deployments](../standards/deployments.md),
   `main`. Every push to `main` that changes `convex/`, `packages/core`,
   `packages/chess`, the lockfile or the shared setup action runs `convex deploy`
   with the `dev:` deploy key from the `dev` GitHub Environment (only `main` may
-  deploy to it), then lists the functions now on dev in the run summary. It is its
+  deploy to it), runs the `convex/migrations.ts` series (Run migrations), then
+  lists the functions now on dev in the run summary. It is its
   own workflow (concurrency group `deploy-dev`), so it never blocks, delays or
   cancels `deploy.yml`, and a failed dev push leaves staging and production
   untouched. A dispatch from another ref fails at the ref guard; without a `dev:`
   key for `zany-parakeet-507` it fails at the key check. Only the key check, the
-  push and the function list get the key, the job stops after 15 minutes and the
-  push after 10, and a bad function list fails the run. The manual push is only
+  push, Run migrations and the function list get the key; the job stops after 45
+  minutes, the push after 10 and Run migrations after 30; a failed migration or a
+  bad function list fails the run. The manual push is only
   the fallback for a failed run: start a new run on `main` ("Run workflow"), or run
-  `pnpm deploy:dev` locally. Don't re-run an older run: its stale re-run guard
+  `pnpm deploy:dev` locally. The local push runs no migrations, so while the series
+  lists one, follow it with a workflow run on `main`, which runs them. Don't re-run an older run: its stale re-run guard
   fails it, because it would put older functions on dev.
 - `worker-dev.yml`: CI keeps the `games-dev` Worker
   (`https://games-dev.appelent.workers.dev`) on `main`, for agents checking a merged

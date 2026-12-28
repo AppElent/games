@@ -2,6 +2,7 @@ import { messages } from "@arcadeclub/core/messages";
 import { fireEvent, renderHook, screen } from "@testing-library/react-native";
 import { useRouter } from "expo-router";
 import { renderScreen } from "../../../../test/render-screen";
+import { returnAfterSignIn } from "../../../auth/return-target";
 import { useQuery } from "../../../convex/query-cache";
 import { rememberSeat } from "../session-seats";
 import { GuestLimitActions, useGuestRoomLimit } from "./guest-limit-actions";
@@ -12,6 +13,10 @@ const replace = jest.fn();
 jest.mock("expo-router", () => ({
 	...jest.requireActual("expo-router"),
 	useRouter: jest.fn(),
+	usePathname: () => "/beat-the-clock/new",
+}));
+jest.mock("../../../auth/return-target", () => ({
+	returnAfterSignIn: jest.fn(),
 }));
 jest.mock("../../../convex/query-cache", () => ({ useQuery: jest.fn() }));
 jest.mock("../session-seats", () => ({ rememberSeat: jest.fn() }));
@@ -43,6 +48,7 @@ describe("GuestLimitActions (APP-2218)", () => {
 			params: { sessionId: "s1" },
 		});
 		await fireEvent.press(screen.getByTestId("guest-limit-sign-in"));
+		expect(returnAfterSignIn).toHaveBeenCalledWith("/beat-the-clock/new");
 		expect(push).toHaveBeenCalledWith("/sign-in");
 	});
 

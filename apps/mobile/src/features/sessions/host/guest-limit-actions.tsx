@@ -4,8 +4,9 @@
  */
 import { gameErrorData } from "@arcadeclub/core/errors";
 import type { FunctionReturnType } from "convex/server";
-import { useRouter } from "expo-router";
+import { type Href, usePathname, useRouter } from "expo-router";
 import { StyleSheet, View } from "react-native";
+import { returnAfterSignIn } from "../../../auth/return-target";
 import { api } from "../../../convex/api";
 import { useQuery } from "../../../convex/query-cache";
 import { useI18n } from "../../../i18n";
@@ -36,6 +37,7 @@ export function useGuestRoomLimit(error: unknown) {
 
 export function GuestLimitActions({ room }: { room: OpenRoom | null }) {
 	const router = useRouter();
+	const here = usePathname();
 	const { t } = useI18n();
 	const back =
 		room && isOnlineAppGame(room.gameType)
@@ -56,7 +58,11 @@ export function GuestLimitActions({ room }: { room: OpenRoom | null }) {
 			<Button
 				variant={back ? "secondary" : "primary"}
 				label={t.common.actions.signIn}
-				onPress={() => router.push("/sign-in")}
+				onPress={() => {
+					// Signing in rebuilds the app on Play: come back to this setup.
+					returnAfterSignIn(here as Href);
+					router.push("/sign-in");
+				}}
 				testID="guest-limit-sign-in"
 			/>
 		</View>
