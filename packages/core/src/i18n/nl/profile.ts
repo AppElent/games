@@ -127,6 +127,7 @@ export const profile = {
 		decline: "Weigeren",
 		cancelRequest: "Verzoek intrekken",
 		playing: "Speelt {game}",
+		yourTurn: "Jij bent aan de beurt in {game}",
 		join: "Naar ‘Meedoen’",
 		noRoom: "Geen open kamer",
 		more: "Meer voor {name}",
@@ -157,6 +158,16 @@ export const profile = {
 			own: "Dat is je eigen code.",
 			full: "Jouw lijst of die van de ander is vol: er passen 200 vrienden en 200 verzoeken in.",
 			invalid: "Een vriendencode heeft 6 letters of cijfers.",
+			qrAlt: "QR-code van je vriendenlink",
+			qrHint: "Laat een vriend dit scannen met Arcade Club op de telefoon.",
+			scan: "Hun code scannen",
+		},
+		scan: {
+			hint: "Richt de camera op de QR-code in het scherm ‘Vriend toevoegen’ van je vriend.",
+			invalid: "Die QR-code is geen vriendencode.",
+			cameraDenied:
+				"Geef in Instellingen toegang tot de camera om een vriendencode te scannen, of typ hun code.",
+			typeInstead: "Code typen",
 		},
 		link: {
 			title: "Vriend toevoegen",

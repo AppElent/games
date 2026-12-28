@@ -1,6 +1,8 @@
 /**
- * Add a friend: this player's own code to share, or a friend's code to send
- * a request to. The code is made on first open (`friends.ensureCode`).
+ * Add a friend: this player's own code to share, with its link as a QR code
+ * for a friend's phone to scan, or a friend's code to send a request to,
+ * typed or scanned from their QR code. The code is made on first open
+ * (`friends.ensureCode`).
  */
 import { gameErrorMessage } from "@arcadeclub/core/errors";
 import {
@@ -19,12 +21,14 @@ import { Button } from "../../../ui/button";
 import { Card } from "../../../ui/card";
 import { Icon } from "../../../ui/icon";
 import { Notice } from "../../../ui/notice";
+import { QrCode } from "../../../ui/qr-code";
 import { Sheet } from "../../../ui/sheet";
 import { AppText } from "../../../ui/text";
 import { TextField } from "../../../ui/text-field";
 import { usePlayerIdentity } from "../../players/identity/use-player-identity";
 import { useSessionAction } from "../../sessions/use-session-action";
-import { shareFriendLink } from "../friend-links";
+import { shareFriendLink, webFriendUrl } from "../friend-links";
+import { FriendScanner } from "./friend-scanner";
 
 type Result = { tone: "info" | "error"; message: string };
 
@@ -50,7 +54,9 @@ export function AddFriendSheet({
 	const [made, setMade] = useState<string | null>(null);
 	const [theirs, setTheirs] = useState("");
 	const [result, setResult] = useState<Result | null>(null);
+	const [scanning, setScanning] = useState(false);
 	const own = code ?? made;
+	const ownUrl = own ? webFriendUrl(own) : null;
 	// Asked once per opening, so a failure is shown rather than retried in a loop.
 	const asked = useRef(false);
 	const { run: runMaking } = making;
@@ -68,20 +74,30 @@ export function AddFriendSheet({
 		making.reset();
 		setTheirs("");
 		setResult(null);
+		setScanning(false);
 		sending.reset();
 		onClose();
 	};
 
-	const send = async () => {
+	// One request at a time, whether typed or scanned: a second press before
+	// the first answer would spend another try and overwrite its answer.
+	const pending = useRef(false);
+
+	/** Sends the typed code, or one read from a friend's QR code. */
+	const send = async (entered = theirs) => {
+		if (pending.current) return;
 		setResult(null);
-		if (!isFriendCode(theirs)) {
+		if (!isFriendCode(entered)) {
 			setResult({ tone: "error", message: sheet.invalid });
 			return;
 		}
-		const typed = normalizeFriendCode(theirs);
-		const answer = await sending.run(() =>
-			sendRequest({ code: typed, displayName }),
-		);
+		const typed = normalizeFriendCode(entered);
+		pending.current = true;
+		const answer = await sending
+			.run(() => sendRequest({ code: typed, displayName }))
+			.finally(() => {
+				pending.current = false;
+			});
 		if (!answer) return;
 		if (answer === "sent" || answer === "friends") setTheirs("");
 		setResult(
@@ -111,6 +127,18 @@ export function AddFriendSheet({
 				<AppText variant="code" selectable testID="add-friend-own-code">
 					{own ? formatFriendCode(own) : "…"}
 				</AppText>
+				{ownUrl ? (
+					<View style={styles.qr} testID="add-friend-qr">
+						<QrCode
+							value={ownUrl}
+							size={176}
+							accessibilityLabel={sheet.qrAlt}
+						/>
+						<AppText variant="caption" style={styles.qrHint}>
+							{sheet.qrHint}
+						</AppText>
+					</View>
+				) : null}
 				<Button
 					variant="secondary"
 					label={sheet.share}
@@ -130,26 +158,58 @@ export function AddFriendSheet({
 				/>
 			</Card>
 			<View style={styles.form}>
-				<TextField
-					label={sheet.theirCode}
-					value={theirs}
-					placeholder={sheet.codePlaceholder}
-					onChangeText={(text) => {
-						setTheirs((current) => editFriendCode(current, text));
-						setResult(null);
-					}}
-					autoCapitalize="characters"
-					autoCorrect={false}
-					returnKeyType="send"
-					onSubmitEditing={() => void send()}
-					testID="add-friend-code"
-				/>
-				<Button
-					label={sending.busy ? sheet.sending : sheet.send}
-					busy={sending.busy}
-					onPress={() => void send()}
-					testID="add-friend-send"
-				/>
+				{scanning ? (
+					<FriendScanner
+						onCode={(scanned) => {
+							setScanning(false);
+							// Kept in the field, so a failed request can be sent again.
+							setTheirs(scanned);
+							void send(scanned);
+						}}
+						onCancel={() => setScanning(false)}
+					/>
+				) : (
+					<>
+						<Button
+							variant="secondary"
+							label={sheet.scan}
+							disabled={sending.busy}
+							icon={
+								<Icon
+									ios="qrcode.viewfinder"
+									android="qr_code_scanner"
+									size={18}
+									color={tokens.accent}
+								/>
+							}
+							onPress={() => {
+								setResult(null);
+								setScanning(true);
+							}}
+							testID="add-friend-scan"
+						/>
+						<TextField
+							label={sheet.theirCode}
+							value={theirs}
+							placeholder={sheet.codePlaceholder}
+							onChangeText={(text) => {
+								setTheirs((current) => editFriendCode(current, text));
+								setResult(null);
+							}}
+							autoCapitalize="characters"
+							autoCorrect={false}
+							returnKeyType="send"
+							onSubmitEditing={() => void send()}
+							testID="add-friend-code"
+						/>
+						<Button
+							label={sending.busy ? sheet.sending : sheet.send}
+							busy={sending.busy}
+							onPress={() => void send()}
+							testID="add-friend-send"
+						/>
+					</>
+				)}
 				<Notice
 					tone={result?.tone ?? "error"}
 					message={
@@ -164,4 +224,6 @@ export function AddFriendSheet({
 
 const styles = StyleSheet.create({
 	form: { gap: spacing.md },
+	qr: { alignItems: "center", gap: spacing.xs, paddingVertical: spacing.sm },
+	qrHint: { textAlign: "center" },
 });

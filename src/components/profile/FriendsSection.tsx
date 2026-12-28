@@ -1,16 +1,17 @@
 /**
  * My games' friends: requests to answer, friends with the room they're in
- * (Join while its lobby still takes players), the switch for sharing daily
+ * (Join while its lobby still takes players; "Your turn", which opens the
+ * game, while a game you share with them waits on your move), the switch for sharing daily
  * times, and invites to rooms. An account with no friends and no requests
  * sees why to add some and its friend link.
  */
-import { liveFriendRoom } from "@arcadeclub/core/friends";
+import { liveFriendRoom, turnPath } from "@arcadeclub/core/friends";
 import { recentGameName } from "@arcadeclub/core/profile-text";
 import { buildInviteUrl } from "@arcadeclub/core/sessions";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { Ellipsis, UserPlus } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useErrorMessage } from "#/lib/games/errors";
 import { useAccountName } from "#/lib/games/use-host-session";
 import { usePresenceNow } from "#/lib/games/use-presence-now";
@@ -123,7 +124,7 @@ function Person({
 	detail,
 }: {
 	person: Friends["incoming"][number];
-	detail: string;
+	detail: ReactNode;
 }) {
 	return (
 		<>
@@ -218,6 +219,7 @@ function FriendRow({
 	const copy = messages.profile.friends;
 	const now = usePresenceNow();
 	const room = liveFriendRoom(friend.room, now);
+	const turn = friend.yourTurn;
 	return (
 		// Rows are their own stacking contexts: lift this one over the cards
 		// below while its menu is open.
@@ -225,15 +227,27 @@ function FriendRow({
 			<Person
 				person={friend}
 				detail={
-					room
-						? fmt(copy.playing, {
-								game: recentGameName(
-									messages,
-									room.gameType,
-									room.variant ?? null,
-								),
-							})
-						: copy.noRoom
+					turn ? (
+						// The status is the way into the game: tapping it opens the table.
+						<a
+							href={turnPath(turn)}
+							className="font-bold text-[var(--club-cyan)] underline-offset-2 hover:underline"
+						>
+							{fmt(copy.yourTurn, {
+								game: recentGameName(messages, turn.gameType, turn.variant),
+							})}
+						</a>
+					) : room ? (
+						fmt(copy.playing, {
+							game: recentGameName(
+								messages,
+								room.gameType,
+								room.variant ?? null,
+							),
+						})
+					) : (
+						copy.noRoom
+					)
 				}
 			/>
 			{room?.joinCode ? (

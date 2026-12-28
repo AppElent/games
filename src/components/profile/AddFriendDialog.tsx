@@ -1,5 +1,6 @@
 /**
- * Adding a friend: your own code and link to share, and a field for theirs.
+ * Adding a friend: your own code, its link as a QR code for a phone to scan
+ * and to share, and a field for theirs.
  * The code is made the first time anyone asks for it. A wrong code says so
  * and counts toward the hourly limit, which the server enforces.
  */
@@ -12,6 +13,7 @@ import {
 } from "@arcadeclub/core/friends";
 import { useMutation } from "convex/react";
 import { Check, Copy, Share2 } from "lucide-react";
+import QRCode from "qrcode";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useErrorMessage } from "#/lib/games/errors";
 import { useAccountName } from "#/lib/games/use-host-session";
@@ -63,6 +65,46 @@ export function useFriendLink(known: string | null) {
 			}
 		},
 	};
+}
+
+/**
+ * The friend link as a QR code: dark modules on white with a quiet zone in
+ * either theme, since inverted codes fail on many phone cameras.
+ */
+function FriendQr({ url }: { url: string }) {
+	const copy = useMessages().profile.friends.sheet;
+	const [src, setSrc] = useState("");
+	useEffect(() => {
+		let active = true;
+		// SVG needs no canvas, so it renders in every browser and in tests.
+		void QRCode.toString(url, {
+			type: "svg",
+			margin: 2,
+			errorCorrectionLevel: "M",
+			color: { dark: "#000000", light: "#ffffff" },
+		})
+			.then((svg) => {
+				if (active)
+					setSrc(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`);
+			})
+			// Without the picture the code and link above still work.
+			.catch(() => {});
+		return () => {
+			active = false;
+		};
+	}, [url]);
+	return (
+		<figure className="mt-4 flex flex-col items-center gap-2">
+			<div className="h-44 w-44 overflow-hidden rounded-xl bg-white">
+				{src ? (
+					<img src={src} alt={copy.qrAlt} className="h-full w-full" />
+				) : null}
+			</div>
+			<figcaption className="text-sm text-[var(--club-muted)]">
+				{copy.qrHint}
+			</figcaption>
+		</figure>
+	);
 }
 
 export function AddFriendDialog({
@@ -143,6 +185,7 @@ export function AddFriendDialog({
 				<p className="club-title mt-2 text-4xl font-bold tracking-widest text-[var(--club-text)] tabular-nums">
 					{code ? formatFriendCode(code) : "··· ···"}
 				</p>
+				{code ? <FriendQr url={link.url(code)} /> : null}
 				<div className="mt-4 flex justify-center gap-2">
 					<button
 						type="button"

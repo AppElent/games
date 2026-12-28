@@ -3,12 +3,14 @@ import {
 	editFriendCode,
 	FRIEND_CODE_ALPHABET,
 	formatFriendCode,
+	friendCodeFromLink,
 	friendLinkPath,
 	friendsTodayBoard,
 	isFriendCode,
 	liveFriendRoom,
 	makeFriendCode,
 	normalizeFriendCode,
+	turnPath,
 } from "../friends";
 import { SEAT_SILENT_AFTER_MS } from "../presence";
 
@@ -30,6 +32,72 @@ describe("friend codes", () => {
 		expect(makeFriendCode(() => 0)).toBe(FRIEND_CODE_ALPHABET[0].repeat(6));
 		expect(makeFriendCode(() => 0.9999)).toBe(
 			FRIEND_CODE_ALPHABET.slice(-1).repeat(6),
+		);
+	});
+});
+
+describe("friendCodeFromLink", () => {
+	it("reads the code from a friend link on any origin or the app scheme", () => {
+		expect(
+			friendCodeFromLink("https://arcade-club.appelent.nl/friend?code=K7QM2X"),
+		).toBe("K7QM2X");
+		expect(
+			friendCodeFromLink(" http://localhost:3000/friend/?code=k7qm2x#x "),
+		).toBe("K7QM2X");
+		expect(friendCodeFromLink("arcadeclub://friend?code=K7QM2X")).toBe(
+			"K7QM2X",
+		);
+	});
+
+	it("refuses a room invite, a bare code and a link without a whole code", () => {
+		expect(
+			friendCodeFromLink("https://arcade-club.appelent.nl/join?code=K7QM2X"),
+		).toBeNull();
+		expect(friendCodeFromLink("K7QM2X")).toBeNull();
+		expect(
+			friendCodeFromLink("https://arcade-club.appelent.nl/friend?code=K7Q"),
+		).toBeNull();
+		expect(friendCodeFromLink("https://example.com/friend")).toBeNull();
+	});
+
+	it("refuses a code that is too long or has other characters, and other paths", () => {
+		const link = (code: string) => `https://arcade.test/friend?code=${code}`;
+		expect(friendCodeFromLink(link("K7QM2XEXTRA"))).toBeNull();
+		expect(friendCodeFromLink(link("K7Q-M2X"))).toBeNull();
+		expect(friendCodeFromLink(link("K7QM20"))).toBeNull();
+		expect(friendCodeFromLink(link("K7QM2X?EXTRA"))).toBeNull();
+		expect(friendCodeFromLink(link("K7QM2X=EXTRA"))).toBeNull();
+		// "ß" upper-cases to "SS": five characters must not become a code.
+		expect(friendCodeFromLink(link("K7QM%C3%9F"))).toBeNull();
+		expect(friendCodeFromLink(`${link("K7QM2X")}&from=qr`)).toBe("K7QM2X");
+		expect(
+			friendCodeFromLink("https://arcade.test/x/friend?code=K7QM2X"),
+		).toBeNull();
+		expect(
+			friendCodeFromLink("https://arcade.test/befriend?code=K7QM2X"),
+		).toBeNull();
+		expect(
+			friendCodeFromLink("ftp://arcade.test/friend?code=K7QM2X"),
+		).toBeNull();
+		expect(friendCodeFromLink("arcadeclub-dev://friend?code=K7QM2X")).toBe(
+			"K7QM2X",
+		);
+	});
+});
+
+describe("turnPath", () => {
+	it("opens table games at their table and duels at their session", () => {
+		expect(turnPath({ gameType: "card-games", sessionId: "s1" })).toBe(
+			"/cards/table/s1",
+		);
+		expect(turnPath({ gameType: "dice-games", sessionId: "s1" })).toBe(
+			"/dice/table/s1",
+		);
+		expect(turnPath({ gameType: "backgammon", sessionId: "s1" })).toBe(
+			"/backgammon/s1",
+		);
+		expect(turnPath({ gameType: "connect-four", sessionId: "s1" })).toBe(
+			"/connect-four/s1",
 		);
 	});
 });

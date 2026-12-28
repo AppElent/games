@@ -95,6 +95,70 @@ describe("FriendsSection", () => {
 		});
 	});
 
+	it("says when a game you share with a friend waits on you, and opens it from there", () => {
+		show({
+			...none,
+			friends: [
+				{
+					playerId: "p_bo",
+					name: "Bo",
+					avatar: null,
+					hue: null,
+					// Bo also hosts another lobby: its Join stays.
+					room: {
+						gameType: "quiz",
+						variant: null,
+						joinCode: "ABCD",
+						lastSeen: NOW,
+					},
+					yourTurn: {
+						sessionId: "s_1",
+						gameType: "card-games",
+						variant: "pesten",
+					},
+				},
+				{
+					playerId: "p_cy",
+					name: "Cy",
+					avatar: null,
+					hue: null,
+					room: {
+						gameType: "card-games",
+						variant: "pesten",
+						joinCode: null,
+						lastSeen: NOW,
+					},
+					yourTurn: null,
+				},
+				{
+					playerId: "p_di",
+					name: "Di",
+					avatar: null,
+					hue: null,
+					room: null,
+					yourTurn: {
+						sessionId: "s_2",
+						gameType: "backgammon",
+						variant: null,
+					},
+				},
+			],
+		});
+		expect(
+			screen
+				.getByRole("link", { name: "Your turn in Pesten" })
+				.getAttribute("href"),
+		).toBe("/cards/table/s_1");
+		expect(
+			screen
+				.getByRole("link", { name: "Your turn in Backgammon" })
+				.getAttribute("href"),
+		).toBe("/backgammon/s_2");
+		expect(screen.getByRole("link", { name: "Open join screen" })).toBeTruthy();
+		expect(screen.getByText("Playing Pesten")).toBeTruthy();
+		expect(screen.getAllByRole("link")).toHaveLength(3);
+	});
+
 	it.each([
 		["card-games", "pesten", "Pesten"],
 		["beat-the-clock", null, "Beat the Clock"],

@@ -5,13 +5,17 @@
  * designs/profile/APP-1233-data-model.md.
  */
 
+import { duelTurn, occupant, type SeatColumns } from "@arcadeclub/core/duel";
 import {
 	FRIEND_CODE_TRIES_PER_HOUR,
 	INVITES_PER_HOUR,
 	isFriendCode,
 	makeFriendCode,
 	normalizeFriendCode,
+	PHONE_TURN_GAME_TYPES,
 	RECENT_PLAYERS_LIMIT,
+	TURN_GAME_TYPES,
+	type TurnGameType,
 } from "@arcadeclub/core/friends";
 import { GAMES_WITH_HEARTBEAT } from "@arcadeclub/core/presence";
 import {
@@ -29,10 +33,13 @@ import {
 } from "./_generated/server";
 import { RATE_WINDOW_MS } from "./lib/accountDeletion";
 import { getOptionalUserId, requireUserId } from "./lib/auth";
+import { DUELS } from "./lib/duel";
 import { gameError } from "./lib/errors";
 import { findGameState } from "./lib/gameSession";
 import { findProfile } from "./lib/profiles";
 import { dailyRow } from "./lib/sudokuDaily";
+import { occupiedSeatIndex, TABLE_ENGINES } from "./lib/tableSeats";
+import { literals } from "./lib/validators";
 import { playedSeats } from "./profile";
 import {
 	avatarMotifValidator,
@@ -42,6 +49,7 @@ import {
 
 type ReadCtx = QueryCtx | MutationCtx;
 type PlayerId = Id<"playerProfiles">;
+type ParticipantId = Id<"sessionParticipants">;
 
 const HOUR = RATE_WINDOW_MS;
 const DAY = 24 * HOUR;
@@ -52,6 +60,11 @@ const DAY = 24 * HOUR;
 const MAX_FRIENDS = 200;
 /** The latest seats a friend's live room is looked for in. */
 const LIVE_SEATS = 10;
+/**
+ * The latest seats the caller's turns are looked for in: enough that a long
+ * card game outlasts many quick games played beside it.
+ */
+const TURN_SEATS = 50;
 /**
  * The latest seats recent players are looked for in, solo games included:
  * someone who played 300 games alone since has no recent players.
@@ -80,10 +93,19 @@ const liveRoom = v.object({
 	lastSeen: v.number(),
 });
 
+/** A game the caller shares with a friend and that waits on the caller to move. */
+const yourTurn = v.object({
+	sessionId: v.id("gameSessions"),
+	gameType: literals(TURN_GAME_TYPES),
+	/** The card or dice game at a table; none for a two-seat game. */
+	variant: v.union(v.string(), v.null()),
+});
+
 const friendRow = v.object({
 	playerId: v.id("playerProfiles"),
 	...person,
 	room: v.union(liveRoom, v.null()),
+	yourTurn: v.union(yourTurn, v.null()),
 });
 
 const requestRow = v.object({ playerId: v.id("playerProfiles"), ...person });
@@ -253,6 +275,109 @@ async function liveRoomOf(ctx: ReadCtx, userId: string) {
 	};
 }
 
+/**
+ * The games, from the caller's latest seats, that wait on the caller to move,
+ * each with the accounts playing it: a table (`TableEngine.waitingOn`) or a
+ * two-seat game (`duelTurn`). Games without turns never wait on anyone. A
+ * table seat on autopilot is left out, since the computer moves for it.
+ */
+async function gamesWaitingOn(ctx: ReadCtx, userId: string) {
+	const seats = await ctx.db
+		.query("sessionParticipants")
+		.withIndex("by_user", (q) => q.eq("userId", userId))
+		.order("desc")
+		.take(TURN_SEATS);
+	const games = [];
+	for (const seat of seats) {
+		if (seat.kickedAt) continue;
+		const session = await ctx.db.get(seat.sessionId);
+		if (session?.status !== "active") continue;
+		const waiting = await waitingOnSeat(ctx, session, seat._id);
+		if (!waiting) continue;
+		const players = new Set<string>();
+		for (const id of waiting.participants) {
+			const participant = await ctx.db.get(id);
+			if (participant?.userId && !participant.kickedAt)
+				players.add(participant.userId);
+		}
+		games.push({
+			turn: {
+				sessionId: session._id,
+				gameType: waiting.gameType,
+				variant: waiting.variant,
+			},
+			players,
+		});
+	}
+	return games;
+}
+
+/**
+ * The game shared with this friend that waits on the caller, the newest
+ * first, one the phone offers too ahead of a web-only one.
+ */
+function turnWith(
+	games: Awaited<ReturnType<typeof gamesWaitingOn>>,
+	friendUserId: string,
+) {
+	const shared = games.filter(({ players }) => players.has(friendUserId));
+	return (
+		(
+			shared.find(({ turn }) => PHONE_TURN_GAME_TYPES.has(turn.gameType)) ??
+			shared[0]
+		)?.turn ?? null
+	);
+}
+
+/**
+ * The game in this session, when it waits on this seat to move, with the
+ * participants seated at it; null otherwise.
+ */
+async function waitingOnSeat(
+	ctx: ReadCtx,
+	session: Doc<"gameSessions">,
+	participantId: ParticipantId,
+): Promise<{
+	gameType: TurnGameType;
+	variant: string | null;
+	participants: ParticipantId[];
+} | null> {
+	const { gameType } = session;
+	if (gameType === "card-games" || gameType === "dice-games") {
+		const table = await findGameState(ctx, gameType, session._id);
+		if (table?.status !== "playing" || !table.game) return null;
+		const index = occupiedSeatIndex(table, participantId);
+		if (index < 0 || table.seats[index].autopilot) return null;
+		if (!TABLE_ENGINES[gameType].waitingOn(table.game).includes(index))
+			return null;
+		return {
+			gameType,
+			variant: table.gameId,
+			participants: table.seats.flatMap((other) =>
+				other.participantId ? [other.participantId] : [],
+			),
+		};
+	}
+	const duel = DUELS.find((candidate) => candidate.gameType === gameType);
+	if (!duel) return null;
+	const state = await findGameState(ctx, duel.gameType, session._id);
+	if (!state) return null;
+	const seats: readonly [string, string] = duel.seats;
+	const row = state as unknown as SeatColumns<string, ParticipantId> & {
+		phase: string;
+		activeColor: string;
+	};
+	if (!duelTurn(seats, row, participantId).ok) return null;
+	return {
+		gameType: duel.gameType,
+		variant: null,
+		participants: seats.flatMap((color) => {
+			const id = occupant<string, ParticipantId>(row, color);
+			return id ? [id] : [];
+		}),
+	};
+}
+
 // ---------------------------------------------------------------------------
 // Writing the caller's own profile
 
@@ -402,14 +527,17 @@ export const overview = query({
 			}
 			return rows;
 		};
+		const friendRows = await rowsOf("friends");
+		const waiting = friendRows.length ? await gamesWaitingOn(ctx, userId) : [];
 		const friends = [];
-		for (const { other, link, playerId } of await rowsOf("friends")) {
+		for (const { other, link, playerId } of friendRows) {
 			friends.push({
 				playerId,
 				name: other.name,
 				avatar: other.avatar,
 				hue: other.hue,
 				room: await liveRoomOf(ctx, link.otherUserId),
+				yourTurn: turnWith(waiting, link.otherUserId),
 			});
 		}
 		friends.sort((a, b) => a.name.localeCompare(b.name));

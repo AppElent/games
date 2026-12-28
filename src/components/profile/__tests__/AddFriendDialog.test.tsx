@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { getFunctionName } from "convex/server";
+import QRCode from "qrcode";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "#/lib/i18n";
 import { AddFriendDialog } from "../AddFriendDialog";
@@ -42,6 +43,21 @@ describe("AddFriendDialog", () => {
 		open();
 		expect(screen.getByText("K7Q M2X")).toBeTruthy();
 		expect(calls.ensureCode).not.toHaveBeenCalled();
+	});
+
+	it("shows the friend link as a QR code to scan", async () => {
+		const encode = vi.spyOn(QRCode, "toString");
+		open();
+		const qr = await screen.findByRole("img", {
+			name: "QR code of your friend link",
+		});
+		const svg = decodeURIComponent(qr.getAttribute("src") ?? "");
+		expect(svg).toContain("<svg");
+		expect(encode).toHaveBeenCalledWith(
+			`${window.location.origin}/friend?code=K7QM2X`,
+			expect.anything(),
+		);
+		encode.mockRestore();
 	});
 
 	it("makes a code for an account that has none", async () => {
