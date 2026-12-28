@@ -2,6 +2,7 @@ import { messages } from "@arcadeclub/core/messages";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { ConvexError } from "convex/values";
 import QRCode from "qrcode";
+import { AppState } from "react-native";
 import { renderScreen } from "../../../../test/render-screen";
 import { AddFriendSheet } from "./add-friend-sheet";
 
@@ -40,7 +41,15 @@ jest.mock("../../../env", () => ({
 	},
 }));
 jest.mock("expo-camera", () => ({
-	useCameraPermissions: () => [mockCamera.permission, mockCamera.request],
+	useCameraPermissions: () => {
+		const { useState } = jest.requireActual("react");
+		const [permission, setPermission] = useState(mockCamera.permission);
+		const get = async () => {
+			setPermission(mockCamera.permission);
+			return mockCamera.permission;
+		};
+		return [permission, mockCamera.request, get];
+	},
 	CameraView: ({
 		onBarcodeScanned,
 	}: {
@@ -136,6 +145,29 @@ describe("AddFriendSheet", () => {
 			expect(await screen.findByText(scan.cameraDenied)).toBeTruthy();
 			expect(mockCamera.request).toHaveBeenCalledTimes(1);
 			expect(screen.getByTestId("friend-scan-cancel")).toBeTruthy();
+		} finally {
+			mockCamera.permission = { granted: true, canAskAgain: true };
+		}
+	});
+
+	it("opens the camera on coming back from Settings with it allowed", async () => {
+		mockCamera.permission = { granted: false, canAskAgain: false };
+		// React Native's test setup makes `addEventListener` a mock: read the
+		// listeners from it rather than replacing it.
+		const subscribe = jest.mocked(AppState.addEventListener);
+		subscribe.mockClear();
+		try {
+			await renderScreen(
+				<AddFriendSheet open code="K7QM2X" onClose={jest.fn()} />,
+			);
+			await fireEvent.press(screen.getByTestId("add-friend-scan"));
+			expect(screen.getByText(scan.cameraDenied)).toBeTruthy();
+			mockCamera.permission = { granted: true, canAskAgain: true };
+			await act(async () => {
+				for (const [, listener] of subscribe.mock.calls) listener("active");
+			});
+			expect(screen.queryByText(scan.cameraDenied)).toBeNull();
+			expect(screen.getByText(scan.hint)).toBeTruthy();
 		} finally {
 			mockCamera.permission = { granted: true, canAskAgain: true };
 		}

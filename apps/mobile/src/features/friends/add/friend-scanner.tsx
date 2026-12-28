@@ -11,7 +11,7 @@ import {
 	useCameraPermissions,
 } from "expo-camera";
 import { useEffect, useRef, useState } from "react";
-import { Linking, StyleSheet, View } from "react-native";
+import { AppState, Linking, StyleSheet, View } from "react-native";
 import { haptics } from "../../../feedback/haptics";
 import { useI18n } from "../../../i18n";
 import { radius, spacing, type Tokens, useThemedStyles } from "../../../theme";
@@ -29,7 +29,7 @@ export function FriendScanner({
 	const { t } = useI18n();
 	const copy = t.profile.friends.scan;
 	const styles = useThemedStyles(createStyles);
-	const [permission, requestPermission] = useCameraPermissions();
+	const [permission, requestPermission, getPermission] = useCameraPermissions();
 	const [rejected, setRejected] = useState<string | null>(null);
 	// The camera keeps reporting the same code until it closes.
 	const done = useRef(false);
@@ -48,6 +48,14 @@ export function FriendScanner({
 			if (!answer.granted) setRefused(true);
 		});
 	}, [permission, requestPermission]);
+
+	// Back from Settings with the camera allowed, the scanner opens.
+	useEffect(() => {
+		const subscription = AppState.addEventListener("change", (state) => {
+			if (state === "active") void getPermission();
+		});
+		return () => subscription.remove();
+	}, [getPermission]);
 
 	function scanned({ data }: BarcodeScanningResult) {
 		if (done.current) return;
