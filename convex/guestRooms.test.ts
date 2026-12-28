@@ -79,6 +79,15 @@ function expire(t: T) {
 	return t.mutation(internal.guestRooms.expire, {});
 }
 
+function clockState(t: T, sessionId: SessionId) {
+	return t.run((ctx) =>
+		ctx.db
+			.query("beatTheClockStates")
+			.withIndex("by_session", (q) => q.eq("sessionId", sessionId))
+			.unique(),
+	);
+}
+
 describe("which games a guest may host", () => {
 	it("is Beat the Clock and Music Timeline only", () => {
 		const games = Object.keys(GAME_SESSION_POLICY).filter((game) =>
@@ -148,7 +157,7 @@ describe("which games a guest may host", () => {
 });
 
 describe("a guest hosts Beat the Clock", () => {
-	it("plays a full turn with the players' phones", async () => {
+	it("plays a full round with four players, two per team", async () => {
 		const t = setup();
 		const room = await hostClock(t);
 		const session = await getDoc(t, room.sessionId);
@@ -192,6 +201,28 @@ describe("a guest hosts Beat the Clock", () => {
 		);
 		expect(state?.scores).toEqual([2, 0]);
 		expect(state?.phase).toBe("ready");
+
+		// The other team's turn completes the round: four players, two phones
+		// per team, never two phones alone (CLOCK_MIN_TEAM is 2).
+		const describer = state?.turn?.describerId as ParticipantId;
+		expect([daan, mila]).toContain(describer);
+		await t.mutation(api.beatTheClock.goTurn, s(describer));
+		await t.mutation(api.beatTheClock.tick, {
+			...s(describer),
+			index: 0,
+			guessed: true,
+		});
+		await t.mutation(api.beatTheClock.send, s(describer));
+		await t.mutation(api.beatTheClock.confirmCheck, s(room.participantId));
+		// The host's team is next, and its other player describes now.
+		await t.mutation(api.beatTheClock.next, s(noor));
+		const round = await t.run((ctx) =>
+			ctx.db
+				.query("beatTheClockStates")
+				.withIndex("by_session", (q) => q.eq("sessionId", room.sessionId))
+				.unique(),
+		);
+		expect(round?.scores).toEqual([2, 1]);
 	});
 });
 
@@ -246,6 +277,75 @@ describe("signing in mid-session", () => {
 		);
 		// No longer a guest room: the same device may host as a guest again.
 		await hostClock(t);
+	});
+
+	it("hands hosting to the account's own seat when it already plays here", async () => {
+		const t = setup();
+		const room = await hostClock(t);
+		const s = (participantId: ParticipantId) => ({
+			sessionId: room.sessionId,
+			participantId,
+		});
+		// The account joined from another device before this one signed in.
+		const account = await signedInHost(t).mutation(api.sessions.joinByCode, {
+			joinCode: room.joinCode as string,
+			displayName: "Sam",
+			guestId: guestIdOf("laptop"),
+		});
+		const noor = (
+			await joinWithCode(t, room.joinCode as string, guestIdOf("noor"))
+		).participantId;
+		const daan = (
+			await joinWithCode(t, room.joinCode as string, guestIdOf("daan"))
+		).participantId;
+		await t.mutation(api.beatTheClock.pickTeam, {
+			...s(room.participantId),
+			team: 0,
+		});
+		await t.mutation(api.beatTheClock.pickTeam, { ...s(noor), team: 0 });
+		await signedInHost(t).mutation(api.beatTheClock.pickTeam, {
+			...s(account.participantId),
+			team: 1,
+		});
+		await t.mutation(api.beatTheClock.pickTeam, { ...s(daan), team: 1 });
+		await t.mutation(api.beatTheClock.start, {
+			...s(room.participantId),
+			guestId: GUEST,
+		});
+		const before = await clockState(t, room.sessionId);
+
+		await t
+			.withIdentity({ subject: HOST_USER })
+			.mutation(api.profile.claimGuest, {
+				expectedSubject: HOST_USER,
+				guestId: GUEST,
+				cursor: null,
+			});
+
+		const session = await getDoc(t, room.sessionId);
+		expect(session?.hostParticipantId).toBe(account.participantId);
+		expect(session?.hostUserId).toBe(HOST_USER);
+		expect(session?.status).toBe("active");
+		expect((await getDoc(t, account.participantId))?.role).toBe("host");
+		const former = await getDoc(t, room.participantId);
+		expect(former?.role).toBe("player");
+		// Its seat still plays for its team, as this guest's: nothing counts twice.
+		expect(former?.guestId).toBe(GUEST);
+		expect(former?.userId).toBeUndefined();
+		expect(await clockState(t, room.sessionId)).toEqual(before);
+		const players = await t.run((ctx) =>
+			ctx.db
+				.query("sessionParticipants")
+				.withIndex("by_session", (q) => q.eq("sessionId", room.sessionId))
+				.collect(),
+		);
+		expect(players).toHaveLength(4);
+
+		// No longer a guest room: it neither blocks a new one nor idles out.
+		await hostClock(t);
+		advance(GUEST_ROOM_IDLE_MS + 1);
+		await expire(t);
+		expect((await getDoc(t, room.sessionId))?.status).toBe("active");
 	});
 });
 
@@ -546,6 +646,108 @@ describe("handing over hosting", () => {
 		});
 		expect(await guestRoomCount(t)).toBe(0);
 		await expectCode(hostClock(t), "guestRoomOpen");
+	});
+});
+
+describe("guestRooms.openRoom", () => {
+	it("finds the room the guest hosts, so a refused guest can go back", async () => {
+		const t = setup();
+		expect(await t.query(api.guestRooms.openRoom, { guestId: GUEST })).toBe(
+			null,
+		);
+		const room = await hostClock(t);
+		await expectCode(hostClock(t), "guestRoomOpen");
+		expect(await t.query(api.guestRooms.openRoom, { guestId: GUEST })).toEqual({
+			sessionId: room.sessionId,
+			participantId: room.participantId,
+			gameType: "beat-the-clock",
+		});
+	});
+
+	it("tells nobody else, and forgets a closed room", async () => {
+		const t = setup();
+		const room = await hostClock(t);
+		await joinWithCode(t, room.joinCode as string, guestIdOf("noor"));
+		for (const guestId of [guestIdOf("noor"), "guest", ""]) {
+			expect(await t.query(api.guestRooms.openRoom, { guestId })).toBe(null);
+		}
+		await t.mutation(api.sessions.cancel, {
+			sessionId: room.sessionId,
+			hostParticipantId: room.participantId,
+			guestId: GUEST,
+		});
+		expect(await t.query(api.guestRooms.openRoom, { guestId: GUEST })).toBe(
+			null,
+		);
+	});
+});
+
+describe("a room handed to a guest before guest hosting shipped", () => {
+	async function handedRoom(t: T) {
+		const room = await signedInHost(t).mutation(api.hitster.create, {
+			...TIMELINE,
+		});
+		const joined = await joinWithCode(t, room.joinCode as string, GUEST);
+		// Before APP-1285 a transfer left no guestRooms row behind.
+		await t.run(async (ctx) => {
+			await ctx.db.patch(room.sessionId, {
+				hostParticipantId: joined.participantId,
+			});
+		});
+		return room;
+	}
+
+	it("is tracked once by the one-off pass, then idles out", async () => {
+		const t = setup();
+		const room = await handedRoom(t);
+		const account = await signedInHost(t).mutation(api.hitster.create, {
+			...TIMELINE,
+		});
+		expect(await t.mutation(internal.guestRooms.trackHandedRooms, {})).toEqual({
+			tracked: 1,
+			done: true,
+		});
+		// Again: nothing new, so the room still counts once.
+		expect(await t.mutation(internal.guestRooms.trackHandedRooms, {})).toEqual({
+			tracked: 0,
+			done: true,
+		});
+		const rows = await t.run((ctx) => ctx.db.query("guestRooms").collect());
+		expect(rows).toEqual([
+			expect.objectContaining({
+				guestId: GUEST,
+				sessionId: room.sessionId,
+				opened: false,
+			}),
+		]);
+		expect((await t.query(api.guestRooms.hosting, {})).fullUntil).toBeNull();
+
+		advance(GUEST_ROOM_IDLE_MS + 1);
+		await expire(t);
+		const closed = await getDoc(t, room.sessionId);
+		expect(closed?.status).toBe("cancelled");
+		expect(closed?.completedReason).toBe("abandoned");
+		expect((await getDoc(t, account.sessionId))?.status).toBe("lobby");
+	});
+
+	it("pages through every session", async () => {
+		const t = setup();
+		await handedRoom(t);
+		await t.run(async (ctx) => {
+			for (let index = 0; index < 150; index += 1) {
+				await ctx.db.insert("gameSessions", {
+					gameType: "hitster",
+					status: "completed",
+					joinMode: "room",
+					authPolicy: "hostChoice",
+					title: "Done",
+				});
+			}
+		});
+		await handedRoom(t);
+		await t.mutation(internal.guestRooms.trackHandedRooms, {});
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+		expect(await guestRoomCount(t)).toBe(2);
 	});
 });
 

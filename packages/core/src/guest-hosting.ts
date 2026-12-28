@@ -29,3 +29,16 @@ export function guestHostingState(
 	if (hosting === undefined) return "loading";
 	return (hosting.fullUntil ?? 0) > now ? "full" : "open";
 }
+
+/**
+ * Errors a guest gets from a guest limit (APP-2218): trying again cannot
+ * succeed, so a host screen offers the way out instead (back to the open room,
+ * or sign in).
+ */
+export type GuestLimitError = "guestRoomOpen" | "guestHostingFull";
+
+export function isGuestLimitError(
+	code: string | null | undefined,
+): code is GuestLimitError {
+	return code === "guestRoomOpen" || code === "guestHostingFull";
+}

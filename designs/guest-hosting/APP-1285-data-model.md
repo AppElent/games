@@ -18,9 +18,12 @@ not before. Build to this file and record every deviation here.
   creation and start, the game state's `updatedAt` and the seats' `lastSeen`
   (which `sessions.heartbeat` stamps while a screen is open). The index gives
   the sweep the seat seen last in one read, however crowded the room.
-- **Signing in mid-session needs no change:** `profile.claimGuest` already
-  gives the account the guest's open seats and sets `hostUserId` when the seat
-  hosts. From then on the host seat has an account and no limit applies.
+- **Signing in mid-session:** `profile.claimGuest` gives the account the
+  guest's open seats and sets `hostUserId` when the seat hosts. From then on
+  the host seat has an account and no limit applies. When the account already
+  sits in the room, the claim skips that seat (nothing counts twice) but moves
+  hosting to the account's own seat, as a handover does; the guest's seat
+  plays on as a player (APP-2218).
 - **Which games:** `guestHost: true` on `GAME_SESSION_POLICY` (`hitster`,
   `beat-the-clock`). Every other multiplayer game still refuses a guest host
   (`signInToHost`).
@@ -73,8 +76,29 @@ the Beat the Clock turn timer stops on it.
 | New guest rooms per hour, all guests | `GUEST_ROOMS_PER_HOUR = 200` | `createHostedSession`, error `guestHostingFull`; `guestRooms.hosting` tells the landing pages |
 | Idle time before a guest room closes | `GUEST_ROOM_IDLE_MS = 6 h` | `guestRooms.expire`, hourly cron |
 
-An account host is never counted or limited. The join rate limit the original
-text mentions does not exist; it stays out of scope.
+An account host is never counted or limited. A guest refused by either limit
+is offered "Back to your room" (`guestRooms.openRoom`, for `guestRoomOpen`)
+and sign-in instead of a retry (APP-2218).
+
+## Joining
+
+There is no join limit, and the "existing join rate limit" the original text
+mentions never existed (checked for APP-2218):
+
+- Joining again as the same account or guest id returns the same row
+  (`admitParticipant` reclaims it, `convex/sessions.test.ts` "reclaims a
+  guest's row"), so a repeated join adds nothing.
+- Each new guest id adds a seat. Seats per room have no cap and joins no rate
+  limit. A room code is 6 characters from a 32-letter alphabet (about a
+  billion codes), and a cancelled or finished room refuses joins.
+- The host's defences are the lock (`roomLocked`) and removing a player, who
+  cannot rejoin (`removedByHost`).
+
+Guest hosting adds no join path: anyone could already join any room as a
+guest. More throttling is not warranted for this change. The one cheap guard
+worth adding is a cap on seats per room, so a script with fresh guest ids
+cannot grow a room until its reads fail; it is filed separately as leftover
+work, not part of the hosting limits.
 
 ## Expiry
 
@@ -92,8 +116,12 @@ transaction read limit. Each page schedules the next before it works:
   Continue list and never counts as a played game on a profile.
 
 So the table holds at most the open guest rooms plus the last hour's closed
-ones. A room handed to a guest before this shipped has no row, so the sweep
-never closes it, as before; Play again or another handover tracks it.
+ones. A room handed to a guest before this shipped has no row. It still
+counts once toward its guest's one room (the check reads seats), and the
+one-off `guestRooms.trackHandedRooms` (APP-2218) gives each such open room an
+`opened: false` row, so the sweep closes it after six idle hours like any
+other. Run it once per deployment from the Convex dashboard; it is safe to
+repeat, and is deleted once it has run on production.
 
 ## The landing pages at the cap
 

@@ -14,7 +14,8 @@ import {
 	type ClockPackId,
 	clockPackCards,
 } from "@arcadeclub/core/beat-the-clock-packs";
-import { gameErrorMessage } from "@arcadeclub/core/errors";
+import { gameErrorData, gameErrorMessage } from "@arcadeclub/core/errors";
+import { isGuestLimitError } from "@arcadeclub/core/guest-hosting";
 import { useRouter } from "expo-router";
 import { type ReactNode, useState } from "react";
 import { StyleSheet, View } from "react-native";
@@ -27,6 +28,7 @@ import { Segmented } from "../../../ui/segmented";
 import { AppText } from "../../../ui/text";
 import { onlineSessionHref } from "../../play/app-games";
 import { GameScreen } from "../../play/game-header";
+import { GuestLimitActions } from "../../sessions/host/guest-limit-actions";
 import { HostGate } from "../../sessions/host/host-gate";
 import { useHostSession } from "../../sessions/host/use-host-session";
 
@@ -35,6 +37,7 @@ export function ClockSetupScreen() {
 	const { t, locale } = useI18n();
 	const copy = t.games.beatTheClock;
 	const hosting = useHostSession("beat-the-clock");
+	const limit = gameErrorData(hosting.error)?.code;
 	const [packId, setPackId] = useState<ClockPackId>("everyday");
 	const [seconds, setSeconds] = useState(String(CLOCK_DEFAULTS.turnSeconds));
 	const [target, setTarget] = useState(String(CLOCK_DEFAULTS.target));
@@ -112,13 +115,17 @@ export function ClockSetupScreen() {
 								: null
 						}
 					/>
-					<Button
-						label={copy.settings.create}
-						onPress={create}
-						busy={hosting.busy}
-						disabled={!hosting.canHost}
-						testID="clock-create"
-					/>
+					{isGuestLimitError(limit) ? (
+						<GuestLimitActions code={limit} />
+					) : (
+						<Button
+							label={copy.settings.create}
+							onPress={create}
+							busy={hosting.busy}
+							disabled={!hosting.canHost}
+							testID="clock-create"
+						/>
+					)}
 				</>
 			) : (
 				<HostGate full={hosting.guestsFull} />

@@ -26,11 +26,11 @@ import {
 	kickParticipant as kick,
 	listParticipants,
 	markConnected,
+	moveHost,
 	publicParticipants,
 	publicSession,
 	requireHost,
 } from "./lib/gameSession";
-import { trackGuestHost } from "./lib/guestRooms";
 import { createHostedSession } from "./lib/hostedSession";
 import { findOpenSession, joinSession } from "./lib/join";
 import { literals } from "./lib/validators";
@@ -366,25 +366,11 @@ export const transferHost = mutation({
 			throw gameError("participantNotFound");
 		}
 		const former = await ctx.db.get(args.hostParticipantId);
-		// The "host" seat moves with the role; a game seat (a team) stays put.
-		const movesSeat = former?.seat === "host";
-		await ctx.db.patch(args.targetParticipantId, {
-			role: "host",
-			...(movesSeat && target.seat === undefined ? { seat: "host" } : {}),
-		});
-		await ctx.db.patch(args.hostParticipantId, {
-			role: "player",
-			...(movesSeat ? { seat: undefined } : {}),
-		});
-		await ctx.db.patch(session._id, {
-			hostParticipantId: args.targetParticipantId,
-			hostUserId: target.userId ?? session.hostUserId,
-		});
-		// A guest who takes over hosting takes the guest limits with it (APP-1285).
-		const moved = await ctx.db.get(session._id);
-		if (moved) {
-			await trackGuestHost(ctx, moved);
+		if (!former) {
+			throw gameError("participantNotFound");
 		}
+		// A guest who takes over hosting takes the guest limits with it (APP-1285).
+		await moveHost(ctx, session, former, target);
 	},
 });
 

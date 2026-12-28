@@ -3,15 +3,25 @@
  * right now, and the hourly sweep that closes an idle guest room
  * (designs/guest-hosting/APP-1285-data-model.md).
  */
+
+import { GAME_TYPES, guestsCanHost } from "@arcadeclub/core/games";
 import {
 	GUEST_ROOM_CAP_WINDOW_MS,
 	GUEST_ROOM_IDLE_MS,
 } from "@arcadeclub/core/guest-hosting";
+import { isUnguessableGuestId } from "@arcadeclub/core/sessions";
+import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation, query } from "./_generated/server";
 import { lastActivityAt } from "./lib/gameSession";
-import { guestHostingFullUntil, isOpenGuestRoomOf } from "./lib/guestRooms";
+import {
+	findOpenGuestRoom,
+	guestHostingFullUntil,
+	guestHostOf,
+	isOpenGuestRoomOf,
+} from "./lib/guestRooms";
+import { literals } from "./lib/validators";
 
 /** Rooms the sweep reads per run; it schedules itself for the rest. */
 export const EXPIRE_BATCH = 10;
@@ -27,6 +37,90 @@ export const hosting = query({
 	handler: async (ctx) => ({
 		fullUntil: await guestHostingFullUntil(ctx, Date.now()),
 	}),
+});
+
+/**
+ * The open room this guest hosts, so a guest refused a second room
+ * (`guestRoomOpen`) can go back to it (APP-2218). Null for anyone else: the
+ * guest id is the proof, as for the seat itself.
+ */
+export const openRoom = query({
+	args: { guestId: v.string() },
+	returns: v.union(
+		v.null(),
+		v.object({
+			sessionId: v.id("gameSessions"),
+			participantId: v.id("sessionParticipants"),
+			gameType: literals(GAME_TYPES),
+		}),
+	),
+	handler: async (ctx, { guestId }) => {
+		if (!isUnguessableGuestId(guestId)) return null;
+		const room = await findOpenGuestRoom(ctx, guestId);
+		return room
+			? {
+					sessionId: room.session._id,
+					participantId: room.seat._id,
+					gameType: room.session.gameType,
+				}
+			: null;
+	},
+});
+
+/** Sessions the one-off `trackHandedRooms` reads per page. */
+export const TRACK_BATCH = 100;
+
+/**
+ * One-off (APP-2218): tracks every open room of a guest game whose host seat
+ * is a guest's but has no `guestRooms` row, such as a Music Timeline room
+ * handed to a guest before guest hosting shipped, so the sweep closes it
+ * after six idle hours. Not counted toward the cap. Pages through every
+ * session and schedules the next page; safe to run again. Run it once on
+ * each deployment from the Convex dashboard; delete it once it has run on
+ * production.
+ */
+export const trackHandedRooms = internalMutation({
+	args: { paginationOpts: v.optional(paginationOptsValidator) },
+	returns: v.object({ tracked: v.number(), done: v.boolean() }),
+	handler: async (ctx, { paginationOpts }) => {
+		const page = await ctx.db
+			.query("gameSessions")
+			.paginate(paginationOpts ?? { cursor: null, numItems: TRACK_BATCH });
+		if (!page.isDone) {
+			await ctx.scheduler.runAfter(0, internal.guestRooms.trackHandedRooms, {
+				paginationOpts: {
+					cursor: page.continueCursor,
+					numItems: TRACK_BATCH,
+				},
+			});
+		}
+		let tracked = 0;
+		for (const session of page.page) {
+			if (
+				!guestsCanHost(session.gameType) ||
+				(session.status !== "lobby" && session.status !== "active")
+			) {
+				continue;
+			}
+			const guestId = await guestHostOf(ctx, session);
+			if (guestId === undefined) continue;
+			const rows = await ctx.db
+				.query("guestRooms")
+				.withIndex("by_guest", (q) => q.eq("guestId", guestId))
+				.collect();
+			if (rows.some((row) => row.sessionId === session._id)) continue;
+			await ctx.db.insert("guestRooms", {
+				guestId,
+				sessionId: session._id,
+				opened: false,
+			});
+			tracked += 1;
+		}
+		if (tracked > 0) {
+			console.log(`trackHandedRooms: tracked ${tracked} guest rooms`);
+		}
+		return { tracked, done: page.isDone };
+	},
 });
 
 /**

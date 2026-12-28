@@ -38,6 +38,7 @@ import {
 	findGameState,
 	isGuestRowOf,
 	listParticipants,
+	moveHost,
 } from "./lib/gameSession";
 import { finishedQuizOutcome } from "./lib/liveQuiz";
 import { type Placement, placement, tablePlacement } from "./lib/placement";
@@ -823,7 +824,8 @@ function resultOf(
  * boards and stats follow the player into the account; then the guest's avatar,
  * when the account has none yet, and the account's avatar on its open seats. A
  * seat in a game the account already sits in stays the guest's, so nothing
- * counts twice, and so does an unfinished daily Sudoku board, which
+ * counts twice, though the account takes over hosting an open room from it;
+ * so does an unfinished daily Sudoku board, which
  * `sudokuDaily` moves. One page per call: the client repeats with the
  * returned cursor until `done`. Safe to repeat.
  */
@@ -875,8 +877,20 @@ export const claimGuest = mutation({
 					q.eq("sessionId", seat.sessionId).eq("userId", userId),
 				)
 				.first();
-			if (seated) continue;
 			const open = session.status === "lobby" || session.status === "active";
+			if (seated) {
+				// The account already plays here: it takes over hosting, so the
+				// room stops being a guest's room (APP-2218). The guest seat
+				// keeps playing, with its team and progress.
+				if (
+					open &&
+					session.hostParticipantId === seat._id &&
+					!seated.kickedAt
+				) {
+					await moveHost(ctx, session, seat, seated);
+				}
+				continue;
+			}
 			await ctx.db.patch(seat._id, {
 				userId,
 				guestId: undefined,

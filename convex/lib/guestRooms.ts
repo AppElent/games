@@ -70,12 +70,12 @@ export async function guestHostingFullUntil(ctx: ReadCtx, now: number) {
 export const GUEST_SEATS_CHECKED = 500;
 
 /**
- * Refuses a guest who already hosts an open room of a guest game other than
- * `except`. It reads the guest's host seats, not `guestRooms`, so a room
+ * The open room of a guest game this guest hosts, other than `except`; null
+ * when none. It reads the guest's host seats, not `guestRooms`, so a room
  * handed to the guest before guest hosting shipped counts too.
  */
-async function requireNoOtherOpenRoom(
-	ctx: MutationCtx,
+export async function findOpenGuestRoom(
+	ctx: ReadCtx,
 	guestId: string,
 	except?: Doc<"gameSessions">["_id"],
 ) {
@@ -93,8 +93,20 @@ async function requireNoOtherOpenRoom(
 			session.hostParticipantId === seat._id &&
 			guestsCanHost(session.gameType)
 		) {
-			throw gameError("guestRoomOpen");
+			return { session, seat };
 		}
+	}
+	return null;
+}
+
+/** Refuses a guest who already hosts an open room other than `except`. */
+async function requireNoOtherOpenRoom(
+	ctx: MutationCtx,
+	guestId: string,
+	except?: Doc<"gameSessions">["_id"],
+) {
+	if (await findOpenGuestRoom(ctx, guestId, except)) {
+		throw gameError("guestRoomOpen");
 	}
 }
 
