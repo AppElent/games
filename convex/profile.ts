@@ -68,6 +68,11 @@ const CLAIM_BATCH = 100;
 const avatarChoice = v.object({
 	avatar: v.union(avatarMotifValidator, v.null()),
 	hue: v.union(playerHueValidator, v.null()),
+	/**
+	 * The account it answered for, null for a guest: the phone keeps an answer
+	 * only for the identity it belongs to, as Convex can lag a Clerk switch.
+	 */
+	userId: v.union(v.string(), v.null()),
 });
 
 function requireGuestId(guestId: string | undefined) {
@@ -93,7 +98,11 @@ export const get = query({
 				? { guestId }
 				: null;
 		const profile = owner ? await findProfile(ctx, owner) : null;
-		return { avatar: profile?.avatar ?? null, hue: profile?.hue ?? null };
+		return {
+			avatar: profile?.avatar ?? null,
+			hue: profile?.hue ?? null,
+			userId: userId ?? null,
+		};
 	},
 });
 
@@ -235,6 +244,8 @@ const sudokuBestValidator = v.object({
 const overviewValidator = v.union(
 	v.null(),
 	v.object({
+		/** The account it answered for, like `profile.get`'s. */
+		userId: v.string(),
 		/** The account's first seat, for "Playing since". */
 		since: v.union(v.number(), v.null()),
 		stats: v.object({
@@ -750,6 +761,7 @@ export const overview = query({
 			.order("desc")
 			.first();
 		return {
+			userId,
 			since: first?._creationTime ?? null,
 			stats: buildProfileStats(rows, best?.streak ?? 0),
 			recent: await Promise.all(

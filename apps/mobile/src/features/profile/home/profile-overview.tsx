@@ -1,8 +1,9 @@
 /**
  * The top of Profile: the avatar on the player hue (it and its label open
  * the picker), the name, then for an account four stats, the per-game
- * breakdown and the recent games; a guest is asked to sign in for those. Offline, what the app
- * already loaded stays, under a note.
+ * breakdown and the recent games; a guest is asked to sign in for those. Until
+ * Convex answers, and offline, the last answer this phone kept shows, under a
+ * note when offline.
  */
 
 import { resolveAvatar } from "@arcadeclub/core/avatars";
@@ -18,9 +19,8 @@ import {
 import { SUDOKU_DIFFICULTIES } from "@arcadeclub/core/sudoku";
 import { useAuth } from "@clerk/expo";
 import { useConvexConnectionState } from "convex/react";
-import type { FunctionReturnType } from "convex/server";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { api } from "../../../convex/api";
 import { useQuery } from "../../../convex/query-cache";
@@ -32,8 +32,16 @@ import { AppText } from "../../../ui/text";
 import { useBackendAuthReady } from "../../sessions/use-backend-auth-ready";
 import { Avatar } from "../avatar/avatar";
 import { AvatarPickerSheet } from "../avatar/avatar-picker-sheet";
+import {
+	answerFor,
+	keepable,
+	type ProfileOverviewData,
+	profileScope,
+	readCachedProfile,
+	writeCachedProfile,
+} from "./profile-cache";
 
-type Overview = NonNullable<FunctionReturnType<typeof api.profile.overview>>;
+type Overview = ProfileOverviewData;
 
 export function ProfileOverview({
 	name,
@@ -47,33 +55,59 @@ export function ProfileOverview({
 	const { t, locale } = useI18n();
 	const me = t.profile.me;
 	const tokens = useTokens();
-	const { isSignedIn } = useAuth();
+	const { isSignedIn, userId } = useAuth();
 	const { ready } = useBackendAuthReady();
+	const account = isSignedIn ? (userId ?? null) : null;
 	// A guest reads its avatar by guest id; a signed-in player waits for Convex
-	// to hold its token, or the query would answer as a guest.
-	const choice = useQuery(
-		api.profile.get,
-		!isSignedIn || ready ? { guestId } : "skip",
+	// to hold its token, or the query would answer as a guest. An answer for
+	// another identity (Convex lagging a sign-out or switch) counts as none.
+	const choice = answerFor(
+		useQuery(api.profile.get, !isSignedIn || ready ? { guestId } : "skip"),
+		account,
 	);
-	const overview = useQuery(
-		api.profile.overview,
-		ready && isSignedIn ? {} : "skip",
+	const overview = answerFor(
+		useQuery(api.profile.overview, ready && isSignedIn ? {} : "skip"),
+		account,
 	);
+	const scope = profileScope(account, guestId);
+	const [kept, setKept] = useState(() => ({
+		scope,
+		profile: readCachedProfile(scope),
+	}));
+	const fallback =
+		kept.scope === scope ? kept.profile : readCachedProfile(scope);
+	useEffect(() => {
+		const keptChoice = keepable(choice);
+		const keptOverview = keepable(overview);
+		if (keptChoice === undefined && keptOverview === undefined) return;
+		const before = readCachedProfile(scope);
+		const profile = {
+			choice: keptChoice ?? before?.choice ?? null,
+			overview: account ? (keptOverview ?? before?.overview ?? null) : null,
+		};
+		writeCachedProfile(scope, profile);
+		setKept({ scope, profile });
+	}, [scope, account, choice, overview]);
+	// The live answer wins; the kept one fills in until it comes.
+	const shownChoice = choice ?? fallback?.choice ?? undefined;
+	const shownOverview = account
+		? (overview ?? fallback?.overview ?? null)
+		: null;
 	const connection = useConvexConnectionState();
 	const offline =
 		!connection.isWebSocketConnected &&
 		(connection.hasEverConnected || connection.connectionRetries > 0);
 	const [picking, setPicking] = useState(false);
 
-	const resolved = resolveAvatar(name, choice ?? {});
+	const resolved = resolveAvatar(name, shownChoice ?? {});
 	const sinceLine = !isSignedIn
 		? me.guestPhone
-		: overview?.since == null
-			? overview
+		: shownOverview?.since == null
+			? shownOverview
 				? me.playingSinceToday
 				: ""
 			: fmt(me.playingSince, {
-					date: new Date(overview.since).toLocaleDateString(locale, {
+					date: new Date(shownOverview.since).toLocaleDateString(locale, {
 						month: "long",
 						year: "numeric",
 					}),
@@ -99,8 +133,8 @@ export function ProfileOverview({
 				>
 					<Avatar
 						name={name}
-						avatar={choice?.avatar}
-						hue={choice?.hue}
+						avatar={shownChoice?.avatar}
+						hue={shownChoice?.hue}
 						size={88}
 					/>
 				</Pressable>
@@ -131,11 +165,11 @@ export function ProfileOverview({
 				/>
 			) : null}
 			{isSignedIn ? (
-				overview ? (
+				shownOverview ? (
 					<>
-						<StatTiles stats={overview.stats} />
-						<PerGame stats={overview.stats} />
-						<RecentGames recent={overview.recent} />
+						<StatTiles stats={shownOverview.stats} />
+						<PerGame stats={shownOverview.stats} />
+						<RecentGames recent={shownOverview.recent} />
 					</>
 				) : null
 			) : (

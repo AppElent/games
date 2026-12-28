@@ -8,6 +8,7 @@ import { forgetAccountHistory } from "../../sudoku/daily/daily-store";
 import { forgetAccountSaves } from "../../sudoku/saves/sudoku-save-store";
 import type { ReverifyOutcome } from "../reverify/use-reverify";
 import { deletionSteps, needsSignInAgain } from "./delete-account-steps";
+import { forgetAccountProfile } from "./profile-cache";
 
 jest.mock("../../../observability/report", () => ({ reportError: jest.fn() }));
 jest.mock("../../sudoku/daily/daily-store", () => ({
@@ -16,6 +17,7 @@ jest.mock("../../sudoku/daily/daily-store", () => ({
 jest.mock("../../sudoku/saves/sudoku-save-store", () => ({
 	forgetAccountSaves: jest.fn(),
 }));
+jest.mock("./profile-cache", () => ({ forgetAccountProfile: jest.fn() }));
 
 const account = { userId: "user_1", sessionId: "sess_1" };
 
@@ -87,6 +89,8 @@ describe("deletionSteps", () => {
 		});
 		expect(forgetAccountSaves).toHaveBeenCalledWith("user_1");
 		expect(forgetAccountHistory).toHaveBeenCalledTimes(1);
+		expect(forgetAccountProfile).toHaveBeenCalledWith("user_1");
+		expect(forgetAccountProfile).toHaveBeenCalledTimes(1);
 	});
 
 	it("deletes only Arcade Club's data and the phone's saves, keeps the Clerk user, then signs out", async () => {
@@ -180,6 +184,8 @@ describe("deletionSteps", () => {
 			expect(calls).toEqual(["reload", "batch", "reverify"]);
 			expect(signOut).not.toHaveBeenCalled();
 			expect(forgetAccountSaves).not.toHaveBeenCalled();
+			// The profile is already gone from the server, so its copy is too.
+			expect(forgetAccountProfile).toHaveBeenCalledWith("user_1");
 		},
 	);
 

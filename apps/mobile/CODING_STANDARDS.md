@@ -34,7 +34,7 @@ verify the app with the [mobile runbook](../../docs/runbooks/mobile.md).
 
 | Rule | Scope | Replacement | Reason |
 | --- | --- | --- | --- |
-| Convex query caching | Mobile reads | `retention` flavour in `src/convex/query-cache.tsx`: 5 min expiration, 20 idle entries, both 0 in background; no disk cache. Biome forbids `useQuery` from `convex/react`. | Same binding as Foundry. Keeps game subscriptions alive across short navigation gaps. |
+| Convex query caching | Mobile reads | `retention` flavour in `src/convex/query-cache.tsx`: 5 min expiration, 20 idle entries, both 0 in background; no generic disk cache. Biome forbids `useQuery` from `convex/react`. One exception, instead of `last-known`: Profile keeps its last `profile.get` and `profile.overview` answer in `local-store` (`features/profile/home/profile-cache.ts`), one identity at a time, for display only. It keeps an answer only when the server's `userId` matches Clerk's (Convex may lag a switch), drops an account's copy once Clerk resolves to anyone else, and the avatar picker waits for the live answer. | Same binding as Foundry. Keeps game subscriptions alive across short navigation gaps. Profile is the one tab that is empty at every cold start (APP-2116); `last-known` would add a versioned query-wide disk layer for that one screen. |
 | Auth gate | Whole app | No signed-in gate. Guests play and join with a local guest id; only hosting an online game asks for sign-in (`HostGate`), except Beat the Clock and Music Timeline rooms within the guest limits (APP-1285). | A game's `create` requires an identity for online sessions, except where `GAME_SESSION_POLICY` sets `guestHost`; joining does not. Matches web. |
 
 ## Tests

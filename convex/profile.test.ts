@@ -151,6 +151,7 @@ describe("profile.save and profile.get", () => {
 		expect(await as(t).query(api.profile.get, {})).toEqual({
 			avatar: "fox",
 			hue: "pink",
+			userId: HOST_USER,
 		});
 	});
 
@@ -159,6 +160,7 @@ describe("profile.save and profile.get", () => {
 		expect(await as(t).query(api.profile.get, {})).toEqual({
 			avatar: null,
 			hue: null,
+			userId: HOST_USER,
 		});
 		await saveAvatar(t, "fox", "pink");
 		await saveAvatar(t, "owl", "cyan");
@@ -170,15 +172,18 @@ describe("profile.save and profile.get", () => {
 		expect(await as(t).query(api.profile.get, {})).toEqual({
 			avatar: "owl",
 			hue: "cyan",
+			userId: HOST_USER,
 		});
 		expect(await t.query(api.profile.get, { guestId: GUEST })).toEqual({
 			avatar: "robot",
 			hue: "amber",
+			userId: null,
 		});
 		// A signed-in caller sees their account's, whatever guest id they send.
 		expect(await as(t).query(api.profile.get, { guestId: GUEST })).toEqual({
 			avatar: "owl",
 			hue: "cyan",
+			userId: HOST_USER,
 		});
 		const rows = await t.run((ctx) => ctx.db.query("playerProfiles").collect());
 		expect(rows).toHaveLength(2);
@@ -238,6 +243,7 @@ describe("profile.overview", () => {
 	it("is empty for a new account", async () => {
 		const t = setup();
 		expect(await as(t).query(api.profile.overview, {})).toEqual({
+			userId: HOST_USER,
 			since: null,
 			stats: {
 				gamesPlayed: 0,
@@ -1433,6 +1439,7 @@ describe("profile.claimGuest", () => {
 		expect(await as(t).query(api.profile.get, {})).toEqual({
 			avatar: "owl",
 			hue: "amber",
+			userId: HOST_USER,
 		});
 		// The account owns the boards now: its own save goes through.
 		const session = await getDoc(t, saves[0].sessionId);
@@ -1444,6 +1451,7 @@ describe("profile.claimGuest", () => {
 		expect(await t.query(api.profile.get, { guestId: GUEST })).toEqual({
 			avatar: null,
 			hue: null,
+			userId: null,
 		});
 		expect(await claimAll(t)).toBe(0);
 	});
@@ -1471,6 +1479,7 @@ describe("profile.claimGuest", () => {
 		expect(await as(t).query(api.profile.get, {})).toEqual({
 			avatar: "fox",
 			hue: "pink",
+			userId: HOST_USER,
 		});
 	});
 

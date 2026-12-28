@@ -49,6 +49,8 @@ the [mobile runbook](../runbooks/mobile.md).
   account or the phone's guest id), then for an account four stats and the 20
   latest finished games from `profile.overview`; each opens
   `(tabs)/profile/results/[sessionId]`. A guest is asked to sign in for those.
+  Until Convex answers, Profile shows the last answer this phone kept for the
+  same identity (`profile-cache.ts`); leaving or deleting the account drops it.
   `useGuestClaim` (mounted at the root) moves the guest's online seats and
   avatar to the account on sign-in, beside the Sudoku sync below.
 - Sudoku saves on the phone first, so play works offline. A guest's puzzles stay on
