@@ -2,21 +2,25 @@ import {
 	type BackgammonMovePlan,
 	type BackgammonStep,
 	canEndBackgammonTurn,
-	getBackgammonWinner,
 	rollBackgammonDice,
 } from "@arcadeclub/core/backgammon";
 import {
 	type BackgammonComputer,
 	COMPUTER_COLOR,
+	canDoubleLocal,
+	canRollLocal,
+	canToggleCube,
 	computerAction,
 	isComputerTurn,
 	LOCAL_OPTION_KEYS,
 	type LocalMatch,
 	type LocalMatchAction,
+	localMatchOutcome,
 	newLocalMatch,
 	reduceLocalMatch,
 	restartLocalMatch,
 } from "@arcadeclub/core/backgammon-local";
+import { cubeResultMessage } from "@arcadeclub/core/backgammon-messages";
 import { backgammonSituations } from "@arcadeclub/core/coach";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -35,7 +39,7 @@ import {
 	saveLocalBackgammonGame,
 } from "#/lib/games/backgammon-local";
 import { useCoach } from "#/lib/games/coach";
-import { fmt, useMessages } from "#/lib/i18n";
+import { fmt, useI18n } from "#/lib/i18n";
 
 /** A match against the computer opened without one set up plays at Normal. */
 const FALLBACK_COMPUTER: BackgammonComputer = {
@@ -56,7 +60,7 @@ export function BackgammonLocalMatch({
 }: {
 	mode?: LocalBackgammonMode;
 }) {
-	const messages = useMessages();
+	const { locale, messages } = useI18n();
 	const backgammon = messages.games.backgammon;
 	const [match, setMatch] = useState<LocalMatch | null>(null);
 	const [rulesOpen, setRulesOpen] = useState(false);
@@ -104,7 +108,7 @@ export function BackgammonLocalMatch({
 		"backgammon",
 		match && player ? `backgammon:${match.startedAt ?? 0}` : null,
 		match && player ? backgammonSituations(match.state, player) : [],
-		match ? getBackgammonWinner(match.state.off) !== null : false,
+		match ? localMatchOutcome(match) !== null : false,
 	);
 
 	if (!match) {
@@ -120,9 +124,16 @@ export function BackgammonLocalMatch({
 		);
 	}
 
-	const { state, history, future, options, computer } = match;
-	const winner = getBackgammonWinner(state.off);
+	const { state, history, future, options, computer, cube } = match;
+	const outcome = localMatchOutcome(match);
+	const winner = outcome?.winner ?? null;
 	const computerToMove = isComputerTurn(match);
+	const pending = cube?.offeredBy;
+	const playerActs = !winner && !computerToMove;
+	const names = {
+		white: colorLabel(backgammon.localPlay, "white"),
+		black: colorLabel(backgammon.localPlay, "black"),
+	};
 
 	function dispatch(action: LocalMatchAction) {
 		setMatch(
@@ -131,6 +142,22 @@ export function BackgammonLocalMatch({
 	}
 
 	function status() {
+		if (cube && outcome) {
+			return cubeResultMessage(locale, backgammon.cube, outcome, names);
+		}
+		if (cube && pending) {
+			const value = cube.value * 2;
+			if (computer) {
+				return pending === computer.color
+					? fmt(backgammon.cube.computerOffered, { value })
+					: backgammon.cube.computerThinking;
+			}
+			return fmt(backgammon.cube.offered, {
+				color: names[pending],
+				value,
+				other: names[pending === "white" ? "black" : "white"],
+			});
+		}
 		if (computer) {
 			if (winner) {
 				return winner === computer.color
@@ -192,19 +219,36 @@ export function BackgammonLocalMatch({
 				board={
 					<BackgammonBoard
 						state={state}
-						interactive={!winner && !computerToMove}
-						canRoll={
-							!winner &&
-							!computerToMove &&
-							state.dice.length === 0 &&
-							!options.autoRoll
-						}
-						canEndTurn={
-							!winner && !computerToMove && canEndBackgammonTurn(state)
-						}
+						finished={winner !== null}
+						interactive={playerActs && !pending}
+						canRoll={playerActs && canRollLocal(match)}
+						canEndTurn={playerActs && !pending && canEndBackgammonTurn(state)}
 						options={options}
 						optionKeys={LOCAL_OPTION_KEYS}
+						lockedOptions={
+							canToggleCube(match) && !winner ? [] : ["doublingCube"]
+						}
 						onToggleOption={handleToggleOption}
+						cube={
+							cube && {
+								value: cube.value,
+								owner: cube.owner,
+								offeredBy: cube.offeredBy,
+								onDouble:
+									playerActs && canDoubleLocal(match)
+										? () => dispatch({ type: "double" })
+										: undefined,
+								onTake:
+									playerActs && pending
+										? () =>
+												dispatch({ type: "take", dice: rollBackgammonDice() })
+										: undefined,
+								onPass:
+									playerActs && pending
+										? () => dispatch({ type: "pass" })
+										: undefined,
+							}
+						}
 						onPlan={handlePlan}
 						onRoll={handleRoll}
 						onEndTurn={handleEndTurn}

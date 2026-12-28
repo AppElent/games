@@ -19,6 +19,7 @@ import type {
 import { dropRejectionMessage } from "@arcadeclub/core/backgammon-messages";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { fmt, plural, useI18n } from "#/lib/i18n";
+import { colorLabel } from "./color-label";
 
 /**
  * The backgammon board as a controlled component: all rules live in
@@ -35,6 +36,23 @@ export type BackgammonOptionKey = keyof BackgammonOptions;
 /** The board's natural width: screens scale it down from here to fit. */
 export const BACKGAMMON_DESIGN_WIDTH = 1060;
 
+/**
+ * The doubling cube beside the turn badge, in a game played with it. The
+ * handlers are set only for what the viewer may do now: offer a double, or
+ * answer the one waiting for them.
+ */
+export type BackgammonBoardCube = {
+	value: number;
+	owner?: BackgammonColor;
+	/** Set while a double waits for an answer: the side that offered it. */
+	offeredBy?: BackgammonColor;
+	/** A cube call is on its way: the cube buttons wait for it. */
+	busy?: boolean;
+	onDouble?: () => unknown;
+	onTake?: () => unknown;
+	onPass?: () => unknown;
+};
+
 type Props = {
 	state: BackgammonTurnState;
 	/** May the viewer move checkers right now (it is their turn)? */
@@ -44,7 +62,12 @@ type Props = {
 	options: BackgammonBoardOptions;
 	/** Which options appear in the gear menu; menu hidden when empty. */
 	optionKeys?: readonly BackgammonOptionKey[];
+	/** Options shown but not changeable now, such as the cube once it is in play. */
+	lockedOptions?: readonly BackgammonOptionKey[];
 	onToggleOption?: (key: BackgammonOptionKey) => void;
+	cube?: BackgammonBoardCube;
+	/** The game is over: no turn badge or roll prompt. */
+	finished?: boolean;
 	/** A promise it returns resolves false when the move was refused (online: the server said no). */
 	onPlan: (plan: BackgammonMovePlan) => unknown;
 	/** Unset for a viewer without a seat: the button still shows, disabled. */
@@ -368,7 +391,10 @@ export function BackgammonBoard({
 	canEndTurn,
 	options,
 	optionKeys = [],
+	lockedOptions = [],
 	onToggleOption,
+	cube,
+	finished = false,
 	onPlan,
 	onRoll,
 	onEndTurn,
@@ -386,6 +412,7 @@ export function BackgammonBoard({
 		autoRoll: backgammon.board.optionAutoRoll,
 		autoSwitchTurn: backgammon.board.optionAutoSwitchTurn,
 		autoCombine: backgammon.board.optionAutoCombine,
+		doublingCube: backgammon.board.optionDoublingCube,
 	};
 	const [selectedSource, setSelectedSource] =
 		useState<BackgammonMoveSource | null>(null);
@@ -407,6 +434,12 @@ export function BackgammonBoard({
 	const slidesRef = useRef(new Set<() => void>());
 
 	const active = state.activeColor;
+	// While a double waits, the badge names the side that must answer it.
+	const badgeColor: BackgammonColor = cube?.offeredBy
+		? cube.offeredBy === "white"
+			? "black"
+			: "white"
+		: active;
 	const movable = interactive && canMoveNow(state);
 	const rollEnabled = canRoll && Boolean(onRoll);
 	const endTurnEnabled = canEndTurn && Boolean(onEndTurn);
@@ -1086,48 +1119,95 @@ export function BackgammonBoard({
 					flexWrap: "wrap",
 				}}
 			>
-				<div
-					style={{
-						display: "inline-flex",
-						alignItems: "center",
-						gap: 8,
-						padding: "5px 12px",
-						borderRadius: 999,
-						background:
-							active === "white"
-								? "rgba(247,238,214,0.14)"
-								: "rgba(20,16,12,0.5)",
-						border: `1px solid ${CONTROL_LINE}`,
-						color: "#e9d9bd",
-					}}
-				>
-					<span
+				{finished ? null : (
+					<div
 						style={{
-							width: 12,
-							height: 12,
-							borderRadius: "50%",
+							display: "inline-flex",
+							alignItems: "center",
+							gap: 8,
+							padding: "5px 12px",
+							borderRadius: 999,
 							background:
-								active === "white"
-									? "radial-gradient(circle at 36% 30%, #fffdf6, #d7c092)"
-									: "radial-gradient(circle at 36% 30%, #5c554c, #100e0b)",
-							border: `1px solid ${active === "white" ? "#b09863" : "#000"}`,
-							boxShadow: "0 1px 2px rgba(0,0,0,0.4)",
+								badgeColor === "white"
+									? "rgba(247,238,214,0.14)"
+									: "rgba(20,16,12,0.5)",
+							border: `1px solid ${CONTROL_LINE}`,
+							color: "#e9d9bd",
 						}}
-					/>
-					<span
+					>
+						<span
+							style={{
+								width: 12,
+								height: 12,
+								borderRadius: "50%",
+								background:
+									badgeColor === "white"
+										? "radial-gradient(circle at 36% 30%, #fffdf6, #d7c092)"
+										: "radial-gradient(circle at 36% 30%, #5c554c, #100e0b)",
+								border: `1px solid ${badgeColor === "white" ? "#b09863" : "#000"}`,
+								boxShadow: "0 1px 2px rgba(0,0,0,0.4)",
+							}}
+						/>
+						<span
+							style={{
+								fontFamily: MONO,
+								fontSize: 11,
+								fontWeight: 600,
+								letterSpacing: "0.14em",
+								textTransform: "uppercase",
+							}}
+						>
+							{badgeColor === "white"
+								? backgammon.board.whiteToMove
+								: backgammon.board.blackToMove}
+						</span>
+					</div>
+				)}
+				{cube ? (
+					<div
+						data-testid="bg-cube"
 						style={{
+							display: "inline-flex",
+							alignItems: "center",
+							gap: 8,
+							color: "#e9d9bd",
 							fontFamily: MONO,
 							fontSize: 11,
 							fontWeight: 600,
-							letterSpacing: "0.14em",
+							letterSpacing: "0.1em",
 							textTransform: "uppercase",
 						}}
 					>
-						{active === "white"
-							? backgammon.board.whiteToMove
-							: backgammon.board.blackToMove}
-					</span>
-				</div>
+						<span
+							aria-hidden
+							style={{
+								display: "inline-flex",
+								alignItems: "center",
+								justifyContent: "center",
+								width: 30,
+								height: 30,
+								borderRadius: 6,
+								background: "linear-gradient(180deg,#fbf6ea,#e0d2b0)",
+								border: "1px solid #7c5f34",
+								color: "#1a1610",
+								fontSize: 14,
+								fontWeight: 700,
+								letterSpacing: 0,
+								boxShadow: "0 2px 4px rgba(0,0,0,0.45)",
+							}}
+						>
+							{cube.value}
+						</span>
+						<span>
+							{cube.owner
+								? fmt(backgammon.cube.owned, {
+										value: cube.value,
+										color: colorLabel(backgammon.localPlay, cube.owner),
+									})
+								: fmt(backgammon.cube.middle, { value: cube.value })}
+						</span>
+					</div>
+				) : null}
 				<div
 					style={{
 						display: "flex",
@@ -1137,7 +1217,7 @@ export function BackgammonBoard({
 					}}
 				>
 					<div style={{ display: "flex", gap: 10 }}>
-						{state.dice.length === 0 ? (
+						{cube?.offeredBy || finished ? null : state.dice.length === 0 ? (
 							<div
 								style={{
 									fontFamily: MONO,
@@ -1160,6 +1240,57 @@ export function BackgammonBoard({
 							))
 						)}
 					</div>
+					{cube?.onTake && cube.onPass ? (
+						<>
+							<button
+								type="button"
+								onClick={() => void cube.onTake?.()}
+								data-testid="bg-take"
+								disabled={cube.busy}
+								style={{
+									...btnBase,
+									color: "#1a1610",
+									background: "linear-gradient(180deg,#e7cf9d,#cbab72)",
+									border: "1px solid #7c5f34",
+									padding: "9px 16px",
+								}}
+							>
+								{backgammon.cube.takeButton}
+							</button>
+							<button
+								type="button"
+								onClick={() => void cube.onPass?.()}
+								data-testid="bg-pass"
+								disabled={cube.busy}
+								style={{
+									...btnBase,
+									color: "#d9cbb2",
+									background: "rgba(255,255,255,0.05)",
+									border: `1px solid ${CONTROL_LINE}`,
+									padding: "9px 16px",
+								}}
+							>
+								{backgammon.cube.passButton}
+							</button>
+						</>
+					) : null}
+					{cube?.onDouble ? (
+						<button
+							type="button"
+							onClick={() => void cube.onDouble?.()}
+							data-testid="bg-double"
+							disabled={cube.busy}
+							style={{
+								...btnBase,
+								color: "#e4d2ac",
+								background: "rgba(233,217,189,0.1)",
+								border: `1px solid ${CONTROL_LINE}`,
+								padding: "9px 16px",
+							}}
+						>
+							{fmt(backgammon.cube.doubleButton, { value: cube.value * 2 })}
+						</button>
+					) : null}
 					<button
 						type="button"
 						onClick={() => void onRoll?.()}
@@ -1292,21 +1423,34 @@ export function BackgammonBoard({
 										{backgammon.board.optionsHeading}
 									</div>
 									{optionKeys.map((key) => {
-										const on = options[key];
+										const on = Boolean(options[key]);
+										const locked = lockedOptions.includes(key);
 										return (
-											// biome-ignore lint/a11y/noStaticElementInteractions: prototype-styled toggle row
-											// biome-ignore lint/a11y/useKeyWithClickEvents: prototype-styled toggle row
-											<div
+											<button
+												type="button"
+												role="switch"
+												aria-checked={on}
 												key={key}
 												onClick={() => onToggleOption(key)}
+												disabled={locked}
+												title={
+													locked ? backgammon.cube.optionLocked : undefined
+												}
 												style={{
+													width: "100%",
+													border: "none",
+													background: "none",
+													color: "inherit",
+													font: "inherit",
+													textAlign: "left",
 													display: "flex",
 													alignItems: "center",
 													justifyContent: "space-between",
 													gap: 10,
 													padding: "8px 6px",
 													borderRadius: 8,
-													cursor: "pointer",
+													cursor: locked ? "not-allowed" : "pointer",
+													opacity: locked ? 0.5 : 1,
 												}}
 											>
 												<span style={{ fontSize: 16, color: "#e4d5ba" }}>
@@ -1339,7 +1483,7 @@ export function BackgammonBoard({
 														}}
 													/>
 												</span>
-											</div>
+											</button>
 										);
 									})}
 								</div>
@@ -1641,7 +1785,7 @@ export function BackgammonBoard({
 						color: "#6f6552",
 					}}
 				>
-					{backgammon.board.dragHint}
+					{finished || cube?.offeredBy ? null : backgammon.board.dragHint}
 				</div>
 			</div>
 		</div>

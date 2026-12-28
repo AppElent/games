@@ -1,5 +1,7 @@
-import { getBackgammonWinner } from "@arcadeclub/core/backgammon";
-import { hasLocalMatchMoved } from "@arcadeclub/core/backgammon-local";
+import {
+	hasLocalMatchMoved,
+	localMatchWinner,
+} from "@arcadeclub/core/backgammon-local";
 import type { GameType } from "@arcadeclub/core/games";
 import { useConvexAuth, useQueries, useQuery } from "convex/react";
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
@@ -66,11 +68,7 @@ function localGames() {
 	const matches: Item[] = [];
 	for (const mode of ["computer", "local"] as const) {
 		const match = loadLocalBackgammonGame(mode);
-		if (
-			match &&
-			hasLocalMatchMoved(match) &&
-			!getBackgammonWinner(match.state.off)
-		)
+		if (match && hasLocalMatchMoved(match) && !localMatchWinner(match))
 			matches.push({
 				id: "backgammon",
 				href: `/backgammon/${mode}`,

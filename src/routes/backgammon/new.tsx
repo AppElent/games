@@ -32,6 +32,7 @@ function BackgammonNewPage() {
 	const { busy, error, host } = useHostSession("backgammon");
 	const navigate = useNavigate();
 	const [strength, setStrength] = useState<BotStrength>("normal");
+	const [doublingCube, setDoublingCube] = useState(false);
 	const [rulesOpen, setRulesOpen] = useState(false);
 	const [computerInProgress, setComputerInProgress] = useState(false);
 	const confirmDialog = useRef<HTMLDialogElement>(null);
@@ -153,6 +154,16 @@ function BackgammonNewPage() {
 						<p className="mt-2 flex-1 text-sm text-slate-300">
 							{backgammon.newGame.onlineChallengeDescription}
 						</p>
+						<label className="mt-4 flex min-h-11 cursor-pointer items-center gap-3 text-sm font-bold text-white">
+							<input
+								type="checkbox"
+								checked={doublingCube}
+								onChange={(event) => setDoublingCube(event.target.checked)}
+								className="size-5 accent-[var(--club-orange)]"
+								data-testid="bg-challenge-cube"
+							/>
+							{backgammon.cube.challengeOption}
+						</label>
 						<button
 							type="button"
 							disabled={busy}
@@ -164,6 +175,7 @@ function BackgammonNewPage() {
 											title: messages.catalog.backgammon.title,
 											displayName,
 											guestId,
+											doublingCube,
 										}),
 									backgammon.newGame.createChallengeError,
 								)

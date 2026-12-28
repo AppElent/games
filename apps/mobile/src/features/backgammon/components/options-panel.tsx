@@ -17,15 +17,19 @@ const OPTION_MESSAGE = {
 	autoRoll: "optionAutoRoll",
 	autoSwitchTurn: "optionAutoSwitchTurn",
 	autoCombine: "optionAutoCombine",
+	doublingCube: "optionDoublingCube",
 } as const satisfies Record<Key, string>;
 
 export function OptionsPanel<K extends Key>({
 	options,
 	keys,
+	locked = [],
 	onChange,
 }: {
 	options: Pick<BackgammonOptions, K>;
 	keys: readonly K[];
+	/** Shown but not changeable now, such as the cube once it is in play. */
+	locked?: readonly K[];
 	onChange: (key: K, value: boolean) => void;
 }) {
 	const { t } = useI18n();
@@ -36,11 +40,19 @@ export function OptionsPanel<K extends Key>({
 			<AppText variant="label">{copy.optionsHeading.toUpperCase()}</AppText>
 			{keys.map((key) => (
 				<View key={key} style={styles.row}>
-					<AppText variant="secondary" tone="default" style={styles.grow}>
-						{copy[OPTION_MESSAGE[key]]}
-					</AppText>
+					<View style={styles.grow}>
+						<AppText variant="secondary" tone="default">
+							{copy[OPTION_MESSAGE[key]]}
+						</AppText>
+						{locked.includes(key) ? (
+							<AppText variant="caption">
+								{t.games.backgammon.cube.optionLocked}
+							</AppText>
+						) : null}
+					</View>
 					<Toggle
 						value={options[key]}
+						disabled={locked.includes(key)}
 						onValueChange={(value) => onChange(key, value)}
 						trackColor={{ true: tokens.accent, false: tokens.surface2 }}
 						accessibilityLabel={copy[OPTION_MESSAGE[key]]}

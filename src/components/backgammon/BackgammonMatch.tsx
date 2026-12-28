@@ -7,9 +7,15 @@ import {
 	toTurnState,
 } from "@arcadeclub/core/backgammon";
 import {
+	backgammonOutcome,
+	canOfferDouble,
+} from "@arcadeclub/core/backgammon-cube";
+import {
 	DEFAULT_ONLINE_OPTIONS,
 	ONLINE_OPTION_KEYS,
 } from "@arcadeclub/core/backgammon-local";
+import { cubeResultMessage } from "@arcadeclub/core/backgammon-messages";
+import { opponent } from "@arcadeclub/core/duel";
 import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
@@ -35,7 +41,7 @@ import {
 } from "#/components/games/match/SeatCard";
 import { useDuel } from "#/components/games/match/useDuel";
 import { getGameRoute } from "#/lib/games/catalog";
-import { fmt, useMessages } from "#/lib/i18n";
+import { fmt, useI18n } from "#/lib/i18n";
 import { api } from "../../../convex/_generated/api";
 import { BackgammonMoveLog } from "./BackgammonMoveLog";
 import { colorLabel } from "./color-label";
@@ -49,9 +55,11 @@ export function BackgammonMatch({
 	bundle: Bundle;
 	shareUrl: string;
 }) {
-	const messages = useMessages();
+	const { locale, messages } = useI18n();
 	const backgammon = messages.games.backgammon;
 	const rollDice = useMutation(api.backgammon.rollDice);
+	const offerDouble = useMutation(api.backgammon.offerDouble);
+	const answerDouble = useMutation(api.backgammon.answerDouble);
 	const applyMove = useMutation(api.backgammon.applyMove);
 	const endTurn = useMutation(api.backgammon.endTurn);
 	const rematch = useMutation(api.backgammon.rematch);
@@ -68,6 +76,7 @@ export function BackgammonMatch({
 		error,
 		run,
 	} = useDuel(bundle, BACKGAMMON_COLORS);
+	const [cubeBusy, setCubeBusy] = useState(false);
 	const [showInfo, setShowInfo] = useState(false);
 	const [rulesOpen, setRulesOpen] = useState(false);
 	const [options, setOptions] = useState<BackgammonBoardOptions>(
@@ -80,6 +89,55 @@ export function BackgammonMatch({
 		(participant) => participant._id === bundle.state?.winnerParticipantId,
 	);
 	const turnState = bundle.state ? toTurnState(bundle.state) : null;
+	const cube = bundle.state?.cube;
+	const outcome = turnState && cube ? backgammonOutcome(turnState, cube) : null;
+	const pending = cube?.offeredBy;
+	const names = {
+		white: white?.displayName ?? colorLabel(backgammon.localPlay, "white"),
+		black: black?.displayName ?? colorLabel(backgammon.localPlay, "black"),
+	};
+	const resultText = outcome
+		? cubeResultMessage(locale, backgammon.cube, outcome, names)
+		: null;
+
+	function cubeStatus() {
+		if (!cube || !pending) return undefined;
+		const value = cube.value * 2;
+		const responder = opponent(BACKGAMMON_COLORS, pending);
+		if (localColor === pending) {
+			return fmt(backgammon.cube.youOffered, { value, name: names[responder] });
+		}
+		if (localColor === responder) {
+			return fmt(backgammon.cube.offeredToYou, { value, name: names[pending] });
+		}
+		return fmt(backgammon.cube.offered, {
+			color: names[pending],
+			value,
+			other: names[responder],
+		});
+	}
+
+	/** One cube call at a time, so a slow Take cannot be followed by a Pass. */
+	async function cubeCall(call: () => unknown) {
+		if (cubeBusy) return;
+		setCubeBusy(true);
+		try {
+			await call();
+		} finally {
+			setCubeBusy(false);
+		}
+	}
+
+	function answer(take: boolean) {
+		const offeredAt = cube?.offeredAt;
+		if (!seat || offeredAt === undefined) return Promise.resolve(false);
+		return cubeCall(() =>
+			run(
+				() => answerDouble({ ...seat, take, offeredAt }),
+				backgammon.cube.answerError,
+			),
+		);
+	}
 
 	function handlePlan(plan: BackgammonMovePlan) {
 		if (!seat || !turnState) {
@@ -169,30 +227,71 @@ export function BackgammonMatch({
 				board={
 					<BackgammonBoard
 						state={turnState}
-						interactive={myTurn}
-						canRoll={myTurn && turnState.dice.length === 0}
-						canEndTurn={myTurn && canEndBackgammonTurn(turnState)}
+						finished={finished}
+						interactive={myTurn && !pending}
+						canRoll={
+							myTurn && !pending && !cubeBusy && turnState.dice.length === 0
+						}
+						canEndTurn={myTurn && !pending && canEndBackgammonTurn(turnState)}
 						options={options}
 						optionKeys={ONLINE_OPTION_KEYS}
 						onToggleOption={handleToggleOption}
+						cube={
+							cube && {
+								value: cube.value,
+								owner: cube.owner,
+								offeredBy: cube.offeredBy,
+								busy: cubeBusy,
+								onDouble:
+									myTurn &&
+									localColor &&
+									canOfferDouble(
+										turnState,
+										cube,
+										localColor,
+										bundle.state?.phase === "active",
+									)
+										? () => {
+												const offer = seatAction(
+													offerDouble,
+													backgammon.cube.doubleError,
+												);
+												return offer && cubeCall(offer);
+											}
+										: undefined,
+								onTake:
+									pending && localColor && localColor !== pending
+										? () => answer(true)
+										: undefined,
+								onPass:
+									pending && localColor && localColor !== pending
+										? () => answer(false)
+										: undefined,
+							}
+						}
 						onPlan={handlePlan}
 						onRoll={seatAction(rollDice, backgammon.waitingRoom.rollError)}
 						onEndTurn={seatAction(endTurn, backgammon.waitingRoom.endTurnError)}
 						statusOverride={
-							finished
-								? fmt(backgammon.waitingRoom.finishedStatus, {
-										name:
-											winner?.displayName ??
-											backgammon.waitingRoom.winnerFallback,
-									})
-								: myTurn
-									? undefined
-									: fmt(backgammon.waitingRoom.waitingForPlayerToPlay, {
-											name:
-												(bundle.state?.activeColor === "white" ? white : black)
-													?.displayName ??
-												colorLabel(backgammon.board, turnState.activeColor),
-										})
+							finished && resultText
+								? resultText
+								: (cubeStatus() ??
+									(finished
+										? fmt(backgammon.waitingRoom.finishedStatus, {
+												name:
+													winner?.displayName ??
+													backgammon.waitingRoom.winnerFallback,
+											})
+										: myTurn
+											? undefined
+											: fmt(backgammon.waitingRoom.waitingForPlayerToPlay, {
+													name:
+														(bundle.state?.activeColor === "white"
+															? white
+															: black
+														)?.displayName ??
+														colorLabel(backgammon.board, turnState.activeColor),
+												})))
 						}
 					/>
 				}
@@ -220,12 +319,13 @@ export function BackgammonMatch({
 									winner?.displayName ?? backgammon.waitingRoom.someoneFallback,
 							})}
 							subtitle={
-								localColor
+								resultText ??
+								(localColor
 									? winner &&
 										bundle.state?.winnerParticipantId === participantId
 										? backgammon.waitingRoom.subtitleWon
 										: backgammon.waitingRoom.subtitleLost
-									: undefined
+									: undefined)
 							}
 							shareText={fmt(backgammon.waitingRoom.shareText, {
 								name:

@@ -21,6 +21,7 @@ export function TurnPanel({
 	color,
 	heading,
 	message,
+	detail,
 	dice,
 	used,
 	children,
@@ -28,6 +29,8 @@ export function TurnPanel({
 	color: BackgammonColor;
 	heading: string;
 	message: string | null;
+	/** A standing fact under the message, such as the cube's stake and owner. */
+	detail?: string;
 	dice: number[];
 	used: boolean[];
 	children?: ReactNode;
@@ -66,6 +69,11 @@ export function TurnPanel({
 			{message ? (
 				<AppText variant="secondary" accessibilityLiveRegion="polite">
 					{message}
+				</AppText>
+			) : null}
+			{detail ? (
+				<AppText variant="caption" testID="bg-cube">
+					{detail}
 				</AppText>
 			) : null}
 			{children ? <View style={styles.actions}>{children}</View> : null}

@@ -65,6 +65,15 @@ function formatMove(
 	if (move.moveType === "endTurn") {
 		return moveLog.endedTurn;
 	}
+	if (move.moveType === "double") {
+		return fmt(moveLog.doubled, { value: move.cubeValue ?? 2 });
+	}
+	if (move.moveType === "take") {
+		return moveLog.took;
+	}
+	if (move.moveType === "pass") {
+		return moveLog.passed;
+	}
 	const from = formatEndpoint(move.from, moveLog);
 	const to = formatEndpoint(move.to, moveLog);
 	if (move.dice.length > 0) {

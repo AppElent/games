@@ -250,6 +250,9 @@ async function swapSeats<Seat extends string>(
 	} as SeatColumns<Seat>;
 }
 
+/** What the joining client can play; installed builds that predate a feature leave it out. */
+export type JoinClient = { supportsDoublingCube?: boolean };
+
 /**
  * Puts a share-link joiner in the first free seat, or among the watchers when
  * both are taken. A player coming back keeps their seat. A session whose state
@@ -260,6 +263,7 @@ export async function seatChallenger<Seat extends string>(
 	duel: Duel<Seat>,
 	session: Doc<"gameSessions">,
 	participantId: ParticipantId,
+	client: JoinClient = {},
 ) {
 	const row = await findGameState(ctx, duel.gameType, session._id);
 	if (!row) {
@@ -273,6 +277,10 @@ export async function seatChallenger<Seat extends string>(
 	if (!seat) {
 		await ctx.db.patch(participantId, { role: "watcher", seat: undefined });
 		return;
+	}
+	// An installed phone that predates the cube could never answer a double.
+	if ((row as { cube?: unknown }).cube && !client.supportsDoublingCube) {
+		throw gameError("updateToPlayCube");
 	}
 	// A joiner who first watched a full table plays once a seat frees up.
 	await ctx.db.patch(participantId, { role: "player", seat });

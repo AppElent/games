@@ -208,6 +208,15 @@ const backgammonCountersValidator = v.object({
 	black: v.number(),
 });
 
+/** Present only on a game played with the doubling cube (`@arcadeclub/core/backgammon-cube`). */
+const backgammonCubeValidator = v.object({
+	value: v.number(),
+	owner: v.optional(backgammonColorValidator),
+	offeredBy: v.optional(backgammonColorValidator),
+	passedBy: v.optional(backgammonColorValidator),
+	offeredAt: v.optional(v.number()),
+});
+
 export const sudokuDifficultyValidator = literals(SUDOKU_DIFFICULTIES);
 
 export const sudokuSourceValidator = literals(SUDOKU_SOURCES);
@@ -482,6 +491,7 @@ export default defineSchema({
 		off: backgammonCountersValidator,
 		dice: v.array(v.number()),
 		usedDice: v.array(v.number()),
+		cube: v.optional(backgammonCubeValidator),
 		winnerParticipantId: v.optional(v.id("sessionParticipants")),
 		createdAt: v.number(),
 		updatedAt: v.number(),
@@ -705,6 +715,8 @@ export default defineSchema({
 		from: v.optional(v.union(v.number(), v.literal("bar"))),
 		to: v.optional(v.union(v.number(), v.literal("off"))),
 		dice: v.array(v.number()),
+		// The stake a double offers, on `double` rows.
+		cubeValue: v.optional(v.number()),
 		createdAt: v.number(),
 	}).index("by_session", ["sessionId"]),
 
