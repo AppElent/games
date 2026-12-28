@@ -90,6 +90,7 @@ describe("deletionSteps", () => {
 		expect(forgetAccountSaves).toHaveBeenCalledWith("user_1");
 		expect(forgetAccountHistory).toHaveBeenCalledTimes(1);
 		expect(forgetAccountProfile).toHaveBeenCalledWith("user_1");
+		expect(forgetAccountProfile).toHaveBeenCalledTimes(1);
 	});
 
 	it("deletes only Arcade Club's data and the phone's saves, keeps the Clerk user, then signs out", async () => {
