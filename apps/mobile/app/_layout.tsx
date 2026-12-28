@@ -3,7 +3,9 @@
  *
  * The native splash stays up until Clerk has read the cached session and the
  * window colour is set, so the router never paints a frame before it knows
- * who is signed in or which scheme applies.
+ * who is signed in or which scheme applies. Clerk keeps its last client in a
+ * resource cache, so a cold start offline loads from it instead of waiting
+ * for a network that never answers.
  *
  * Provider order (outermost first): appearance, gestures, locale, Clerk,
  * Convex, the query cache scoped to the signed-in user, safe area,
@@ -16,6 +18,7 @@
 // First, so a crash while the rest of the app loads is still reported.
 import "../src/observability/init";
 import { ClerkProvider, useAuth } from "@clerk/expo";
+import { resourceCache } from "@clerk/expo/resource-cache";
 import { tokenCache } from "@clerk/expo/token-cache";
 import * as Sentry from "@sentry/react-native";
 import {
@@ -111,7 +114,11 @@ function ThemedRoot() {
 	return (
 		<GestureHandlerRootView style={window}>
 			<LocaleProvider>
-				<ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache}>
+				<ClerkProvider
+					publishableKey={publishableKey}
+					tokenCache={tokenCache}
+					__experimental_resourceCache={resourceCache}
+				>
 					<AppConvexProvider>
 						<ScopedQueryCache>
 							<SafeAreaProvider>

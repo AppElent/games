@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing which games the Arcade Club mobile app offers, or how it talks to Convex and stores seats and saves.
-version: 1.8.0
+version: 1.9.0
 status: current
 ---
 
@@ -53,6 +53,11 @@ the [mobile runbook](../runbooks/mobile.md).
   same identity (`profile-cache.ts`); leaving or deleting the account drops it.
   `useGuestClaim` (mounted at the root) moves the guest's online seats and
   avatar to the account on sign-in, beside the Sudoku sync below.
+- The app starts offline. The splash waits for Clerk, which restores the last
+  signed-in client from its resource cache (`__experimental_resourceCache` in
+  `app/_layout.tsx`) when the network does not answer, and checks it again once
+  the network is back. Removing that option makes an offline cold start hang on
+  the splash.
 - Sudoku saves on the phone first, so play works offline. A guest's puzzles stay on
   the phone. A signed-in player's puzzles also go to their account through the web's
   `api.sudoku` functions (`saves/sudoku-cloud-sync.ts`, mounted at the root): each

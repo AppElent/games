@@ -12,6 +12,7 @@ import { returnAfterSignIn, takeReturnTarget } from "./return-target";
 const mockNavigate = jest.fn();
 const mockRouter = { navigate: mockNavigate, replace: jest.fn() };
 let mockAuth: { isLoaded: boolean; isSignedIn: boolean; userId: string | null };
+const mockClerkProps = jest.fn();
 const mockAuthChanged = new Set<() => void>();
 const mockListeners = new Map<string, Set<() => void>>();
 const mockNavigation = {
@@ -39,11 +40,18 @@ jest.mock("@clerk/expo", () => {
 		return () => mockAuthChanged.delete(changed);
 	};
 	return {
-		ClerkProvider: ({ children }: { children: unknown }) => children,
+		ClerkProvider: ({
+			children,
+			...props
+		}: { children: unknown } & Record<string, unknown>) => {
+			mockClerkProps(props);
+			return children;
+		},
 		useAuth: () => useSyncExternalStore(subscribe, () => mockAuth),
 	};
 });
 jest.mock("@clerk/expo/token-cache", () => ({ tokenCache: undefined }));
+jest.mock("@clerk/expo/resource-cache", () => ({ resourceCache: jest.fn() }));
 jest.mock("expo-router", () => {
 	const Stack = () => null;
 	Stack.Screen = () => null;
@@ -139,6 +147,20 @@ describe("RootNavigator", () => {
 		await render(<RootLayout />);
 		await setAuth(signedInAs("user_1"));
 		expect(mockNavigate).not.toHaveBeenCalled();
+	});
+});
+
+describe("Clerk at a cold start", () => {
+	// Without its resource cache Clerk never loads offline, and the splash
+	// would hide the whole app (APP-2282).
+	it("restores the last client from the resource cache", async () => {
+		const { resourceCache } = jest.requireMock<
+			typeof import("@clerk/expo/resource-cache")
+		>("@clerk/expo/resource-cache");
+		await render(<RootLayout />);
+		expect(mockClerkProps).toHaveBeenCalledWith(
+			expect.objectContaining({ __experimental_resourceCache: resourceCache }),
+		);
 	});
 });
 
