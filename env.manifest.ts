@@ -274,7 +274,10 @@ export const ENTRIES = [
 		description: "Worker deploy and delete token.",
 		secret: true,
 		lands: {
-			workflow: { name: "CLOUDFLARE_API_TOKEN", environments: SHIPPED },
+			workflow: {
+				name: "CLOUDFLARE_API_TOKEN",
+				environments: ["dev", ...SHIPPED],
+			},
 		},
 	},
 	{
@@ -283,7 +286,10 @@ export const ENTRIES = [
 		description: "Cloudflare account for Worker deploys.",
 		secret: false,
 		lands: {
-			workflow: { name: "CLOUDFLARE_ACCOUNT_ID", environments: SHIPPED },
+			workflow: {
+				name: "CLOUDFLARE_ACCOUNT_ID",
+				environments: ["dev", ...SHIPPED],
+			},
 		},
 	},
 	{
