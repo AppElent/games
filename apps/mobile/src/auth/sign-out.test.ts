@@ -1,39 +1,38 @@
-import { SignOutOfflineError, signOutWhenOnline } from "./sign-out";
+import { SignOutOfflineError, signOutOnServer } from "./sign-out";
 
-function fakeClerk(sessionsAfterSignOut: { id: string }[]) {
-	const clerk = {
-		client: { signedInSessions: [{ id: "sess_1" }] },
-		signOut: jest.fn(async () => {
-			clerk.client = { signedInSessions: sessionsAfterSignOut };
-		}),
-		setActive: jest.fn(async () => {}),
+const networkError = Object.assign(new Error("Network error"), {
+	code: "network_error",
+});
+
+function fakeClerk(removeSessions: () => Promise<unknown>) {
+	return {
+		client: { removeSessions: jest.fn(removeSessions) },
+		signOut: jest.fn(async () => {}),
 	};
-	return clerk;
 }
 
-describe("signOutWhenOnline", () => {
-	it("signs out when the server takes it", async () => {
-		const clerk = fakeClerk([]);
-		await signOutWhenOnline(clerk, true);
+describe("signOutOnServer", () => {
+	it("removes the sessions on the server, then signs out here", async () => {
+		const clerk = fakeClerk(async () => {});
+		await signOutOnServer(clerk);
+		expect(clerk.client.removeSessions).toHaveBeenCalledTimes(1);
 		expect(clerk.signOut).toHaveBeenCalledTimes(1);
-		expect(clerk.setActive).not.toHaveBeenCalled();
 	});
 
-	it("refuses offline without touching the session", async () => {
-		const clerk = fakeClerk([]);
-		await expect(signOutWhenOnline(clerk, false)).rejects.toBeInstanceOf(
+	// Clerk's signOut would swallow this and drop the session only locally;
+	// the cached client would sign the account back in at the next start.
+	it("changes nothing when Clerk can't be reached", async () => {
+		const clerk = fakeClerk(() => Promise.reject(networkError));
+		await expect(signOutOnServer(clerk)).rejects.toBeInstanceOf(
 			SignOutOfflineError,
 		);
 		expect(clerk.signOut).not.toHaveBeenCalled();
 	});
 
-	// Clerk swallows the network error and drops the session only locally;
-	// the cached client would sign the account back in at the next start.
-	it("puts the session back when the request never arrived", async () => {
-		const clerk = fakeClerk([{ id: "sess_1" }]);
-		await expect(signOutWhenOnline(clerk, true)).rejects.toBeInstanceOf(
-			SignOutOfflineError,
-		);
-		expect(clerk.setActive).toHaveBeenCalledWith({ session: "sess_1" });
+	it("passes on any other failure", async () => {
+		const refused = new Error("refused");
+		const clerk = fakeClerk(() => Promise.reject(refused));
+		await expect(signOutOnServer(clerk)).rejects.toBe(refused);
+		expect(clerk.signOut).not.toHaveBeenCalled();
 	});
 });

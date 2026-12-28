@@ -98,7 +98,9 @@ export function useDeleteAccount(
 								return batch;
 							},
 							reverify: () => reverify.verify(account),
-							signOut: () => signOut(),
+							// The data is gone either way: if the server can't take the
+							// sign-out now, this phone still signs out as it used to.
+							signOut: () => signOut().catch(() => clerk.signOut()),
 						}),
 					);
 					// A cancelled retry deletes nothing more, but the data is still gone.

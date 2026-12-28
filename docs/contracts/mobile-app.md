@@ -56,15 +56,18 @@ the [mobile runbook](../runbooks/mobile.md).
 - The app starts offline. The splash waits for Clerk, which loads the last
   client it kept (`__experimental_resourceCache` in `app/_layout.tsx`) when the
   network does not answer; without that option an offline cold start hangs on
-  the splash. With nothing kept yet (the first start of such a build) it starts
-  signed out, and `useAdoptRestoredSession` activates the account's session once
-  Clerk's background retry brings it back. Once Convex's socket connects again
-  after an empty token fetch, `useConvexAuthFromClerk` (`src/convex/provider.tsx`)
-  asks for a token again, so the account's queries do not stay a guest's.
-- Signing out needs a connection (`src/auth/sign-out.ts`): offline Profile says
-  so and stays signed in, and a sign-out whose request was lost puts the session
-  back. Clerk would otherwise sign out only on the phone, and the kept client
-  would sign the account back in at the next start.
+  the splash. With nothing kept yet (the first offline start after this build
+  arrives) it starts signed out, and the account is back at the next start
+  online. After an empty token fetch, `useConvexAuthFromClerk`
+  (`src/convex/provider.tsx`) asks for a token again each time Convex's socket
+  reconnects, and a few times with growing waits while it stays connected, so
+  the account's queries do not stay a guest's.
+- Signing out needs a connection (`src/auth/sign-out.ts`): the sessions are
+  removed on Clerk's server first, and only then on the phone. Offline, nothing
+  changes and Profile says so. Clerk's own sign-out would otherwise sign out
+  only on the phone, and the kept client would sign the account back in at the
+  next start. After deleting the account's data the phone still signs out
+  locally if the server can't be reached.
 - Sudoku saves on the phone first, so play works offline. A guest's puzzles stay on
   the phone. A signed-in player's puzzles also go to their account through the web's
   `api.sudoku` functions (`saves/sudoku-cloud-sync.ts`, mounted at the root): each

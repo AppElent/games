@@ -4,7 +4,6 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { Alert } from "react-native";
 import { renderScreen } from "../../../../test/render-screen";
 import { takeReturnTarget } from "../../../auth/return-target";
-import { useSignOut } from "../../../auth/sign-out";
 import { ChangePasswordScreen } from "./change-password-screen";
 
 const copy = messages.en.profile.password;
@@ -17,7 +16,6 @@ jest.mock("expo-router", () => ({
 	Stack: { Screen: () => null },
 	useRouter: () => ({ push: mockPush, dismissTo: mockDismissTo, back() {} }),
 }));
-jest.mock("../../../auth/sign-out", () => ({ useSignOut: jest.fn() }));
 jest.mock("@clerk/expo", () => ({
 	useClerk: jest.fn(),
 	useUser: jest.fn(),
@@ -26,7 +24,12 @@ jest.mock("@clerk/expo", () => ({
 const startVerification = jest.fn();
 const attemptFirst = jest.fn();
 const attemptSecond = jest.fn();
-let clerk: { user: { id: string }; session: { id: string } };
+let clerk: {
+	user: { id: string };
+	session: { id: string };
+	client: { removeSessions: () => Promise<void> };
+	signOut: jest.Mock;
+};
 
 function signIn(passwordEnabled: boolean) {
 	const user = {
@@ -42,6 +45,8 @@ function signIn(passwordEnabled: boolean) {
 	} as unknown as ReturnType<typeof useUser>);
 	clerk = {
 		user: { ...user },
+		client: { removeSessions: async () => {} },
+		signOut,
 		session: {
 			id: "sess_1",
 			startVerification,
@@ -66,7 +71,6 @@ describe("ChangePasswordScreen", () => {
 			mock.mockReset();
 		}
 		signOut.mockResolvedValue(undefined);
-		jest.mocked(useSignOut).mockReturnValue(signOut);
 		takeReturnTarget("user_1");
 		jest
 			.spyOn(Alert, "alert")

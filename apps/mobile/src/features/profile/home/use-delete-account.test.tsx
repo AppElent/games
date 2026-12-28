@@ -6,6 +6,7 @@ import { useDeleteAccount } from "./use-delete-account";
 const mockDeleteMyData = jest.fn();
 const mockDeleteUser = jest.fn();
 const mockSignOut = jest.fn();
+const mockRemoveSessions = jest.fn();
 const mockPrepareFirstFactor = jest.fn();
 const mockAttemptFirstFactor = jest.fn();
 let mockUser: { id: string; deleteSelfEnabled: boolean } | null;
@@ -15,13 +16,11 @@ let mockRecentSignIn: boolean;
 /** What Clerk offers to verify the session with. */
 let mockFactors: Record<string, unknown>[];
 
-jest.mock("../../../auth/sign-out", () => ({
-	...jest.requireActual("../../../auth/sign-out"),
-	useSignOut: () => mockSignOut,
-}));
 jest.mock("@clerk/expo", () => ({
 	useUser: () => ({ user: mockUser }),
 	useClerk: () => ({
+		client: { removeSessions: mockRemoveSessions },
+		signOut: mockSignOut,
 		get session() {
 			return (
 				mockSession && {
@@ -70,6 +69,7 @@ describe("useDeleteAccount", () => {
 			mockDeleteMyData,
 			mockDeleteUser,
 			mockSignOut,
+			mockRemoveSessions,
 			mockPrepareFirstFactor,
 			mockAttemptFirstFactor,
 		]) {
@@ -82,6 +82,7 @@ describe("useDeleteAccount", () => {
 		mockDeleteMyData.mockResolvedValue({ done: true });
 		mockDeleteUser.mockResolvedValue(undefined);
 		mockSignOut.mockResolvedValue(undefined);
+		mockRemoveSessions.mockResolvedValue(undefined);
 		mockPrepareFirstFactor.mockResolvedValue({});
 		mockAttemptFirstFactor.mockImplementation(async () => {
 			mockRecentSignIn = true;
@@ -152,6 +153,15 @@ describe("useDeleteAccount", () => {
 		expect(mockDeleteUser).not.toHaveBeenCalled();
 		expect(mockSignOut).toHaveBeenCalledTimes(1);
 		expect(result.current.error).toBeNull();
+	});
+
+	it("still signs this phone out when Clerk's server can't take the sign-out", async () => {
+		mockRemoveSessions.mockRejectedValue(
+			Object.assign(new Error("Network error"), { code: "network_error" }),
+		);
+		const { ok } = await run("app");
+		expect(ok).toBe(true);
+		expect(mockSignOut).toHaveBeenCalledTimes(1);
 	});
 
 	it("deletes the data, then the user, then signs out, for the account scope", async () => {

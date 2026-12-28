@@ -13,7 +13,6 @@ const mockNavigate = jest.fn();
 const mockRouter = { navigate: mockNavigate, replace: jest.fn() };
 let mockAuth: { isLoaded: boolean; isSignedIn: boolean; userId: string | null };
 const mockClerkProps = jest.fn();
-const mockClerk = { status: "ready", addListener: () => () => {} };
 const mockAuthChanged = new Set<() => void>();
 const mockListeners = new Map<string, Set<() => void>>();
 const mockNavigation = {
@@ -49,7 +48,6 @@ jest.mock("@clerk/expo", () => {
 			return children;
 		},
 		useAuth: () => useSyncExternalStore(subscribe, () => mockAuth),
-		useClerk: () => mockClerk,
 	};
 });
 jest.mock("@clerk/expo/token-cache", () => ({ tokenCache: undefined }));

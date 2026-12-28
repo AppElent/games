@@ -30,14 +30,15 @@ jest.mock("expo-router", () => ({
 	Stack: { Screen: () => null },
 	useRouter: () => mockRouter,
 }));
-jest.mock("../../../auth/sign-out", () => ({
-	...jest.requireActual("../../../auth/sign-out"),
-	useSignOut: () => mockSignOut,
-}));
 jest.mock("@clerk/expo", () => ({
 	useUser: () => ({ user: mockUser }),
 	useAuth: () => ({ isSignedIn: mockUser !== null }),
-	useClerk: () => ({ session: mockSession, user: mockUser }),
+	useClerk: () => ({
+		session: mockSession,
+		user: mockUser,
+		client: { removeSessions: async () => {} },
+		signOut: mockSignOut,
+	}),
 }));
 jest.mock("convex/react", () => ({
 	useConvexAuth: () => ({ isLoading: false, isAuthenticated: true }),
