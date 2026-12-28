@@ -70,6 +70,10 @@ export function readCachedProfile(scope: string): CachedProfile | null {
 		const overview =
 			stored.overview === null ? null : parseOverview(stored.overview);
 		if (choice === undefined || overview === undefined) return null;
+		// Every part must say it is `scope`'s: a guest has no overview.
+		const owner = scope.startsWith("user:") ? scope.slice(5) : null;
+		if (choice && choice.userId !== owner) return null;
+		if (overview && overview.userId !== owner) return null;
 		return choice || overview ? { choice, overview } : null;
 	});
 }
@@ -78,9 +82,20 @@ export function writeCachedProfile(scope: string, profile: CachedProfile) {
 	writeJson(STORAGE_KEYS.profile, { scope, ...profile });
 }
 
-/** On account deletion: its profile leaves the phone. */
 export function forgetCachedProfile() {
 	remove(STORAGE_KEYS.profile);
+}
+
+function storedScope() {
+	return readJson(STORAGE_KEYS.profile, (value) => {
+		const scope = (value as { scope?: unknown } | null)?.scope;
+		return typeof scope === "string" ? scope : null;
+	});
+}
+
+/** On account deletion: that account's profile leaves the phone. */
+export function forgetAccountProfile(userId: string) {
+	if (storedScope() === `user:${userId}`) forgetCachedProfile();
 }
 
 /**
@@ -89,10 +104,7 @@ export function forgetCachedProfile() {
  * guest's copy stays; it is this phone's own.
  */
 export function forgetOtherAccounts(userId: string | null) {
-	const stored = readJson(STORAGE_KEYS.profile, (value) => {
-		const scope = (value as { scope?: unknown } | null)?.scope;
-		return typeof scope === "string" ? scope : null;
-	});
+	const stored = storedScope();
 	if (stored?.startsWith("user:") && stored !== `user:${userId}`) {
 		forgetCachedProfile();
 	}

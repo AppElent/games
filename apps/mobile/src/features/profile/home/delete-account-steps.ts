@@ -16,7 +16,7 @@ import { reportError } from "../../../observability/report";
 import { forgetAccountHistory } from "../../sudoku/daily/daily-store";
 import { forgetAccountSaves } from "../../sudoku/saves/sudoku-save-store";
 import type { ReverifyOutcome } from "../reverify/use-reverify";
-import { forgetCachedProfile } from "./profile-cache";
+import { forgetAccountProfile } from "./profile-cache";
 
 type Clerk = LiveClerk & {
 	readonly user?: { id: string; delete: () => Promise<unknown> } | null;
@@ -57,13 +57,18 @@ export function deletionSteps({
 			if (await hasRecentSignIn(clerk, account)) return true;
 			throw new GameRuleError("accountSignInFirst");
 		},
-		deleteBatch,
+		deleteBatch: async () => {
+			const batch = await deleteBatch();
+			// The profile is gone from the server: its copy goes now, even if
+			// confirming the login later stops the sheet before sign-out.
+			if (batch.done) forgetAccountProfile(account.userId);
+			return batch;
+		},
 		signOut: async () => {
-			// The account's puzzles, dailies and profile are gone from the server;
-			// their copies on this phone go with them.
+			// The account's puzzles and dailies are gone from the server; their
+			// copies on this phone go with them.
 			forgetAccountSaves(account.userId);
 			forgetAccountHistory();
-			forgetCachedProfile();
 			await signOut();
 		},
 	};

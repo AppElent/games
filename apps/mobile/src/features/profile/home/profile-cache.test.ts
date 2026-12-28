@@ -2,6 +2,7 @@ import { STORAGE_KEYS, writeText } from "../../../storage/local-store";
 import {
 	answerFor,
 	type CachedProfile,
+	forgetAccountProfile,
 	forgetCachedProfile,
 	forgetOtherAccounts,
 	keepable,
@@ -106,8 +107,40 @@ describe("profile cache", () => {
 			"nothing to show",
 			JSON.stringify({ scope: ADA, choice: null, overview: null }),
 		],
+		[
+			"another account's avatar",
+			JSON.stringify({
+				...PROFILE,
+				scope: ADA,
+				choice: { ...PROFILE.choice, userId: "user_bo" },
+			}),
+		],
+		[
+			"another account's overview",
+			JSON.stringify({
+				...PROFILE,
+				scope: ADA,
+				overview: { ...PROFILE.overview, userId: "user_bo" },
+			}),
+		],
 	])("reads %s as empty", (_, raw) => {
 		writeText(STORAGE_KEYS.profile, raw);
+		expect(readCachedProfile(ADA)).toBeNull();
+	});
+
+	it("reads a guest copy holding an account's avatar or overview as empty", () => {
+		const guest = profileScope(null, "guest_x");
+		writeCachedProfile(guest, { choice: PROFILE.choice, overview: null });
+		expect(readCachedProfile(guest)).toBeNull();
+		writeCachedProfile(guest, { choice: null, overview: PROFILE.overview });
+		expect(readCachedProfile(guest)).toBeNull();
+	});
+
+	it("forgets a deleted account's copy only", () => {
+		writeCachedProfile(ADA, PROFILE);
+		forgetAccountProfile("user_bo");
+		expect(readCachedProfile(ADA)).toEqual(PROFILE);
+		forgetAccountProfile("user_ada");
 		expect(readCachedProfile(ADA)).toBeNull();
 	});
 
@@ -119,7 +152,10 @@ describe("profile cache", () => {
 		expect(readCachedProfile(ADA)).toBeNull();
 
 		const guest = profileScope(null, "guest_x");
-		const kept = { choice: PROFILE.choice, overview: null };
+		const kept = {
+			choice: { avatar: "owl", hue: "green", userId: null },
+			overview: null,
+		} as CachedProfile;
 		writeCachedProfile(guest, kept);
 		forgetOtherAccounts("user_bo");
 		expect(readCachedProfile(guest)).toEqual(kept);

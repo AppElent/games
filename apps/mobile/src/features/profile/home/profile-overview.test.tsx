@@ -217,6 +217,7 @@ describe("ProfileOverview", () => {
 		);
 		expect(screen.getByText("Green · Owl")).toBeTruthy();
 		expect(screen.getByText("129")).toBeTruthy();
+		expect(screen.queryByText("128")).toBeNull();
 		expect(readCachedProfile("user:user_ada")).toEqual({
 			choice: { avatar: "owl", hue: "green", userId: "user_ada" },
 			overview: { ...live, userId: "user_ada" },
@@ -225,6 +226,7 @@ describe("ProfileOverview", () => {
 		answer(undefined, undefined);
 		await view.rerender(<ProfileOverview name="Eric" guestId="guest_x" />);
 		expect(screen.getByText("129")).toBeTruthy();
+		expect(screen.queryByText("128")).toBeNull();
 	});
 
 	it("never shows another account's kept profile", async () => {
