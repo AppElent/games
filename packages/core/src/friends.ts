@@ -110,14 +110,17 @@ export function friendCodeFromLink(text: string): string | null {
 		.slice(mark + 1)
 		.split("&")
 		.find((part) => part.startsWith("code="));
-	let code: string;
+	let raw: string;
 	try {
-		code = decodeURIComponent(pair?.slice("code=".length) ?? "").toUpperCase();
+		raw = decodeURIComponent(pair?.slice("code=".length) ?? "");
 	} catch {
 		return null;
 	}
-	if (code.length !== FRIEND_CODE_LENGTH) return null;
-	return code.split("").every((char) => FRIEND_CODE_ALPHABET.includes(char))
+	// Checked before upper-casing, which can turn one character into two.
+	if (!/^[A-Za-z0-9]+$/.test(raw)) return null;
+	const code = raw.toUpperCase();
+	return code.length === FRIEND_CODE_LENGTH &&
+		code.split("").every((char) => FRIEND_CODE_ALPHABET.includes(char))
 		? code
 		: null;
 }

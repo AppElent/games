@@ -67,6 +67,8 @@ describe("friendCodeFromLink", () => {
 		expect(friendCodeFromLink(link("K7QM20"))).toBeNull();
 		expect(friendCodeFromLink(link("K7QM2X?EXTRA"))).toBeNull();
 		expect(friendCodeFromLink(link("K7QM2X=EXTRA"))).toBeNull();
+		// "ß" upper-cases to "SS": five characters must not become a code.
+		expect(friendCodeFromLink(link("K7QM%C3%9F"))).toBeNull();
 		expect(friendCodeFromLink(`${link("K7QM2X")}&from=qr`)).toBe("K7QM2X");
 		expect(
 			friendCodeFromLink("https://arcade.test/x/friend?code=K7QM2X"),

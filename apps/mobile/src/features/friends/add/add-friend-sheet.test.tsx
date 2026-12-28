@@ -79,9 +79,8 @@ describe("AddFriendSheet", () => {
 		);
 		expect(screen.getByTestId("add-friend-qr")).toBeTruthy();
 		expect(screen.getByLabelText(sheet.qrAlt)).toBeTruthy();
-		expect(encode).toHaveBeenCalledWith(
-			"https://arcade.test/friend?code=K7QM2X",
-			expect.anything(),
+		expect(new Set(encode.mock.calls.map(([value]) => value))).toEqual(
+			new Set(["https://arcade.test/friend?code=K7QM2X"]),
 		);
 		encode.mockRestore();
 	});
