@@ -49,6 +49,19 @@ Project facts for the [deployments](../standards/deployments.md),
   the fallback for a failed run: start a new run on `main` ("Run workflow"), or run
   `pnpm deploy:dev` locally. Don't re-run an older run: its stale re-run guard
   fails it, because it would put older functions on dev.
+- `worker-dev.yml`: CI keeps the `games-dev` Worker
+  (`https://games-dev.appelent.workers.dev`) on `main`, for agents checking a merged
+  change on a deployed URL. Every shipping push to `main` (the paths `deploy.yml`
+  ignores are skipped) builds with `CLOUDFLARE_ENV=dev` against the `dev` GitHub
+  Environment's values and runs `wrangler deploy`. `Check dev services` fails the
+  run unless the Clerk key is `pk_test_` and `VITE_CONVEX_URL` is
+  `zany-parakeet-507`; `Guard Worker name` fails any build that is not `games-dev`,
+  so it can never replace `games-staging` or `games`; the smoke check needs
+  `/version` to report the commit and `/` to answer 200. Only `Deploy Worker` gets
+  the Cloudflare token. Its own concurrency group (`deploy-dev-worker`) keeps it
+  apart from `deploy.yml` and `convex-dev.yml`, so the dev Worker can run a few
+  minutes ahead of dev Convex. A failed run shows red on `main`; start a new run on
+  `main`, or run `pnpm deploy:dev`.
 - `mobile-update-production.yml`: once a day (05:30 UTC) publishes the production
   app's OTA update; see [mobile](mobile.md#over-the-air-updates).
 - `preview.yml`: per-PR Convex and Worker preview, opt-in with the `preview:web`
