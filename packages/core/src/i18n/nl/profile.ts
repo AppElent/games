@@ -128,7 +128,6 @@ export const profile = {
 		cancelRequest: "Verzoek intrekken",
 		playing: "Speelt {game}",
 		yourTurn: "Jij bent aan de beurt in {game}",
-		play: "Spelen",
 		join: "Naar ‘Meedoen’",
 		noRoom: "Geen open kamer",
 		more: "Meer voor {name}",

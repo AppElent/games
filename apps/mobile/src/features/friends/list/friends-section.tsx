@@ -6,10 +6,10 @@
  * times. With nobody yet, it asks to share the friend link.
  */
 import { gameErrorMessage } from "@arcadeclub/core/errors";
-import { liveFriendRoom } from "@arcadeclub/core/friends";
+import { liveFriendRoom, type TurnGameType } from "@arcadeclub/core/friends";
 import { recentGameName } from "@arcadeclub/core/profile-text";
 import { useMutation } from "convex/react";
-import { useRouter } from "expo-router";
+import { type Href, useRouter } from "expo-router";
 import { useState } from "react";
 import { Alert, Pressable, StyleSheet, View } from "react-native";
 import { api, type Id } from "../../../convex/api";
@@ -200,6 +200,7 @@ export function FriendsSection() {
 					{friends.map((friend, index) => {
 						const room = liveFriendRoom(friend.room, now);
 						const turn = friend.yourTurn;
+						const turnRoute = turn ? turnHref(turn) : null;
 						const game = room
 							? recentGameName(t, room.gameType, room.variant ?? null)
 							: null;
@@ -209,7 +210,7 @@ export function FriendsSection() {
 								key={friend.playerId}
 								person={friend}
 								detail={
-									turn
+									turn && turnRoute
 										? fmt(copy.yourTurn, {
 												game: recentGameName(t, turn.gameType, turn.variant),
 											})
@@ -217,25 +218,11 @@ export function FriendsSection() {
 											? fmt(copy.playing, { game })
 											: copy.noRoom
 								}
+								onOpen={turnRoute ? () => router.push(turnRoute) : undefined}
 								first={incoming.length === 0 && index === 0}
 								testID={`friends-friend-${index}`}
 							>
-								{turn ? (
-									<Button
-										compact
-										label={copy.play}
-										onPress={() =>
-											router.push({
-												pathname:
-													turn.gameType === "card-games"
-														? "/cards/table/[sessionId]"
-														: "/dice/table/[sessionId]",
-												params: { sessionId: turn.sessionId },
-											})
-										}
-										testID={`friends-play-${index}`}
-									/>
-								) : joinCode ? (
+								{joinCode ? (
 									<Button
 										compact
 										variant="secondary"
@@ -309,3 +296,24 @@ const styles = StyleSheet.create({
 		justifyContent: "center",
 	},
 });
+
+/**
+ * The screen a friend row's "Your turn" opens; none for a game the phone
+ * does not offer (chess, connect four), whose turn it then leaves unsaid.
+ */
+function turnHref(turn: {
+	gameType: TurnGameType;
+	sessionId: string;
+}): Href | null {
+	const params = { sessionId: turn.sessionId };
+	switch (turn.gameType) {
+		case "card-games":
+			return { pathname: "/cards/table/[sessionId]", params };
+		case "dice-games":
+			return { pathname: "/dice/table/[sessionId]", params };
+		case "backgammon":
+			return { pathname: "/backgammon/online/[sessionId]", params };
+		default:
+			return null;
+	}
+}

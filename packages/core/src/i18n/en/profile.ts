@@ -125,7 +125,6 @@ export const profile = {
 		cancelRequest: "Cancel request",
 		playing: "Playing {game}",
 		yourTurn: "Your turn in {game}",
-		play: "Play",
 		join: "Open join screen",
 		noRoom: "No open room",
 		more: "More for {name}",

@@ -59,24 +59,45 @@ export function friendLinkPath(code: string) {
 	return `/friend?code=${normalizeFriendCode(code)}`;
 }
 
-/** The table a friend row's "Your turn" opens, the same path on web and the phone. */
-export function tablePath(turn: {
-	gameType: "card-games" | "dice-games";
-	sessionId: string;
-}) {
-	return `/${turn.gameType === "card-games" ? "cards" : "dice"}/table/${turn.sessionId}`;
+/** The game a friend row's "Your turn" opens on the web. */
+export function turnPath(turn: { gameType: TurnGameType; sessionId: string }) {
+	switch (turn.gameType) {
+		case "card-games":
+			return `/cards/table/${turn.sessionId}`;
+		case "dice-games":
+			return `/dice/table/${turn.sessionId}`;
+		default:
+			return `/${turn.gameType}/${turn.sessionId}`;
+	}
 }
+
+/** The games whose friend rows can say "Your turn": those that take turns. */
+export const TURN_GAME_TYPES = [
+	"card-games",
+	"dice-games",
+	"backgammon",
+	"chess",
+	"connect-four",
+] as const;
+export type TurnGameType = (typeof TURN_GAME_TYPES)[number];
+
+/** A friend link: any web origin's `/friend`, or one of the app's schemes. */
+const FRIEND_LINK =
+	/^(https?:\/\/[^/?#]+\/|arcadeclub(-preview|-dev)?:\/\/)friend\/?$/i;
 
 /**
  * The code in a friend link (`friendLinkPath` on any origin, or the app's
  * scheme form), as a scanned QR or pasted text carries it; null for anything
- * else, a room's invite link included.
+ * else, a room's invite link or a code of the wrong length included.
  */
 export function friendCodeFromLink(text: string): string | null {
 	const [before, after = ""] = text.trim().split("?", 2);
-	if (!before.includes("://") || !/(^|\/)friend\/?$/i.test(before)) return null;
-	const code = queryParam(after.split("#", 1)[0], "code");
-	return code && isFriendCode(code) ? normalizeFriendCode(code) : null;
+	if (!FRIEND_LINK.test(before)) return null;
+	const code = queryParam(after.split("#", 1)[0], "code")?.toUpperCase();
+	if (code?.length !== FRIEND_CODE_LENGTH) return null;
+	return code.split("").every((char) => FRIEND_CODE_ALPHABET.includes(char))
+		? code
+		: null;
 }
 
 /** A new random code from `random` (n values in [0, 1)). */

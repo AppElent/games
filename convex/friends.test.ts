@@ -1,4 +1,5 @@
 import { collectAccountExport } from "@arcadeclub/core/account-export";
+import { createInitialBackgammonState } from "@arcadeclub/core/backgammon";
 import { CARD_ENGINE } from "@arcadeclub/core/cards/engine";
 import {
 	FRIEND_CODE_TRIES_PER_HOUR,
@@ -853,8 +854,70 @@ describe("your turn", () => {
 			});
 		});
 		expect(await turnOf(t, ANN)).toEqual([null]);
+		await t.run(async (ctx) => {
+			const row = await ctx.db.get(tableId);
+			if (!row) return;
+			await ctx.db.patch(tableId, {
+				seats: row.seats.map((seat) => ({ ...seat, autopilot: false })),
+			});
+		});
+		expect(await turnOf(t, ANN)).toEqual([
+			expect.objectContaining({ sessionId }),
+		]);
 		await t.run((ctx) => ctx.db.patch(sessionId, { status: "completed" }));
 		expect(await turnOf(t, ANN)).toEqual([null]);
+	});
+
+	it("keeps a long game's turn behind many quicker games played since", async () => {
+		const t = setup();
+		await befriend(t, ANN, BOB);
+		const { sessionId } = await table(t);
+		for (let game = 0; game < 12; game++) {
+			await room(t, ANN, { gameType: "beat-the-clock", status: "completed" });
+		}
+		expect(await turnOf(t, ANN)).toEqual([
+			expect.objectContaining({ sessionId }),
+		]);
+	});
+
+	it("says whose turn it is in a two-seat game, once both seats are taken", async () => {
+		const t = setup();
+		await befriend(t, ANN, BOB);
+		const { sessionId, seats } = await room(t, ANN, {
+			gameType: "backgammon",
+			status: "active",
+			players: [{ userId: BOB }],
+		});
+		const { used: _, ...opening } = createInitialBackgammonState();
+		const stateId = await t.run((ctx) =>
+			ctx.db.insert("backgammonGameStates", {
+				sessionId,
+				phase: "waiting",
+				whiteParticipantId: seats[ANN],
+				...opening,
+				usedDice: [],
+				createdAt: Date.now(),
+				updatedAt: Date.now(),
+			}),
+		);
+		expect(await turnOf(t, ANN)).toEqual([null]);
+		await t.run((ctx) =>
+			ctx.db.patch(stateId, {
+				phase: "active",
+				blackParticipantId: seats[BOB],
+			}),
+		);
+		expect(await turnOf(t, ANN)).toEqual([
+			{ sessionId, gameType: "backgammon", variant: null },
+		]);
+		expect(await turnOf(t, BOB)).toEqual([null]);
+		await t.run((ctx) => ctx.db.patch(stateId, { activeColor: "black" }));
+		expect(await turnOf(t, ANN)).toEqual([null]);
+		expect(await turnOf(t, BOB)).toEqual([
+			{ sessionId, gameType: "backgammon", variant: null },
+		]);
+		await t.run((ctx) => ctx.db.patch(stateId, { phase: "finished" }));
+		expect(await turnOf(t, BOB)).toEqual([null]);
 	});
 
 	it("shows nothing on a friend who is not at that table, or was removed from it", async () => {

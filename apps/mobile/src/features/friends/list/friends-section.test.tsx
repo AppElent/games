@@ -123,16 +123,17 @@ describe("FriendsSection", () => {
 		});
 	});
 
-	it("says when a shared table waits on you, and opens it", async () => {
+	it("says when a shared game waits on you, and opens it from there", async () => {
 		answer({
 			...EMPTY,
 			friends: [
 				{
 					...person("p_noor", "Noor"),
+					// Noor also hosts another lobby: its Join stays.
 					room: {
-						gameType: "dice-games",
-						variant: "yatzy",
-						joinCode: null,
+						gameType: "beat-the-clock",
+						variant: null,
+						joinCode: "ABCD",
 						lastSeen: Date.now(),
 					},
 					yourTurn: {
@@ -150,17 +151,25 @@ describe("FriendsSection", () => {
 						lastSeen: Date.now(),
 					},
 				},
+				{
+					...person("p_tess", "Tess"),
+					// Chess is web-only: the phone leaves its turn unsaid.
+					yourTurn: { sessionId: "s_2", gameType: "chess", variant: null },
+				},
 			],
 		});
 		await renderScreen(<FriendsSection />);
-		expect(
-			screen.getByText(copy.yourTurn.replace("{game}", "Yatzy")),
-		).toBeTruthy();
+		const status = copy.yourTurn.replace("{game}", "Yatzy");
+		expect(screen.getAllByText(/Your turn|beurt/)).toHaveLength(1);
 		expect(
 			screen.getByText(copy.playing.replace("{game}", "Yatzy")),
 		).toBeTruthy();
-		expect(screen.getAllByText(copy.play)).toHaveLength(1);
-		await fireEvent.press(screen.getByTestId("friends-play-0"));
+		expect(screen.getByTestId("friends-join-0")).toBeTruthy();
+		expect(screen.queryByTestId("friends-friend-1-open")).toBeNull();
+		expect(screen.queryByTestId("friends-friend-2-open")).toBeNull();
+		const open = screen.getByTestId("friends-friend-0-open");
+		expect(open.props.accessibilityLabel).toBe(`Noor, ${status}`);
+		await fireEvent.press(open);
 		expect(mockRouter.push).toHaveBeenCalledWith({
 			pathname: "/dice/table/[sessionId]",
 			params: { sessionId: "s_1" },

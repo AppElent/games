@@ -38,6 +38,29 @@ describe("waitingOn", () => {
 		expect(CARD_ENGINE.waitingOn(state)).toEqual([0, 1, 3]);
 	});
 
+	it("waits on the players still to answer a knock", () => {
+		const state = cards("toepen") as Extract<
+			CardGameState,
+			{ family: "tricks" }
+		>;
+		const knocking = {
+			...state,
+			phase: "knocking",
+			knock: { by: 0, asked: [1, 2, 3], answers: [null, "stay", null, null] },
+		} as typeof state;
+		expect(CARD_ENGINE.waitingOn(knocking)).toEqual([2, 3]);
+	});
+
+	it("waits on the seat laying off in gin rummy", () => {
+		const state = cards("gin-rummy", 2) as Extract<
+			CardGameState,
+			{ family: "gin" }
+		>;
+		expect(
+			CARD_ENGINE.waitingOn({ ...state, phase: "layoff", turn: 1 }),
+		).toEqual([1]);
+	});
+
 	it("waits on nobody between rounds or once a game is over", () => {
 		const tricks = cards("klaverjassen") as Extract<
 			CardGameState,

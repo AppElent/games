@@ -1,17 +1,17 @@
 /**
  * My games' friends: requests to answer, friends with the room they're in
- * (Join while its lobby still takes players, Play while a table you share
- * with them waits on your move), the switch for sharing daily
+ * (Join while its lobby still takes players; "Your turn", which opens the
+ * game, while a game you share with them waits on your move), the switch for sharing daily
  * times, and invites to rooms. An account with no friends and no requests
  * sees why to add some and its friend link.
  */
-import { liveFriendRoom, tablePath } from "@arcadeclub/core/friends";
+import { liveFriendRoom, turnPath } from "@arcadeclub/core/friends";
 import { recentGameName } from "@arcadeclub/core/profile-text";
 import { buildInviteUrl } from "@arcadeclub/core/sessions";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { Ellipsis, UserPlus } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useErrorMessage } from "#/lib/games/errors";
 import { useAccountName } from "#/lib/games/use-host-session";
 import { usePresenceNow } from "#/lib/games/use-presence-now";
@@ -124,7 +124,7 @@ function Person({
 	detail,
 }: {
 	person: Friends["incoming"][number];
-	detail: string;
+	detail: ReactNode;
 }) {
 	return (
 		<>
@@ -227,26 +227,30 @@ function FriendRow({
 			<Person
 				person={friend}
 				detail={
-					turn
-						? fmt(copy.yourTurn, {
+					turn ? (
+						// The status is the way into the game: tapping it opens the table.
+						<a
+							href={turnPath(turn)}
+							className="font-bold text-[var(--club-cyan)] underline-offset-2 hover:underline"
+						>
+							{fmt(copy.yourTurn, {
 								game: recentGameName(messages, turn.gameType, turn.variant),
-							})
-						: room
-							? fmt(copy.playing, {
-									game: recentGameName(
-										messages,
-										room.gameType,
-										room.variant ?? null,
-									),
-								})
-							: copy.noRoom
+							})}
+						</a>
+					) : room ? (
+						fmt(copy.playing, {
+							game: recentGameName(
+								messages,
+								room.gameType,
+								room.variant ?? null,
+							),
+						})
+					) : (
+						copy.noRoom
+					)
 				}
 			/>
-			{turn ? (
-				<a href={tablePath(turn)} className={PRIMARY}>
-					{copy.play}
-				</a>
-			) : room?.joinCode ? (
+			{room?.joinCode ? (
 				<a
 					href={buildInviteUrl("", { code: room.joinCode })}
 					className={PRIMARY}

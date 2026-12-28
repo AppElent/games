@@ -1,8 +1,8 @@
 /**
  * The camera in the Add friend sheet: reads the QR code on a friend's Add
  * friend screen (their friend link) and hands its code on once. Any other QR
- * code, such as a room invite, says it is not a friend code. Without camera
- * access it says so, and the code field below stays the way in.
+ * code, such as a room invite, says it is not a friend code. Camera access is
+ * asked once per scan; refused, it says so and offers typing the code.
  */
 import { friendCodeFromLink } from "@arcadeclub/core/friends";
 import {
@@ -33,11 +33,20 @@ export function FriendScanner({
 	const [rejected, setRejected] = useState<string | null>(null);
 	// The camera keeps reporting the same code until it closes.
 	const done = useRef(false);
+	// Android can still say it may ask after a refusal: never ask twice.
+	const asked = useRef(false);
+	const [refused, setRefused] = useState(false);
 
 	useEffect(() => {
-		if (permission && !permission.granted && permission.canAskAgain) {
-			requestPermission();
+		if (asked.current || !permission || permission.granted) return;
+		asked.current = true;
+		if (!permission.canAskAgain) {
+			setRefused(true);
+			return;
 		}
+		void requestPermission().then((answer) => {
+			if (!answer.granted) setRefused(true);
+		});
 	}, [permission, requestPermission]);
 
 	function scanned({ data }: BarcodeScanningResult) {
@@ -55,7 +64,7 @@ export function FriendScanner({
 		}
 	}
 
-	const denied = permission && !permission.granted && !permission.canAskAgain;
+	const denied = refused && !permission?.granted;
 
 	if (denied) {
 		return (

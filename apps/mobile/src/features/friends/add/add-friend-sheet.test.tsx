@@ -12,6 +12,9 @@ const mockCamera = {
 		canAskAgain: boolean;
 	},
 	onScan: null as null | ((result: { data: string }) => void),
+	request: jest.fn(() =>
+		Promise.resolve({ granted: false, canAskAgain: true }),
+	),
 };
 const mockEnsure = jest.fn(() => Promise.resolve("NEW234"));
 const mockSend = jest.fn();
@@ -35,8 +38,24 @@ jest.mock("../../../env", () => ({
 		webOrigin: "https://arcade.test",
 	},
 }));
+const mockQrValues: string[] = [];
+jest.mock("../../../ui/qr-code", () => {
+	const { Text } = jest.requireActual("react-native");
+	return {
+		QrCode: ({
+			value,
+			accessibilityLabel,
+		}: {
+			value: string;
+			accessibilityLabel: string;
+		}) => {
+			if (!mockQrValues.includes(value)) mockQrValues.push(value);
+			return <Text accessibilityLabel={accessibilityLabel}>qr</Text>;
+		},
+	};
+});
 jest.mock("expo-camera", () => ({
-	useCameraPermissions: () => [mockCamera.permission, jest.fn()],
+	useCameraPermissions: () => [mockCamera.permission, mockCamera.request],
 	CameraView: ({
 		onBarcodeScanned,
 	}: {
@@ -74,6 +93,7 @@ describe("AddFriendSheet", () => {
 		);
 		expect(screen.getByTestId("add-friend-qr")).toBeTruthy();
 		expect(screen.getByLabelText(sheet.qrAlt)).toBeTruthy();
+		expect(mockQrValues).toEqual(["https://arcade.test/friend?code=K7QM2X"]);
 	});
 
 	it("sends the code a scanned friend QR carries, as if it were typed", async () => {
@@ -114,6 +134,59 @@ describe("AddFriendSheet", () => {
 		} finally {
 			mockCamera.permission = { granted: true, canAskAgain: true };
 		}
+	});
+
+	it("asks for the camera once, and offers typing when refused even if it may ask again", async () => {
+		mockCamera.permission = { granted: false, canAskAgain: true };
+		mockCamera.request.mockClear();
+		try {
+			await renderScreen(
+				<AddFriendSheet open code="K7QM2X" onClose={jest.fn()} />,
+			);
+			await fireEvent.press(screen.getByTestId("add-friend-scan"));
+			expect(await screen.findByText(scan.cameraDenied)).toBeTruthy();
+			expect(mockCamera.request).toHaveBeenCalledTimes(1);
+			expect(screen.getByTestId("friend-scan-cancel")).toBeTruthy();
+		} finally {
+			mockCamera.permission = { granted: true, canAskAgain: true };
+		}
+	});
+
+	it("sends one request at a time, and blocks scanning while it runs", async () => {
+		let answer: (value: string) => void = () => {};
+		mockSend.mockReturnValue(
+			new Promise((resolve) => {
+				answer = resolve;
+			}),
+		);
+		await renderScreen(
+			<AddFriendSheet open code="K7QM2X" onClose={jest.fn()} />,
+		);
+		await sendCode("ABC234");
+		await fireEvent.press(screen.getByTestId("add-friend-send"));
+		expect(mockSend).toHaveBeenCalledTimes(1);
+		expect(screen.getByTestId("add-friend-scan")).toBeDisabled();
+		await act(async () => answer("sent"));
+		expect(
+			await screen.findByText(sheet.sent.replace("{code}", "ABC 234")),
+		).toBeTruthy();
+	});
+
+	it("keeps a scanned code in the field when its request fails", async () => {
+		mockSend.mockRejectedValue(new ConvexError({ code: "friendCodeTooMany" }));
+		await renderScreen(
+			<AddFriendSheet open code="K7QM2X" onClose={jest.fn()} />,
+		);
+		await fireEvent.press(screen.getByTestId("add-friend-scan"));
+		// Typing is out of the way while the camera is open.
+		expect(screen.queryByTestId("add-friend-code")).toBeNull();
+		await act(() =>
+			mockCamera.onScan?.({ data: "https://arcade.test/friend?code=WX2YZ3" }),
+		);
+		expect(
+			await screen.findByText(messages.en.serverErrors.friendCodeTooMany),
+		).toBeTruthy();
+		expect(screen.getByTestId("add-friend-code").props.value).toBe("WX2YZ3");
 	});
 
 	it("makes a code on first open", async () => {
