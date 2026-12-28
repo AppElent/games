@@ -1785,7 +1785,7 @@ export function BackgammonBoard({
 						color: "#6f6552",
 					}}
 				>
-					{backgammon.board.dragHint}
+					{finished || cube?.offeredBy ? null : backgammon.board.dragHint}
 				</div>
 			</div>
 		</div>

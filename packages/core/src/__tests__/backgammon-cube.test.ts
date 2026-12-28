@@ -279,6 +279,23 @@ describe("local match with the cube", () => {
 		expect(reopened?.options.doublingCube).toBe(false);
 	});
 
+	it("leaves a roll to press after undo, switching the cube off, then redo", () => {
+		let match = opened({ ...CUBE_ON, autoRoll: true });
+		match = reduceLocalMatch(match, { type: "undo" }, 3);
+		match = reduceLocalMatch(
+			match,
+			{ type: "setOption", key: "doublingCube", value: false, dice: [6, 4] },
+			4,
+		);
+		match = reduceLocalMatch(match, { type: "redo" }, 5);
+		expect(match.cube).toBeUndefined();
+		expect(match.state.activeColor).toBe("black");
+		expect(match.state.dice).toEqual([]);
+		expect(canRollLocal(match)).toBe(true);
+		const reopened = parseLocalMatch(JSON.stringify(match));
+		expect(reopened && canRollLocal(reopened)).toBe(true);
+	});
+
 	it("locks the cube switch once the cube is in play", () => {
 		let match = opened();
 		expect(canToggleCube(match)).toBe(true);

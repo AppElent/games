@@ -217,14 +217,15 @@ export function canDoubleLocal(match: LocalMatch) {
 
 /**
  * Whether the Roll button is the player's to press: before rolling, with no
- * double waiting. Auto-roll waits too while the player could double first.
+ * double waiting.
  */
 export function canRollLocal(match: LocalMatch) {
 	return (
 		localMatchWinner(match) === null &&
 		!isDoublePending(match.cube) &&
-		match.state.dice.length === 0 &&
-		(!match.options.autoRoll || canDoubleLocal(match))
+		// Not limited to auto-roll off: a turn without dice can always be rolled by hand,
+		// so no option change, undo or redo can leave a turn nobody can roll.
+		match.state.dice.length === 0
 	);
 }
 

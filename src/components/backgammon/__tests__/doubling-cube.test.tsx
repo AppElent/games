@@ -73,6 +73,16 @@ describe("BackgammonBoard doubling cube", () => {
 		expect(queryByTestId("bg-double")).toBeNull();
 	});
 
+	it("holds the cube buttons while a cube call is on its way", () => {
+		const onTake = vi.fn();
+		const onPass = vi.fn();
+		const { getByTestId } = board({ value: 1, onTake, onPass, busy: true });
+		expect((getByTestId("bg-take") as HTMLButtonElement).disabled).toBe(true);
+		expect((getByTestId("bg-pass") as HTMLButtonElement).disabled).toBe(true);
+		fireEvent.click(getByTestId("bg-pass"));
+		expect(onPass).not.toHaveBeenCalled();
+	});
+
 	it("draws no cube in a game without it", () => {
 		const { queryByTestId } = board();
 		expect(queryByTestId("bg-cube")).toBeNull();

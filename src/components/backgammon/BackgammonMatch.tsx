@@ -229,7 +229,9 @@ export function BackgammonMatch({
 						state={turnState}
 						finished={finished}
 						interactive={myTurn && !pending}
-						canRoll={myTurn && !pending && turnState.dice.length === 0}
+						canRoll={
+							myTurn && !pending && !cubeBusy && turnState.dice.length === 0
+						}
 						canEndTurn={myTurn && !pending && canEndBackgammonTurn(turnState)}
 						options={options}
 						optionKeys={ONLINE_OPTION_KEYS}
