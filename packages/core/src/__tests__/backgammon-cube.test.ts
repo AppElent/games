@@ -264,6 +264,21 @@ describe("local match with the cube", () => {
 		expect(match.state.dice).toEqual([5, 2]);
 	});
 
+	it("rolls for the waiting player when the cube is switched off under auto-roll", () => {
+		const waiting = opened({ ...CUBE_ON, autoRoll: true });
+		expect(waiting.state.dice).toEqual([]);
+		const off = reduceLocalMatch(
+			waiting,
+			{ type: "setOption", key: "doublingCube", value: false, dice: [6, 4] },
+			3,
+		);
+		expect(off.cube).toBeUndefined();
+		expect(off.state.dice).toEqual([6, 4]);
+		const reopened = parseLocalMatch(JSON.stringify(off));
+		expect(reopened?.state.dice).toEqual([6, 4]);
+		expect(reopened?.options.doublingCube).toBe(false);
+	});
+
 	it("locks the cube switch once the cube is in play", () => {
 		let match = opened();
 		expect(canToggleCube(match)).toBe(true);

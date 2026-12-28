@@ -170,6 +170,9 @@ export const serverErrors = {
 	doubleBeforeRolling: "Je kunt alleen verdubbelen voordat je gooit.",
 	cubeNotYours: "Je tegenstander heeft de kubus.",
 	cubeAtMaximum: "De kubus staat al op 64.",
+	doubleAlreadyAnswered: "Die verdubbeling is al beantwoord.",
+	updateToPlayCube:
+		"Dit spel speelt met de verdubbelingskubus. Werk de app bij om mee te spelen.",
 	noDouble: "Er is geen verdubbeling om op te antwoorden.",
 	enterFromBarFirst: "Breng eerst je schijf van de bar in het spel.",
 	choosePointWithChecker: "Kies een punt met een schijf van jou.",

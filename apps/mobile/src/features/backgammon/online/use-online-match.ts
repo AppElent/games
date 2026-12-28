@@ -100,8 +100,12 @@ export function useOnlineMatch(sessionId: string) {
 		endTurn: () => run((seat) => endTurnMutation(seat)),
 		rematch: () => run((seat) => rematchMutation(seat)),
 		double: () => run((seat) => offerDouble(seat)),
-		answerDouble: (take: boolean) =>
-			run((seat) => answerDouble({ ...seat, take })),
+		answerDouble: (take: boolean) => {
+			const offeredAt = server?.cube?.offeredAt;
+			return offeredAt === undefined
+				? Promise.resolve(undefined)
+				: run((seat) => answerDouble({ ...seat, take, offeredAt }));
+		},
 	};
 }
 

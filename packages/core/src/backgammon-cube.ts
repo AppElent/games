@@ -28,6 +28,11 @@ export type BackgammonCube = {
 	owner?: BackgammonColor;
 	offeredBy?: BackgammonColor;
 	passedBy?: BackgammonColor;
+	/**
+	 * Online only: when the waiting double was offered. An answer names it, so
+	 * an answer sent for an earlier offer cannot settle a later one.
+	 */
+	offeredAt?: number;
 };
 
 export const BACKGAMMON_RESULT_REASONS = [

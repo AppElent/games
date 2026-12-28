@@ -76,6 +76,7 @@ export function BackgammonMatch({
 		error,
 		run,
 	} = useDuel(bundle, BACKGAMMON_COLORS);
+	const [cubeBusy, setCubeBusy] = useState(false);
 	const [showInfo, setShowInfo] = useState(false);
 	const [rulesOpen, setRulesOpen] = useState(false);
 	const [options, setOptions] = useState<BackgammonBoardOptions>(
@@ -116,11 +117,25 @@ export function BackgammonMatch({
 		});
 	}
 
+	/** One cube call at a time, so a slow Take cannot be followed by a Pass. */
+	async function cubeCall(call: () => unknown) {
+		if (cubeBusy) return;
+		setCubeBusy(true);
+		try {
+			await call();
+		} finally {
+			setCubeBusy(false);
+		}
+	}
+
 	function answer(take: boolean) {
-		if (!seat) return Promise.resolve(false);
-		return run(
-			() => answerDouble({ ...seat, take }),
-			backgammon.cube.answerError,
+		const offeredAt = cube?.offeredAt;
+		if (!seat || offeredAt === undefined) return Promise.resolve(false);
+		return cubeCall(() =>
+			run(
+				() => answerDouble({ ...seat, take, offeredAt }),
+				backgammon.cube.answerError,
+			),
 		);
 	}
 
@@ -212,6 +227,7 @@ export function BackgammonMatch({
 				board={
 					<BackgammonBoard
 						state={turnState}
+						finished={finished}
 						interactive={myTurn && !pending}
 						canRoll={myTurn && !pending && turnState.dice.length === 0}
 						canEndTurn={myTurn && !pending && canEndBackgammonTurn(turnState)}
@@ -223,6 +239,7 @@ export function BackgammonMatch({
 								value: cube.value,
 								owner: cube.owner,
 								offeredBy: cube.offeredBy,
+								busy: cubeBusy,
 								onDouble:
 									myTurn &&
 									localColor &&
@@ -232,7 +249,13 @@ export function BackgammonMatch({
 										localColor,
 										bundle.state?.phase === "active",
 									)
-										? seatAction(offerDouble, backgammon.cube.doubleError)
+										? () => {
+												const offer = seatAction(
+													offerDouble,
+													backgammon.cube.doubleError,
+												);
+												return offer && cubeCall(offer);
+											}
 										: undefined,
 								onTake:
 									pending && localColor && localColor !== pending

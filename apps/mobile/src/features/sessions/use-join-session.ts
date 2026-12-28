@@ -39,7 +39,11 @@ export function useJoinSession() {
 				const seatSecret = newSeatSecret();
 				const result =
 					"token" in invite
-						? await joinByToken({ ...base, shareToken: invite.token })
+						? await joinByToken({
+								...base,
+								shareToken: invite.token,
+								supportsDoublingCube: true,
+							})
 						: await joinByCode({
 								...base,
 								joinCode: invite.code,

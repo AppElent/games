@@ -219,6 +219,7 @@ export function BackgammonLocalMatch({
 				board={
 					<BackgammonBoard
 						state={state}
+						finished={winner !== null}
 						interactive={playerActs && !pending}
 						canRoll={playerActs && canRollLocal(match)}
 						canEndTurn={playerActs && !pending && canEndBackgammonTurn(state)}

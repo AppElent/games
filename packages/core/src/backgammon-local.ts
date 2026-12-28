@@ -350,12 +350,21 @@ export function reduceLocalMatch(
 			if (action.key === "doublingCube") {
 				if (!canToggleCube(match) || finished) return match;
 				const { cube: _cube, ...rest } = match;
-				return {
+				const toggled: LocalMatch = {
 					...rest,
 					options: { ...options, doublingCube: action.value },
 					...(action.value ? { cube: cube ?? newBackgammonCube() } : {}),
 					updatedAt: now,
 				};
+				// Auto-roll held the roll back so the player could double; with the cube gone, roll now.
+				const rollNow =
+					!action.value &&
+					options.autoRoll &&
+					state.dice.length === 0 &&
+					canDoubleLocal(match);
+				return rollNow
+					? { ...toggled, state: withBackgammonDice(state, action.dice) }
+					: toggled;
 			}
 			const next = {
 				...match,

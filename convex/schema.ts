@@ -214,6 +214,7 @@ const backgammonCubeValidator = v.object({
 	owner: v.optional(backgammonColorValidator),
 	offeredBy: v.optional(backgammonColorValidator),
 	passedBy: v.optional(backgammonColorValidator),
+	offeredAt: v.optional(v.number()),
 });
 
 export const sudokuDifficultyValidator = literals(SUDOKU_DIFFICULTIES);

@@ -3,7 +3,13 @@ import { normalizeJoinCode } from "@arcadeclub/core/sessions";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { getOptionalUserId } from "./auth";
-import { DUELS, type Duel, type DuelGame, seatChallenger } from "./duel";
+import {
+	DUELS,
+	type Duel,
+	type DuelGame,
+	type JoinClient,
+	seatChallenger,
+} from "./duel";
 import { gameError } from "./errors";
 import {
 	insertParticipant,
@@ -86,7 +92,8 @@ async function admitParticipant(
 
 /** How a joiner came in: a room code (with a card seat secret, if any) or a share link. */
 type JoinRoute =
-	{ via: "joinCode"; seatSecret: string | undefined } | { via: "shareToken" };
+	| { via: "joinCode"; seatSecret: string | undefined }
+	| { via: "shareToken"; client: JoinClient };
 
 /**
  * What a game does when someone other than a spectator joins. Routes differ:
@@ -106,7 +113,7 @@ function seatChallengerByShareToken<Seat extends string>(
 ): OnJoin {
 	return async (ctx, session, participantId, route) => {
 		if (route.via === "shareToken") {
-			await seatChallenger(ctx, duel, session, participantId);
+			await seatChallenger(ctx, duel, session, participantId, route.client);
 		}
 		return false;
 	};
@@ -149,12 +156,16 @@ export async function joinSession(
 		guestId?: string;
 		asSpectator?: boolean;
 		seatSecret?: string;
+		supportsDoublingCube?: boolean;
 	},
 ) {
 	const session = await findOpenSession(ctx, invite);
 	const route: JoinRoute =
 		"shareToken" in invite
-			? { via: "shareToken" }
+			? {
+					via: "shareToken",
+					client: { supportsDoublingCube: args.supportsDoublingCube },
+				}
 			: { via: "joinCode", seatSecret: args.seatSecret };
 	if (!session) {
 		throw gameError(

@@ -164,6 +164,9 @@ export const serverErrors = {
 	doubleBeforeRolling: "You can only double before you roll.",
 	cubeNotYours: "Your opponent owns the cube.",
 	cubeAtMaximum: "The cube is already at 64.",
+	doubleAlreadyAnswered: "That double was already answered.",
+	updateToPlayCube:
+		"This game uses the doubling cube. Update the app to play it.",
 	noDouble: "There is no double to answer.",
 	enterFromBarFirst: "Enter from the bar first.",
 	choosePointWithChecker: "Choose a point with your checker.",

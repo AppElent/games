@@ -37,11 +37,15 @@ or "White passed the double. Black wins 2 points." (`cubeResultMessage`).
 - **Computer:** it offers a double with a race lead of 8% or more of its pip count (9% to
   redouble) and takes unless it trails by more than 12%. It answers the player's offer
   after its usual pause.
-- **Online:** the offer is stored on the game (`cube.offeredBy`), so a reconnecting phone
-  or browser sees the same offer. A pass finishes the game in the same mutation; a second
-  answer finds it finished and is refused (`gameAlreadyFinished`), so it ends once.
-  `rollDice`, `applyMove` and `endTurn` refuse with `answerDoubleFirst` while an offer
-  waits.
+- **Online:** the offer is stored on the game (`cube.offeredBy`, `cube.offeredAt`), so a
+  reconnecting phone or browser sees the same offer. An answer names the offer by its
+  `offeredAt`; one sent for an earlier offer, such as a queued answer from a phone that was
+  offline, is refused (`doubleAlreadyAnswered`). A pass finishes the game in the same
+  mutation; a second answer finds it finished and is refused (`gameAlreadyFinished`), so it
+  ends once. `rollDice`, `applyMove` and `endTurn` refuse with `answerDoubleFirst` while an
+  offer waits.
+- **Switching the cube off** in a local game while auto-roll held the roll back rolls for the
+  waiting player at once.
 
 ## Compatibility and rollback
 
@@ -50,10 +54,17 @@ or "White passed the double. Black wins 2 points." (`cubeResultMessage`).
 - **Online rows** gain an optional `cube` object; `backgammonMoves` gains three move types
   and an optional `cubeValue`. Rows without a cube play as before.
 - **Installed phone builds** call `create` without `doublingCube` and get a game without
-  the cube. An installed build that joins a cube game created elsewhere cannot answer an
-  offer: its roll is refused until a
-  current client answers. Cube games are opt-in, so this needs the new web app or phone
-  build on one side.
-- **Rollback:** revert the code but keep the optional schema fields until no row holds
-  them (Convex refuses a schema that existing documents break). To drop them, unset
-  `cube` on `backgammonGameStates` and delete `double`/`take`/`pass` moves first.
+  the cube. Current clients join a share link with `supportsDoublingCube: true`; an installed
+  build leaves it out, and the server refuses to seat it in a cube game (`updateToPlayCube`),
+  so it can never hold a seat it cannot play. It may still watch, and games without the cube
+  seat it as before.
+- **Schema step:** widen. New optional fields only (`cube`, `cube.offeredAt`, `cubeValue`) and
+  three new `moveType` values; no backfill and no narrow step planned.
+- **Rollback:** do not revert to the old schema or move-type list while any row holds a cube
+  or a `double`/`take`/`pass` move: Convex refuses a schema that existing documents break.
+  Roll back in two steps instead:
+  1. Stop new cube games: hide the cube switch and challenge option, and have `create` ignore
+     `doublingCube`. Keep the widened schema, `BACKGAMMON_MOVE_TYPES` and the cube handlers,
+     so games already in play still settle.
+  2. Later, in a reviewed cleanup, unset `cube` on `backgammonGameStates`, delete the
+     `double`/`take`/`pass` moves, then narrow the schema and remove the code.

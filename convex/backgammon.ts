@@ -233,6 +233,7 @@ export const endTurn = mutation({
  */
 export const offerDouble = mutation({
 	args: seatArgs,
+	returns: v.null(),
 	handler: async (ctx, args) => {
 		const { state } = await loadGame(ctx, "backgammon", args.sessionId);
 		await requireOwnParticipant(ctx, args);
@@ -246,7 +247,10 @@ export const offerDouble = mutation({
 			),
 		);
 		const now = Date.now();
-		await ctx.db.patch(state._id, { cube, updatedAt: now });
+		await ctx.db.patch(state._id, {
+			cube: { ...cube, offeredAt: now },
+			updatedAt: now,
+		});
 		await ctx.db.insert("backgammonMoves", {
 			sessionId: args.sessionId,
 			participantId: args.participantId,
@@ -256,15 +260,19 @@ export const offerDouble = mutation({
 			cubeValue: cube.value * 2,
 			createdAt: now,
 		});
+		return null;
 	},
 });
 
 /**
  * The other player takes or passes the waiting double. A pass ends the game:
- * the second answer finds it finished and is refused, so it ends once.
+ * the second answer finds it finished and is refused, so it ends once. The
+ * answer names the offer (`offeredAt`), so one sent for an earlier offer, say
+ * from a phone that was offline, is refused rather than settling a later one.
  */
 export const answerDouble = mutation({
-	args: { ...seatArgs, take: v.boolean() },
+	args: { ...seatArgs, take: v.boolean(), offeredAt: v.number() },
+	returns: v.null(),
 	handler: async (ctx, args) => {
 		const { state } = await loadGame(ctx, "backgammon", args.sessionId);
 		await requireOwnParticipant(ctx, args);
@@ -272,6 +280,9 @@ export const answerDouble = mutation({
 			throw gameError("gameAlreadyFinished");
 		}
 		const color = requireSeat(BACKGAMMON_DUEL, state, args.participantId);
+		if (state.cube?.offeredBy && state.cube.offeredAt !== args.offeredAt) {
+			throw gameError("doubleAlreadyAnswered");
+		}
 		const cube: BackgammonCube = rules(() =>
 			answerCube(state.cube, color, args.take),
 		);
@@ -295,6 +306,7 @@ export const answerDouble = mutation({
 			dice: [],
 			createdAt: now,
 		});
+		return null;
 	},
 });
 

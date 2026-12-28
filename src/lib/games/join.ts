@@ -37,6 +37,7 @@ export function useJoinSession() {
 					displayName,
 					guestId: guest.id,
 					asSpectator,
+					supportsDoublingCube: true,
 				})
 			: await joinByCode({
 					joinCode: normalizeJoinCode(code),

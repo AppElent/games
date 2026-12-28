@@ -149,6 +149,8 @@ export const joinByToken = mutation({
 		displayName: v.string(),
 		guestId: v.optional(v.string()),
 		asSpectator: v.optional(v.boolean()),
+		// Left out by installed builds that predate the cube: they are not seated in a cube game.
+		supportsDoublingCube: v.optional(v.boolean()),
 	},
 	handler: async (ctx, { shareToken, ...args }) =>
 		await joinSession(ctx, { shareToken }, args),
