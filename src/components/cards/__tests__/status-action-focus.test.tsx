@@ -6,10 +6,17 @@ import {
 	viewCardGame,
 } from "@arcadeclub/core/cards/engine";
 import type { SheddingView } from "@arcadeclub/core/cards/shedding";
-import { act, cleanup, fireEvent, render } from "@testing-library/react";
+import {
+	act,
+	cleanup,
+	fireEvent,
+	render,
+	screen,
+} from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "#/lib/i18n";
 import { SheddingTable } from "../SheddingTable";
+import { TurnStatus } from "../Table";
 import type { CardTableBundle, CardTableControls } from "../useCardTable";
 
 // The table renders here without a Convex client, so presence runs on this clock.
@@ -75,9 +82,10 @@ describe("Pesten status actions keep keyboard focus", () => {
 				locked: false,
 			},
 		} as unknown as CardTableBundle;
+		const send = vi.fn();
 		const controls = (pending: boolean) =>
 			({
-				act: vi.fn(),
+				act: send,
 				pending,
 				error: "",
 				setAutopilot: vi.fn(),
@@ -95,25 +103,63 @@ describe("Pesten status actions keep keyboard focus", () => {
 		);
 
 		const { container, rerender } = render(screenFor(false));
-		const draw = container.querySelector<HTMLButtonElement>(
-			".table-actions button",
-		);
-		expect(draw).not.toBeNull();
-		draw?.focus();
-		fireEvent.click(draw as HTMLButtonElement);
+		const draw = screen.getByRole("button", { name: "Draw a card" });
+		draw.focus();
+		fireEvent.click(draw);
+		expect(send).toHaveBeenCalledWith({ type: "draw" });
 
 		// While the draw is on its way, the button keeps focus.
 		rerender(screenFor(true));
-		expect(draw?.getAttribute("aria-disabled")).toBe("true");
+		expect(draw.getAttribute("aria-disabled")).toBe("true");
 		expect(document.activeElement).toBe(draw);
 
 		// The server's answer: the card is drawn and Draw is gone.
 		state = applyCardAction(game, [], state, 0, { type: "draw" }, () => 0.5);
 		rerender(screenFor(false));
 		await act(async () => {});
-		expect(draw?.isConnected).toBe(false);
+		expect(draw.isConnected).toBe(false);
 		expect(document.activeElement).toBe(
 			container.querySelector(".status-line"),
 		);
+	});
+});
+
+describe("TurnStatus focus home", () => {
+	afterEach(cleanup);
+
+	const table = {
+		you: 0,
+		seats: [0, 1].map(() => ({ botIndex: null, name: "P", autopilot: false })),
+		session: {},
+	} as unknown as CardTableBundle;
+	const controls = {} as CardTableControls;
+	const status = (live: boolean, hint: string | null) => (
+		<LocaleProvider initialLocale="en">
+			<TurnStatus
+				table={table}
+				controls={controls}
+				events={[]}
+				turn={1}
+				live={live}
+				mine={false}
+				hint={hint}
+			/>
+		</LocaleProvider>
+	);
+	const home = (container: HTMLElement) =>
+		container.querySelectorAll("[data-focus-home]");
+
+	it("is the turn line while someone has the turn", () => {
+		const { container } = render(status(true, "A hint"));
+		expect([...home(container)].map((el) => el.className)).toEqual([
+			"status-line",
+		]);
+	});
+
+	it("is the hint while nobody has the turn, never an empty line", () => {
+		const { container } = render(status(false, "Waiting for the others"));
+		expect([...home(container)].map((el) => el.textContent)).toEqual([
+			"Waiting for the others",
+		]);
 	});
 });

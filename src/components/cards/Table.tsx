@@ -29,7 +29,7 @@ import {
 import { FullscreenGameShell } from "#/components/games/FullscreenGameShell";
 import { Toast } from "#/components/games/Toast";
 import { Avatar } from "#/components/profile/Avatar";
-import { FOCUS_HOME } from "#/components/table/ActionButton";
+import { ActionButton, FOCUS_HOME } from "#/components/table/ActionButton";
 import { TableAnnouncer } from "#/components/table/TableAnnouncer";
 import { useBotStrengthLabel } from "#/lib/games/bot-strength-label";
 import { usePresenceNow } from "#/lib/games/use-presence-now";
@@ -272,8 +272,7 @@ export function Piles({
 		<div className="piles">
 			{children}
 			{stockAction ? (
-				<button
-					type="button"
+				<ActionButton
 					className="pile pile-stock"
 					{...zoneAttr("stock")}
 					data-pulse={stockAction.pulse}
@@ -281,7 +280,7 @@ export function Piles({
 					onClick={stockAction.run}
 				>
 					{stockFace}
-				</button>
+				</ActionButton>
 			) : (
 				<div
 					className="pile pile-stock"
@@ -338,13 +337,12 @@ function AutopilotBack({
 }) {
 	const cards = useMessages().games.cards;
 	return (
-		<button
-			type="button"
+		<ActionButton
 			className="btn-gold"
 			onClick={() => controls.setAutopilot(seat, false)}
 		>
 			{cards.table.autopilotBack}
-		</button>
+		</ActionButton>
 	);
 }
 
@@ -558,6 +556,8 @@ export function TurnStatus({
 			? cards.table.yourTurn
 			: fmt(cards.table.theirTurn, { name: seatName(cards, table, turn) });
 	const eventText = latestEventText(events, words, table);
+	// Where focus goes when a status action disappears: the first line that says something.
+	const home = turnText ? "turn" : hint ? "hint" : "news";
 	const latestSeq = events.at(-1)?.seq ?? null;
 	// Everything since the last news, so a move's side effects are all said.
 	const heardSeq = useRef(latestSeq);
@@ -566,13 +566,18 @@ export function TurnStatus({
 	}, [latestSeq]);
 	return (
 		<>
-			{/* Where focus goes when a status action disappears with it. */}
-			<p className="status-line" data-mine={mine} tabIndex={-1} {...FOCUS_HOME}>
+			<p className="status-line" data-mine={mine} {...homeIf(home === "turn")}>
 				{turnText}
 			</p>
-			{hint ? <p className="status-hint">{hint}</p> : null}
+			{hint ? (
+				<p className="status-hint" {...homeIf(home === "hint")}>
+					{hint}
+				</p>
+			) : null}
 			{/* The latest thing that happened; the announcer reads it out. */}
-			<p className="ticker">{eventText}</p>
+			<p className="ticker" {...homeIf(home === "news")}>
+				{eventText}
+			</p>
 			<TableAnnouncer
 				news={cardNewsSince(events, heardSeq.current, words, table)}
 				turn={turnText}
@@ -585,6 +590,11 @@ export function TurnStatus({
 			</div>
 		</>
 	);
+}
+
+/** Makes a status line the place focus goes when a status action disappears. */
+function homeIf(on: boolean) {
+	return on ? { tabIndex: -1, ...FOCUS_HOME } : {};
 }
 
 /**

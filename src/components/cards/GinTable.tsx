@@ -324,9 +324,8 @@ export function GinTable({
 								/>
 							));
 							return order ? (
-								<button
+								<ActionButton
 									key={meld.id}
-									type="button"
 									className="meld"
 									{...meldTargetAttr}
 									{...zoneAttr(meldZone(meld.id))}
@@ -334,7 +333,7 @@ export function GinTable({
 									onClick={() => layOff(meld, order)}
 								>
 									{content}
-								</button>
+								</ActionButton>
 							) : (
 								<section
 									key={meld.id}
@@ -412,13 +411,9 @@ export function GinTable({
 						</ActionButton>
 					) : null}
 					{selection.length > 1 ? (
-						<button
-							type="button"
-							className="btn-ghost"
-							onClick={() => setSelected([])}
-						>
+						<ActionButton className="btn-ghost" onClick={() => setSelected([])}>
 							{cards.rummy.clearSelection}
-						</button>
+						</ActionButton>
 					) : null}
 				</TurnStatus>
 			}

@@ -319,9 +319,8 @@ export function RummyTable({
 								/>
 							));
 							return action ? (
-								<button
+								<ActionButton
 									key={meld.id}
-									type="button"
 									className="meld"
 									{...meldTargetAttr}
 									{...zoneAttr(meldZone(meld.id))}
@@ -334,7 +333,7 @@ export function RummyTable({
 									onClick={() => runMeldAction(meld, action)}
 								>
 									{content}
-								</button>
+								</ActionButton>
 							) : (
 								<section
 									key={meld.id}
@@ -404,13 +403,12 @@ export function RummyTable({
 							</ActionButton>
 						) : null}
 						{playing && !opened && shape ? (
-							<button
-								type="button"
+							<ActionButton
 								className={canOpenNow ? "btn-ghost" : "btn-gold"}
 								onClick={stage}
 							>
 								{fmt(cards.rummy.stageMeld, { points: shapePoints })}
-							</button>
+							</ActionButton>
 						) : null}
 						{playing && opened && shape && keepsOne ? (
 							<ActionButton
@@ -431,13 +429,9 @@ export function RummyTable({
 							</ActionButton>
 						) : null}
 						{staged.length > 0 ? (
-							<button
-								type="button"
-								className="btn-ghost"
-								onClick={() => setStaged([])}
-							>
+							<ActionButton className="btn-ghost" onClick={() => setStaged([])}>
 								{cards.rummy.openingCancel}
-							</button>
+							</ActionButton>
 						) : null}
 						{canDiscard ? (
 							<ActionButton
@@ -449,13 +443,12 @@ export function RummyTable({
 							</ActionButton>
 						) : null}
 						{playing && liveSelection.length > 1 ? (
-							<button
-								type="button"
+							<ActionButton
 								className="btn-ghost"
 								onClick={() => setSelected([])}
 							>
 								{cards.rummy.clearSelection}
-							</button>
+							</ActionButton>
 						) : null}
 					</TurnStatus>
 				</>

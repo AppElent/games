@@ -259,13 +259,12 @@ function MexenTray({
 			{autopilot && you !== null ? (
 				<div className="dice-actions">
 					<p className="text-sm">{dice.table.autopilotActive}</p>
-					<button
-						type="button"
+					<ActionButton
 						className="btn-gold"
 						onClick={() => controls.setAutopilot(you, false)}
 					>
 						{dice.table.autopilotBack}
-					</button>
+					</ActionButton>
 				</div>
 			) : null}
 		</section>

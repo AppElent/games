@@ -256,24 +256,22 @@ export function SheddingTable({
 					hint={hint}
 				>
 					{view.canCallLast ? (
-						<button
-							type="button"
+						<ActionButton
 							className="btn-gold call-pulse"
 							onClick={() => controls.act({ type: "callLast" })}
 						>
 							{cards.shedding.callLast}
-						</button>
+						</ActionButton>
 					) : null}
 					{callable ? (
-						<button
-							type="button"
+						<ActionButton
 							className="btn-ghost toggle-chip"
 							aria-pressed={armed}
 							title={cards.shedding.callLastHint}
 							onClick={() => setArmed((current) => !current)}
 						>
 							{armed ? cards.shedding.callLastArmed : cards.shedding.callLast}
-						</button>
+						</ActionButton>
 					) : null}
 					{canDraw ? (
 						<ActionButton
