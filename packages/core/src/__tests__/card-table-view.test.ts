@@ -48,6 +48,7 @@ import {
 	startFreshCards,
 	tricksChoices,
 	tricksDealSummary,
+	tricksDealWinnerLine,
 	tricksHint,
 	tricksMatchTitle,
 	tricksRoundLabel,
@@ -362,6 +363,48 @@ describe("narration", () => {
 		expect(describeEvent(inOne(0), words, table)).toBe(
 			words.fmt(cards.events.roundEndInOne, { name: "Hanna" }),
 		);
+	});
+
+	it("keeps a shown hand's cards on the line after the redeal or the deal's end", () => {
+		const shown = ["SJ#0", "HQ#0", "DK#0", "CA#0"];
+		const redeal = latestEventText(
+			[
+				{ seq: 1, type: "witteWas", seat: 1, cards: shown, valid: true },
+				{ seq: 2, type: "deal", round: 1 },
+			],
+			words,
+			table,
+		);
+		expect(redeal).toContain("J♠");
+		const four = ["S9#0", "H9#0", "D9#0", "C9#0"];
+		const won = latestEventText(
+			[
+				{ seq: 1, type: "fourOfAKind", seat: 1, cards: four },
+				{ seq: 2, type: "dealWon", seat: 1 },
+				{ seq: 3, type: "out", seat: 0 },
+				{ seq: 4, type: "win", seats: [1] },
+			],
+			words,
+			table,
+		);
+		expect(won).toContain("9♠");
+		// A false claim sets nothing off: a later deal stands alone.
+		const later = latestEventText(
+			[
+				{
+					seq: 1,
+					type: "witteWas",
+					seat: 1,
+					cards: shown,
+					valid: false,
+					cost: 1,
+				},
+				{ seq: 2, type: "deal", round: 2 },
+			],
+			words,
+			table,
+		);
+		expect(later).not.toContain("J♠");
 	});
 
 	it("has nothing to say about an empty log", () => {
@@ -1134,6 +1177,11 @@ function tricksView(over: Partial<TricksView> = {}): TricksView {
 		lastKnocker: null,
 		canKnock: false,
 		canSwap: false,
+		looked: [true, true, true],
+		canLook: false,
+		canShowFour: false,
+		canShowWitteWas: false,
+		shown: null,
 		dealWinner: null,
 		...over,
 	};
@@ -1200,6 +1248,27 @@ describe("tricksHint", () => {
 			legal: ["S2#0", "H4#0"],
 		});
 		expect(tricksHint(broken, 1, words, rules)).toBe(cards.tricks.lead);
+	});
+
+	it("says why points are held back on the first trick", () => {
+		const trick = [{ seat: 0, card: "C2#0" as CardId }];
+		const clean = { ...rules, cleanFirstTrick: true };
+		const view = tricksView({
+			trick,
+			hand: ["D2#0", "H4#0", "SQ#0"],
+			legal: ["D2#0"],
+		});
+		expect(tricksHint(view, 1, words, clean)).toBe(
+			"No clubs left: no penalty cards on the first trick.",
+		);
+		const onlyPoints = tricksView({
+			trick,
+			hand: ["H4#0", "SQ#0"],
+			legal: ["H4#0", "SQ#0"],
+		});
+		expect(tricksHint(onlyPoints, 1, words, clean)).toBe(
+			"No clubs left: play any card.",
+		);
 	});
 });
 
@@ -1330,7 +1399,38 @@ describe("toepen at the table", () => {
 			knock: true,
 			answer: false,
 			swap: true,
+			look: false,
+			four: false,
+			witteWas: false,
 		});
+	});
+
+	it("asks a blind seat to look, offers four of a kind, and notes blind and false claims", () => {
+		const blind = stakesView({
+			canLook: true,
+			canKnock: true,
+			looked: [false, true, false],
+		});
+		expect(tricksHint(blind, 0, words, rules)).toBe(cards.tricks.lookHint);
+		expect(tricksChoices(blind, 0)).toMatchObject({ look: true, knock: true });
+		expect(tricksSeatNote(blind, 2, words)).toBe("0 of 10 · Blind");
+		const four = stakesView({ canShowFour: true, canShowWitteWas: true });
+		expect(tricksHint(four, 0, words, rules)).toBe(cards.tricks.fourHint);
+		expect(tricksChoices(four, 0)).toMatchObject({
+			four: true,
+			witteWas: true,
+		});
+		const claimed = stakesView({
+			shown: {
+				seat: 1,
+				cards: ["S7#0", "H8#0"],
+				claim: "witteWas",
+				valid: false,
+			},
+		});
+		expect(tricksSeatNote(claimed, 1, words)).toBe(
+			"0 of 10 · False witte was (7♠ 8♥)",
+		);
 	});
 
 	it("notes each seat's penalty points and what it did", () => {
@@ -1492,6 +1592,34 @@ describe("team tables", () => {
 		);
 		expect(solo.map((row) => row.total)).toEqual([2, 4, 9]);
 		expect(solo[0].best).toBe(true);
+	});
+
+	it("puts the last one standing first, even on the same total as a seat that went out", () => {
+		const standings = tricksStandings(
+			tricksView({ totals: [10, 10, 12], winners: [1] }),
+			table,
+			cards,
+			false,
+		);
+		expect(standings.map((row) => [row.row, row.best])).toEqual([
+			[1, true],
+			[0, false],
+			[2, false],
+		]);
+	});
+
+	it("names the cards of a four of a kind that won the deal", () => {
+		const four = ["S9#0", "H9#0", "D9#0", "C9#0"];
+		const line = tricksDealWinnerLine(
+			{
+				dealWinner: 0,
+				shown: { seat: 0, cards: four, claim: "fourOfAKind", valid: true },
+			},
+			table,
+			words,
+		);
+		expect(line).toContain("9♠");
+		expect(line).not.toMatch(/[{}]/);
 	});
 
 	it("labels the round by deals or by target", () => {

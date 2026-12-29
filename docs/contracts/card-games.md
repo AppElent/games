@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing card games (Pesten, Mau-Mau, Jokeren, Eenentwintigen, Hartenjagen, Klaverjassen, Gin Rummy, Boerenbridge, Toepen), the card engine, its stored state, seat claims or card art.
-version: 1.8.0
+version: 1.9.0
 status: current
 ---
 
@@ -99,6 +99,7 @@ A game sets these `TricksRules` fields:
 | `passing` | Cards passed before a deal and the direction cycle; null for none | 3, left/right/across/keep | null | null |
 | `firstLead` | The face that opens each deal; null means left of the dealer leads | C2 | null | null |
 | `breaking` | A suit nobody leads until it has been played, and faces that also break it | hearts | null | null |
+| `cleanFirstTrick` | Optional. On a deal's first trick a seat that can't follow may not play a penalty card (one worth more than 0 points), unless its hand holds nothing else (refused with `cardsNoPointsFirstTrick`) | absent (on with house rule `cleanFirstTrick`) | absent | absent |
 | `schedule` | Which function in `SCHEDULES` sets each seat's hand size per deal; cards left over stay undealt, and a schedule with no next deal ends the match | `fullDeck` | `fourEach` | `upDown` (`up`, `down`) |
 | `maxHand` | Optional. No hand bigger than this for `up`, `down` and `upDown` (house rule `shortHands`: 7); nothing changes where the deck already deals fewer | absent | absent | absent (7 with `shortHands`) |
 | `trumpChoice` | Which function in `TRUMPS` picks a deal's trump suit from the undealt cards | `none` | `none` | `turnUp` |
@@ -110,6 +111,9 @@ A game sets these `TricksRules` fields:
 | `matchEnd` | Optional. `lowestAtTarget`: the match ends once someone reaches `target`; `lastStanding`: seats drop out at `target`, are dealt nothing, and the last one in wins | default | `lastStanding` | default |
 | `knocking` | Optional. Stakes: each deal starts at 1 and any seat may knock to raise it (below); `lastLife` starts a deal at 2 while someone is one point from out | absent | `{ lastLife: false }` | absent |
 | `swapHands` | Optional. Rank sets: a hand made only of one set's ranks may be swapped for undealt cards before the deal's first card | absent | empty; house rules append to it | absent |
+| `fourOfAKind` | Optional. A seat dealt four of one rank may show them before the first card and win the deal | absent | house rule `fourOfAKind` | absent |
+| `blindKnock` | Optional. Hands are dealt face down; a seat may knock before it looks and must look before it plays | absent | house rule `blindKnock` | absent |
+| `witteWas` | Optional. Ranks: a hand of only these may be shown before any knock or card for a new deal; a false claim costs 1 point | absent | house rule `witteWas`: J Q K A | absent |
 | `bidding` | Optional. A bidding phase before play, the dealer rule and the bid scores | absent | absent | dealer may not match; 10 + 2 a trick met, −2 a trick off |
 | `highWins` | Optional. The highest total wins instead of the lowest | absent | absent | on |
 
@@ -184,12 +188,34 @@ House rules are shallow patches on these fields, as in the other families.
 - Swapping (`swapHands`): before the deal's first card, a seat whose hand is made only
   of one set's ranks may swap it for undealt cards, face down. A new hand that
   qualifies again may be swapped again while undealt cards last.
-- `lastTrick` scoring: the winner of the last trick, or the last seat in, wins; every
-  other seat still in loses the stake.
+- Four of a kind (`fourOfAKind`, action `showFour`): before the deal's first card, a
+  seat holding four of one rank shows them (`shown`, public) and wins the deal at the
+  current stake, during a pending knock too. Any other hand is refused
+  (`cardsNotFourOfAKind`).
+- Blind knock (`blindKnock`): hands are dealt face down (`looked`, per seat). The view
+  holds a seat's hand back until it `look`s, and offers no swap or claim before then,
+  so nothing leaks. A knock before looking is a normal knock, marked `blind` on its
+  `raise` event. Playing, swapping and claiming need a look first (`cardsLookFirst`).
+- Witte was (`witteWas`, action `showWitteWas { hand }`): before any knock, fold or
+  card, while the stake is still 1, any seat may claim; the hand goes face up. A true
+  claim deals every seat again at the same round and dealer. A false one stays shown
+  (`shown`), adds `WITTE_WAS_PENALTY` (1) to the seat's `paid`, and the deal plays on;
+  after it nobody may claim this deal (`cardsAlreadyShown`). After a knock or a
+  last-life raise it is `cardsWitteWasTooLate`. `hand` is the hand the claimant saw:
+  a claim that no longer matches it (someone else's redeal landed first) is refused
+  (`cardsHandChanged`), unshown and free.
+- When a false witte was's point takes the deal's winner over the limit along with
+  everyone else, the deal's winner stays in and wins the match. Standings list the
+  match's winners first, as a winner can end level with a seat that went out.
+- `lastTrick` scoring: the winner of the last trick, the seat that showed four of a
+  kind, or the last seat in, wins; every other seat still in loses the stake.
 - The bot knocks with cards no unseen card of their suit can beat (now and then
   without, so a knock is not a tell), stays in with such a card or a strong rank,
   stays when folding would put it out anyway, and swaps a hand of only weak cards.
-- Privacy: `stock` and `mucked` never reach a view.
+  It looks at a face-down hand at once, now and then knocking blind first on its own
+  turn, always shows four of a kind (before answering a knock too), and claims witte
+  was only when it is true.
+- Privacy: `stock` and `mucked` never reach a view, nor a hand not looked at yet.
 - Older tables: the new state fields are optional, so Hartenjagen tables dealt before
   them still read.
 

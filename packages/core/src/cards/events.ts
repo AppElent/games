@@ -41,10 +41,20 @@ export type CardEvent = { seq: number } & (
 	| { type: "broken"; suit: Suit }
 	| { type: "moon"; seat: number }
 	/** A raise; `seat` is null when a seat on its last life raised it. */
-	| { type: "raise"; seat: number | null; stake: number }
+	| { type: "raise"; seat: number | null; stake: number; blind?: boolean }
 	| { type: "stay"; seat: number }
 	| { type: "fold"; seat: number; cost: number }
 	| { type: "swapHand"; seat: number }
+	/** Four of one rank shown face up: the seat wins the deal. */
+	| { type: "fourOfAKind"; seat: number; cards: CardId[] }
+	/** A witte was claim, face up: true deals again, false costs `cost`. */
+	| {
+			type: "witteWas";
+			seat: number;
+			cards: CardId[];
+			valid: boolean;
+			cost?: number;
+	  }
 	| { type: "dealWon"; seat: number }
 	| { type: "out"; seat: number }
 	| { type: "trumpPass"; seat: number }

@@ -46,6 +46,8 @@ export const serverErrors = {
 		"Kleur bekennen: je hebt nog een kaart van de gevraagde kleur.",
 	cardsMustOpenWith: "De ronde moet met de startkaart beginnen.",
 	cardsLeadNotBroken: "Met die kleur mag je pas uitkomen als hij gebroken is.",
+	cardsNoPointsFirstTrick:
+		"Geen strafkaarten in de eerste slag: speel een andere kaart.",
 	cardsNotPassing: "Er valt nu niets door te geven.",
 	cardsAlreadyPassed: "Je hebt je kaarten al doorgegeven.",
 	cardsPassCount: "Kies precies {count} kaarten om door te geven.",
@@ -62,6 +64,13 @@ export const serverErrors = {
 	cardsSwapTooLate: "Te laat: de eerste kaart is al gespeeld.",
 	cardsHandNotSwappable: "Deze hand mag je niet ruilen.",
 	cardsStockEmpty: "Er zijn geen kaarten meer voor een nieuwe hand.",
+	cardsLookFirst: "Bekijk eerst je kaarten.",
+	cardsAlreadyLooked: "Je hebt je kaarten al bekeken.",
+	cardsNotFourOfAKind: "Dat zijn geen vier gelijke.",
+	cardsWitteWasTooLate: "Te laat voor een witte was: de ronde is begonnen.",
+	cardsAlreadyShown: "Er is deze ronde al een hand getoond.",
+	cardsHandChanged:
+		"De kaarten zijn veranderd voordat je claim aankwam; kijk opnieuw.",
 	cardsNotCallingTrump: "De troef is al gekozen.",
 	cardsCallTrumpFirst: "Eerst moet de troef gekozen worden.",
 	cardsMustChooseTrump: "Je moet een troef kiezen.",

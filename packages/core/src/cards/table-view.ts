@@ -489,6 +489,11 @@ export function describeEvent(
 			if (event.seat === null) {
 				return fmt(e.lastLifeRaise, { stake: event.stake });
 			}
+			if (event.blind) {
+				return mine(event.seat)
+					? fmt(e.youBlindRaise, { stake: event.stake })
+					: fmt(e.blindRaise, { stake: event.stake, name: name(event.seat) });
+			}
 			return mine(event.seat)
 				? fmt(e.youRaise, { stake: event.stake })
 				: fmt(e.raise, { stake: event.stake, name: name(event.seat) });
@@ -504,6 +509,27 @@ export function describeEvent(
 			return mine(event.seat)
 				? e.youSwapHand
 				: fmt(e.swapHand, { name: name(event.seat) });
+		case "fourOfAKind": {
+			const shown = faceUpCards(cards, event.cards).text;
+			return mine(event.seat)
+				? fmt(e.youFourOfAKind, { cards: shown })
+				: fmt(e.fourOfAKind, { cards: shown, name: name(event.seat) });
+		}
+		case "witteWas": {
+			const shown = faceUpCards(cards, event.cards).text;
+			if (event.valid) {
+				return mine(event.seat)
+					? fmt(e.youWitteWas, { cards: shown })
+					: fmt(e.witteWas, { cards: shown, name: name(event.seat) });
+			}
+			const cost = event.cost ?? 0;
+			return mine(event.seat)
+				? fmt(countOf(cost, e.youWitteWasFalse), { cards: shown })
+				: fmt(countOf(cost, e.witteWasFalse), {
+						cards: shown,
+						name: name(event.seat),
+					});
+		}
 		case "dealWon":
 			return mine(event.seat)
 				? e.youDealWon
@@ -599,6 +625,35 @@ const FOLLOWS_A_PLAY: ReadonlySet<CardEvent["type"]> = new Set([
 	"trickWon",
 ]);
 
+/** What a shown hand sets off at once: a fresh deal, or the deal's end. */
+const FOLLOWS_A_SHOWN_HAND: ReadonlySet<CardEvent["type"]> = new Set([
+	"deal",
+	"dealWon",
+	"out",
+	"win",
+]);
+
+/**
+ * The shown hand (four of a kind, or a true witte was) that set off the
+ * latest events, so its cards stay on the table's line after the redeal or
+ * the deal's end lands.
+ */
+function shownHandBefore(events: readonly CardEvent[]) {
+	for (let index = events.length - 2; index >= 0; index -= 1) {
+		const event = events[index];
+		if (event.type === "fourOfAKind") {
+			return event;
+		}
+		if (event.type === "witteWas") {
+			return event.valid ? event : null;
+		}
+		if (!FOLLOWS_A_SHOWN_HAND.has(event.type)) {
+			return null;
+		}
+	}
+	return null;
+}
+
 /** The latest thing that happened, as the table's one line of narration. */
 export function latestEventText(
 	events: readonly CardEvent[],
@@ -611,7 +666,9 @@ export function latestEventText(
 	}
 	const before = FOLLOWS_A_PLAY.has(latest.type)
 		? events.slice(-3, -1).find((event) => event.type === "play")
-		: null;
+		: FOLLOWS_A_SHOWN_HAND.has(latest.type)
+			? shownHandBefore(events)
+			: null;
 	return [before, latest]
 		.filter((event) => event != null)
 		.map((event) => describeEvent(event, words, table))
@@ -739,23 +796,34 @@ export function tricksScoreRows(
 	};
 }
 
-/** The final order, best first, by team in a team game. */
+/**
+ * The final order, best first, by team in a team game. Seat by seat, the
+ * match's winners lead: in a last-standing match the winner can end on the
+ * same total as a seat that went out.
+ */
 export function tricksStandings(
-	view: TricksScoreView,
+	view: TricksScoreView & Pick<TricksView, "winners">,
 	table: TableSeats,
 	cards: CardMessages,
 	highest: boolean,
 ) {
 	const rows = tricksScoreRows(view, table, cards);
+	const bySeat = !isTeamGame(view) && view.winners.length > 0;
 	const best = highest ? Math.max(...rows.totals) : Math.min(...rows.totals);
+	const won = (row: number) =>
+		bySeat ? view.winners.includes(row) : rows.totals[row] === best;
 	return rows.labels
 		.map((label, row) => ({
 			row,
 			label,
 			total: rows.totals[row],
-			best: rows.totals[row] === best,
+			best: won(row),
 		}))
-		.sort((a, b) => (highest ? b.total - a.total : a.total - b.total));
+		.sort(
+			(a, b) =>
+				Number(b.best) - Number(a.best) ||
+				(highest ? b.total - a.total : a.total - b.total),
+		);
 }
 
 /** The end screen's headline. */
@@ -848,7 +916,10 @@ export function tricksHint(
 	view: TricksView,
 	you: number | null,
 	{ cards, fmt, countOf }: Pick<CardWords, "cards" | "fmt" | "countOf">,
-	rules: Pick<TricksRules, "firstLead" | "breaking" | "mustTrump">,
+	rules: Pick<
+		TricksRules,
+		"firstLead" | "breaking" | "mustTrump" | "cleanFirstTrick"
+	>,
 ) {
 	const t = cards.tricks;
 	if (you === null) {
@@ -870,6 +941,12 @@ export function tricksHint(
 	}
 	if (view.folded[you] && view.phase === "playing") {
 		return t.foldedHint;
+	}
+	if (view.canLook) {
+		return t.lookHint;
+	}
+	if (view.canShowFour) {
+		return t.fourHint;
 	}
 	if (view.canSwap && view.turn !== you) {
 		return t.swapHint;
@@ -929,6 +1006,14 @@ export function tricksHint(
 				}
 			}
 		}
+		// Without must-trump, the only reason a void seat is held back.
+		if (
+			!following &&
+			rules.cleanFirstTrick &&
+			view.legal.length < view.hand.length
+		) {
+			return fmt(t.voidCleanFirstTrick, { suit });
+		}
 		return fmt(following ? t.follow : t.void, { suit });
 	}
 	const opening = rules.firstLead;
@@ -981,6 +1066,8 @@ export function tricksSeatNote(
 		| "teams"
 		| "trumpPassed"
 		| "maker"
+		| "looked"
+		| "shown"
 	>,
 	seat: number,
 	{ cards, fmt }: Pick<CardWords, "cards" | "fmt">,
@@ -1006,7 +1093,15 @@ export function tricksSeatNote(
 						? knock.answers[seat] === "stay"
 							? t.stayedNote
 							: t.decidingNote
-						: null;
+						: view.shown?.seat === seat &&
+								view.shown.claim === "witteWas" &&
+								!view.shown.valid
+							? fmt(t.witteWasFalseNote, {
+									cards: faceUpCards(cards, view.shown.cards).text,
+								})
+							: !view.looked[seat] && view.phase === "playing"
+								? t.blindNote
+								: null;
 		return status ? `${points} · ${status}` : points;
 	}
 	if (view.phase === "trump" && view.trumpPassed[seat]) {
@@ -1134,6 +1229,11 @@ export function tricksRuleLines(
 					...(rules.swapHands ?? []).map((set) =>
 						fmt(r.swap, { ranks: ranks(set) }),
 					),
+					...(rules.fourOfAKind ? [r.fourOfAKind] : []),
+					...(rules.blindKnock ? [r.blindKnock] : []),
+					...((rules.witteWas ?? []).length > 0
+						? [fmt(r.witteWas, { ranks: ranks(rules.witteWas ?? []) })]
+						: []),
 				]
 			: [],
 		trump: called
@@ -1150,6 +1250,7 @@ export function tricksRuleLines(
 						...(rules.mustTrump === "unlessPartnerWins" ? [r.partnerWins] : []),
 					]
 				: [r.follow]),
+			...(rules.cleanFirstTrick ? [r.cleanFirstTrick] : []),
 			rules.trumpChoice === "none" && !called ? r.trick : r.trickTrump,
 			...(lastTrick ? [r.lastTrickOnly] : []),
 			...(trumpRanks
@@ -1229,7 +1330,10 @@ export function openTrickSlots(
 	).length;
 }
 
-/** The stake buttons this seat gets now: knock, answer a knock, or swap its hand. */
+/**
+ * The stake buttons this seat gets now: knock, answer a knock, swap its hand,
+ * look at a hand dealt face down, or show four of a kind or witte was.
+ */
 export function tricksChoices(view: TricksView, you: number | null) {
 	const knock = view.knock;
 	return {
@@ -1240,7 +1344,39 @@ export function tricksChoices(view: TricksView, you: number | null) {
 			knock?.asked.includes(you) === true &&
 			knock.answers[you] === null,
 		swap: view.canSwap,
+		look: view.canLook,
+		four: view.canShowFour,
+		witteWas: view.canShowWitteWas,
 	};
+}
+
+/** Ids for a hand dealt face down, one per card, drawn as card backs. */
+export function hiddenHand(count: number): CardId[] {
+	return Array.from({ length: count }, (_, index) => `hidden-${index}`);
+}
+
+/** Who won the deal, for the round's result; four of a kind says so. Null when nobody did. */
+export function tricksDealWinnerLine(
+	view: Pick<TricksView, "dealWinner" | "shown">,
+	table: TableSeats,
+	{ cards, fmt }: Pick<CardWords, "cards" | "fmt">,
+) {
+	const t = cards.tricks;
+	const winner = view.dealWinner;
+	if (winner === null) {
+		return null;
+	}
+	const four =
+		view.shown?.claim === "fourOfAKind" && view.shown.seat === winner
+			? faceUpCards(cards, view.shown.cards).text
+			: null;
+	if (winner === table.you) {
+		return four ? fmt(t.youFourWon, { cards: four }) : t.youDealWinner;
+	}
+	return fmt(four ? t.fourWon : t.dealWinner, {
+		name: seatName(cards, table, winner),
+		...(four ? { cards: four } : {}),
+	});
 }
 
 /** How the match is won, for the scores sheet. */

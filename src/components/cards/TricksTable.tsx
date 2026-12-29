@@ -4,6 +4,7 @@ import { type CardGame, familyRules } from "@arcadeclub/core/cards/engine";
 import {
 	bidTotal,
 	cardTilt,
+	hiddenHand,
 	isTeamGame,
 	onAutopilot,
 	openTrickSlots,
@@ -12,6 +13,7 @@ import {
 	teamName,
 	tricksChoices,
 	tricksDealSummary,
+	tricksDealWinnerLine,
 	tricksHint,
 	tricksMatchTitle,
 	tricksRoundLabel,
@@ -38,6 +40,8 @@ import { cardAttr, zoneAttr } from "./zones";
 const SHAKE_MS = 300;
 
 const NO_MELD = () => null;
+/** No card is new in a hand dealt face down. */
+const NO_CARDS: ReadonlySet<CardId> = new Set();
 
 /** The trump suit for this deal, with the card turned up for it. */
 function TrumpFlag({ view }: { view: TricksView }) {
@@ -313,6 +317,7 @@ export function TricksTable({
 	const bids = bidTotal(view);
 	const dealSummary = tricksDealSummary(view, table, words);
 	const lastRound = view.scores.at(-1);
+	const dealWinnerLine = tricksDealWinnerLine(view, table, words);
 	// The roem of the trick on show, until the next card goes down.
 	const roem = view.trick.length === 0 ? (view.lastTrick?.roem ?? null) : null;
 
@@ -531,41 +536,86 @@ export function TricksTable({
 							{t.swapButton}
 						</button>
 					) : null}
+					{choices.look ? (
+						<button
+							type="button"
+							className="btn-gold"
+							disabled={controls.pending}
+							onClick={() => controls.act({ type: "look" })}
+						>
+							{t.lookButton}
+						</button>
+					) : null}
+					{choices.four ? (
+						<button
+							type="button"
+							className="btn-gold"
+							disabled={controls.pending}
+							onClick={() => controls.act({ type: "showFour" })}
+						>
+							{t.showFourButton}
+						</button>
+					) : null}
+					{choices.witteWas ? (
+						<button
+							type="button"
+							className="btn-ghost"
+							disabled={controls.pending}
+							onClick={() =>
+								controls.act({ type: "showWitteWas", hand: view.hand })
+							}
+						>
+							{t.witteWasButton}
+						</button>
+					) : null}
 				</TurnStatus>
 			}
 			hand={
-				<Hand
-					cards={sortTricksHand(view.hand, rules, view.trump)}
-					label={cards.table.handLabel}
-					fresh={fresh}
-					render={(card, style) => {
-						const canPlay = mine && legal.has(card);
-						const passedIn = firstTrick && view.received.includes(card);
-						return (
-							<button
-								type="button"
-								className="hand-card"
-								style={style}
-								{...cardAttr(card)}
-								aria-label={
-									passedIn
-										? `${cardName(card)}, ${t.receivedLabel}`
-										: cardName(card)
-								}
-								aria-pressed={choosing ? selected.includes(card) : undefined}
-								aria-disabled={!choosing && !canPlay}
-								data-legal={canPlay}
-								data-dim={(mine && !canPlay) || sittingOut}
-								data-selected={selected.includes(card)}
-								data-new={fresh.has(card) || passedIn}
-								data-shake={shake === card}
-								onClick={(event) => tap(card, event.currentTarget)}
-							>
-								<PlayingCard card={card} />
-							</button>
-						);
-					}}
-				/>
+				choices.look && you !== null ? (
+					<Hand
+						cards={hiddenHand(view.handCounts[you])}
+						label={cards.table.handLabel}
+						fresh={NO_CARDS}
+						render={(card, style) => (
+							<span key={card} className="hand-card" style={style}>
+								<PlayingCard card={null} label={t.hiddenCard} />
+							</span>
+						)}
+					/>
+				) : (
+					<Hand
+						cards={sortTricksHand(view.hand, rules, view.trump)}
+						label={cards.table.handLabel}
+						fresh={fresh}
+						render={(card, style) => {
+							const canPlay = mine && legal.has(card);
+							const passedIn = firstTrick && view.received.includes(card);
+							return (
+								<button
+									type="button"
+									className="hand-card"
+									style={style}
+									{...cardAttr(card)}
+									aria-label={
+										passedIn
+											? `${cardName(card)}, ${t.receivedLabel}`
+											: cardName(card)
+									}
+									aria-pressed={choosing ? selected.includes(card) : undefined}
+									aria-disabled={!choosing && !canPlay}
+									data-legal={canPlay}
+									data-dim={(mine && !canPlay) || sittingOut}
+									data-selected={selected.includes(card)}
+									data-new={fresh.has(card) || passedIn}
+									data-shake={shake === card}
+									onClick={(event) => tap(card, event.currentTarget)}
+								>
+									<PlayingCard card={card} />
+								</button>
+							);
+						}}
+					/>
+				)
 			}
 			overlays={
 				<>
@@ -595,14 +645,8 @@ export function TricksTable({
 									: fmt(t.moon, { name: seatName(cards, table, view.moon) })}
 							</p>
 						) : null}
-						{view.dealWinner !== null ? (
-							<p className="mb-3 text-base font-bold">
-								{view.dealWinner === you
-									? t.youDealWinner
-									: fmt(t.dealWinner, {
-											name: seatName(cards, table, view.dealWinner),
-										})}
-							</p>
+						{dealWinnerLine ? (
+							<p className="mb-3 text-base font-bold">{dealWinnerLine}</p>
 						) : null}
 						{dealSummary?.headlines.map((line) => (
 							<p key={line} className="mb-3 text-base font-bold">

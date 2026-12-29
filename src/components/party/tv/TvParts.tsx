@@ -317,7 +317,7 @@ export function TvLobby({
 					</h2>
 					{children}
 					<p
-						className="tv-body tv-muted flex items-center"
+						className="tv-body tv-muted tv-lobby-wait flex items-center"
 						style={{ gap: tvSize(0.45), marginTop: tvSize(0.4) }}
 					>
 						<Clock

@@ -49,6 +49,8 @@ export type HandCardState = {
 	selected?: boolean;
 	playable?: boolean;
 	disabled?: boolean;
+	/** Drawn as a card back, for a hand not looked at yet. */
+	faceDown?: boolean;
 	/** A number badge on the card, e.g. the meld it belongs to. `label` is what a screen reader adds. */
 	mark?: { value: number; label: string };
 };
@@ -108,7 +110,7 @@ function HandCard({
 	const spoken = state.mark ? `${label}, ${state.mark.label}` : label;
 	const face = (
 		<>
-			<PlayingCard card={card} width={width} />
+			<PlayingCard card={state.faceDown ? null : card} width={width} />
 			{state.mark ? (
 				<View pointerEvents="none" style={styles.mark}>
 					<AppText
@@ -274,6 +276,7 @@ export function Hand({
 			>
 				{hand.map((card, index) => {
 					const offset = index - middle;
+					const state = stateOf?.(card) ?? SHOWN;
 					return (
 						<HandCard
 							key={card}
@@ -287,9 +290,11 @@ export function Hand({
 									: 0)
 							}
 							tilt={fanned ? offset * spread : 0}
-							state={stateOf?.(card) ?? SHOWN}
+							state={state}
 							fresh={fresh.has(card)}
-							label={cardName(copy, card)}
+							label={
+								state.faceDown ? copy.tricks.hiddenCard : cardName(copy, card)
+							}
 							onTap={onTap}
 						/>
 					);
