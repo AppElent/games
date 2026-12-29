@@ -36,8 +36,8 @@ seat claims, read [the decision](../adr/0001-card-games-use-rule-families-and-co
   screen knows the count and disables the switch below it; in a room it stays open
   with "Counts from N players", and the lobby names the count it waits for
   (`houseRuleLabel`). With `on`, such a rule is on by default from that many players. An option with `append` adds items to a
-  list field instead of replacing it, so two such options combine (Toepen's vuile
-  was and armoede each add a kind of hand that may be swapped). Options that share a
+  list field instead of replacing it, so two such options combine (Toepen's
+  `vuileWas`, shown as "Witte was ruilen", and armoede each add a kind of hand that may be swapped). Options that share a
   `group` exclude each other, such as match lengths or Boerenbridge's only up and
   only down;
   `toggleHouseRule` keeps the setup screens to one, and the server refuses two.
