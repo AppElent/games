@@ -217,6 +217,7 @@ export const common = {
 			"Nobody can join it any more, and it leaves everyone's Continue list.",
 		closeConfirm: "Close room",
 		keep: "Keep it",
+		closing: "Closing…",
 		signIn: "Sign in",
 		signInHint: "This room stays open and moves to your account.",
 	},

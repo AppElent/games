@@ -38,8 +38,10 @@ export function ConfirmDialog({
 	}, []);
 	// Both buttons disable while it works; the dialog keeps focus meanwhile, so
 	// Escape and Tab still land here and not on a menu behind it.
+	// When it's done, focus goes back to the first choice so Tab still cycles.
 	useEffect(() => {
 		if (busy) box.current?.focus();
+		else if (document.activeElement === box.current) first.current?.focus();
 	}, [busy]);
 	return (
 		<div className="fixed inset-0 z-40 flex items-center justify-center bg-[rgba(2,6,23,0.7)] p-4 backdrop-blur-sm">

@@ -316,8 +316,10 @@ describe("ClockRoomScreen", () => {
 		await act(async () => {
 			buttons.find((b) => b.text === exit.closeConfirm)?.onPress?.();
 		});
-		for (const close of screen.getAllByTestId("lobby-close"))
+		for (const close of screen.getAllByTestId("lobby-close")) {
 			expect(close).toBeDisabled();
+			expect(close).toHaveTextContent(exit.closing);
+		}
 		for (const signIn of screen.getAllByTestId("lobby-sign-in"))
 			expect(signIn).toBeDisabled();
 		await act(async () => finish());

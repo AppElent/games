@@ -97,6 +97,8 @@ describe("LobbyExitActions (APP-2243)", () => {
 		renderActions();
 		confirmClose();
 		await screen.findByText("Something went wrong. Please try again.");
+		// Focus is back on a choice, so Tab keeps cycling inside the dialog.
+		expect(document.activeElement?.textContent).toBe("Close room");
 		expect(navigate).not.toHaveBeenCalled();
 		expect(forgetSeat).not.toHaveBeenCalled();
 		expect(screen.getByRole("alertdialog")).toBeTruthy();

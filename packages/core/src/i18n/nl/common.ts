@@ -227,6 +227,7 @@ export const common = {
 			"Niemand kan nog meedoen en de kamer verdwijnt bij iedereen uit Verder spelen.",
 		closeConfirm: "Kamer sluiten",
 		keep: "Laten staan",
+		closing: "Sluiten…",
 		signIn: "Inloggen",
 		signInHint: "Deze kamer blijft open en gaat over naar je account.",
 	},

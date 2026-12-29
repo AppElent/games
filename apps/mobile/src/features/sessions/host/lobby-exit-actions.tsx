@@ -40,7 +40,12 @@ function setClosing(sessionId: string, next: Closing) {
 }
 function subscribe(listener: () => void) {
 	listeners.add(listener);
-	return () => listeners.delete(listener);
+	return () => {
+		listeners.delete(listener);
+		// Nobody shows the room's actions any more: a settled failure goes.
+		if (listeners.size > 0) return;
+		for (const [id, state] of closing) if (!state.busy) closing.delete(id);
+	};
 }
 function useClosing(sessionId: string) {
 	return useSyncExternalStore(subscribe, () => closing.get(sessionId) ?? IDLE);
@@ -138,8 +143,8 @@ export function LobbyExitActions({
 				style={({ pressed }) => [s.close, pressed && s.pressed]}
 				testID="lobby-close"
 			>
-				<AppText variant="control" style={s.danger}>
-					{copy.close}
+				<AppText variant="control" style={busy ? s.muted : s.danger}>
+					{busy ? copy.closing : copy.close}
 				</AppText>
 			</Pressable>
 			<Notice
@@ -165,4 +170,5 @@ const createStyles = (colors: Tokens) =>
 		},
 		pressed: { backgroundColor: colors.surfacePressed },
 		danger: { color: colors.danger },
+		muted: { color: colors.textMuted },
 	});
