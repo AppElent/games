@@ -1,11 +1,14 @@
 /**
  * Profile → Notifications (APP-1238): one switch per push, saved on the
- * account so every phone it is signed in on follows it, and what iOS allows
- * on this phone. Turning a switch off stops that push from the next event.
+ * account so every phone it is signed in on follows it, and what the phone
+ * allows. Turning a switch off stops that push from the next event.
  *
- * Hidden where this phone can't receive pushes yet (Android).
+ * Below them the daily Sudoku reminder (APP-2225), kept on this phone: for
+ * guests too, and on Android, where the push switches stay hidden until the
+ * phone can receive pushes.
  */
 import { PUSH_EVENTS, type PushEvent } from "@arcadeclub/core/push";
+import { useAuth } from "@clerk/expo";
 import { useMutation } from "convex/react";
 import { useState } from "react";
 import { Linking, StyleSheet, View } from "react-native";
@@ -19,13 +22,19 @@ import { SwitchRow } from "../../ui/switch-row";
 import { AppText } from "../../ui/text";
 import { useBackendAuthReady } from "../sessions/use-backend-auth-ready";
 import { usePush } from "./push-provider";
+import { ReminderTimeRow } from "./reminder-time-row";
+import { useSudokuReminder } from "./use-sudoku-reminder";
 
 export function NotificationsSection() {
 	const { t } = useI18n();
 	const copy = t.profile.notifications;
-	const { permission, ask } = usePush();
+	const { permission, notifications, ask } = usePush();
+	const { isSignedIn } = useAuth();
 	const { ready } = useBackendAuthReady();
-	const settings = useQuery(api.push.settings, ready ? {} : "skip");
+	const pushes =
+		Boolean(isSignedIn) && permission !== null && permission !== "unavailable";
+	const settings = useQuery(api.push.settings, ready && pushes ? {} : "skip");
+	const reminder = useSudokuReminder();
 	const [failed, setFailed] = useState(false);
 	const setSetting = useMutation(api.push.setSetting).withOptimisticUpdate(
 		(store, { event, on }) => {
@@ -34,7 +43,7 @@ export function NotificationsSection() {
 		},
 	);
 
-	if (permission === null || permission === "unavailable") return null;
+	if (notifications === null || notifications === "unavailable") return null;
 
 	const labels: Record<PushEvent, { label: string; hint?: string }> = {
 		turn: { label: copy.turn, hint: copy.turnHint },
@@ -48,15 +57,15 @@ export function NotificationsSection() {
 			<AppText variant="label" accessibilityRole="header">
 				{copy.title.toUpperCase()}
 			</AppText>
-			<AppText variant="secondary">{copy.body}</AppText>
-			{permission === "undetermined" ? (
+			{pushes ? <AppText variant="secondary">{copy.body}</AppText> : null}
+			{pushes && notifications === "undetermined" ? (
 				<Button
 					label={copy.allow}
 					onPress={() => void ask("settings")}
 					testID="notifications-allow"
 				/>
 			) : null}
-			{permission === "denied" ? (
+			{notifications === "denied" ? (
 				<>
 					<Notice message={copy.denied} />
 					<Button
@@ -67,7 +76,7 @@ export function NotificationsSection() {
 					/>
 				</>
 			) : null}
-			{PUSH_EVENTS.map((event) => (
+			{(pushes ? PUSH_EVENTS : []).map((event) => (
 				<SwitchRow
 					key={event}
 					label={labels[event].label}
@@ -81,6 +90,20 @@ export function NotificationsSection() {
 					testID={`notifications-${event}`}
 				/>
 			))}
+			<SwitchRow
+				label={copy.reminder.label}
+				hint={copy.reminder.hint}
+				value={reminder.on}
+				onChange={(on) => void reminder.setOn(on)}
+				testID="notifications-sudokuReminder"
+			/>
+			{reminder.on ? (
+				<ReminderTimeRow
+					hour={reminder.reminder.hour}
+					minute={reminder.reminder.minute}
+					onChange={reminder.setTime}
+				/>
+			) : null}
 			<Notice message={failed ? copy.failed : null} />
 		</View>
 	);

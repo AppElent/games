@@ -1,8 +1,14 @@
 import { fireEvent, screen } from "@testing-library/react-native";
 import { renderScreen } from "../../../test/render-screen";
 import { useQuery } from "../../convex/query-cache";
+import { remove, STORAGE_KEYS } from "../../storage/local-store";
 import { NotificationsSection } from "./notifications-section";
 import { usePush } from "./push-provider";
+import {
+	readSudokuReminder,
+	resetSudokuReminderCache,
+	writeSudokuReminder,
+} from "./sudoku-reminder";
 
 const mockSetSetting = jest.fn(() => Promise.resolve(null));
 const mockAsk = jest.fn(() => Promise.resolve(true));
@@ -14,15 +20,18 @@ jest.mock("convex/react", () => ({
 			withOptimisticUpdate: () => mockSetSetting,
 		}),
 }));
+let mockSignedIn = true;
 jest.mock("@clerk/expo", () => ({
-	useAuth: () => ({ isLoaded: true, isSignedIn: true }),
+	useAuth: () => ({ isLoaded: true, isSignedIn: mockSignedIn }),
 }));
 
-function pushState(
-	permission: "granted" | "undetermined" | "denied" | "unavailable",
-) {
+type Answer = "granted" | "undetermined" | "denied" | "unavailable";
+
+/** `notifications` differs from `permission` where pushes cannot arrive (Android). */
+function pushState(permission: Answer, notifications: Answer = permission) {
 	jest.mocked(usePush).mockReturnValue({
 		permission,
+		notifications,
 		ask: mockAsk,
 		signOut: jest.fn(),
 	});
@@ -30,6 +39,9 @@ function pushState(
 
 beforeEach(() => {
 	jest.clearAllMocks();
+	mockSignedIn = true;
+	remove(STORAGE_KEYS.sudokuReminder);
+	resetSudokuReminderCache();
 	jest.mocked(useQuery).mockReturnValue({
 		turn: true,
 		roomJoin: false,
@@ -72,5 +84,95 @@ describe("NotificationsSection", () => {
 		pushState("unavailable");
 		await renderScreen(<NotificationsSection />);
 		expect(screen.queryByTestId("notifications-turn")).toBeNull();
+	});
+	it("shows nothing where this phone can show no notifications", async () => {
+		pushState("unavailable");
+		await renderScreen(<NotificationsSection />);
+		expect(screen.queryByTestId("notifications-sudokuReminder")).toBeNull();
+	});
+});
+
+describe("the daily Sudoku reminder", () => {
+	it("is off by default, for a guest too, without the push switches", async () => {
+		mockSignedIn = false;
+		pushState("unavailable", "undetermined");
+		await renderScreen(<NotificationsSection />);
+		expect(screen.getByTestId("notifications-sudokuReminder").props.value).toBe(
+			false,
+		);
+		expect(screen.queryByTestId("notifications-turn")).toBeNull();
+		expect(screen.queryByTestId("notifications-allow")).toBeNull();
+		expect(
+			screen.queryByTestId("notifications-sudokuReminder-time"),
+		).toBeNull();
+	});
+
+	it("asks the phone when turned on, then offers the time", async () => {
+		mockSignedIn = false;
+		pushState("unavailable", "undetermined");
+		mockAsk.mockImplementationOnce(() => {
+			pushState("unavailable", "granted");
+			return Promise.resolve(true);
+		});
+		await renderScreen(<NotificationsSection />);
+		await fireEvent(
+			screen.getByTestId("notifications-sudokuReminder"),
+			"valueChange",
+			true,
+		);
+		expect(mockAsk).toHaveBeenCalledWith("settings");
+		expect(readSudokuReminder()).toEqual({ on: true, hour: 8, minute: 0 });
+		expect(screen.getByTestId("notifications-sudokuReminder").props.value).toBe(
+			true,
+		);
+		await fireEvent(
+			screen.getByTestId("notifications-sudokuReminder-time"),
+			"valueChange",
+			{ nativeEvent: {} },
+			new Date(2026, 11, 29, 21, 15),
+		);
+		expect(readSudokuReminder()).toEqual({ on: true, hour: 21, minute: 15 });
+	});
+
+	it("stays off when the player refuses, and Sudoku is untouched", async () => {
+		pushState("undetermined");
+		mockAsk.mockImplementationOnce(() => {
+			pushState("denied");
+			return Promise.resolve(false);
+		});
+		await renderScreen(<NotificationsSection />);
+		await fireEvent(
+			screen.getByTestId("notifications-sudokuReminder"),
+			"valueChange",
+			true,
+		);
+		expect(readSudokuReminder().on).toBe(false);
+		expect(screen.getByTestId("notifications-sudokuReminder").props.value).toBe(
+			false,
+		);
+		expect(screen.getByTestId("notifications-open-settings")).toBeTruthy();
+	});
+
+	it("reads off while the phone does not allow it", async () => {
+		writeSudokuReminder({ on: true, hour: 8, minute: 0 });
+		pushState("denied");
+		await renderScreen(<NotificationsSection />);
+		expect(screen.getByTestId("notifications-sudokuReminder").props.value).toBe(
+			false,
+		);
+	});
+
+	it("turns off without touching the push switches", async () => {
+		writeSudokuReminder({ on: true, hour: 21, minute: 0 });
+		pushState("granted");
+		await renderScreen(<NotificationsSection />);
+		await fireEvent(
+			screen.getByTestId("notifications-sudokuReminder"),
+			"valueChange",
+			false,
+		);
+		expect(readSudokuReminder()).toEqual({ on: false, hour: 21, minute: 0 });
+		expect(mockSetSetting).not.toHaveBeenCalled();
+		expect(mockAsk).not.toHaveBeenCalled();
 	});
 });

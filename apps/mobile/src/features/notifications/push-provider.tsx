@@ -41,10 +41,11 @@ import { useI18n } from "../../i18n";
 import { readText, STORAGE_KEYS, writeText } from "../../storage/local-store";
 import { useBackendAuthReady } from "../sessions/use-backend-auth-ready";
 import {
+	PUSH_PLATFORM,
 	type PushPermission,
-	readPushPermission,
+	readNotificationPermission,
 	readPushToken,
-	requestPushPermission,
+	requestNotificationPermission,
 	setOpenPath,
 } from "./push-device";
 import {
@@ -62,13 +63,18 @@ import {
 export const RELEASE_WAIT_MS = 3_000;
 
 export type PushValue = {
-	/** What iOS says now; `null` until it has been read. */
+	/** Whether this phone may receive pushes; `null` until it has been read. */
 	permission: PushPermission | null;
 	/**
-	 * Ask because an online game started (`"game"`), or straight away because
-	 * the player asked (`"settings"`). Resolves to whether this phone may now
-	 * receive pushes. Safe to call every time: once iOS has answered, it asks
-	 * nothing again.
+	 * Whether this phone may show notifications at all, pushes or its own (the
+	 * daily reminder); `null` until read. The same as `permission` on iOS.
+	 */
+	notifications: PushPermission | null;
+	/**
+	 * Ask because an online game started (`"game"`, never where pushes cannot
+	 * arrive), or straight away because the player asked (`"settings"`).
+	 * Resolves to whether this phone may now show notifications. Safe to call
+	 * every time: once the phone has answered, it asks nothing again.
 	 */
 	ask: (reason: "game" | "settings") => Promise<boolean>;
 	/** Sign out after taking this phone's token back from the account. */
@@ -90,7 +96,11 @@ export function PushProvider({ children }: { children: ReactNode }) {
 	const { userId, signOut: clerkSignOut } = useAuth();
 	const backend = useBackendAuthReady();
 	const pathname = usePathname();
-	const [permission, setPermission] = useState<PushPermission | null>(null);
+	const [notifications, setNotifications] = useState<PushPermission | null>(
+		null,
+	);
+	const permission =
+		notifications === null || PUSH_PLATFORM ? notifications : "unavailable";
 
 	// Best effort: a release that does not land stays queued for
 	// `PushReleaseRetry`.
@@ -118,13 +128,15 @@ export function PushProvider({ children }: { children: ReactNode }) {
 	}, [pathname]);
 
 	const refresh = useCallback(async () => {
-		const next = await readPushPermission().catch(() => "unavailable" as const);
-		setPermission(next);
+		const next = await readNotificationPermission().catch(
+			() => "unavailable" as const,
+		);
+		setNotifications(next);
 		return next;
 	}, []);
 
 	// Read on mount and whenever the app comes back: the player may have
-	// changed it in iOS Settings in between.
+	// changed it in the phone's Settings in between.
 	useEffect(() => {
 		void refresh();
 		const subscription = AppState.addEventListener("change", (state) => {
@@ -167,6 +179,7 @@ export function PushProvider({ children }: { children: ReactNode }) {
 
 	const ask = useCallback(
 		async (reason: "game" | "settings") => {
+			if (reason === "game" && !PUSH_PLATFORM) return false;
 			const now = await refresh();
 			if (now === "granted") return true;
 			if (now !== "undetermined") return false;
@@ -191,10 +204,10 @@ export function PushProvider({ children }: { children: ReactNode }) {
 				);
 				if (!proceed) return false;
 			}
-			const answer = await requestPushPermission().catch(
+			const answer = await requestNotificationPermission().catch(
 				() => "unavailable" as const,
 			);
-			setPermission(answer);
+			setNotifications(answer);
 			return answer === "granted";
 		},
 		[refresh, t],
@@ -216,8 +229,8 @@ export function PushProvider({ children }: { children: ReactNode }) {
 	}, [sendRelease, clerkSignOut]);
 
 	const value = useMemo(
-		() => ({ permission, ask, signOut }),
-		[permission, ask, signOut],
+		() => ({ permission, notifications, ask, signOut }),
+		[permission, notifications, ask, signOut],
 	);
 	return <PushContext value={value}>{children}</PushContext>;
 }

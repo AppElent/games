@@ -109,6 +109,17 @@ the [mobile runbook](../runbooks/mobile.md).
   [the data model](../../designs/notifications/APP-1238-data-model.md); the web shows
   the same events as a count on the tab title and favicon.
 
+- **Daily puzzle reminder** (iOS and Android, guests too). Off by default; Profile →
+  Notifications turns it on and picks a local time (08:00 at first). It is one
+  notification the phone schedules itself under a fixed identifier, kept on the
+  device and never sent by the server. Every launch and return to the foreground
+  rebuilds it when the time, time zone or language changed, or when more than one
+  exists, so there is never a second one; turning it off cancels only that one.
+  Denied permission turns the choice off and play stays open. A tap opens
+  `/sudoku?open=today`: today's board, or today's result when it is solved
+  (`sudoku-reminder.ts`, `use-sudoku-reminder.tsx`,
+  [the decision](../../designs/notifications/APP-2225-reminder.md)).
+
 ## Acceptance
 
 - `scripts/app-links.test.ts` and `apps/mobile/src/lib/app-links-config.test.ts`

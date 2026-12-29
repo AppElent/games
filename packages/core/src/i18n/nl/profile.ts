@@ -131,6 +131,13 @@ export const profile = {
 			allow: "Zet aan",
 			notNow: "Niet nu",
 		},
+		reminder: {
+			label: "Herinnering dagpuzzel",
+			hint: "Eén melding per dag, op het tijdstip dat je kiest",
+			time: "Tijdstip",
+			title: "Dagpuzzel",
+			body: "De Sudoku van vandaag staat klaar.",
+		},
 		push: {
 			turnTitle: "Jij bent aan de beurt",
 			turnBody: "{game} wacht op je.",

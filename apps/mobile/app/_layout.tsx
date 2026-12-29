@@ -13,8 +13,9 @@
  * There is no signed-in shell: guests play everything except
  * hosting online rooms, so `(auth)` is a modal stack over the tabs.
  *
- * Push notifications (`features/notifications`) sit just inside the router,
- * which they read and drive, and never ask anything at launch.
+ * Push notifications and the daily Sudoku reminder (`features/notifications`)
+ * sit just inside the router, which they read and drive, and never ask
+ * anything at launch.
  */
 // First, so a crash while the rest of the app loads is still reported.
 import "../src/observability/init";
@@ -44,6 +45,7 @@ import { AppQueryCacheProvider } from "../src/convex/query-cache";
 import { PushProvider } from "../src/features/notifications/push-provider";
 import { PushReleaseRetry } from "../src/features/notifications/push-release-retry";
 import { PushTapLinks } from "../src/features/notifications/push-tap-links";
+import { SudokuReminderSync } from "../src/features/notifications/use-sudoku-reminder";
 import { useGuestClaim } from "../src/features/profile/avatar/use-guest-claim";
 import { useForgetProfileOnLeave } from "../src/features/profile/home/use-forget-profile-on-leave";
 import { useSudokuCloudSync } from "../src/features/sudoku/saves/use-sudoku-cloud-sync";
@@ -178,6 +180,7 @@ function RootNavigator({ windowReady }: { windowReady: boolean }) {
 		<PushProvider>
 			<PushTapLinks />
 			<PushReleaseRetry />
+			<SudokuReminderSync />
 			<Stack screenOptions={headerOptions(colors)}>
 				<Stack.Screen name="(tabs)" options={{ headerShown: false }} />
 				<Stack.Screen

@@ -97,6 +97,14 @@ jest.mock("expo-notifications", () => ({
 	),
 	getLastNotificationResponse: jest.fn(() => null),
 	addNotificationResponseReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
+	getAllScheduledNotificationsAsync: jest.fn(() => Promise.resolve([])),
+	scheduleNotificationAsync: jest.fn((request: { identifier?: string }) =>
+		Promise.resolve(request.identifier ?? "scheduled"),
+	),
+	cancelScheduledNotificationAsync: jest.fn(() => Promise.resolve()),
+	setNotificationChannelAsync: jest.fn(() => Promise.resolve(null)),
+	SchedulableTriggerInputTypes: { DAILY: "daily" },
+	AndroidImportance: { DEFAULT: 3 },
 	IosAuthorizationStatus: { PROVISIONAL: 3, EPHEMERAL: 4 },
 	DEFAULT_ACTION_IDENTIFIER: "expo.modules.notifications.actions.DEFAULT",
 }));
@@ -106,8 +114,19 @@ jest.mock("../src/features/notifications/push-provider", () => ({
 	...jest.requireActual("../src/features/notifications/push-provider"),
 	usePush: jest.fn(() => ({
 		permission: null,
+		notifications: null,
 		ask: jest.fn(() => Promise.resolve(false)),
 		signOut: jest.fn(() => Promise.resolve()),
 	})),
 	useAskForPushOnStart: jest.fn(),
 }));
+
+// SwiftUI's time picker: a plain view that reports a picked time.
+jest.mock("@expo/ui/community/datetime-picker", () => {
+	const { createElement } = require("react");
+	const { View } = require("react-native");
+	return {
+		DateTimePicker: (props: Record<string, unknown>) =>
+			createElement(View, { ...props, testID: props.testID }),
+	};
+});

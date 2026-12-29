@@ -128,6 +128,13 @@ export const profile = {
 			allow: "Turn on",
 			notNow: "Not now",
 		},
+		reminder: {
+			label: "Daily puzzle reminder",
+			hint: "One notification a day, at the time you choose",
+			time: "Time",
+			title: "Daily puzzle",
+			body: "Today's Sudoku is ready.",
+		},
 		push: {
 			turnTitle: "Your turn",
 			turnBody: "{game} is waiting on you.",
