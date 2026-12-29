@@ -24,8 +24,10 @@ import {
 	utcDailyDate,
 } from "@arcadeclub/core/sudoku-daily";
 import { v } from "convex/values";
+import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import {
+	internalMutation,
 	type MutationCtx,
 	mutation,
 	type QueryCtx,
@@ -41,6 +43,7 @@ import {
 } from "./lib/gameSession";
 import { finishedQuizOutcome } from "./lib/liveQuiz";
 import { type Placement, placement, tablePlacement } from "./lib/placement";
+import { recordPlayedGame } from "./lib/playedGames";
 import { findProfile, type ProfileOwner } from "./lib/profiles";
 import { dailyRow } from "./lib/sudokuDaily";
 import {
@@ -64,6 +67,8 @@ const RECENT_GAMES = 20;
 const RECENT_PLAYERS = 5;
 /** Seats the claim moves per call. */
 const CLAIM_BATCH = 100;
+/** Claimed finished games one call records in `playedGames`. */
+const PLAYED_GAMES_PER_CALL = 10;
 
 const avatarChoice = v.object({
 	avatar: v.union(avatarMotifValidator, v.null()),
@@ -865,6 +870,7 @@ export const claimGuest = mutation({
 		const accountProfile = await findProfile(ctx, { userId });
 		const winner = accountProfile?.avatar ? accountProfile : guestProfile;
 		let claimed = 0;
+		const finished: Id<"gameSessions">[] = [];
 		for (const seat of page.page) {
 			if (seat.userId) continue;
 			const session = await ctx.db.get(seat.sessionId);
@@ -888,7 +894,14 @@ export const claimGuest = mutation({
 			if (session.hostParticipantId === seat._id) {
 				await ctx.db.patch(session._id, { hostUserId: userId });
 			}
+			// The finished game now has this account among its players.
+			if (session.status === "completed") finished.push(session._id);
 			claimed += 1;
+		}
+		for (let i = 0; i < finished.length; i += PLAYED_GAMES_PER_CALL) {
+			await ctx.scheduler.runAfter(0, internal.profile.recordClaimedGames, {
+				sessionIds: finished.slice(i, i + PLAYED_GAMES_PER_CALL),
+			});
 		}
 		if (page.isDone) {
 			const guest = guestProfile;
@@ -919,5 +932,15 @@ export const claimGuest = mutation({
 			}
 		}
 		return { claimed, cursor: page.continueCursor, done: page.isDone };
+	},
+});
+
+/** Records finished games a guest's claimed seats played (`claimGuest`). */
+export const recordClaimedGames = internalMutation({
+	args: { sessionIds: v.array(v.id("gameSessions")) },
+	returns: v.null(),
+	handler: async (ctx, { sessionIds }) => {
+		for (const sessionId of sessionIds) await recordPlayedGame(ctx, sessionId);
+		return null;
 	},
 });

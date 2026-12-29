@@ -75,6 +75,8 @@ const TURN_SEATS = 50;
  * for in (`playedGames`): solo games are not among them.
  */
 const RECENT_GAMES = 100;
+/** Seats `recentPeople` reads at most across those games. */
+const RECENT_SEAT_READS = 1000;
 /**
  * Open invites shown to their recipient, from at most `INVITES_READ` of
  * theirs. Ending a room deletes its invites, so the read skips only invites
@@ -110,9 +112,14 @@ const yourTurn = v.object({
 	variant: v.union(v.string(), v.null()),
 });
 
-const friendRow = v.object({
+/** A friend as `list` gives them; what is live about them is `live`. */
+const friendRow = v.object({ playerId: v.id("playerProfiles"), ...person });
+
+/** `overview`'s friend: the row with what is live about them. */
+const legacyFriendRow = v.object({
 	playerId: v.id("playerProfiles"),
 	...person,
+	room: v.union(liveRoom, v.null()),
 	yourTurn: v.union(yourTurn, v.null()),
 });
 
@@ -506,84 +513,153 @@ async function dropInvites(
 // ---------------------------------------------------------------------------
 // Queries
 
+/** The caller's friend code, sharing switch, friends and requests both ways. */
+async function friendsOf(ctx: ReadCtx, userId: string) {
+	const profile = await profileOfUser(ctx, userId);
+	const rowsOf = async (state: Doc<"friendLinks">["state"]) => {
+		const rows = [];
+		for (const link of await linksOf(ctx, userId, state)) {
+			const other = await personOf(ctx, link.otherUserId);
+			if (!other.profile) continue;
+			rows.push({
+				userId: link.otherUserId,
+				playerId: other.profile._id,
+				name: other.name,
+				avatar: other.avatar,
+				hue: other.hue,
+			});
+		}
+		return rows;
+	};
+	const friends = await rowsOf("friends");
+	friends.sort((a, b) => a.name.localeCompare(b.name));
+	const strip = (rows: typeof friends) =>
+		rows.map(({ userId: _, ...row }) => row);
+	return {
+		code: profile?.friendCode ?? null,
+		shareDailyTimes: profile?.shareDailyTimes !== false,
+		friends,
+		incoming: strip(await rowsOf("incoming")),
+		outgoing: strip(await rowsOf("outgoing")),
+	};
+}
+
 /**
- * The caller's friends, each with a game of theirs that waits on the caller,
- * requests both ways, their own code and sharing switch. Null for a guest.
- * Friends' open rooms are `rooms`, so their heartbeats never re-run this.
+ * What is live about each friend: their open room (`liveRoomOf`) and the
+ * game shared with them that waits on the caller (`gamesWaitingOn`). Both
+ * read seats that heartbeats keep writing, so they stay out of `list`.
+ */
+async function liveFriends(
+	ctx: ReadCtx,
+	userId: string,
+	friends: { userId: string; playerId: PlayerId }[],
+) {
+	const waiting = friends.length ? await gamesWaitingOn(ctx, userId) : [];
+	const rows = new Map<
+		string,
+		{
+			room: Awaited<ReturnType<typeof liveRoomOf>>;
+			yourTurn: ReturnType<typeof turnWith>;
+		}
+	>();
+	for (const friend of friends) {
+		rows.set(friend.userId, {
+			room: await liveRoomOf(ctx, friend.userId),
+			yourTurn: turnWith(waiting, friend.userId),
+		});
+	}
+	return rows;
+}
+
+const overviewShape = {
+	code: v.union(v.string(), v.null()),
+	shareDailyTimes: v.boolean(),
+	incoming: v.array(requestRow),
+	outgoing: v.array(requestRow),
+};
+
+/**
+ * The caller's friends, requests both ways, their own code and sharing
+ * switch. Null for a guest. What is live about a friend is `live`, so their
+ * heartbeats never re-run this.
+ */
+export const list = query({
+	args: {},
+	returns: v.union(
+		v.null(),
+		v.object({ ...overviewShape, friends: v.array(friendRow) }),
+	),
+	handler: async (ctx) => {
+		const userId = await getOptionalUserId(ctx);
+		if (!userId) return null;
+		const { friends, ...rest } = await friendsOf(ctx, userId);
+		return { ...rest, friends: friends.map(({ userId: _, ...row }) => row) };
+	},
+});
+
+/**
+ * `list` with each friend's open room and turn, re-run by every heartbeat
+ * at a friend's seat. Kept for phone builds from before `list` and `live`
+ * (APP-2153); retired by APP-2299 once no supported build calls it.
  */
 export const overview = query({
 	args: {},
 	returns: v.union(
 		v.null(),
-		v.object({
-			code: v.union(v.string(), v.null()),
-			shareDailyTimes: v.boolean(),
-			friends: v.array(friendRow),
-			incoming: v.array(requestRow),
-			outgoing: v.array(requestRow),
-		}),
+		v.object({ ...overviewShape, friends: v.array(legacyFriendRow) }),
 	),
 	handler: async (ctx) => {
 		const userId = await getOptionalUserId(ctx);
 		if (!userId) return null;
-		const profile = await profileOfUser(ctx, userId);
-		const rowsOf = async (state: Doc<"friendLinks">["state"]) => {
-			const rows = [];
-			for (const link of await linksOf(ctx, userId, state)) {
-				const other = await personOf(ctx, link.otherUserId);
-				if (!other.profile) continue;
-				rows.push({ link, other, playerId: other.profile._id });
-			}
-			return rows;
-		};
-		const friendRows = await rowsOf("friends");
-		const waiting = friendRows.length ? await gamesWaitingOn(ctx, userId) : [];
-		const friends = [];
-		for (const { other, link, playerId } of friendRows) {
-			friends.push({
-				playerId,
-				name: other.name,
-				avatar: other.avatar,
-				hue: other.hue,
-				yourTurn: turnWith(waiting, link.otherUserId),
-			});
-		}
-		friends.sort((a, b) => a.name.localeCompare(b.name));
-		const requests = async (state: "incoming" | "outgoing") =>
-			(await rowsOf(state)).map(({ other, playerId }) => ({
-				playerId,
-				name: other.name,
-				avatar: other.avatar,
-				hue: other.hue,
-			}));
+		const { friends, ...rest } = await friendsOf(ctx, userId);
+		const live = await liveFriends(ctx, userId, friends);
 		return {
-			code: profile?.friendCode ?? null,
-			shareDailyTimes: profile?.shareDailyTimes !== false,
-			friends,
-			incoming: await requests("incoming"),
-			outgoing: await requests("outgoing"),
+			...rest,
+			friends: friends.map(({ userId: friendId, ...row }) => {
+				const state = live.get(friendId);
+				return {
+					...row,
+					room: state?.room ?? null,
+					yourTurn: state?.yourTurn ?? null,
+				};
+			}),
 		};
 	},
 });
 
 /**
- * The open room of each friend who has one (`liveRoomOf`), by player id.
- * Apart from `overview`, since every heartbeat at a friend's seat re-runs it.
+ * What is live about each friend who has something: their open room and
+ * the game shared with them that waits on the caller, by player id. Apart
+ * from `list`, since every heartbeat at a seat it reads re-runs it.
  */
-export const rooms = query({
+export const live = query({
 	args: {},
 	returns: v.array(
-		v.object({ playerId: v.id("playerProfiles"), room: liveRoom }),
+		v.object({
+			playerId: v.id("playerProfiles"),
+			room: v.union(liveRoom, v.null()),
+			yourTurn: v.union(yourTurn, v.null()),
+		}),
 	),
 	handler: async (ctx) => {
 		const userId = await getOptionalUserId(ctx);
 		if (!userId) return [];
-		const rows = [];
+		const friends = [];
 		for (const link of await linksOf(ctx, userId, "friends")) {
 			const profile = await profileOfUser(ctx, link.otherUserId);
-			if (!profile) continue;
-			const room = await liveRoomOf(ctx, link.otherUserId);
-			if (room) rows.push({ playerId: profile._id, room });
+			if (profile)
+				friends.push({ userId: link.otherUserId, playerId: profile._id });
+		}
+		const live = await liveFriends(ctx, userId, friends);
+		const rows = [];
+		for (const { userId: friendId, playerId } of friends) {
+			const state = live.get(friendId);
+			if (state?.room || state?.yourTurn)
+				rows.push({
+					playerId,
+					room: state.room,
+					yourTurn: state.yourTurn,
+				});
 		}
 		return rows;
 	},
@@ -604,10 +680,13 @@ async function recentPeople(ctx: ReadCtx, userId: string) {
 		.take(RECENT_GAMES);
 	const seen = new Set<string>([userId]);
 	const people = [];
+	let reads = 0;
 	for (const game of games) {
 		for (const id of game.players) {
 			if (people.length >= RECENT_PLAYERS_LIMIT) return people;
 			if (id === game.seatId) continue;
+			// Bounds a query over many large rooms of people already listed.
+			if (++reads > RECENT_SEAT_READS) return people;
 			const other = await ctx.db.get(id);
 			if (!other?.userId || other.kickedAt || seen.has(other.userId)) continue;
 			seen.add(other.userId);
@@ -1075,10 +1154,10 @@ export const pruneRateLogs = internalMutation({
 
 /** The rest of a room's invites once it ended (`deleteRoomInvites`). */
 export const deleteRoomInvites = internalMutation({
-	args: { sessionId: v.id("gameSessions") },
+	args: { sessionId: v.id("gameSessions"), before: v.number() },
 	returns: v.null(),
-	handler: async (ctx, { sessionId }) => {
-		await deleteInvitesOf(ctx, sessionId);
+	handler: async (ctx, { sessionId, before }) => {
+		await deleteInvitesOf(ctx, sessionId, before);
 		return null;
 	},
 });

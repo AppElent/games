@@ -403,6 +403,9 @@ export async function reopenSession(ctx: MutationCtx, sessionId: SessionId) {
 		// A guest's room reopens only as their one open room (APP-1285).
 		await trackGuestHost(ctx, session);
 	}
+	// A game finished before `playedGames` existed, which the backfill has
+	// not reached yet, is recorded before reopening clears its finish.
+	await recordPlayedGame(ctx, sessionId, { ifUnrecorded: true });
 	await ctx.db.patch(sessionId, {
 		status: "active",
 		endedAt: undefined,

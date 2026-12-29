@@ -16,19 +16,27 @@ export const INVITES_DELETED_PER_CALL = 100;
  */
 export const INVITE_RETENTION_MS = 30 * 24 * 60 * 60_000;
 
-/** Deletes a room's invites as it finishes, is cancelled or idles out. */
+/**
+ * Deletes a room's invites as it finishes, is cancelled or idles out: those
+ * sent by `before` (now, unless a scheduled call carries on), so an
+ * invite sent after Play again reopened the room outlives the cleanup of
+ * the game before it.
+ */
 export async function deleteRoomInvites(
 	ctx: MutationCtx,
 	sessionId: Id<"gameSessions">,
+	before = Date.now(),
 ) {
 	const invites = await ctx.db
 		.query("roomInvites")
 		.withIndex("by_session_to", (q) => q.eq("sessionId", sessionId))
+		.filter((q) => q.lte(q.field("_creationTime"), before))
 		.take(INVITES_DELETED_PER_CALL);
 	for (const invite of invites) await ctx.db.delete(invite._id);
 	if (invites.length === INVITES_DELETED_PER_CALL) {
 		await ctx.scheduler.runAfter(0, internal.friends.deleteRoomInvites, {
 			sessionId,
+			before,
 		});
 	}
 }

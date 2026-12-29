@@ -234,14 +234,17 @@ All rules live in `convex/friends.ts`; the shared numbers and code helpers in
   that never end. The `deleteEndedRoomInvites` migration removed the ones left
   from before.
 - **`playedGames` (APP-2153):** `userId`, `sessionId`, `seatId` (the account's
-  seat), `players` (every seat that played, `profile.playedSeats`), `endedAt`;
+  seat), `players` (the account seats that played, `profile.playedSeats`, at
+  most 50; guests are left out, and a guest who claims a finished seat at
+  sign-in is added then), `endedAt`;
   indexes `by_user_ended` and `by_session`. `finishSession` writes one row per
   account that played the game, only when at least two accounts did, so solo
   games and games with guests alone write none. Finishing the same session again
   (a rematch) replaces its players' rows; one who sat the rematch out keeps the
   earlier row. Play again leaves the rows alone, so the last opponent stays a
-  recent player. The `backfillPlayedGames` migration recorded every game
-  finished before. Deleted with the account (`owned`); not exported, since it is
+  recent player; it first records a game finished before this record that the
+  backfill had not reached. The `backfillPlayedGames` migration recorded every
+  game finished before. Deleted with the account (`owned`); not exported, since it is
   derived from the seats and sessions the export holds. Others' rows keep the
   deleted account's seat id, which is anonymised and so no longer listed.
 - **`inviteSends` (new):** `userId`, `at`; index `by_user_at`. One row per invite
@@ -251,13 +254,17 @@ All rules live in `convex/friends.ts`; the shared numbers and code helpers in
   code writes one row before it is checked, and a wrong code returns `unknown`
   and a full list `full` instead of throwing, so the try is kept; the 11th in an hour throws
   `friendCodeTooMany`. Rows older than a day are pruned by the same mutation.
-- **Derived, not stored:** a friend's room (`friends.rooms`, apart from
-  `friends.overview` so a friend's heartbeat re-runs only it) is the open seat,
+- **Derived, not stored:** what is live about a friend, their room and the
+  game shared with them that waits on the caller, is `friends.live`, apart from
+  `friends.list` so a heartbeat at a seat it reads re-runs only it;
+  `friends.overview` still gives both with the list for phone builds from
+  before the split (retired by APP-2299). A friend's room is the open seat,
   among their latest 10, they were last seen at (Join only for an unlocked lobby, its code; the
   clients hide it once the seat's `lastSeen` goes silent). Only games whose
   screens send heartbeats count (`GAMES_WITH_HEARTBEAT`); in the other games
   `lastSeen` is only the most recent join or rejoin. Recent players come
-  from the account's latest 100 `playedGames` rows, latest finish first: the 20
+  from the account's latest 100 `playedGames` rows (at most 1,000 seats read),
+  latest finish first: the 20
   latest people on those games' rosters (`profile.playedSeats`, the results
   page's: a card or dice table's unseated joiner only watched), and an invite by
   seat must name one of them. These are the people who played (`seatPlayed`, not

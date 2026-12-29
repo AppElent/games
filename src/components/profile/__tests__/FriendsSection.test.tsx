@@ -39,20 +39,30 @@ const none = {
 };
 
 /**
- * Answers `friends.overview` and `friends.rooms` the way the server splits
- * them: a fixture friend's `room` comes from `rooms`, keyed by player id.
+ * Answers `friends.list` and `friends.live` the way the server splits them:
+ * a fixture friend's `room` and `yourTurn` come from `live`, by player id.
  */
 function show<
-	O extends { friends: readonly { playerId: string; room?: unknown }[] },
+	O extends {
+		friends: readonly {
+			playerId: string;
+			room?: unknown;
+			yourTurn?: unknown;
+		}[];
+	},
 >(overview: O, invites: unknown[] = []) {
-	results.set("friends:overview", {
+	results.set("friends:list", {
 		...overview,
-		friends: overview.friends.map(({ room: _room, ...friend }) => friend),
+		friends: overview.friends.map(
+			({ room: _room, yourTurn: _turn, ...friend }) => friend,
+		),
 	});
 	results.set(
-		"friends:rooms",
-		overview.friends.flatMap(({ playerId, room }) =>
-			room ? [{ playerId, room }] : [],
+		"friends:live",
+		overview.friends.flatMap(({ playerId, room, yourTurn }) =>
+			room || yourTurn
+				? [{ playerId, room: room ?? null, yourTurn: yourTurn ?? null }]
+				: [],
 		),
 	);
 	results.set("friends:invites", invites);

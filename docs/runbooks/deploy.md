@@ -47,8 +47,8 @@ Project facts for the [deployments](../standards/deployments.md),
   cancels `deploy.yml`, and a failed dev push leaves staging and production
   untouched. A dispatch from another ref fails at the ref guard; without a `dev:`
   key for `zany-parakeet-507` it fails at the key check. Only the key check, the
-  push and the function list get the key, the job stops after 15 minutes and the
-  push after 10, and a bad function list fails the run. The manual push is only
+  push, the migrations and the function list get the key, the job stops after 45
+  minutes, the push after 10 and the migrations after 30, and a bad function list fails the run. The manual push is only
   the fallback for a failed run: start a new run on `main` ("Run workflow"), or run
   `pnpm deploy:dev` locally. Don't re-run an older run: its stale re-run guard
   fails it, because it would put older functions on dev.

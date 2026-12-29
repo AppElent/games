@@ -22,9 +22,9 @@ import { ErrorNotice } from "../beat-the-clock/ClockBits";
 import { AddFriendDialog, useFriendLink } from "./AddFriendDialog";
 import { Avatar } from "./Avatar";
 
-type Friends = NonNullable<FunctionReturnType<typeof api.friends.overview>>;
+type Friends = NonNullable<FunctionReturnType<typeof api.friends.list>>;
 type Invites = FunctionReturnType<typeof api.friends.invites>;
-type Room = FunctionReturnType<typeof api.friends.rooms>[number]["room"];
+type Live = FunctionReturnType<typeof api.friends.live>[number];
 
 const ROW = "club-panel flex flex-wrap items-center gap-3 rounded-xl px-4 py-3";
 const PRIMARY =
@@ -33,9 +33,9 @@ const SECONDARY =
 	"min-h-11 shrink-0 rounded-full px-3 text-sm font-bold text-[var(--club-muted)] hover:text-[var(--club-text)] disabled:opacity-45";
 
 export function FriendsSection() {
-	const friends = useQuery(api.friends.overview, {});
-	// Apart from the overview, which friends' heartbeats would re-run.
-	const rooms = useQuery(api.friends.rooms, {});
+	const friends = useQuery(api.friends.list, {});
+	// Apart from the list, which friends' heartbeats would re-run.
+	const live = useQuery(api.friends.live, {});
 	const invites = useQuery(api.friends.invites, {});
 	const messages = useMessages();
 	const copy = messages.profile.friends;
@@ -81,10 +81,7 @@ export function FriendsSection() {
 						<FriendRow
 							key={friend.playerId}
 							friend={friend}
-							room={
-								rooms?.find((row) => row.playerId === friend.playerId)?.room ??
-								null
-							}
+							live={live?.find((row) => row.playerId === friend.playerId)}
 							onError={setError}
 						/>
 					))}
@@ -217,18 +214,18 @@ function OutgoingRow({
 
 function FriendRow({
 	friend,
-	room: openRoom,
+	live,
 	onError,
 }: {
 	friend: Friends["friends"][number];
-	room: Room | null;
+	live: Live | undefined;
 	onError: (message: string) => void;
 }) {
 	const messages = useMessages();
 	const copy = messages.profile.friends;
 	const now = usePresenceNow();
-	const room = liveFriendRoom(openRoom, now);
-	const turn = friend.yourTurn;
+	const room = liveFriendRoom(live?.room ?? null, now);
+	const turn = live?.yourTurn ?? null;
 	return (
 		// Rows are their own stacking contexts: lift this one over the cards
 		// below while its menu is open.
