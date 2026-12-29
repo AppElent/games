@@ -93,9 +93,9 @@ export function GinTable({
 	}
 	const name = cards.games[game.id].name;
 	const you = table.you;
-	const turn = ginTurn({ view, rules, you, selected });
 	// A seat on autopilot offers no moves of its own.
 	const autopilot = onAutopilot(table);
+	const turn = ginTurn({ view, rules, you, selected, autopilot });
 	const { live, mine, drawing, playing, layingOff, selection, singleCard } =
 		turn;
 	const knocker = view.knock ? seatName(cards, table, view.knock.seat) : "";
@@ -259,7 +259,7 @@ export function GinTable({
 							landing={flights.landing}
 							zones={flights.zones}
 							stockAction={
-								drawing && !autopilot
+								drawing
 									? {
 											label: cards.gin.drawStock,
 											run: () => {
@@ -271,7 +271,7 @@ export function GinTable({
 									: undefined
 							}
 							discardAction={
-								turn.canTakeDiscard && view.top && !autopilot
+								turn.canTakeDiscard && view.top
 									? {
 											label: fmt(cards.gin.takeDiscard, {
 												card: cardName(cards, view.top),
@@ -328,7 +328,7 @@ export function GinTable({
 						testID="cards-melds"
 					>
 						{view.melds.map((meld) => {
-							const order = autopilot ? null : ginLayoffOrder(turn, meld);
+							const order = ginLayoffOrder(turn, meld);
 							const kind = meldKind(meld).toLowerCase();
 							const faces = meldCardNames(cards, meld).join(", ");
 							return (
@@ -642,7 +642,7 @@ export function GinTable({
 						</EndPanel>
 					) : null}
 					<GinMeldChoice
-						open={choosing && !autopilot && turn.arrangements.length > 1}
+						open={choosing && turn.arrangements.length > 1}
 						arrangements={turn.arrangements}
 						choice={choice}
 						onChoose={setChoice}

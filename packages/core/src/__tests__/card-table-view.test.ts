@@ -797,6 +797,22 @@ describe("rummyMeldAction", () => {
 		expect(rummyMeldAction(turn, meld)).toEqual({ type: "swap" });
 	});
 
+	it("offers nothing on autopilot, though the turn is still yours", () => {
+		const meld = meldOf(["S5#0", "S6#0", "S7#0"]);
+		const turn = rummyTurn({
+			view: rummyView({ hand: ["S8#0", "H2#0"], opened, melds: [meld] }),
+			rules: rummyRules,
+			you: 0,
+			selected: ["S8#0"],
+			staged: [],
+			autopilot: true,
+		});
+		expect(turn.mine).toBe(true);
+		expect(turn.playing).toBe(false);
+		expect(turn.canDiscard).toBe(false);
+		expect(rummyMeldAction(turn, meld)).toBeNull();
+	});
+
 	it("offers nothing before opening or for a card that doesn't fit", () => {
 		const meld = meldOf(["S5#0", "S6#0", "S7#0"]);
 		const notOpened = rummyTurn({
@@ -960,6 +976,23 @@ describe("gin turns", () => {
 		expect(turn.drawing).toBe(true);
 		expect(turn.canTakeDiscard).toBe(true);
 		expect(hint).toBe(cards.gin.drawHint);
+	});
+
+	it("offers no move on autopilot, though the turn is still yours", () => {
+		const game = state(`${KNOCKER} C9 SK`);
+		const view = viewGin(ginRules, game, 0);
+		const turn = ginTurn({
+			view,
+			rules: ginRules,
+			you: 0,
+			selected: ids("SK"),
+			autopilot: true,
+		});
+		expect(turn.mine).toBe(true);
+		expect(turn.playing).toBe(false);
+		expect(turn.canDiscard).toBe(false);
+		expect(turn.knockPossible).toBe(false);
+		expect(turn.deadwood).toBe(9);
 	});
 
 	it("counts the deadwood the best discard leaves, and offers the knock", () => {
