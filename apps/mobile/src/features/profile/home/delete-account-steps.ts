@@ -13,6 +13,7 @@ import {
 } from "@arcadeclub/core/account-deletion";
 import { GameRuleError, gameErrorData } from "@arcadeclub/core/errors";
 import { reportError } from "../../../observability/report";
+import { forgetPushRegistration } from "../../notifications/push-registration";
 import { forgetAccountHistory } from "../../sudoku/daily/daily-store";
 import { forgetAccountSaves } from "../../sudoku/saves/sudoku-save-store";
 import type { ReverifyOutcome } from "../reverify/use-reverify";
@@ -61,7 +62,11 @@ export function deletionSteps({
 			const batch = await deleteBatch();
 			// The profile is gone from the server: its copy goes now, even if
 			// confirming the login later stops the sheet before sign-out.
-			if (batch.done) forgetAccountProfile(account.userId);
+			if (batch.done) {
+				forgetAccountProfile(account.userId);
+				// Its push tokens went with it: no release is left to send.
+				forgetPushRegistration();
+			}
 			return batch;
 		},
 		signOut: async () => {

@@ -1,0 +1,55 @@
+/**
+ * Draws nothing. Opens what a tapped push is about (APP-1238): the game or
+ * room, the join screen with an invite's code filled in, or Profile for a
+ * friend request. Nothing in a push is trusted beyond the shapes
+ * `pushTargetOf` accepts.
+ */
+import { type PushTarget, pushTargetOf } from "@arcadeclub/core/push";
+import * as Notifications from "expo-notifications";
+import { type Href, router } from "expo-router";
+import { useEffect } from "react";
+import { roomHref } from "../sessions/session-routes";
+
+export function pushHref(target: PushTarget): Href | null {
+	switch (target.kind) {
+		case "game":
+			return roomHref(target.gameType, target.sessionId);
+		case "invite":
+			return { pathname: "/join", params: { code: target.code } };
+		case "friends":
+			return "/profile";
+	}
+}
+
+/** The push that launched this process is followed once per process. */
+let launchResponseFollowed = false;
+
+/** A launch can report one tap twice; it opens its screen once. */
+let lastFollowed: string | null = null;
+
+function follow(response: Notifications.NotificationResponse | null) {
+	if (!response) return;
+	if (response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER)
+		return;
+	const id = `${response.notification.request.identifier}@${response.notification.date}`;
+	if (id === lastFollowed) return;
+	lastFollowed = id;
+	const target = pushTargetOf(response.notification.request.content.data);
+	const href = target ? pushHref(target) : null;
+	if (!href) return;
+	// A tick later, so a cold start's router has mounted its first screen.
+	setTimeout(() => router.navigate(href));
+}
+
+export function PushTapLinks() {
+	useEffect(() => {
+		if (!launchResponseFollowed) {
+			launchResponseFollowed = true;
+			follow(Notifications.getLastNotificationResponse());
+		}
+		const subscription =
+			Notifications.addNotificationResponseReceivedListener(follow);
+		return () => subscription.remove();
+	}, []);
+	return null;
+}

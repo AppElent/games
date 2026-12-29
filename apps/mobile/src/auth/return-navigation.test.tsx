@@ -56,6 +56,8 @@ jest.mock("expo-router", () => {
 		useNavigation: () => mockNavigation,
 		useRouter: () => mockRouter,
 		useSegments: () => [],
+		usePathname: () => "/",
+		router: mockRouter,
 	};
 });
 jest.mock("expo-splash-screen", () => ({

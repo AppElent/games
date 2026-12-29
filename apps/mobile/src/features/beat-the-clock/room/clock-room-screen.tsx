@@ -20,6 +20,7 @@ import { Card } from "../../../ui/card";
 import { Notice } from "../../../ui/notice";
 import { Screen } from "../../../ui/screen";
 import { AppText } from "../../../ui/text";
+import { useAskForPushOnStart } from "../../notifications/push-provider";
 import { RoomHeader } from "../../party/components/room-header";
 import { ReactionsFrame } from "../../party/reactions/reactions-frame";
 import { OnlineScreenFrame } from "../../sessions/components/online-screen-frame";
@@ -73,6 +74,7 @@ function ClockRoomLoaded({
 	const s = useThemedStyles(createStyles);
 	const { t, copy, teams } = useClockCopy();
 	const { state, session } = bundle;
+	useAskForPushOnStart(state.phase !== "lobby");
 	const timed =
 		state.phase === "describing" ||
 		state.phase === "timeUp" ||

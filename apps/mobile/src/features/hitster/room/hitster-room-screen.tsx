@@ -21,6 +21,7 @@ import { Notice } from "../../../ui/notice";
 import { Screen } from "../../../ui/screen";
 import { AppText } from "../../../ui/text";
 import { useResetOnChange } from "../../../ui/use-reset-on-change";
+import { useAskForPushOnStart } from "../../notifications/push-provider";
 import { RoomHeader } from "../../party/components/room-header";
 import { ReactionsFrame } from "../../party/reactions/reactions-frame";
 import { OnlineScreenFrame } from "../../sessions/components/online-screen-frame";
@@ -110,6 +111,7 @@ function HitsterRoomLoaded({
 	const tokens = useTokens();
 	const [stealOpen, setStealOpen] = useState(false);
 	const { config, state: live } = view;
+	useAskForPushOnStart(live.phase !== "lobby");
 	const remaining = useCountdown(
 		live.turnTimerSeconds,
 		live.roundStartedAt,

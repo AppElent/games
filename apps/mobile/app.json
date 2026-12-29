@@ -57,6 +57,7 @@
 				}
 			],
 			"expo-sqlite",
+			"expo-notifications",
 			[
 				"expo-camera",
 				{

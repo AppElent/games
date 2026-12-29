@@ -70,11 +70,44 @@ jest.mock("convex/react", () => ({
 	...jest.requireActual("convex/react"),
 	useConvexAuth: () => ({ isLoading: false, isAuthenticated: false }),
 	useConvexConnectionState: jest.fn(() => ({ isWebSocketConnected: true })),
-	useMutation: () => jest.fn(() => Promise.resolve(null)),
+	useMutation: () =>
+		Object.assign(
+			jest.fn(() => Promise.resolve(null)),
+			{ withOptimisticUpdate() { return this; } },
+		),
 	useAction: () => jest.fn(() => Promise.resolve(null)),
 }));
 
 // The cached `useQuery` every screen reads through; see `src/convex/query-cache.tsx`.
 jest.mock("../src/convex/query-cache", () => ({
 	useQuery: jest.fn(),
+}));
+
+// Push notifications: no native module. iOS has not been asked yet.
+jest.mock("expo-notifications", () => ({
+	setNotificationHandler: jest.fn(),
+	getPermissionsAsync: jest.fn(() =>
+		Promise.resolve({ granted: false, canAskAgain: true }),
+	),
+	requestPermissionsAsync: jest.fn(() =>
+		Promise.resolve({ granted: true, canAskAgain: false }),
+	),
+	getExpoPushTokenAsync: jest.fn(() =>
+		Promise.resolve({ data: "ExponentPushToken[test]" }),
+	),
+	getLastNotificationResponse: jest.fn(() => null),
+	addNotificationResponseReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
+	IosAuthorizationStatus: { PROVISIONAL: 3, EPHEMERAL: 4 },
+	DEFAULT_ACTION_IDENTIFIER: "expo.modules.notifications.actions.DEFAULT",
+}));
+
+// Screens render without the root's `PushProvider`; its own tests unmock it.
+jest.mock("../src/features/notifications/push-provider", () => ({
+	...jest.requireActual("../src/features/notifications/push-provider"),
+	usePush: jest.fn(() => ({
+		permission: null,
+		ask: jest.fn(() => Promise.resolve(false)),
+		signOut: jest.fn(() => Promise.resolve()),
+	})),
+	useAskForPushOnStart: jest.fn(),
 }));

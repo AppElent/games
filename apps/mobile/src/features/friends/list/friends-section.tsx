@@ -6,14 +6,10 @@
  * times. With nobody yet, it asks to share the friend link.
  */
 import { gameErrorMessage } from "@arcadeclub/core/errors";
-import {
-	friendRoomInvite,
-	liveFriendRoom,
-	type TurnGameType,
-} from "@arcadeclub/core/friends";
+import { friendRoomInvite, liveFriendRoom } from "@arcadeclub/core/friends";
 import { recentGameName } from "@arcadeclub/core/profile-text";
 import { useMutation } from "convex/react";
-import { type Href, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Alert, Pressable, StyleSheet, View } from "react-native";
 import { api, type Id } from "../../../convex/api";
@@ -27,6 +23,7 @@ import { SwitchRow } from "../../../ui/switch-row";
 import { AppText } from "../../../ui/text";
 import { usePlayerIdentity } from "../../players/identity/use-player-identity";
 import { usePresenceNow } from "../../sessions/room/use-presence-now";
+import { roomHref } from "../../sessions/session-routes";
 import { useSessionAction } from "../../sessions/use-session-action";
 import { AddFriendSheet } from "../add/add-friend-sheet";
 import { PeopleList } from "../components/people-list";
@@ -204,7 +201,9 @@ export function FriendsSection() {
 					{friends.map((friend, index) => {
 						const room = liveFriendRoom(friend.room, now);
 						const turn = friend.yourTurn;
-						const turnRoute = turn ? turnHref(turn) : null;
+						const turnRoute = turn
+							? roomHref(turn.gameType, turn.sessionId)
+							: null;
 						const game = room
 							? recentGameName(t, room.gameType, room.variant ?? null)
 							: null;
@@ -300,24 +299,3 @@ const styles = StyleSheet.create({
 		justifyContent: "center",
 	},
 });
-
-/**
- * The screen a friend row's "Your turn" opens; none for a game the phone
- * does not offer (chess, connect four), whose turn it then leaves unsaid.
- */
-function turnHref(turn: {
-	gameType: TurnGameType;
-	sessionId: string;
-}): Href | null {
-	const params = { sessionId: turn.sessionId };
-	switch (turn.gameType) {
-		case "card-games":
-			return { pathname: "/cards/table/[sessionId]", params };
-		case "dice-games":
-			return { pathname: "/dice/table/[sessionId]", params };
-		case "backgammon":
-			return { pathname: "/backgammon/online/[sessionId]", params };
-		default:
-			return null;
-	}
-}
