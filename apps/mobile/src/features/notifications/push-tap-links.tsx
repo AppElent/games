@@ -15,9 +15,12 @@ export function pushHref(target: PushTarget): Href | null {
 		case "game":
 			return roomHref(target.gameType, target.sessionId);
 		case "invite":
+			// Joined on opening, but only by the account invited (APP-2326).
 			return {
 				pathname: "/join",
-				params: { code: target.code, autoJoin: "1" },
+				params: target.userId
+					? { code: target.code, invitee: target.userId }
+					: { code: target.code },
 			};
 		case "friends":
 			return "/profile";

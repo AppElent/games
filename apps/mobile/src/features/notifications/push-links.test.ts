@@ -22,9 +22,16 @@ describe("pushHref", () => {
 	});
 
 	it("joins an invite's room straight away, and opens Profile for a friend request", () => {
+		expect(
+			pushHref({ kind: "invite", code: "ABC234", userId: "user_bob" }),
+		).toEqual({
+			pathname: "/join",
+			params: { code: "ABC234", invitee: "user_bob" },
+		});
+		// A push sent before invites named their account only fills the code in.
 		expect(pushHref({ kind: "invite", code: "ABC234" })).toEqual({
 			pathname: "/join",
-			params: { code: "ABC234", autoJoin: "1" },
+			params: { code: "ABC234" },
 		});
 		expect(pushHref({ kind: "friends" })).toBe("/profile");
 	});

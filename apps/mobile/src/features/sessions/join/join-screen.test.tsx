@@ -1,87 +1,144 @@
 import { messages } from "@arcadeclub/core/messages";
-import { useAuth } from "@clerk/expo";
-import { screen, waitFor } from "@testing-library/react-native";
-import { useConvex } from "convex/react";
+import { useAuth, useUser } from "@clerk/expo";
+import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { useConvex, useConvexAuth, useMutation } from "convex/react";
+import { ConvexError } from "convex/values";
 import { useRouter } from "expo-router";
 import { renderScreen } from "../../../../test/render-screen";
 import { onlineSessionHref } from "../../play/app-games";
-import { useJoinSession } from "../use-join-session";
 import { JoinScreen } from "./join-screen";
 
+const copy = messages.en.common.joinPanel;
+const BOB = "user_bob";
+
 const push = jest.fn();
-const join = jest.fn();
+const joinByCode = jest.fn();
+const inviteGameType = jest.fn();
 jest.mock("expo-router", () => ({
 	...jest.requireActual("expo-router"),
 	useRouter: jest.fn(),
 }));
-jest.mock("@clerk/expo", () => ({ useAuth: jest.fn() }));
+// Clerk and Convex are the boundary: each is steered on its own, so the
+// screen's own wait for Convex to hold the token is exercised.
+jest.mock("@clerk/expo", () => ({ useAuth: jest.fn(), useUser: jest.fn() }));
 jest.mock("convex/react", () => ({
 	...jest.requireActual("convex/react"),
 	useConvex: jest.fn(),
-}));
-jest.mock("../use-join-session", () => ({ useJoinSession: jest.fn() }));
-jest.mock("../../players/identity/use-player-identity", () => ({
-	usePlayerIdentity: () => ({ displayName: "Eric", guestId: "guest-1" }),
+	useConvexAuth: jest.fn(),
+	useMutation: jest.fn(),
 }));
 
-function joinState(state: { busy?: boolean; error?: unknown }) {
-	jest.mocked(useJoinSession).mockReturnValue({
-		join,
-		busy: state.busy ?? false,
-		error: state.error ?? null,
+function clerk(state: { isLoaded: boolean; userId?: string | null }) {
+	const userId = state.userId ?? null;
+	jest.mocked(useAuth).mockReturnValue({
+		isLoaded: state.isLoaded,
+		isSignedIn: state.isLoaded ? !!userId : undefined,
+		userId,
+	} as never);
+	jest.mocked(useUser).mockReturnValue({
+		isLoaded: state.isLoaded,
+		user: userId ? { firstName: "Bob" } : null,
+	} as never);
+}
+
+function convexHoldsToken(held: boolean) {
+	jest.mocked(useConvexAuth).mockReturnValue({
+		isLoading: !held,
+		isAuthenticated: held,
+		isRefreshing: false,
 	});
 }
 
 beforeEach(() => {
 	push.mockClear();
-	join.mockReset();
+	joinByCode.mockReset();
+	inviteGameType.mockReset();
+	inviteGameType.mockResolvedValue("backgammon");
 	jest.mocked(useRouter).mockReturnValue({ push } as never);
-	jest.mocked(useAuth).mockReturnValue({ isLoaded: true } as never);
-	jest.mocked(useConvex).mockReturnValue({
-		query: jest.fn(async () => "backgammon"),
-	} as never);
-	joinState({});
+	jest.mocked(useConvex).mockReturnValue({ query: inviteGameType } as never);
+	jest.mocked(useMutation).mockReturnValue(joinByCode as never);
+	clerk({ isLoaded: true, userId: BOB });
+	convexHoldsToken(true);
 });
 
-describe("JoinScreen", () => {
-	it("joins a tapped invite's room without a press, once sign-in has settled", async () => {
-		join.mockResolvedValue({ sessionId: "k57abc", gameType: "backgammon" });
-		jest.mocked(useAuth).mockReturnValue({ isLoaded: false } as never);
-		joinState({ busy: true });
-		const view = await renderScreen(
-			<JoinScreen initialCode="ABC234" autoJoin />,
-		);
-		expect(join).not.toHaveBeenCalled();
+/** A new element each time, so a rerender draws the screen again. */
+const invite = () => <JoinScreen initialCode="ABC234" invitee={BOB} />;
 
-		jest.mocked(useAuth).mockReturnValue({ isLoaded: true } as never);
-		joinState({});
-		await view.rerender(<JoinScreen initialCode="ABC234" autoJoin />);
+describe("JoinScreen", () => {
+	it("joins a tapped invite's room without a press, once Clerk and Convex both know the account", async () => {
+		joinByCode.mockResolvedValue({
+			sessionId: "k57abc",
+			participantId: "p1",
+			gameType: "backgammon",
+			seatClaimed: true,
+		});
+		clerk({ isLoaded: false });
+		convexHoldsToken(false);
+		const view = await renderScreen(invite());
+		clerk({ isLoaded: true, userId: BOB });
+		await view.rerender(invite());
+		// Signed in, but Convex has no token yet: a join now would be a guest's.
+		expect(joinByCode).not.toHaveBeenCalled();
+
+		convexHoldsToken(true);
+		await view.rerender(invite());
 		await waitFor(() =>
 			expect(push).toHaveBeenCalledWith(
 				onlineSessionHref("backgammon", "k57abc"),
 			),
 		);
-		expect(join).toHaveBeenCalledTimes(1);
-		expect(join).toHaveBeenCalledWith({ code: "ABC234" }, "Eric", false);
+		expect(joinByCode).toHaveBeenCalledTimes(1);
+		expect(joinByCode).toHaveBeenCalledWith(
+			expect.objectContaining({ joinCode: "ABC234", displayName: "Bob" }),
+		);
 	});
 
 	it("stays on the form with the reason when the invite's room is gone", async () => {
-		join.mockResolvedValue(null);
-		const view = await renderScreen(
-			<JoinScreen initialCode="ABC234" autoJoin />,
+		joinByCode.mockRejectedValue(new ConvexError({ code: "roomNotFound" }));
+		await renderScreen(invite());
+		await waitFor(() =>
+			expect(
+				screen.getByText(messages.en.serverErrors.roomNotFound),
+			).toBeTruthy(),
 		);
-		await waitFor(() => expect(join).toHaveBeenCalledTimes(1));
-		joinState({ error: new Error("roomNotFound") });
-		await view.rerender(<JoinScreen initialCode="ABC234" autoJoin />);
 		expect(push).not.toHaveBeenCalled();
-		expect(
-			screen.getByText(messages.en.common.joinPanel.joinError),
-		).toBeTruthy();
-		expect(join).toHaveBeenCalledTimes(1);
+		expect(joinByCode).toHaveBeenCalledTimes(1);
+	});
+
+	it("joins once when Join is pressed during the automatic join", async () => {
+		let answer: (value: unknown) => void = () => {};
+		inviteGameType.mockReturnValue(
+			new Promise((resolve) => {
+				answer = resolve;
+			}),
+		);
+		joinByCode.mockResolvedValue({
+			sessionId: "k57abc",
+			participantId: "p1",
+			gameType: "backgammon",
+			seatClaimed: true,
+		});
+		await renderScreen(invite());
+		await fireEvent.press(screen.getByText(copy.submit));
+		answer("backgammon");
+		await waitFor(() => expect(push).toHaveBeenCalledTimes(1));
+		expect(inviteGameType).toHaveBeenCalledTimes(1);
+		expect(joinByCode).toHaveBeenCalledTimes(1);
+	});
+
+	it.each([
+		["signed out since", null],
+		["signed in as someone else", "user_cat"],
+	])("waits for a press when %s", async (_, userId) => {
+		clerk({ isLoaded: true, userId });
+		await renderScreen(invite());
+		await waitFor(() => expect(screen.getByText(copy.submit)).toBeTruthy());
+		expect(inviteGameType).not.toHaveBeenCalled();
+		expect(joinByCode).not.toHaveBeenCalled();
 	});
 
 	it("waits for a press when opened from a link or by hand", async () => {
 		await renderScreen(<JoinScreen initialCode="ABC234" />);
-		expect(join).not.toHaveBeenCalled();
+		expect(joinByCode).not.toHaveBeenCalled();
 	});
 });

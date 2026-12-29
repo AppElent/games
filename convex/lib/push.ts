@@ -371,30 +371,36 @@ export async function notifyRoomJoin(
 	await ctx.scheduler.runAt(
 		host.lastSeen + PUSH_ROOM_AWAY_MS + CHECK_SLACK_MS,
 		internal.push.checkRoomJoin,
-		{ sessionId: session._id, joinerId, joinedAt: now },
+		{ sessionId: session._id, hostId: host._id, joinerId, joinedAt: now },
 	);
 }
 
 /**
  * The check `notifyRoomJoin` leaves for a host who was still in the room:
  * pushes once the host is gone, unless a screen of theirs was open in the
- * room after the join (they saw who came), the room is over or the newcomer
- * was removed. Returns when to look again, while the host is not gone yet.
+ * room after the join (they saw who came; the phone sends no heartbeat from
+ * the background), the room is over, someone else hosts it now or the
+ * newcomer was removed. Returns when to look again, while the host is not
+ * gone yet.
  */
 export async function runRoomJoinCheck(
 	ctx: MutationCtx,
-	sessionId: SessionId,
-	joinerId: ParticipantId,
-	joinedAt: number,
+	job: {
+		sessionId: SessionId;
+		hostId: ParticipantId;
+		joinerId: ParticipantId;
+		joinedAt: number;
+	},
 	now: number,
 ): Promise<number | null> {
-	const session = await ctx.db.get(sessionId);
+	const session = await ctx.db.get(job.sessionId);
 	if (session?.status !== "lobby" && session?.status !== "active") return null;
+	if (session.hostParticipantId !== job.hostId) return null;
 	const host = await roomHost(ctx, session);
-	if (!host || host.lastSeen > joinedAt) return null;
+	if (!host || host.lastSeen > job.joinedAt) return null;
 	if (!isAway(host, now, PUSH_ROOM_AWAY_MS))
 		return host.lastSeen + PUSH_ROOM_AWAY_MS + CHECK_SLACK_MS;
-	await sendRoomJoin(ctx, session, host.userId, joinerId, now);
+	await sendRoomJoin(ctx, session, host.userId, job.joinerId, now);
 	return null;
 }
 
@@ -449,7 +455,7 @@ export async function notifyInvite(
 		ctx,
 		await phonesFor(ctx, toUserId, "invite"),
 		"invite",
-		{ kind: "invite", code: joinCode },
+		{ kind: "invite", code: joinCode, userId: toUserId },
 		(locale) => ({
 			title: fmt(pushCopy(locale).inviteTitle, { name: fromName }),
 			body: fmt(pushCopy(locale).inviteBody, {

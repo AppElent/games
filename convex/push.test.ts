@@ -615,6 +615,39 @@ describe("room join pushes", () => {
 	});
 });
 
+describe("room join pushes after a handoff", () => {
+	it("tells nobody of a join from before the room changed hands", async () => {
+		const t = setup();
+		await register(t, HOST_USER, HOST_TOKEN);
+		await register(t, BOB, BOB_TOKEN);
+		const { sessionId } = await signedInHost(t).mutation(
+			api.backgammon.create,
+			HOSTED,
+		);
+		const { participantId: cat } = await t.mutation(api.sessions.joinByToken, {
+			shareToken: await shareTokenOf(t, sessionId),
+			displayName: "Cat",
+			guestId: guestIdOf("cat"),
+		});
+		// Bob, an account away from the room, hosts it before the check runs.
+		const bob = await t.run(async (ctx) => {
+			const id = await ctx.db.insert("sessionParticipants", {
+				sessionId,
+				userId: BOB,
+				displayName: "Bob",
+				role: "player",
+				connected: false,
+				lastSeen: Date.now() - PUSH_AWAY_MS,
+			});
+			await ctx.db.patch(sessionId, { hostParticipantId: id });
+			return id;
+		});
+		expect(bob).not.toBe(cat);
+		await wait(t, PUSH_ROOM_AWAY_MS + 2_000);
+		expect(await sentPushes(t)).toEqual([]);
+	});
+});
+
 describe("friend request and invite pushes", () => {
 	async function codeOf(t: T, subject: string, name: string) {
 		return await as(t, subject).mutation(api.friends.ensureCode, {
@@ -685,7 +718,7 @@ describe("friend request and invite pushes", () => {
 				to: BOB_TOKEN,
 				title: "Host invited you",
 				body: "Join their Card Club room.",
-				data: { target: { kind: "invite", code: joinCode } },
+				data: { target: { kind: "invite", code: joinCode, userId: BOB } },
 			}),
 		);
 	});

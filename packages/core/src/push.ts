@@ -83,11 +83,13 @@ export function isExpoPushToken(token: string) {
 /** What tapping a push opens. */
 export type PushTarget =
 	| { kind: "game"; gameType: GameType; sessionId: string }
-	| { kind: "invite"; code: string }
+	/** `userId` is the invited account: only that account joins on a tap (APP-2326). */
+	| { kind: "invite"; code: string; userId?: string }
 	| { kind: "friends" };
 
 const SESSION_ID = /^[a-z0-9]{1,64}$/;
 const JOIN_CODE = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/;
+const USER_ID = /^[A-Za-z0-9_]{1,64}$/;
 
 /**
  * The target a push's data names, or null for anything else: the app trusts
@@ -97,10 +99,15 @@ export function pushTargetOf(data: unknown): PushTarget | null {
 	if (typeof data !== "object" || data === null) return null;
 	const target = (data as { target?: unknown }).target;
 	if (typeof target !== "object" || target === null) return null;
-	const { kind, gameType, sessionId, code } = target as Record<string, unknown>;
+	const { kind, gameType, sessionId, code, userId } = target as Record<
+		string,
+		unknown
+	>;
 	if (kind === "friends") return { kind };
 	if (kind === "invite" && typeof code === "string" && JOIN_CODE.test(code))
-		return { kind, code };
+		return typeof userId === "string" && USER_ID.test(userId)
+			? { kind, code, userId }
+			: { kind, code };
 	if (
 		kind === "game" &&
 		typeof gameType === "string" &&

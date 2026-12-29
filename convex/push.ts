@@ -82,7 +82,12 @@ const targetValidator = v.union(
 		gameType: gameTypeValidator,
 		sessionId: v.string(),
 	}),
-	v.object({ kind: v.literal("invite"), code: v.string() }),
+	v.object({
+		kind: v.literal("invite"),
+		code: v.string(),
+		// Pushes queued before APP-2326 carry no recipient.
+		userId: v.optional(v.string()),
+	}),
 	v.object({ kind: v.literal("friends") }),
 );
 
@@ -243,18 +248,13 @@ export const checkTurn = internalMutation({
 export const checkRoomJoin = internalMutation({
 	args: {
 		sessionId: v.id("gameSessions"),
+		hostId: v.id("sessionParticipants"),
 		joinerId: v.id("sessionParticipants"),
 		joinedAt: v.number(),
 	},
 	returns: v.null(),
 	handler: async (ctx, args) => {
-		const lookAgain = await runRoomJoinCheck(
-			ctx,
-			args.sessionId,
-			args.joinerId,
-			args.joinedAt,
-			Date.now(),
-		);
+		const lookAgain = await runRoomJoinCheck(ctx, args, Date.now());
 		if (lookAgain !== null)
 			await ctx.scheduler.runAt(lookAgain, internal.push.checkRoomJoin, args);
 		return null;

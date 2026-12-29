@@ -54,8 +54,11 @@ lapse, for up to 6 hours. A room-join push goes when someone starts to play
 never for a watcher. A host already gone 30 s (one heartbeat missed,
 `PUSH_ROOM_AWAY_MS`) hears now. For a host still there, `checkRoomJoin` runs at
 the moment they would count as gone and pushes then, unless their screen sent a
-heartbeat after the join (they saw who came), the room finished or the
-newcomer was removed (APP-2326).
+heartbeat after the join (they saw who came; the phone skips a heartbeat
+whose timer fires in the background), the room is over, someone else hosts it
+now or the newcomer was removed (APP-2326). An invite push names the invited
+account (`target.userId`): a tap joins the room straight away only when the
+phone is signed in as that account.
 
 ## Delivery
 

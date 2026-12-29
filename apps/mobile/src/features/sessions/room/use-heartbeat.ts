@@ -1,7 +1,8 @@
 /**
  * Tells the others this phone's player is still here, while the screen is
- * open. The phone sends nothing in the background, so it says so again the
- * moment the app is back in front.
+ * open. The phone sends nothing in the background (a timer that still fires
+ * there is skipped: a host's beat would say they saw who joined their room),
+ * so it says so again the moment the app is back in front.
  */
 import { HEARTBEAT_MS } from "@arcadeclub/core/presence";
 import {
@@ -28,6 +29,8 @@ export function useHeartbeat(
 		if (!participantId || isLoading) return;
 		const { id: guestId } = readGuestIdentity();
 		const beat = () => {
+			const state = AppState.currentState;
+			if (state === "background" || state === "inactive") return;
 			const sentAt = Date.now();
 			// A beat sent offline waits in a queue: its reply says nothing true
 			// about the clock.
