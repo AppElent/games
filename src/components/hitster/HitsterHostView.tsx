@@ -3,6 +3,7 @@ import { getHitsterPack } from "@arcadeclub/core/hitster-packs";
 import { isRemovedParticipant } from "@arcadeclub/core/sessions";
 import { useMutation } from "convex/react";
 import { JoinCodePanel } from "#/components/games/JoinCodePanel";
+import { LobbyExitActions } from "#/components/games/LobbyExitActions";
 import { ModerationActions } from "#/components/games/ModerationActions";
 import { ParticipantList } from "#/components/games/ParticipantList";
 import { SessionHostControls } from "#/components/games/SessionHostControls";
@@ -112,6 +113,13 @@ export function HitsterHostView({
 						>
 							{hostView.startGame}
 						</button>
+						<div className="mt-4 max-w-xs">
+							<LobbyExitActions
+								sessionId={bundle.session._id}
+								sessionStatus={bundle.session.status}
+								hostParticipantId={participantId}
+							/>
+						</div>
 					</div>
 				) : null}
 

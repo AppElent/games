@@ -100,6 +100,10 @@ function ClockRoomLoaded({
 	const running = state.phase === "describing" || state.phase === "timeUp";
 
 	const reacting = state.phase !== "lobby";
+	// The describer can't react while holding the words, and needs the whole
+	// screen for them and End turn early, so their tray steps aside (APP-2243).
+	// The room's reactions still float in.
+	const tray = reacting && !(running && view.role === "describer");
 	// The describer and referees keep the words to themselves, a pause included.
 	const secret = view.holdsWords;
 
@@ -124,11 +128,12 @@ function ClockRoomLoaded({
 				sessionId={session._id}
 				seat={room.seat}
 				enabled={reacting}
+				tray={tray}
 				secret={secret}
 				participants={bundle.participants}
 			>
 				{/* The tray owns the bottom inset while it shows. */}
-				<Screen inTabs={reacting}>
+				<Screen inTabs={tray}>
 					<RoomHeader
 						id="beat-the-clock"
 						player={bundle.participants.find(
