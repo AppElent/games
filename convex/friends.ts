@@ -37,6 +37,7 @@ import { DUELS } from "./lib/duel";
 import { gameError } from "./lib/errors";
 import { findGameState } from "./lib/gameSession";
 import { findProfile } from "./lib/profiles";
+import { notifyFriendRequest, notifyInvite } from "./lib/push";
 import { dailyRow } from "./lib/sudokuDaily";
 import { occupiedSeatIndex, TABLE_ENGINES } from "./lib/tableSeats";
 import { literals } from "./lib/validators";
@@ -77,6 +78,8 @@ const INVITES_READ = 200;
 const MAX_INVITES_DROPPED = 100;
 /** Bounds what a caller may send. */
 const MAX_CODE_INPUT = 32;
+/** Seats read per hosted lobby for the tab's count: one other player is enough. */
+const MAX_ROOM_SEATS_READ = 60;
 const MAX_DATE_LENGTH = 10;
 
 const person = {
@@ -750,6 +753,67 @@ export const pendingCount = query({
 });
 
 /**
+ * Everything that waits on the caller, for the web tab's title and favicon
+ * (APP-1238): games waiting on their move, rooms they host where someone
+ * joined and the game has not started, open invites and friend requests.
+ * Null for a guest.
+ */
+export const attention = query({
+	args: {},
+	returns: v.union(
+		v.null(),
+		v.object({
+			turns: v.number(),
+			joins: v.number(),
+			invites: v.number(),
+			requests: v.number(),
+		}),
+	),
+	handler: async (ctx) => {
+		const userId = await getOptionalUserId(ctx);
+		if (!userId) return null;
+		let requests = 0;
+		// Match overview: only requests with a profile can be answered.
+		for (const link of await linksOf(ctx, userId, "incoming"))
+			if (await profileOfUser(ctx, link.otherUserId)) requests++;
+		return {
+			turns: (await gamesWaitingOn(ctx, userId)).length,
+			joins: await hostedLobbiesJoined(ctx, userId),
+			invites: (await openInvites(ctx, userId)).length,
+			requests,
+		};
+	},
+});
+
+/** Lobbies among the caller's latest seats that they host and someone else joined. */
+async function hostedLobbiesJoined(ctx: ReadCtx, userId: string) {
+	const seats = await ctx.db
+		.query("sessionParticipants")
+		.withIndex("by_user", (q) => q.eq("userId", userId))
+		.order("desc")
+		.take(LIVE_SEATS);
+	let count = 0;
+	for (const seat of seats) {
+		if (seat.kickedAt) continue;
+		const session = await ctx.db.get(seat.sessionId);
+		if (session?.status !== "lobby" || session.hostParticipantId !== seat._id)
+			continue;
+		const others = await ctx.db
+			.query("sessionParticipants")
+			.withIndex("by_session", (q) => q.eq("sessionId", session._id))
+			.take(MAX_ROOM_SEATS_READ);
+		if (
+			others.some(
+				(other) =>
+					other._id !== seat._id && other.role !== "watcher" && !other.kickedAt,
+			)
+		)
+			count++;
+	}
+	return count;
+}
+
+/**
  * Open invites to rooms that still take players, newest first, from nobody
  * blocked. A locked room's invite shows again once the host unlocks it.
  */
@@ -857,6 +921,14 @@ export const sendRequest = mutation({
 		}
 		await setLink(ctx, userId, otherUserId, "outgoing", now);
 		await setLink(ctx, otherUserId, userId, "incoming", now);
+		// Entering the same code again asks once.
+		if (mine?.state !== "outgoing") {
+			await notifyFriendRequest(
+				ctx,
+				otherUserId,
+				(await personOf(ctx, userId)).name,
+			);
+		}
 		return "sent";
 	},
 });
@@ -1016,6 +1088,13 @@ export const invite = mutation({
 			toUserId,
 			createdAt: now,
 		});
+		await notifyInvite(
+			ctx,
+			toUserId,
+			(await personOf(ctx, userId)).name,
+			session,
+			session.joinCode,
+		);
 		return "sent";
 	},
 });

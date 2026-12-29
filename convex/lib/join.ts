@@ -22,6 +22,7 @@ import {
 	markConnected,
 	requireGuestProof,
 } from "./gameSession";
+import { notifyRoomJoin } from "./push";
 import { claimSeatOnJoin, type TableGameType } from "./tableSeats";
 
 type ParticipantId = Id<"sessionParticipants">;
@@ -89,13 +90,18 @@ async function admitParticipant(
 	if (participants.length >= MAX_ROOM_PARTICIPANTS) {
 		throw gameError("roomFull");
 	}
-	return await insertParticipant(ctx, {
+	const participantId = await insertParticipant(ctx, {
 		sessionId: session._id,
 		userId,
 		guestId: args.guestId,
 		displayName: args.displayName,
 		role: args.asSpectator ? "watcher" : "player",
 	});
+	if (!args.asSpectator) {
+		const joined = await ctx.db.get(participantId);
+		await notifyRoomJoin(ctx, session, joined?.displayName ?? args.displayName);
+	}
+	return participantId;
 }
 
 /** How a joiner came in: a room code (with a card seat secret, if any) or a share link. */

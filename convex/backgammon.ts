@@ -43,6 +43,7 @@ import {
 	hostedSessionArgs,
 	hostGame,
 } from "./lib/hostedSession";
+import { scheduleTurnCheck } from "./lib/push";
 
 /** Rolling and moving wait while a double is waiting for its answer. */
 function requireNoPendingDouble(state: Doc<"backgammonGameStates">) {
@@ -146,6 +147,7 @@ export const rollDice = mutation({
 			dice,
 			createdAt: now,
 		});
+		await scheduleTurnCheck(ctx, args.sessionId);
 		return dice;
 	},
 });
@@ -193,6 +195,7 @@ export const applyMove = mutation({
 			dice: [result.usedDie],
 			createdAt: now,
 		});
+		await scheduleTurnCheck(ctx, args.sessionId);
 	},
 });
 
@@ -224,6 +227,7 @@ export const endTurn = mutation({
 			dice: [],
 			createdAt: now,
 		});
+		await scheduleTurnCheck(ctx, args.sessionId);
 	},
 });
 
@@ -260,6 +264,7 @@ export const offerDouble = mutation({
 			cubeValue: cube.value * 2,
 			createdAt: now,
 		});
+		await scheduleTurnCheck(ctx, args.sessionId);
 		return null;
 	},
 });
@@ -306,6 +311,7 @@ export const answerDouble = mutation({
 			dice: [],
 			createdAt: now,
 		});
+		await scheduleTurnCheck(ctx, args.sessionId);
 		return null;
 	},
 });
@@ -329,6 +335,7 @@ export const rematch = mutation({
 				cube: state.cube ? newBackgammonCube() : undefined,
 			};
 		});
+		await scheduleTurnCheck(ctx, args.sessionId);
 	},
 });
 

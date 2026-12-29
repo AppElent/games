@@ -116,6 +116,8 @@ export const serverErrors = {
 	inviteNotAllowed: "You can only invite friends and people you played with.",
 	inviteRemoved: "That player was removed from this room.",
 	inviteTooMany: "You sent 10 invites this hour. Try again later.",
+	pushTokenInvalid:
+		"This phone couldn't be set up for notifications. Try again later.",
 	inviteNotHost: "Only the host can invite players to this room.",
 	signInToJoin: "Sign in to join this game.",
 	sessionNotFound: "This game no longer exists.",
