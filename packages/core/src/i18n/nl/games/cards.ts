@@ -1009,8 +1009,8 @@ export const cards = {
 					hint: "Speel tot 15 strafpunten in plaats van 10.",
 				},
 				vuileWas: {
-					label: "Vuile was",
-					hint: "Een hand met alleen boeren, vrouwen, heren en azen mag je ruilen voor een nieuwe.",
+					label: "Witte was ruilen",
+					hint: "Ruil je eigen hand met alleen boeren, vrouwen, heren en azen voor nieuwe kaarten van de stapel. De anderen houden hun kaarten.",
 				},
 				armoede: {
 					label: "Armoede",
@@ -1030,7 +1030,7 @@ export const cards = {
 				},
 				witteWas: {
 					label: "Witte was",
-					hint: "Laat een hand met alleen boeren, vrouwen, heren en azen zien voor een nieuwe deling. Een valse witte was kost een punt.",
+					hint: "Laat een hand met alleen boeren, vrouwen, heren en azen zien en iedereen krijgt nieuwe kaarten. Een valse witte was kost een punt.",
 				},
 			},
 		},
