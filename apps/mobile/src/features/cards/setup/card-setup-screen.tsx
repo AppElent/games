@@ -16,13 +16,15 @@ import {
 } from "@arcadeclub/core/cards/engine";
 import {
 	houseRuleSwitches,
+	matchLength,
 	specialCardSwitch,
 	specialCards,
 } from "@arcadeclub/core/cards/table-view";
 import { gameErrorMessage } from "@arcadeclub/core/errors";
 import { initialHouseRules, setHouseRule } from "@arcadeclub/core/table-engine";
 import { useRouter } from "expo-router";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Platform } from "react-native";
 import { haptics } from "../../../feedback/haptics";
 import { playerCount, plural, useI18n } from "../../../i18n";
 import { Button } from "../../../ui/button";
@@ -42,6 +44,7 @@ import {
 	SetupSection,
 	StrengthField,
 } from "../../table/setup-fields";
+import { speakQueued } from "../../table/use-table-announcer";
 import { PlayingCard } from "../deck/playing-card";
 import { RulesSheet } from "../deck/rules-sheet";
 import { useCardWords } from "../deck/use-card-words";
@@ -90,6 +93,8 @@ function Setup({
 	const seats = solo ? opponents + 1 : null;
 	const houseRules = houseRuleSwitches(words, game, seats);
 	const special = useMemo(() => specialCards(words, game), [words, game]);
+	const length = matchLength(words, game, options, seats);
+	useSpokenChange(length);
 	const toggle = (id: string, on: boolean) =>
 		setOptions((current) => setHouseRule(game.options, current, id, on));
 
@@ -200,6 +205,15 @@ function Setup({
 					onChange={toggle}
 					testPrefix="cards"
 				/>
+				{length ? (
+					<AppText
+						variant="caption"
+						accessibilityLiveRegion="polite"
+						testID="cards-match-length"
+					>
+						{length}
+					</AppText>
+				) : null}
 				<Notice
 					message={
 						hosting.error
@@ -234,4 +248,17 @@ function Setup({
 			/>
 		</>
 	);
+}
+
+/**
+ * Reads out a line when it changes, not when the screen opens. Android hears
+ * it through the live region; iOS has none, so VoiceOver is told directly.
+ */
+function useSpokenChange(text: string | null) {
+	const shown = useRef(text);
+	useEffect(() => {
+		if (text === shown.current) return;
+		shown.current = text;
+		if (text !== null && Platform.OS === "ios") speakQueued(text);
+	}, [text]);
 }

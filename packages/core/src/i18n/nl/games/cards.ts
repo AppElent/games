@@ -41,6 +41,9 @@ export const cards = {
 		openRoom: "Kamer openen",
 		creating: "Schudden...",
 		couldNotCreate: "De tafel kon niet worden klaargezet",
+		matchLength: "{rounds} rondes, tot {cards} kaarten per speler.",
+		matchLengthRange:
+			"Van {fewest} rondes met {max} spelers tot {most} met {min}.",
 		rulesButton: "Spelregels",
 		youFallback: "Jij",
 	},
