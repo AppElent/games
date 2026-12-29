@@ -650,9 +650,10 @@ describe("room join pushes after a handoff", () => {
 
 describe("friend request and invite pushes", () => {
 	async function codeOf(t: T, subject: string, name: string) {
-		return await as(t, subject).mutation(api.friends.ensureCode, {
+		const link = await as(t, subject).mutation(api.friends.ensureFriendLink, {
 			displayName: name,
 		});
+		return link.code;
 	}
 
 	it("pushes a friend request once, and an invite to the room's code", async () => {
@@ -769,10 +770,10 @@ describe("deleting and exporting", () => {
 describe("delivery", () => {
 	/** A friend request from the host queued for Bob, not yet sent. */
 	async function queueFriendRequest(t: T) {
-		const code = await as(t, BOB).mutation(api.friends.ensureCode, {
+		const { code } = await as(t, BOB).mutation(api.friends.ensureFriendLink, {
 			displayName: "Bob",
 		});
-		await as(t, HOST_USER).mutation(api.friends.ensureCode, {
+		await as(t, HOST_USER).mutation(api.friends.ensureFriendLink, {
 			displayName: "Host",
 		});
 		await as(t, HOST_USER).mutation(api.friends.sendRequest, {

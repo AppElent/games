@@ -212,7 +212,11 @@ export const profile = {
 		link: {
 			title: "Vriend toevoegen",
 			confirm: "Een vriendschapsverzoek sturen naar de speler met code {code}?",
+			checking: "Even kijken wie deze link stuurde…",
+			confirmPerson: "Een vriendschapsverzoek sturen naar {name}?",
+			alreadyFriends: "Je bent al vrienden met {name}.",
 			send: "Vriendschapsverzoek sturen",
+			cancel: "Annuleren",
 			sending: "Je vriendschapsverzoek wordt verstuurd…",
 			sent: "Vriendschapsverzoek verstuurd. Jullie zijn vrienden zodra het geaccepteerd is.",
 			nowFriends: "Jullie zijn nu vrienden.",

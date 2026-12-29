@@ -75,7 +75,11 @@ function pickQuery(link: QueryLink, read: (key: string) => string | undefined) {
 function parseQuery(query: string): Map<string, string> {
 	const values = new Map<string, string>();
 	for (const pair of query.split("&")) {
-		const [rawKey = "", rawValue = ""] = pair.split("=", 2);
+		// Split at the first "=" only: a value with more in it stays whole, so
+		// its check refuses it rather than seeing a cut-down valid value.
+		const at = pair.indexOf("=");
+		const rawKey = at === -1 ? pair : pair.slice(0, at);
+		const rawValue = at === -1 ? "" : pair.slice(at + 1);
 		const key = decode(rawKey);
 		const value = decode(rawValue);
 		if (key && value !== null && !values.has(key)) values.set(key, value);
@@ -240,6 +244,7 @@ export const APP_LINK_SCHEMES = [
  */
 const SHARE_TOKEN = /^share_[0-9a-f]{32}$/;
 const JOIN_CODE = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/;
+const FRIEND_LINK_FROM = /^[0-9a-z]{16,64}$/;
 
 export const APP_LINKS: readonly AppLink[] = [
 	{
@@ -256,11 +261,17 @@ export const APP_LINKS: readonly AppLink[] = [
 	},
 	{
 		path: "/friend",
-		// `friendLinkPath` in `@arcadeclub/core/friends`: a friend code has the room-code alphabet and length.
-		query: { code: JOIN_CODE },
-		// `app/friend.tsx`; without a valid code it says the link is incomplete.
-		route: (params) =>
-			params.code ? `/friend?code=${params.code}` : "/friend",
+		// `friendLinkPath` in `@arcadeclub/core/friends`: a friend code has the
+		// room-code alphabet and length; `from`, the sharer's player id, has
+		// `FRIEND_LINK_FROM`'s shape.
+		query: { code: JOIN_CODE, from: FRIEND_LINK_FROM },
+		// `app/friend.tsx`; without a valid code it says the link is incomplete,
+		// and without `from` it asks by code alone.
+		route: (params) => {
+			if (!params.code) return "/friend";
+			const path = `/friend?code=${params.code}`;
+			return params.from ? `${path}&from=${params.from}` : path;
+		},
 		comment: "Friend links: a friend code",
 	},
 ];

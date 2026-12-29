@@ -6,21 +6,29 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "#/lib/i18n";
 import { AddFriendDialog } from "../AddFriendDialog";
 
-const calls = { sendRequest: vi.fn(), ensureCode: vi.fn() };
+const calls = { sendRequest: vi.fn(), ensureFriendLink: vi.fn() };
 vi.mock("convex/react", () => ({
 	useMutation: (ref: never) =>
 		getFunctionName(ref) === "friends:sendRequest"
 			? calls.sendRequest
-			: calls.ensureCode,
+			: calls.ensureFriendLink,
 }));
+const navigate = vi.fn();
+vi.mock("@tanstack/react-router", () => ({ useNavigate: () => navigate }));
 vi.mock("@clerk/react", () => ({
 	useUser: () => ({ user: { id: "user_ada", firstName: "Ada" } }),
 }));
 
-function open(code: string | null = "K7QM2X") {
+const ADA = "jd7a5k1m9x3c8v2b6n4q0w5e7r1t3y9u";
+
+function open(code: string | null = "K7QM2X", onClose = vi.fn()) {
 	render(
 		<LocaleProvider initialLocale="en">
-			<AddFriendDialog code={code} onClose={vi.fn()} />
+			<AddFriendDialog
+				code={code}
+				playerId={code ? ADA : null}
+				onClose={onClose}
+			/>
 		</LocaleProvider>,
 	);
 }
@@ -36,16 +44,32 @@ describe("AddFriendDialog", () => {
 	afterEach(() => {
 		cleanup();
 		calls.sendRequest.mockReset();
-		calls.ensureCode.mockReset();
+		calls.ensureFriendLink.mockReset();
+		navigate.mockReset();
+	});
+
+	it("opens the friend page for a pasted link that names its sharer, sending nothing", () => {
+		const BO = "k57b2n8m4q6w1e3r5t7y9u0i2o4p6a8s";
+		const onClose = vi.fn();
+		open("K7QM2X", onClose);
+		fireEvent.change(screen.getByLabelText("Their code"), {
+			target: { value: ` https://arcade.test/friend?code=wx2yz3&from=${BO} ` },
+		});
+		expect(onClose).toHaveBeenCalled();
+		expect(navigate).toHaveBeenCalledWith({
+			to: "/friend",
+			search: { code: "WX2YZ3", from: BO },
+		});
+		expect(calls.sendRequest).not.toHaveBeenCalled();
 	});
 
 	it("shows the account's code spaced for reading aloud", () => {
 		open();
 		expect(screen.getByText("K7Q M2X")).toBeTruthy();
-		expect(calls.ensureCode).not.toHaveBeenCalled();
+		expect(calls.ensureFriendLink).not.toHaveBeenCalled();
 	});
 
-	it("shows the friend link as a QR code to scan", async () => {
+	it("shows the friend link, naming the sharer, as a QR code to scan", async () => {
 		const encode = vi.spyOn(QRCode, "toString");
 		open();
 		const qr = await screen.findByRole("img", {
@@ -54,17 +78,17 @@ describe("AddFriendDialog", () => {
 		const svg = decodeURIComponent(qr.getAttribute("src") ?? "");
 		expect(svg).toContain("<svg");
 		expect(encode).toHaveBeenCalledWith(
-			`${window.location.origin}/friend?code=K7QM2X`,
+			`${window.location.origin}/friend?code=K7QM2X&from=${ADA}`,
 			expect.anything(),
 		);
 		encode.mockRestore();
 	});
 
 	it("makes a code for an account that has none", async () => {
-		calls.ensureCode.mockResolvedValue("ABCDEF");
+		calls.ensureFriendLink.mockResolvedValue({ code: "ABCDEF", playerId: ADA });
 		open(null);
 		await screen.findByText("ABC DEF");
-		expect(calls.ensureCode).toHaveBeenCalledWith({ displayName: "Ada" });
+		expect(calls.ensureFriendLink).toHaveBeenCalledWith({ displayName: "Ada" });
 	});
 
 	it("sends a typed code however it was written", async () => {

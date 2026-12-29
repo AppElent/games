@@ -4,7 +4,7 @@
  * code, such as a room invite, says it is not a friend code. Camera access is
  * asked once per scan; refused, it says so and offers typing the code.
  */
-import { friendCodeFromLink } from "@arcadeclub/core/friends";
+import { friendCodeFromLink, friendLinkFromOf } from "@arcadeclub/core/friends";
 import {
 	type BarcodeScanningResult,
 	CameraView,
@@ -23,7 +23,8 @@ export function FriendScanner({
 	onCode,
 	onCancel,
 }: {
-	onCode: (code: string) => void;
+	/** The scanned code, with the sharer's player id when the link names one. */
+	onCode: (code: string, from: string | null) => void;
 	onCancel: () => void;
 }) {
 	const { t } = useI18n();
@@ -63,7 +64,7 @@ export function FriendScanner({
 		if (code) {
 			done.current = true;
 			haptics.valueEntered();
-			onCode(code);
+			onCode(code, friendLinkFromOf(data));
 			return;
 		}
 		if (data !== rejected) {
