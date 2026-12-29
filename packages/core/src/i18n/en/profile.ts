@@ -228,6 +228,16 @@ export const profile = {
 			join: "Open join screen",
 			dismiss: "Dismiss",
 		},
+		blocked: {
+			show: "Show blocked players",
+			more: "Show more",
+			hide: "Hide blocked players",
+			title: "Blocked players",
+			unblock: "Unblock",
+			unblockLabel: "Unblock {name}",
+			empty: "You haven't blocked anyone.",
+			note: "Unblocking doesn't bring back a friendship. They can send you a request again.",
+		},
 		invite: {
 			action: "Invite a friend",
 			title: "Invite to your room",

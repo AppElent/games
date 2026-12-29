@@ -1,4 +1,5 @@
 import { fmt } from "@arcadeclub/core/i18n/format";
+import { siteHost } from "@arcadeclub/core/reactions";
 import {
 	formatJoinCode,
 	JOIN_CODE_LENGTH,
@@ -9,6 +10,7 @@ import { useQuery } from "convex/react";
 import { AlertCircle } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useMessages } from "#/lib/i18n";
+import { useSiteOrigin } from "#/lib/site-origin";
 import { api } from "../../../../convex/_generated/api";
 import "../party.css";
 import { TvHeader } from "./TvParts";
@@ -20,6 +22,7 @@ import { TvHeader } from "./TvParts";
  */
 export function TvCodeEntry() {
 	const copy = useMessages().party.tv;
+	const site = siteHost(useSiteOrigin());
 	const navigate = useNavigate();
 	const id = useId();
 	const input = useRef<HTMLInputElement>(null);
@@ -117,9 +120,7 @@ export function TvCodeEntry() {
 						{fmt(copy.connecting, { code: formatJoinCode(code) })}
 					</p>
 				) : (
-					<p className="tv-caption tv-muted">
-						{fmt(copy.noRoomYet, { site: "arcade-club.appelent.nl" })}
-					</p>
+					<p className="tv-caption tv-muted">{fmt(copy.noRoomYet, { site })}</p>
 				)}
 				<p role="alert" className="sr-only">
 					{wrong ? copy.noRoom : ""}

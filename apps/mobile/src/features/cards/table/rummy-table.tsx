@@ -85,7 +85,14 @@ export function RummyTable({
 	}
 	const name = cards.games[game.id].name;
 	const you = table.you;
-	const turn = rummyTurn({ view, rules, you, selected, staged });
+	const turn = rummyTurn({
+		view,
+		rules,
+		you,
+		selected,
+		staged,
+		autopilot: onAutopilot(table),
+	});
 	const {
 		live,
 		mine,

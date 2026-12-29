@@ -4,6 +4,7 @@ import {
 	REACTION_SHOW_MS,
 	reactionCoolingDown,
 	reactionShowMs,
+	siteAddress,
 	TV_NAME_MAX_LENGTH,
 	tvName,
 } from "../reactions";
@@ -40,5 +41,29 @@ describe("reactionShowMs", () => {
 	it("trims a late one and skips an old one", () => {
 		expect(reactionShowMs(10_000, 11_500)).toBe(REACTION_SHOW_MS - 1_500);
 		expect(reactionShowMs(10_000, 70_000)).toBeLessThanOrEqual(0);
+	});
+});
+
+describe("siteAddress", () => {
+	it("names the production site", () => {
+		expect(siteAddress("https://arcade-club.appelent.nl", "/tv")).toBe(
+			"arcade-club.appelent.nl/tv",
+		);
+	});
+
+	it("names staging, a preview and local dev as themselves", () => {
+		expect(siteAddress("https://arcade-club-stg.appelent.nl/", "/tv")).toBe(
+			"arcade-club-stg.appelent.nl/tv",
+		);
+		expect(
+			siteAddress("https://arcadeclub-pr-42.appelent.workers.dev", "/join"),
+		).toBe("arcadeclub-pr-42.appelent.workers.dev/join");
+		expect(siteAddress("http://localhost:3000", "/join")).toBe(
+			"localhost:3000/join",
+		);
+	});
+
+	it("is the bare path without an origin", () => {
+		expect(siteAddress("", "/tv")).toBe("/tv");
 	});
 });

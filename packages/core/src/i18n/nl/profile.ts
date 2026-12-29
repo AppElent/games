@@ -234,6 +234,16 @@ export const profile = {
 			join: "Naar ‘Meedoen’",
 			dismiss: "Negeren",
 		},
+		blocked: {
+			show: "Geblokkeerde spelers tonen",
+			more: "Meer tonen",
+			hide: "Geblokkeerde spelers verbergen",
+			title: "Geblokkeerde spelers",
+			unblock: "Deblokkeren",
+			unblockLabel: "{name} deblokkeren",
+			empty: "Je hebt niemand geblokkeerd.",
+			note: "Deblokkeren maakt jullie niet weer vrienden. Die persoon kan je wel weer een verzoek sturen.",
+		},
 		invite: {
 			action: "Vriend uitnodigen",
 			title: "Uitnodigen voor je room",
