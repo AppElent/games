@@ -1,7 +1,8 @@
 /**
  * Draws nothing. Opens what a tapped push is about (APP-1238): the game or
- * room, the room an invite is for (joined straight away, APP-2326), or
- * Profile for a friend request. Nothing in a push is trusted beyond the shapes
+ * room, the room an invite is for (joined straight away, APP-2326),
+ * Profile for a friend request, or today's daily Sudoku for the phone's own
+ * reminder (APP-2225). Nothing in a push is trusted beyond the shapes
  * `pushTargetOf` accepts.
  */
 import { type PushTarget, pushTargetOf } from "@arcadeclub/core/push";
@@ -9,6 +10,13 @@ import * as Notifications from "expo-notifications";
 import { type Href, router } from "expo-router";
 import { useEffect } from "react";
 import { roomHref } from "../sessions/session-routes";
+import { isSudokuReminder } from "./sudoku-reminder";
+
+/** The day it is when tapped, not the day it was sent (`DailyCard`). */
+export const SUDOKU_REMINDER_HREF: Href = {
+	pathname: "/sudoku",
+	params: { open: "today" },
+};
 
 export function pushHref(target: PushTarget): Href | null {
 	switch (target.kind) {
@@ -40,8 +48,13 @@ function follow(response: Notifications.NotificationResponse | null) {
 	const id = `${response.notification.request.identifier}@${response.notification.date}`;
 	if (id === lastFollowed) return;
 	lastFollowed = id;
-	const target = pushTargetOf(response.notification.request.content.data);
-	const href = target ? pushHref(target) : null;
+	const data = response.notification.request.content.data;
+	const target = pushTargetOf(data);
+	const href = isSudokuReminder(data)
+		? SUDOKU_REMINDER_HREF
+		: target
+			? pushHref(target)
+			: null;
 	if (!href) return;
 	// A tick later, so a cold start's router has mounted its first screen.
 	setTimeout(() => router.navigate(href));
