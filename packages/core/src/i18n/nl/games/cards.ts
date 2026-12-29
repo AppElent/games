@@ -411,7 +411,7 @@ export const cards = {
 		knockWithMelds: "Klop met deze combinaties",
 		deadwoodLabel: "Losse kaarten",
 		bonusHeading: "Partijbonussen",
-		handPointsRow: "Rondes",
+		handPointsRow: "Rondepunten",
 		gameBonusRow: "Partijbonus",
 		boxBonusRow: {
 			one: "Rondebonus ({count} ronde)",

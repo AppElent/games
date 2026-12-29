@@ -407,7 +407,7 @@ export const cards = {
 		knockWithMelds: "Knock with these melds",
 		deadwoodLabel: "Deadwood",
 		bonusHeading: "Match bonuses",
-		handPointsRow: "Hands",
+		handPointsRow: "Hand points",
 		gameBonusRow: "Game bonus",
 		boxBonusRow: {
 			one: "Box bonus ({count} hand)",
