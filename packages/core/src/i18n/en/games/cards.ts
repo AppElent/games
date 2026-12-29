@@ -997,8 +997,8 @@ export const cards = {
 					hint: "Play until 15 penalty points instead of 10.",
 				},
 				vuileWas: {
-					label: "Vuile was",
-					hint: "A hand of only jacks, queens, kings and aces may be swapped for a new one.",
+					label: "Swap a witte was",
+					hint: "Swap your own hand of only jacks, queens, kings and aces for new cards from the stock. The others keep their cards.",
 				},
 				armoede: {
 					label: "Armoede",
@@ -1018,7 +1018,7 @@ export const cards = {
 				},
 				witteWas: {
 					label: "Witte was",
-					hint: "Show a hand of only jacks, queens, kings and aces for a new deal. A false claim costs a point.",
+					hint: "Show a hand of only jacks, queens, kings and aces and everyone gets new cards. A false claim costs a point.",
 				},
 			},
 		},

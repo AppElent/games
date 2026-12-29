@@ -5,7 +5,11 @@
  * `games.cards.games` in both locales. A game that fits no family needs a new
  * family module and a table component, not a new backend.
  */
-import { moveAtStrength, tableBotStrength } from "../bot-strength";
+import {
+	type BotStrength,
+	moveAtStrength,
+	tableBotStrength,
+} from "../bot-strength";
 import { GameRuleError } from "../errors";
 import type { Rng } from "../random";
 import {
@@ -371,6 +375,7 @@ type FamilyModule<F extends Family> = {
 		state: FamilyTypes[F]["state"],
 		bots: readonly number[],
 		random: Rng,
+		strength: BotStrength,
 	) => BotMove<FamilyTypes[F]["action"]> | null;
 	/** A random legal move of the same kind as the bot's, for a weaker bot. */
 	wild: (
@@ -501,9 +506,10 @@ export function botMove(
 ): BotMove<CardAction> | null {
 	const family = familyOf(game.family);
 	const rules = rulesFor(game, options, seatsOf(state));
+	const strength = tableBotStrength(options);
 	return moveAtStrength(
-		family.bot(rules, state, bots, random),
-		tableBotStrength(options),
+		family.bot(rules, state, bots, random, strength),
+		strength,
 		random,
 		(move) => {
 			const action = family.wild(rules, state, move, random);

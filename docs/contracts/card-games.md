@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing card games (Pesten, Mau-Mau, Jokeren, Eenentwintigen, Hartenjagen, Klaverjassen, Gin Rummy, Boerenbridge, Toepen), the card engine, its stored state, seat claims or card art.
-version: 1.9.0
+version: 1.10.0
 status: current
 ---
 
@@ -36,8 +36,8 @@ seat claims, read [the decision](../adr/0001-card-games-use-rule-families-and-co
   screen knows the count and disables the switch below it; in a room it stays open
   with "Counts from N players", and the lobby names the count it waits for
   (`houseRuleLabel`). With `on`, such a rule is on by default from that many players. An option with `append` adds items to a
-  list field instead of replacing it, so two such options combine (Toepen's vuile
-  was and armoede each add a kind of hand that may be swapped). Options that share a
+  list field instead of replacing it, so two such options combine (Toepen's
+  `vuileWas`, shown as "Witte was ruilen", and armoede each add a kind of hand that may be swapped). Options that share a
   `group` exclude each other, such as match lengths or Boerenbridge's only up and
   only down;
   `toggleHouseRule` keeps the setup screens to one, and the server refuses two.
@@ -155,7 +155,13 @@ House rules are shallow patches on these fields, as in the other families.
   has. "Across" is skipped for an odd number of seats.
 - The bot picks its card through `CARD_CHOOSERS`, keyed by `scoring`. For penalty cards
   it ducks under the winning card, dumps its most dangerous card when it cannot follow,
-  and passes its most dangerous cards. Under `lastTrick` it spends its weakest legal
+  and passes its most dangerous cards. Above Easy, where `shootTheMoon` is on, it also
+  shoots the moon: with a hand that should take every trick that matters, judged
+  against the cards still out, it passes its lowest cards, leads cards nobody can
+  beat and wins every trick it can, and drops back to ducking once anyone else takes
+  a penalty card. Once half the deal is played and one other seat holds every
+  penalty card taken, it takes a trick with a point in it to stop that seat, and
+  never feeds it one when void. Easy plays as before (`botTricksMove`'s `strength`). Under `lastTrick` it spends its weakest legal
   card and keeps the best for the last trick. For points and roem it calls trump on a
   strong hand, draws trumps with the top trump, feeds points to a partner holding the
   trick and wins cheaply. A top side card counts as a sure winner only while no
