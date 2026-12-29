@@ -2021,9 +2021,22 @@ describe("gin rummy", () => {
 					ids("H6 H7 H8 H9").sort().join(),
 				].sort(),
 			);
-			// Never one that leaves a card its own melds could take.
+			// Never one that leaves out a nine its set could take.
 			for (const option of options) {
 				expect(option.deadwood).not.toContain("H9#0");
+			}
+		});
+
+		it("offers a run cut short at the real knock limit", () => {
+			// H5 left out costs 5 points but keeps H6 and H7 off the hearts run.
+			const hand = ids("H2 H3 H4 H5 S7 S8 S9 S10 SJ DA");
+			const options = knockArrangements(hand, rules);
+			expect(options[0].points).toBe(1);
+			expect(options.map((option) => option.deadwood.sort())).toContainEqual(
+				ids("DA H5").sort(),
+			);
+			for (const option of options) {
+				expect(option.points).toBeLessThanOrEqual(rules.knockLimit);
 			}
 		});
 

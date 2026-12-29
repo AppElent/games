@@ -321,9 +321,9 @@ export function arrangeHand(
 /**
  * Every way to lay these cards open as melds with at most `limit` deadwood
  * points, least deadwood first. Only arrangements that leave no meld unmade in
- * the deadwood, and no deadwood card one of their melds could take, count, so
- * each one is a real choice. The first is what
- * `arrangeHand` picks.
+ * the deadwood, and no deadwood card one of their sets could take, count, so
+ * each one is a real choice; a run may stop short to keep the defender off it.
+ * The first is what `arrangeHand` picks.
  */
 export function knockArrangements(
 	hand: readonly CardId[],
@@ -340,9 +340,14 @@ export function knockArrangements(
 		if (!options.some(free)) {
 			const deadwood = hand.filter((card) => !used.has(card));
 			const points = handPoints(deadwood, rules);
-			// A card left out that one of these melds could take only adds deadwood.
+			// A card a set could take only adds deadwood: the defender can't
+			// lay off on the set what the knocker holds. A run end left out is a
+			// real choice, as it keeps the defender off that run.
 			const wasted = deadwood.some((card) =>
-				chosen.some((meld) => ginMeld([...meld.cards, card], rules)),
+				chosen.some(
+					(meld) =>
+						meld.kind === "set" && ginMeld([...meld.cards, card], rules),
+				),
 			);
 			if (points <= limit && !wasted) {
 				found.push({ melds: [...chosen], deadwood, points });

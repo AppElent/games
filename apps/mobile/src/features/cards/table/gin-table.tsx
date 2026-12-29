@@ -94,6 +94,8 @@ export function GinTable({
 	const name = cards.games[game.id].name;
 	const you = table.you;
 	const turn = ginTurn({ view, rules, you, selected });
+	// A seat on autopilot offers no moves of its own.
+	const autopilot = onAutopilot(table);
 	const { live, mine, drawing, playing, layingOff, selection, singleCard } =
 		turn;
 	const knocker = view.knock ? seatName(cards, table, view.knock.seat) : "";
@@ -108,6 +110,7 @@ export function GinTable({
 	// biome-ignore lint/correctness/useExhaustiveDependencies: clears when the step changes.
 	useEffect(() => {
 		setSelected([]);
+		setChoosing(false);
 	}, [step]);
 
 	const fresh = useFreshCards(view.hand, mine, view.events);
@@ -165,8 +168,9 @@ export function GinTable({
 				? { type, card: singleCard, melds }
 				: { type, card: singleCard },
 		);
-		setSelected([]);
-		setChoosing(false);
+		// A chosen knock keeps its picker and choice until the turn moves on,
+		// so a refused one can be fixed and sent again.
+		if (!chosen) setSelected([]);
 	}
 
 	function layOff(meld: Meld, order: CardId[]) {
@@ -252,7 +256,7 @@ export function GinTable({
 							landing={flights.landing}
 							zones={flights.zones}
 							stockAction={
-								drawing
+								drawing && !autopilot
 									? {
 											label: cards.gin.drawStock,
 											run: () => {
@@ -264,7 +268,7 @@ export function GinTable({
 									: undefined
 							}
 							discardAction={
-								turn.canTakeDiscard && view.top
+								turn.canTakeDiscard && view.top && !autopilot
 									? {
 											label: fmt(cards.gin.takeDiscard, {
 												card: cardName(cards, view.top),
@@ -629,13 +633,14 @@ export function GinTable({
 						</EndPanel>
 					) : null}
 					<GinMeldChoice
-						open={choosing && turn.arrangements.length > 1}
+						open={choosing && !autopilot && turn.arrangements.length > 1}
 						arrangements={turn.arrangements}
 						choice={choice}
 						onChoose={setChoice}
 						onKnock={() => finishTurn("knock", turn.arrangements[choice])}
 						onClose={() => setChoosing(false)}
 						pending={controls.pending}
+						error={controls.error}
 					/>
 					<Sheet
 						open={scoresOpen}

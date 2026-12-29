@@ -27,6 +27,7 @@ export function GinMeldChoice({
 	onKnock,
 	onClose,
 	pending,
+	error,
 }: {
 	open: boolean;
 	arrangements: readonly GinArrangement[];
@@ -35,6 +36,8 @@ export function GinMeldChoice({
 	onKnock: () => void;
 	onClose: () => void;
 	pending: boolean;
+	/** Why the last knock was refused, shown here so the sheet doesn't hide it. */
+	error: string;
 }) {
 	const { t, locale } = useI18n();
 	const cards = t.games.cards;
@@ -101,6 +104,15 @@ export function GinMeldChoice({
 					);
 				})}
 			</View>
+			{error ? (
+				<AppText
+					variant="secondary"
+					accessibilityRole="alert"
+					testID="cards-meld-choice-error"
+				>
+					{error}
+				</AppText>
+			) : null}
 			<Button
 				label={cards.gin.knockWithMelds}
 				disabled={pending}
