@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing how online games create, join, seat, start, finish or reopen a session, or how a game route renders.
-version: 1.9.0
+version: 1.10.0
 status: current
 ---
 
@@ -80,7 +80,9 @@ skill.
   `sessions.joinByToken`. A client that leaves it out (an installed phone build from
   before the cube) gets no player's seat back from either in a backgammon game with
   the cube: `ownSeat` answers null and a join or rejoin raises `updateToPlayCube`, so
-  it never sits at a board where it cannot answer a double. Watchers, other games and
+  it never sits at a board where it cannot answer a double. Asking to watch does not
+  get round this: a spectator join that would hand back the account's player seat
+  raises `updateToPlayCube` too. Watchers, other games and
   backgammon without the cube ignore the flag (`needsCubeUpdate` in
   `convex/lib/duel.ts`).
 - A seat carries the player's avatar and hue (`playerProfiles`, through

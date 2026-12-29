@@ -1053,6 +1053,37 @@ describe("a phone that predates the doubling cube", () => {
 		expect(game?.state?.blackParticipantId).toBe(joiner);
 	});
 
+	it("refuses a seat the account holds in a cube game to a spectator join without the flag", async () => {
+		const t = setup();
+		const { hostId, token } = await backgammon(t, true);
+		const { participantId: joiner } = await joinAsAccount(t, token, CUBE);
+		for (const subject of [HOST_USER, "user_joiner"]) {
+			await expectCode(
+				joinAsAccount(t, token, { asSpectator: true }, subject),
+				"updateToPlayCube",
+			);
+		}
+		expect(
+			(await joinAsAccount(t, token, { ...CUBE, asSpectator: true }))
+				.participantId,
+		).toBe(joiner);
+		expect(
+			(await joinAsAccount(t, token, { ...CUBE, asSpectator: true }, HOST_USER))
+				.participantId,
+		).toBe(hostId);
+		// A watcher coming back to watch is let in, flag or not.
+		const { participantId: watcher } = await joinAsAccount(
+			t,
+			token,
+			{ asSpectator: true },
+			"user_watcher",
+		);
+		expect(
+			(await joinAsAccount(t, token, { asSpectator: true }, "user_watcher"))
+				.participantId,
+		).toBe(watcher);
+	});
+
 	it("rejoins a seat without the flag in backgammon without the cube", async () => {
 		const t = setup();
 		const { hostId, token } = await backgammon(t, false);
