@@ -435,7 +435,11 @@ export function Hand({
 
 	// The card that has focus. Playing it unmounts it, which would drop focus to
 	// the page, so the card that takes its place (or the hand) gets focus instead.
-	const focused = useRef<{ card: CardId; index: number } | null>(null);
+	const focused = useRef<{
+		card: CardId;
+		index: number;
+		element: Element;
+	} | null>(null);
 	useLayoutEffect(() => {
 		const list = scroller.current;
 		const last = focused.current;
@@ -477,14 +481,21 @@ export function Hand({
 						? Array.prototype.indexOf.call(event.currentTarget.children, slot)
 						: -1;
 					focused.current =
-						index >= 0 && hand[index] ? { card: hand[index], index } : null;
+						index >= 0 && hand[index]
+							? { card: hand[index], index, element: event.target }
+							: null;
 				}}
 				onBlur={(event) => {
-					// Moving elsewhere forgets the card; losing focus to an unmount does not.
-					const to = event.relatedTarget;
-					if (to && !event.currentTarget.contains(to)) {
-						focused.current = null;
-					}
+					// Leaving a card that is still there forgets it; losing focus to its unmount does not.
+					const from = event.target;
+					window.setTimeout(() => {
+						if (from.isConnected && from === document.activeElement) {
+							return;
+						}
+						if (from.isConnected && focused.current?.element === from) {
+							focused.current = null;
+						}
+					});
 				}}
 			>
 				{hand.map((card, index) => {

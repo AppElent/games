@@ -59,7 +59,7 @@ function setup(rolls: number) {
 			() => 0.5,
 		);
 	}
-	const view = viewDiceGame(game, [], state, 0) as ScoresheetView;
+	let view = viewDiceGame(game, [], state, 0) as ScoresheetView;
 	const act = vi.fn();
 	const controls = (pending: boolean) =>
 		({
@@ -83,6 +83,12 @@ function setup(rolls: number) {
 	return {
 		act,
 		rerender: (pending: boolean) => rendered.rerender(ui(pending)),
+		// The server's answer to a move: the next state replaces the view.
+		answer: (action: Parameters<typeof applyDiceAction>[4]) => {
+			state = applyDiceAction(game, [], state, 0, action, () => 0.5);
+			view = viewDiceGame(game, [], state, 0) as ScoresheetView;
+			rendered.rerender(ui(false));
+		},
 	};
 }
 
@@ -104,13 +110,22 @@ describe("Yatzy focus", () => {
 	});
 
 	it("moves focus to the turn status after scoring", () => {
-		const { act } = setup(1);
+		const { act, rerender, answer } = setup(1);
 		const score = screen.getAllByRole("button", { name: /^Score \d+ in / })[0];
 		score.focus();
 		fireEvent.click(score);
 		expect(act).toHaveBeenCalledWith(
 			expect.objectContaining({ type: "score" }),
 		);
-		expect(document.activeElement?.textContent).toBe("Your turn");
+		const status = document.activeElement;
+		expect(status?.textContent).toBe("Your turn");
+		rerender(true);
+		answer(act.mock.calls[0][0]);
+		// The turn passed and the score buttons are gone; focus stays on the status.
+		expect(screen.queryAllByRole("button", { name: /^Score \d+ in / })).toEqual(
+			[],
+		);
+		expect(document.activeElement).toBe(status);
+		expect(status?.textContent).not.toBe("Your turn");
 	});
 });

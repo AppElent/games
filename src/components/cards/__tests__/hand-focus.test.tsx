@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render } from "@testing-library/react";
+import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { Hand } from "../Table";
 
@@ -65,5 +65,16 @@ describe("Hand focus after a card is played", () => {
 		getByText("Elsewhere").focus();
 		rerender(hand(["2S"]));
 		expect(document.activeElement).toBe(getByText("Elsewhere"));
+	});
+
+	it("does not pull focus back after the player left the hand for the page", async () => {
+		const { rerender } = render(hand(["2S", "5H"]));
+		named("5H")?.focus();
+		// Clicking the table background: focus falls to the page while the card stays.
+		named("5H")?.blur();
+		await act(() => new Promise((done) => setTimeout(done)));
+		// Later the hand is dealt anew without the player doing anything.
+		rerender(hand(["3C", "9D"]));
+		expect(document.activeElement).toBe(document.body);
 	});
 });
