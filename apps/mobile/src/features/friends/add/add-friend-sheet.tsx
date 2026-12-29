@@ -1,7 +1,9 @@
 /**
  * Add a friend: this player's own code to share, with its link as a QR code
  * for a friend's phone to scan, or a friend's code to send a request to,
- * typed or scanned from their QR code. The code is made on first open
+ * typed or scanned from their QR code; a scanned link that names its sharer
+ * opens the friend link screen instead (`app/friend.tsx`), which asks first.
+ * The code is made on first open
  * (`friends.ensureFriendLink`).
  */
 import { gameErrorMessage } from "@arcadeclub/core/errors";
@@ -12,6 +14,7 @@ import {
 	normalizeFriendCode,
 } from "@arcadeclub/core/friends";
 import { useMutation } from "convex/react";
+import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { api } from "../../../convex/api";
@@ -53,6 +56,7 @@ export function AddFriendSheet({
 	const copy = t.profile.friends;
 	const sheet = copy.sheet;
 	const tokens = useTokens();
+	const router = useRouter();
 	const { displayName } = usePlayerIdentity();
 	const ensureLink = useMutation(api.friends.ensureFriendLink);
 	const sendRequest = useMutation(api.friends.sendRequest);
@@ -167,8 +171,18 @@ export function AddFriendSheet({
 			<View style={styles.form}>
 				{scanning ? (
 					<FriendScanner
-						onCode={(scanned) => {
+						onCode={(scanned, from) => {
 							setScanning(false);
+							// A link that names its sharer opens its own screen, which
+							// shows who it is and sends only once the player confirms.
+							if (from) {
+								close();
+								router.push({
+									pathname: "/friend",
+									params: { code: scanned, from },
+								});
+								return;
+							}
 							// Kept in the field, so a failed request can be sent again.
 							setTheirs(scanned);
 							void send(scanned);

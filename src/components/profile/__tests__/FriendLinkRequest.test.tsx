@@ -25,12 +25,25 @@ vi.mock("@clerk/react", () => ({
 
 const BO = "jd7a5k1m9x3c8v2b6n4q0w5e7r1t3y9u";
 
-function open(code: string, from?: string) {
-	render(
+const CY = "k57b2n8m4q6w1e3r5t7y9u0i2o4p6a8s";
+const bo = {
+	state: "person",
+	name: "Bo",
+	avatar: null,
+	hue: null,
+	friends: false,
+} as const;
+
+function page(code: string, from?: string) {
+	return (
 		<LocaleProvider initialLocale="en">
 			<FriendLinkRequest code={code} from={from} />
-		</LocaleProvider>,
+		</LocaleProvider>
 	);
+}
+
+function open(code: string, from?: string) {
+	return render(page(code, from));
 }
 
 describe("FriendLinkRequest", () => {
@@ -41,13 +54,7 @@ describe("FriendLinkRequest", () => {
 	});
 
 	it("shows who sent the link and sends only once the player confirms", async () => {
-		calls.previewLink.mockResolvedValue({
-			state: "person",
-			name: "Bo",
-			avatar: null,
-			hue: null,
-			friends: false,
-		});
+		calls.previewLink.mockResolvedValue(bo);
 		calls.sendRequest.mockResolvedValue("sent");
 		open("k7qm2x", BO);
 
@@ -76,6 +83,37 @@ describe("FriendLinkRequest", () => {
 			code: "K7QM2X",
 			displayName: "Ada",
 		});
+	});
+
+	it("leaves on Cancel without sending", async () => {
+		calls.previewLink.mockResolvedValue(bo);
+		open("K7QM2X", BO);
+		const cancel = await screen.findByRole("link", { name: "Cancel" });
+		fireEvent.click(cancel);
+		expect(calls.sendRequest).not.toHaveBeenCalled();
+	});
+
+	it("starts afresh for another link, never keeping the last sharer", async () => {
+		calls.previewLink.mockResolvedValueOnce(bo);
+		const view = open("K7QM2X", BO);
+		await screen.findByText("Send a friend request to Bo?");
+		calls.previewLink.mockResolvedValueOnce({ state: "unknown" });
+		view.rerender(page("WX2YZ3", CY));
+		expect(screen.queryByText("Bo")).toBeNull();
+		await screen.findByText("This friend link doesn't work any more.");
+		expect(calls.previewLink).toHaveBeenLastCalledWith({
+			code: "WX2YZ3",
+			from: CY,
+		});
+		expect(screen.queryByRole("button")).toBeNull();
+	});
+
+	it("names nobody for a link whose code has more in it", () => {
+		open("K7QM2XEXTRA", BO);
+		expect(screen.getByRole("status").textContent).toBe(
+			"This friend link isn't complete.",
+		);
+		expect(calls.previewLink).not.toHaveBeenCalled();
 	});
 
 	it("offers nothing to send for a dead or blocked link, or your own", async () => {

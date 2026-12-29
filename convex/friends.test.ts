@@ -257,7 +257,17 @@ describe("friend requests", () => {
 		expect(await preview(ANN, bob.code, "not-an-id")).toEqual({
 			state: "unknown",
 		});
+		expect(await preview(ANN, bob.code, "x".repeat(65))).toEqual({
+			state: "unknown",
+		});
 		expect(await preview(ANN, "ZZZZZZ", bob.playerId)).toEqual({
+			state: "unknown",
+		});
+		// A link's code with more in it is refused, never cut down to a code.
+		expect(await preview(ANN, `${bob.code}X`, bob.playerId)).toEqual({
+			state: "unknown",
+		});
+		expect(await preview(ANN, ` ${bob.code}`, bob.playerId)).toEqual({
 			state: "unknown",
 		});
 		expect(await preview(BOB, bob.code, bob.playerId)).toEqual({
@@ -304,6 +314,15 @@ describe("friend requests", () => {
 			}),
 			"friendCodeTooMany",
 		);
+	});
+
+	it("still makes a bare code for phone builds from before links named their sharer", async () => {
+		const t = setup();
+		const code = await as(t, ANN).mutation(api.friends.ensureCode, {
+			displayName: "Ann",
+		});
+		expect((await friendLinkOf(t, ANN)).code).toBe(code);
+		expect(await request(t, BOB, ANN)).toBe("sent");
 	});
 
 	it("gives the caller their own player id with their code", async () => {
@@ -1106,6 +1125,7 @@ describe("signed out", () => {
 		);
 		const changes = [
 			t.mutation(api.friends.ensureFriendLink, { displayName: "X" }),
+			t.mutation(api.friends.ensureCode, { displayName: "X" }),
 			t.mutation(api.friends.sendRequest, { code: "ZZZZZZ", displayName: "X" }),
 			t.mutation(api.friends.previewLink, { code: "ZZZZZZ", from: ann }),
 			t.mutation(api.friends.respond, {

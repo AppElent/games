@@ -10,9 +10,8 @@
 import { gameErrorMessage } from "@arcadeclub/core/errors";
 import {
 	formatFriendCode,
-	isFriendCode,
+	friendLinkCode,
 	isFriendLinkFrom,
-	normalizeFriendCode,
 } from "@arcadeclub/core/friends";
 import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -22,9 +21,10 @@ import { StyleSheet, View } from "react-native";
 import { returnAfterSignIn } from "../../../auth/return-target";
 import { api } from "../../../convex/api";
 import { fmt, useI18n } from "../../../i18n";
-import { metrics, spacing, type Tokens, useThemedStyles } from "../../../theme";
+import { spacing } from "../../../theme";
 import { Button } from "../../../ui/button";
 import { CenteredState } from "../../../ui/centered-state";
+import { Screen } from "../../../ui/screen";
 import { AppText } from "../../../ui/text";
 import { usePlayerIdentity } from "../../players/identity/use-player-identity";
 import { Avatar } from "../../profile/avatar/avatar";
@@ -54,30 +54,31 @@ export function FriendLinkScreen({
 	const { run } = action;
 	const [answer, setAnswer] = useState<Answer | null>(null);
 	const [preview, setPreview] = useState<Preview | null>(null);
-	const valid = code !== undefined && isFriendCode(code);
-	const sharer = valid && from && isFriendLinkFrom(from) ? from : null;
+	// A link's code is exactly a code: one with more in it is incomplete.
+	const linkCode = code === undefined ? null : friendLinkCode(code);
+	const sharer = linkCode && from && isFriendLinkFrom(from) ? from : null;
 	const headerOptions = useMemo(() => ({ title: link.title }), [link.title]);
 	// Each look counts towards the hourly limit, so a screen looks once.
 	const looked = useRef(false);
 
 	useEffect(() => {
-		if (!sharer || !code || !ready || looked.current) return;
+		if (!sharer || !linkCode || !ready || looked.current) return;
 		looked.current = true;
-		void run(() =>
-			previewLink({ code: normalizeFriendCode(code), from: sharer }),
-		).then((next) => {
-			if (next) setPreview(next);
-		});
-	}, [sharer, code, ready, run, previewLink]);
+		void run(() => previewLink({ code: linkCode, from: sharer })).then(
+			(next) => {
+				if (next) setPreview(next);
+			},
+		);
+	}, [sharer, linkCode, ready, run, previewLink]);
 
 	// Opening a link never sends it: the player chooses to.
 	const send = () => {
-		if (!valid) return;
-		void run(() =>
-			sendRequest({ code: normalizeFriendCode(code), displayName }),
-		).then((next) => {
-			if (next) setAnswer(next);
-		});
+		if (!linkCode) return;
+		void run(() => sendRequest({ code: linkCode, displayName })).then(
+			(next) => {
+				if (next) setAnswer(next);
+			},
+		);
 	};
 
 	const toFriends = () => router.replace("/profile");
@@ -99,10 +100,12 @@ export function FriendLinkScreen({
 					action={{
 						label: t.profile.me.signIn,
 						onPress: () => {
-							if (valid)
+							if (linkCode)
 								returnAfterSignIn({
 									pathname: "/friend",
-									params: sharer ? { code, from: sharer } : { code },
+									params: sharer
+										? { code: linkCode, from: sharer }
+										: { code: linkCode },
 								});
 							router.push("/sign-in");
 						},
@@ -111,7 +114,7 @@ export function FriendLinkScreen({
 			</>
 		);
 	}
-	if (!valid) return state(link.invalid);
+	if (!linkCode) return state(link.invalid);
 	if (action.error)
 		return state(gameErrorMessage(t, action.error, copy.failed));
 	if (answer)
@@ -132,7 +135,7 @@ export function FriendLinkScreen({
 			<>
 				{header}
 				<Confirm
-					question={fmt(link.confirm, { code: formatFriendCode(code) })}
+					question={fmt(link.confirm, { code: formatFriendCode(linkCode) })}
 					send={link.send}
 					cancel={link.cancel}
 					onSend={send}
@@ -168,7 +171,10 @@ export function FriendLinkScreen({
 	);
 }
 
-/** Who the request goes to, and the explicit choice to send it or not. */
+/**
+ * Who the request goes to, and the explicit choice to send it or not. It
+ * scrolls, so a long name at a large text size keeps both choices reachable.
+ */
 function Confirm({
 	person,
 	question,
@@ -184,9 +190,8 @@ function Confirm({
 	onSend: () => void;
 	onCancel: () => void;
 }) {
-	const styles = useThemedStyles(createStyles);
 	return (
-		<View style={styles.root}>
+		<Screen>
 			{person ? (
 				<View style={styles.person}>
 					<Avatar
@@ -208,20 +213,12 @@ function Confirm({
 				<Button label={send} onPress={onSend} />
 				<Button label={cancel} variant="secondary" onPress={onCancel} />
 			</View>
-		</View>
+		</Screen>
 	);
 }
 
-const createStyles = (colors: Tokens) =>
-	StyleSheet.create({
-		root: {
-			flex: 1,
-			backgroundColor: colors.bg,
-			justifyContent: "center",
-			gap: spacing.xl,
-			padding: metrics.screenGutter,
-		},
-		person: { alignItems: "center", gap: spacing.md },
-		center: { textAlign: "center" },
-		actions: { gap: spacing.md },
-	});
+const styles = StyleSheet.create({
+	person: { alignItems: "center", gap: spacing.md, paddingTop: spacing.xl },
+	center: { textAlign: "center" },
+	actions: { gap: spacing.md },
+});

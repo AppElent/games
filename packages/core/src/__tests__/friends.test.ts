@@ -4,6 +4,8 @@ import {
 	FRIEND_CODE_ALPHABET,
 	formatFriendCode,
 	friendCodeFromLink,
+	friendLinkCode,
+	friendLinkFromOf,
 	friendLinkPath,
 	friendRoomInvite,
 	friendsTodayBoard,
@@ -43,6 +45,32 @@ describe("friend codes", () => {
 		expect(isFriendLinkFrom(from)).toBe(true);
 		expect(isFriendLinkFrom("short")).toBe(false);
 		expect(isFriendLinkFrom("JD7A5K1M9X3C8V2B6N4Q")).toBe(false);
+	});
+
+	it("takes a link's code only when it is exactly a code", () => {
+		expect(friendLinkCode("abc234")).toBe("ABC234");
+		expect(friendLinkCode("ABC234EXTRA")).toBeNull();
+		expect(friendLinkCode("ABC 234")).toBeNull();
+		expect(friendLinkCode("ABC23")).toBeNull();
+	});
+
+	it("reads the sharer of a scanned link, only beside a code that reads", () => {
+		const from = "jd7a5k1m9x3c8v2b6n4q0w5e7r1t3y9u";
+		expect(
+			friendLinkFromOf(`https://arcade.test/friend?code=ABC234&from=${from}`),
+		).toBe(from);
+		expect(
+			friendLinkFromOf("https://arcade.test/friend?code=ABC234"),
+		).toBeNull();
+		expect(
+			friendLinkFromOf("https://arcade.test/friend?code=ABC234&from=%2Fx"),
+		).toBeNull();
+		expect(
+			friendLinkFromOf(`https://arcade.test/friend?code=ABC2&from=${from}`),
+		).toBeNull();
+		expect(
+			friendLinkFromOf(`https://arcade.test/join?code=ABC234&from=${from}`),
+		).toBeNull();
 	});
 
 	it("still reads the code from a link that names the sharer", () => {

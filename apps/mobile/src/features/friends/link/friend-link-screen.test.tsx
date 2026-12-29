@@ -109,6 +109,12 @@ describe("FriendLinkScreen", () => {
 		expect(screen.queryByText(link.send)).toBeNull();
 	});
 
+	it("names nobody for a link whose code has more in it", async () => {
+		await renderScreen(<FriendLinkScreen code="ABC234EXTRA" from={BO} />);
+		expect(screen.getByText(link.invalid)).toBeTruthy();
+		expect(mockPreview).not.toHaveBeenCalled();
+	});
+
 	it("asks by code for a link whose sharer it cannot read", async () => {
 		await renderScreen(<FriendLinkScreen code="ABC234" from="Not An Id" />);
 		expect(

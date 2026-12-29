@@ -8,6 +8,7 @@
 import { duelTurn, occupant, type SeatColumns } from "@arcadeclub/core/duel";
 import {
 	FRIEND_CODE_TRIES_PER_HOUR,
+	friendLinkCode,
 	INVITES_PER_HOUR,
 	isFriendCode,
 	makeFriendCode,
@@ -79,6 +80,7 @@ const INVITES_READ = 200;
 const MAX_INVITES_DROPPED = 100;
 /** Bounds what a caller may send. */
 const MAX_CODE_INPUT = 32;
+const MAX_ID_INPUT = 64;
 /** Seats read per hosted lobby for the tab's count: one other player is enough. */
 const MAX_ROOM_SEATS_READ = 60;
 const MAX_DATE_LENGTH = 10;
@@ -891,6 +893,20 @@ export const invites = query({
 // Mutations
 
 /**
+ * The caller's friend code, made on first use, and the name friends see.
+ * Phone builds from before APP-2244 still call it; current clients use
+ * `ensureFriendLink`. Remove it once no installed build calls it.
+ */
+export const ensureCode = mutation({
+	args: { displayName: v.string() },
+	returns: v.string(),
+	handler: async (ctx, { displayName }) => {
+		const userId = await requireUserId(ctx);
+		return await ensureCodeFor(ctx, await ownProfile(ctx, userId, displayName));
+	},
+});
+
+/**
  * The caller's friend code, made on first use, with the player id their
  * friend link carries (`friendLinkPath`), and the name friends see.
  */
@@ -935,12 +951,12 @@ export const previewLink = mutation({
 			Date.now(),
 		);
 		const unknown = { state: "unknown" as const };
-		if (code.length > MAX_CODE_INPUT || !isFriendCode(code)) return unknown;
+		// A link's code is exactly a code: one with more in it names nobody.
+		const linkCode = code.length > MAX_CODE_INPUT ? null : friendLinkCode(code);
+		if (!linkCode || from.length > MAX_ID_INPUT) return unknown;
 		const playerId = ctx.db.normalizeId("playerProfiles", from);
 		const target = playerId ? await ctx.db.get(playerId) : null;
-		if (!target?.userId || target.friendCode !== normalizeFriendCode(code)) {
-			return unknown;
-		}
+		if (!target?.userId || target.friendCode !== linkCode) return unknown;
 		if (target.userId === userId) return { state: "own" as const };
 		if (await blockedEitherWay(ctx, userId, target.userId)) return unknown;
 		const other = await personOf(ctx, target.userId);

@@ -126,21 +126,26 @@ const FRIEND_LINK =
  * else, a room's invite link or a code of the wrong length included.
  */
 export function friendCodeFromLink(text: string): string | null {
-	const trimmed = text.trim().split("#", 1)[0];
-	const mark = trimmed.indexOf("?");
-	if (mark < 0 || !FRIEND_LINK.test(trimmed.slice(0, mark))) return null;
-	// Every character after `code=` up to the next pair counts: a value with
-	// more in it is refused, never cut down to a code.
-	const pair = trimmed
-		.slice(mark + 1)
-		.split("&")
-		.find((part) => part.startsWith("code="));
-	let raw: string;
-	try {
-		raw = decodeURIComponent(pair?.slice("code=".length) ?? "");
-	} catch {
-		return null;
-	}
+	const raw = linkValue(text, "code");
+	return raw === null ? null : friendLinkCode(raw);
+}
+
+/**
+ * The sharer's player id in a friend link whose code reads
+ * (`friendCodeFromLink`); null when it has none or one of the wrong shape.
+ */
+export function friendLinkFromOf(text: string): string | null {
+	if (friendCodeFromLink(text) === null) return null;
+	const from = linkValue(text, "from");
+	return from !== null && isFriendLinkFrom(from) ? from : null;
+}
+
+/**
+ * A link's code as it must be written: exactly a code, any case, nothing
+ * else in it. Unlike a typed code (`normalizeFriendCode`), a link's value
+ * with more in it is refused, never cut down to a code. Null otherwise.
+ */
+export function friendLinkCode(raw: string): string | null {
 	// Checked before upper-casing, which can turn one character into two.
 	if (!/^[A-Za-z0-9]+$/.test(raw)) return null;
 	const code = raw.toUpperCase();
@@ -148,6 +153,24 @@ export function friendCodeFromLink(text: string): string | null {
 		code.split("").every((char) => FRIEND_CODE_ALPHABET.includes(char))
 		? code
 		: null;
+}
+
+/** The decoded value of `key` in a friend link's query, or null. */
+function linkValue(text: string, key: string): string | null {
+	const trimmed = text.trim().split("#", 1)[0];
+	const mark = trimmed.indexOf("?");
+	if (mark < 0 || !FRIEND_LINK.test(trimmed.slice(0, mark))) return null;
+	// Every character after `key=` up to the next pair counts.
+	const pair = trimmed
+		.slice(mark + 1)
+		.split("&")
+		.find((part) => part.startsWith(`${key}=`));
+	if (pair === undefined) return null;
+	try {
+		return decodeURIComponent(pair.slice(key.length + 1));
+	} catch {
+		return null;
+	}
 }
 
 /** A new random code from `random` (n values in [0, 1)). */

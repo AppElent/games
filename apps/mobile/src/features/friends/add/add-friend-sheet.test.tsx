@@ -23,6 +23,9 @@ const mockEnsure = jest.fn(() =>
 	Promise.resolve({ code: "NEW234", playerId: ME }),
 );
 const mockSend = jest.fn();
+const mockRouter = { push: jest.fn() };
+
+jest.mock("expo-router", () => ({ useRouter: () => mockRouter }));
 
 jest.mock("@clerk/expo", () => ({
 	useAuth: () => ({ isSignedIn: true, userId: "user_me" }),
@@ -97,6 +100,27 @@ describe("AddFriendSheet", () => {
 			new Set([`https://arcade.test/friend?code=K7QM2X&from=${ME}`]),
 		);
 		encode.mockRestore();
+	});
+
+	it("opens the friend link screen for a scanned link that names its sharer, sending nothing", async () => {
+		const BO = "k57b2n8m4q6w1e3r5t7y9u0i2o4p6a8s";
+		const onClose = jest.fn();
+		mockRouter.push.mockClear();
+		await renderScreen(
+			<AddFriendSheet open code="K7QM2X" playerId={ME} onClose={onClose} />,
+		);
+		await fireEvent.press(screen.getByTestId("add-friend-scan"));
+		await act(() =>
+			mockCamera.onScan?.({
+				data: `https://arcade.test/friend?code=wx2yz3&from=${BO}`,
+			}),
+		);
+		expect(mockSend).not.toHaveBeenCalled();
+		expect(onClose).toHaveBeenCalled();
+		expect(mockRouter.push).toHaveBeenCalledWith({
+			pathname: "/friend",
+			params: { code: "WX2YZ3", from: BO },
+		});
 	});
 
 	it("sends the code a scanned friend QR carries, as if it were typed", async () => {

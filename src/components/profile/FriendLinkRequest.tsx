@@ -8,9 +8,8 @@
  */
 import {
 	formatFriendCode,
-	isFriendCode,
+	friendLinkCode,
 	isFriendLinkFrom,
-	normalizeFriendCode,
 } from "@arcadeclub/core/friends";
 import { Link } from "@tanstack/react-router";
 import { useConvexAuth, useMutation } from "convex/react";
@@ -23,10 +22,25 @@ import { api } from "../../../convex/_generated/api";
 import { Avatar } from "./Avatar";
 
 type Preview = FunctionReturnType<typeof api.friends.previewLink>;
+type Outcome = FunctionReturnType<typeof api.friends.sendRequest>;
+/** What to show once the player acted, or looking failed; copy is picked at render. */
+type Shown =
+	| { kind: "sending" }
+	| { kind: "outcome"; outcome: Outcome }
+	| { kind: "failed"; caught: unknown };
 
 const TEXT = "text-lg text-[var(--club-text)]";
 
-export function FriendLinkRequest({
+export function FriendLinkRequest(props: {
+	code: string;
+	from: string | undefined;
+}) {
+	// Keyed by the link, so opening another one never keeps the last one's
+	// sharer, answer or look.
+	return <LinkRequest key={`${props.code}:${props.from ?? ""}`} {...props} />;
+}
+
+function LinkRequest({
 	code,
 	from,
 }: {
@@ -40,31 +54,37 @@ export function FriendLinkRequest({
 	const sendRequest = useMutation(api.friends.sendRequest);
 	const previewLink = useMutation(api.friends.previewLink);
 	const displayName = useAccountName() ?? "";
-	const valid = isFriendCode(code);
-	const sharer = valid && from && isFriendLinkFrom(from) ? from : null;
+	// A link's code is exactly a code: one with more in it is incomplete.
+	const linkCode = friendLinkCode(code);
+	const sharer = linkCode && from && isFriendLinkFrom(from) ? from : null;
 	const [preview, setPreview] = useState<Preview | null>(null);
 	// Null until there is an answer to show: opening a link never sends it.
-	const [message, setMessage] = useState<string | null>(null);
+	const [shown, setShown] = useState<Shown | null>(null);
 	// Each look counts towards the hourly limit, so a page looks once.
 	const looked = useRef(false);
 
 	useEffect(() => {
-		if (!sharer || !isAuthenticated || looked.current) return;
+		if (!linkCode || !sharer || !isAuthenticated || looked.current) return;
 		looked.current = true;
-		previewLink({ code: normalizeFriendCode(code), from: sharer }).then(
-			setPreview,
-			(caught) => setMessage(errorMessage(caught, copy.failed)),
+		previewLink({ code: linkCode, from: sharer }).then(setPreview, (caught) =>
+			setShown({ kind: "failed", caught }),
 		);
-	}, [sharer, isAuthenticated, previewLink, code, errorMessage, copy.failed]);
+	}, [linkCode, sharer, isAuthenticated, previewLink]);
 
 	const send = () => {
-		setMessage(link.sending);
-		sendRequest({ code: normalizeFriendCode(code), displayName }).then(
-			(outcome) =>
-				setMessage(link[outcome === "friends" ? "nowFriends" : outcome]),
-			(caught) => setMessage(errorMessage(caught, copy.failed)),
+		if (!linkCode) return;
+		setShown({ kind: "sending" });
+		sendRequest({ code: linkCode, displayName }).then(
+			(outcome) => setShown({ kind: "outcome", outcome }),
+			(caught) => setShown({ kind: "failed", caught }),
 		);
 	};
+	const textOf = (state: Shown) =>
+		state.kind === "sending"
+			? link.sending
+			: state.kind === "failed"
+				? errorMessage(state.caught, copy.failed)
+				: link[state.outcome === "friends" ? "nowFriends" : state.outcome];
 
 	const toFriends = (label: string) => (
 		<Link
@@ -112,10 +132,10 @@ export function FriendLinkRequest({
 		</div>
 	);
 
-	if (!valid) return answer(link.invalid);
-	if (message !== null) return answer(message);
+	if (!linkCode) return answer(link.invalid);
+	if (shown !== null) return answer(textOf(shown));
 	if (!sharer) {
-		return ask(fmt(link.confirm, { code: formatFriendCode(code) }));
+		return ask(fmt(link.confirm, { code: formatFriendCode(linkCode) }));
 	}
 	if (!preview) {
 		return (
