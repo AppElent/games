@@ -8,7 +8,7 @@ import {
 	turnStep,
 } from "@arcadeclub/core/dice/table-view";
 import { Bot, MoreHorizontal } from "lucide-react";
-import { useState } from "react";
+import { type RefObject, useRef, useState } from "react";
 import { CoachTip } from "#/components/games/CoachTip";
 import { Toast } from "#/components/games/Toast";
 import { Avatar } from "#/components/profile/Avatar";
@@ -50,6 +50,8 @@ export function ScoresheetTable({
 	const dice = useMessages().games.dice;
 	const text = dice.games[game.id];
 	const [rulesOpen, setRulesOpen] = useState(false);
+	// Scoring ends the turn and removes the score buttons, so focus moves here.
+	const statusRef = useRef<HTMLParagraphElement>(null);
 	const news = latestNews({ dice, fmt }, table, view.events);
 
 	// First-game tips: the player's first Yatzy game, with or without the computer.
@@ -100,8 +102,20 @@ export function ScoresheetTable({
 				/>
 			) : null}
 			<div className="dice-layout">
-				<DiceTray table={table} view={view} controls={controls} news={news} />
-				<ScoreSheet game={game} table={table} view={view} controls={controls} />
+				<DiceTray
+					table={table}
+					view={view}
+					controls={controls}
+					news={news}
+					statusRef={statusRef}
+				/>
+				<ScoreSheet
+					game={game}
+					table={table}
+					view={view}
+					controls={controls}
+					onScored={() => statusRef.current?.focus()}
+				/>
 			</div>
 			{controls.error ? (
 				<Toast className="dice-error">{controls.error}</Toast>
@@ -136,7 +150,11 @@ function DiceTray({
 	view,
 	controls,
 	news,
-}: Omit<Props, "game"> & { news: TableNews }) {
+	statusRef,
+}: Omit<Props, "game"> & {
+	news: TableNews;
+	statusRef: RefObject<HTMLParagraphElement | null>;
+}) {
 	const { locale } = useI18n();
 	const dice = useMessages().games.dice;
 	const you = table.you;
@@ -177,7 +195,7 @@ function DiceTray({
 			className="cards-panel dice-tray"
 			aria-label={dice.table.diceLabel}
 		>
-			<p className="dice-status" data-mine={mine}>
+			<p ref={statusRef} className="dice-status" data-mine={mine} tabIndex={-1}>
 				{turnText}
 			</p>
 			<TableAnnouncer news={news} turn={turnText} />
@@ -236,16 +254,20 @@ function DiceTray({
 					<button
 						type="button"
 						className="btn-gold min-h-12 text-lg"
-						disabled={!canRoll}
-						onClick={() =>
+						// Not `disabled`: a disabled button drops focus to the page while the roll is pending.
+						aria-disabled={!canRoll}
+						onClick={() => {
+							if (!canRoll) {
+								return;
+							}
 							controls.act({
 								type: "roll",
 								keep:
 									step === "hold"
 										? held.flatMap((on, index) => (on ? [index] : []))
 										: [],
-							})
-						}
+							});
+						}}
 					>
 						{view.rollsUsed === 0 ? dice.table.roll : dice.table.rollAgain}
 					</button>
@@ -262,7 +284,13 @@ function DiceTray({
 }
 
 /** Every player's sheet side by side; your open boxes offer what the dice would score. */
-function ScoreSheet({ game, table, view, controls }: Props) {
+function ScoreSheet({
+	game,
+	table,
+	view,
+	controls,
+	onScored,
+}: Props & { onScored: () => void }) {
 	const dice = useMessages().games.dice;
 	const now = usePresenceNow();
 	const [menuSeat, setMenuSeat] = useState<number | null>(null);
@@ -300,9 +328,10 @@ function ScoreSheet({ game, table, view, controls }: Props) {
 										category,
 									})}
 									disabled={controls.pending}
-									onClick={() =>
-										controls.act({ type: "score", category: entry.id })
-									}
+									onClick={() => {
+										controls.act({ type: "score", category: entry.id });
+										onScored();
+									}}
 								>
 									{option.points}
 								</button>
