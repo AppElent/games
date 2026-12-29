@@ -104,7 +104,18 @@ export function NotificationsSection() {
 					onChange={reminder.setTime}
 				/>
 			) : null}
-			<Notice message={failed ? copy.failed : null} />
+			{reminder.blocked ? (
+				<>
+					<Notice message={copy.reminder.blocked} />
+					<Button
+						variant="secondary"
+						label={copy.openSettings}
+						onPress={() => void Linking.openSettings()}
+						testID="notifications-sudokuReminder-settings"
+					/>
+				</>
+			) : null}
+			<Notice message={failed || reminder.failed ? copy.failed : null} />
 		</View>
 	);
 }

@@ -1,5 +1,6 @@
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
+import * as LocalStore from "../../storage/local-store";
 import {
 	readText,
 	remove,
@@ -7,9 +8,11 @@ import {
 	writeText,
 } from "../../storage/local-store";
 import {
+	ANDROID_DAYS,
 	currentTimeZone,
 	isSudokuReminder,
 	readSudokuReminder,
+	readSudokuReminderStatus,
 	resetSudokuReminderCache,
 	SUDOKU_REMINDER_ID,
 	syncSudokuReminder,
@@ -26,8 +29,20 @@ const at = (hour: number, minute = 0) => ({ on: true, hour, minute });
 type Request = Notifications.NotificationRequest;
 let scheduled: Request[] = [];
 
-const request = (identifier: string, data: object): Request =>
-	({ identifier, content: { data }, trigger: null }) as unknown as Request;
+const request = (
+	identifier: string,
+	data: object,
+	trigger: unknown = null,
+): Request =>
+	({ identifier, content: { data }, trigger }) as unknown as Request;
+
+function onAndroid() {
+	const os = Platform.OS;
+	Platform.OS = "android";
+	return () => {
+		Platform.OS = os;
+	};
+}
 
 beforeEach(() => {
 	jest.clearAllMocks();
@@ -40,7 +55,9 @@ beforeEach(() => {
 		.mockImplementation((input) => {
 			const identifier = input.identifier ?? "x";
 			scheduled = scheduled.filter((item) => item.identifier !== identifier);
-			scheduled.push(request(identifier, input.content.data ?? {}));
+			scheduled.push(
+				request(identifier, input.content.data ?? {}, input.trigger),
+			);
 			return Promise.resolve(identifier);
 		});
 	jest
@@ -62,6 +79,20 @@ describe("the stored choice", () => {
 		writeSudokuReminder(at(21, 30));
 		resetSudokuReminderCache();
 		expect(readSudokuReminder()).toEqual(at(21, 30));
+	});
+
+	it("keeps the old choice, and says so, when the phone cannot store it", () => {
+		writeSudokuReminder(at(8));
+		const write = jest.spyOn(LocalStore, "writeJson").mockReturnValue(false);
+		try {
+			expect(writeSudokuReminder({ ...at(8), on: false })).toBe(false);
+			expect(readSudokuReminder().on).toBe(true);
+			expect(readSudokuReminderStatus().failed).toBe(true);
+			resetSudokuReminderCache();
+			expect(readSudokuReminder().on).toBe(true);
+		} finally {
+			write.mockRestore();
+		}
 	});
 
 	it("reads a damaged value as off", () => {
@@ -90,12 +121,7 @@ describe("syncSudokuReminder", () => {
 					},
 				},
 			},
-			trigger: {
-				type: "daily",
-				hour: 8,
-				minute: 0,
-				channelId: "sudoku-reminder",
-			},
+			trigger: { type: "daily", hour: 8, minute: 0 },
 		});
 		expect(scheduled).toHaveLength(1);
 		expect(isSudokuReminder(scheduled[0]?.content.data)).toBe(true);
@@ -167,28 +193,97 @@ describe("syncSudokuReminder", () => {
 		expect(scheduled[0]?.content.data).toMatchObject({ reminder: { hour: 9 } });
 	});
 
-	it("gives Android its own channel", async () => {
-		const os = Platform.OS;
-		Platform.OS = "android";
-		try {
+	it.each([
+		["listing", Notifications.getAllScheduledNotificationsAsync],
+		["cancelling", Notifications.cancelScheduledNotificationAsync],
+		["scheduling", Notifications.scheduleNotificationAsync],
+	] as const)(
+		"never throws when %s fails, shows it, and recovers on the next sync",
+		async (_, call) => {
 			await syncSudokuReminder(at(8), true, TEXT);
-			expect(Notifications.setNotificationChannelAsync).toHaveBeenCalledWith(
-				"sudoku-reminder",
-				{ name: TEXT.channel, importance: 3 },
-			);
-		} finally {
-			Platform.OS = os;
-		}
+			jest.mocked(call).mockRejectedValueOnce(new Error("no"));
+			await expect(syncSudokuReminder(at(21), true, TEXT)).resolves.toBe(false);
+			expect(readSudokuReminderStatus().failed).toBe(true);
+			await expect(syncSudokuReminder(at(21), true, TEXT)).resolves.toBe(true);
+			expect(readSudokuReminderStatus().failed).toBe(false);
+			expect(scheduled).toHaveLength(1);
+			expect(scheduled[0]?.content.data).toMatchObject({
+				reminder: { hour: 21 },
+			});
+		},
+	);
+});
+
+describe("syncSudokuReminder on Android", () => {
+	let restore: () => void;
+	beforeEach(() => {
+		restore = onAndroid();
+		jest.useFakeTimers({ now: new Date(2027, 2, 10, 9, 0) });
+	});
+	afterEach(() => {
+		jest.useRealTimers();
+		restore();
 	});
 
-	it("never throws when the phone refuses", async () => {
-		jest
-			.mocked(Notifications.getAllScheduledNotificationsAsync)
-			.mockRejectedValueOnce(new Error("no"));
-		await expect(
-			syncSudokuReminder(at(8), true, TEXT),
-		).resolves.toBeUndefined();
+	const dates = () =>
+		scheduled.map((item) => (item.trigger as unknown as { date: Date }).date);
+
+	it("gives it its own channel", async () => {
 		await syncSudokuReminder(at(8), true, TEXT);
-		expect(scheduled).toHaveLength(1);
+		expect(Notifications.setNotificationChannelAsync).toHaveBeenCalledWith(
+			"sudoku-reminder",
+			{ name: TEXT.channel, importance: 3 },
+		);
+	});
+
+	it("schedules one dated reminder a day, from the next one on, and none that repeats", async () => {
+		await syncSudokuReminder(at(8), true, TEXT);
+		expect(scheduled).toHaveLength(ANDROID_DAYS);
+		for (const item of scheduled)
+			expect(item.trigger).toMatchObject({
+				type: "date",
+				channelId: "sudoku-reminder",
+			});
+		// 08:00 has passed today, so the first is tomorrow's.
+		expect(dates()[0]).toEqual(new Date(2027, 2, 11, 8, 0));
+		const days = dates().map((date) => date.toDateString());
+		expect(new Set(days).size).toBe(ANDROID_DAYS);
+		expect(dates().every((date) => date.getHours() === 8)).toBe(true);
+	});
+
+	it("starts today when the time is still to come", async () => {
+		await syncSudokuReminder(at(21), true, TEXT);
+		expect(dates()[0]).toEqual(new Date(2027, 2, 10, 21, 0));
+	});
+
+	it("tops up a day later, keeping the ones already there", async () => {
+		await syncSudokuReminder(at(8), true, TEXT);
+		jest.setSystemTime(new Date(2027, 2, 11, 9, 0));
+		// The 11th fired and left the schedule.
+		scheduled = scheduled.slice(1);
+		jest.clearAllMocks();
+		await syncSudokuReminder(at(8), true, TEXT);
+		expect(
+			Notifications.cancelScheduledNotificationAsync,
+		).not.toHaveBeenCalled();
+		expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
+		expect(scheduled).toHaveLength(ANDROID_DAYS);
+		expect(dates().at(-1)).toEqual(new Date(2027, 2, 25, 8, 0));
+	});
+
+	it("reads off, without touching the choice, when its channel is silenced", async () => {
+		jest
+			.mocked(Notifications.getNotificationChannelAsync)
+			.mockResolvedValueOnce({ importance: 0 } as never);
+		await syncSudokuReminder(at(8), true, TEXT);
+		expect(readSudokuReminderStatus().blocked).toBe(true);
+		await syncSudokuReminder(at(8), true, TEXT);
+		expect(readSudokuReminderStatus().blocked).toBe(false);
+	});
+
+	it("cancels every dated one when turned off", async () => {
+		await syncSudokuReminder(at(8), true, TEXT);
+		await syncSudokuReminder({ ...at(8), on: false }, true, TEXT);
+		expect(scheduled).toEqual([]);
 	});
 });

@@ -1,12 +1,16 @@
-import { fireEvent, screen } from "@testing-library/react-native";
+import { act, fireEvent, screen } from "@testing-library/react-native";
+import * as Notifications from "expo-notifications";
+import { Platform } from "react-native";
 import { renderScreen } from "../../../test/render-screen";
 import { useQuery } from "../../convex/query-cache";
+import * as LocalStore from "../../storage/local-store";
 import { remove, STORAGE_KEYS } from "../../storage/local-store";
 import { NotificationsSection } from "./notifications-section";
 import { usePush } from "./push-provider";
 import {
 	readSudokuReminder,
 	resetSudokuReminderCache,
+	syncSudokuReminder,
 	writeSudokuReminder,
 } from "./sudoku-reminder";
 
@@ -174,5 +178,61 @@ describe("the daily Sudoku reminder", () => {
 		expect(readSudokuReminder()).toEqual({ on: false, hour: 21, minute: 0 });
 		expect(mockSetSetting).not.toHaveBeenCalled();
 		expect(mockAsk).not.toHaveBeenCalled();
+	});
+
+	it("reads off and points to Settings when Android silences its channel", async () => {
+		const os = Platform.OS;
+		Platform.OS = "android";
+		try {
+			writeSudokuReminder({ on: true, hour: 8, minute: 0 });
+			pushState("unavailable", "granted");
+			jest
+				.mocked(Notifications.getNotificationChannelAsync)
+				.mockResolvedValueOnce({ importance: 0 } as never);
+			await renderScreen(<NotificationsSection />);
+			await act(async () => {
+				await syncSudokuReminder(readSudokuReminder(), true, {
+					title: "t",
+					body: "b",
+					channel: "c",
+				});
+			});
+			// Read off: no time to pick.
+			expect(
+				screen.queryByTestId("notifications-sudokuReminder-time"),
+			).toBeNull();
+			expect(
+				screen.getByText(
+					"The daily puzzle reminder is off in Android's settings.",
+				),
+			).toBeTruthy();
+			expect(
+				screen.getByTestId("notifications-sudokuReminder-settings"),
+			).toBeTruthy();
+		} finally {
+			Platform.OS = os;
+		}
+	});
+
+	it("stays on and says so when the phone cannot store turning it off", async () => {
+		writeSudokuReminder({ on: true, hour: 8, minute: 0 });
+		pushState("granted");
+		const write = jest.spyOn(LocalStore, "writeJson").mockReturnValue(false);
+		try {
+			await renderScreen(<NotificationsSection />);
+			await fireEvent(
+				screen.getByTestId("notifications-sudokuReminder"),
+				"valueChange",
+				false,
+			);
+			expect(
+				screen.getByTestId("notifications-sudokuReminder").props.value,
+			).toBe(true);
+			expect(
+				screen.getByText("Your choice wasn't saved. Try again."),
+			).toBeTruthy();
+		} finally {
+			write.mockRestore();
+		}
 	});
 });

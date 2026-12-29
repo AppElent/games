@@ -3,6 +3,7 @@
  * Android a button that opens the system's time dialog.
  */
 import { DateTimePicker } from "@expo/ui/community/datetime-picker";
+import { getCalendars } from "expo-localization";
 import { useState } from "react";
 import { Platform, Pressable, StyleSheet, View } from "react-native";
 import { useI18n } from "../../i18n";
@@ -15,10 +16,17 @@ import {
 } from "../../theme";
 import { AppText } from "../../ui/text";
 
+/**
+ * The time on a day no time zone changes its clocks, so a time that does not
+ * exist today (02:30 on a spring-forward day) still shows as itself.
+ */
 function dateAt(hour: number, minute: number) {
-	const date = new Date();
-	date.setHours(hour, minute, 0, 0);
-	return date;
+	return new Date(2000, 0, 15, hour, minute);
+}
+
+/** The phone's own 12- or 24-hour clock; the language's when it says nothing. */
+function uses24HourClock() {
+	return getCalendars()[0]?.uses24hourClock ?? undefined;
 }
 
 export function ReminderTimeRow({
@@ -37,6 +45,12 @@ export function ReminderTimeRow({
 	const label = t.profile.notifications.reminder.time;
 	const value = dateAt(hour, minute);
 	const pick = (date: Date) => onChange(date.getHours(), date.getMinutes());
+	const clock24 = uses24HourClock();
+	const shown = new Intl.DateTimeFormat(locale, {
+		hour: "2-digit",
+		minute: "2-digit",
+		...(clock24 === undefined ? {} : { hourCycle: clock24 ? "h23" : "h12" }),
+	}).format(value);
 
 	return (
 		<View style={styles.row}>
@@ -59,6 +73,7 @@ export function ReminderTimeRow({
 					<Pressable
 						accessibilityRole="button"
 						accessibilityLabel={label}
+						accessibilityValue={{ text: shown }}
 						onPress={() => setDialog(true)}
 						testID="notifications-sudokuReminder-time"
 						style={({ pressed }) => [
@@ -67,10 +82,7 @@ export function ReminderTimeRow({
 						]}
 					>
 						<AppText variant="control" style={{ color: tokens.accent }}>
-							{new Intl.DateTimeFormat(locale, {
-								hour: "2-digit",
-								minute: "2-digit",
-							}).format(value)}
+							{shown}
 						</AppText>
 					</Pressable>
 					{dialog ? (
@@ -78,7 +90,7 @@ export function ReminderTimeRow({
 							mode="time"
 							presentation="dialog"
 							value={value}
-							is24Hour={locale === "nl"}
+							is24Hour={clock24 ?? locale === "nl"}
 							accentColor={tokens.accent}
 							onValueChange={(_, date) => {
 								setDialog(false);

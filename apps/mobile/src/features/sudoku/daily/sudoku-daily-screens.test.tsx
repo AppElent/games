@@ -251,6 +251,40 @@ describe("the daily card", () => {
 		expect(listSudokuSaves(ME)).toHaveLength(0);
 	});
 
+	it("waits for the live history before following a reminder, not yesterday's copy", async () => {
+		// The phone last saw yesterday; today was solved on the web since.
+		writeAccountHistory(ME, {
+			days: [{ ...solved(YESTERDAY), streak: 4 }],
+			current: 4,
+			best: 4,
+			bestBefore: 3,
+		});
+		signIn(undefined);
+		mockParams = { open: "today" };
+		const view = await renderScreen(<DailyCard />);
+		expect(mockRouter.push).not.toHaveBeenCalled();
+		signIn(streakOf5);
+		await act(async () => view.rerender(<DailyCard />));
+		expect(mockRouter.push).toHaveBeenCalledTimes(1);
+		expect(mockRouter.push).toHaveBeenCalledWith(`/sudoku/daily/${TODAY}`);
+		expect(listSudokuSaves(ME)).toHaveLength(0);
+	});
+
+	it("follows a reminder on the saved copy once the server stops being waited for", async () => {
+		writeAccountHistory(ME, {
+			days: [{ ...solved(TODAY), streak: 5 }],
+			current: 5,
+			best: 5,
+			bestBefore: 4,
+		});
+		signIn(undefined);
+		mockParams = { open: "today" };
+		await renderScreen(<DailyCard />);
+		expect(mockRouter.push).not.toHaveBeenCalled();
+		await act(async () => jest.advanceTimersByTime(5000));
+		expect(mockRouter.push).toHaveBeenCalledWith(`/sudoku/daily/${TODAY}`);
+	});
+
 	it("shows the last known streak without a connection, with a solve made since", async () => {
 		writeAccountHistory(ME, {
 			days: [{ ...solved(YESTERDAY), streak: 4 }],

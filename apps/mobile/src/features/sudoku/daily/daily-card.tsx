@@ -47,7 +47,8 @@ export function DailyCard() {
 			opened.current = false;
 			return;
 		}
-		if (!loaded || opened.current) return;
+		// Not on a stale copy: today may have been solved on the web since.
+		if (!loaded?.live || opened.current) return;
 		opened.current = true;
 		router.setParams({ open: undefined });
 		const { today, history, boardOf, play } = loaded;

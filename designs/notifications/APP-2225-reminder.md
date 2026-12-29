@@ -12,15 +12,34 @@ One opt-in daily reminder for the daily Sudoku, scheduled on the phone.
   the switch off, shows the existing Open Settings notice, and play stays open.
   Permission revoked later in the phone's Settings turns the choice off the next
   time the app opens or comes back to the foreground.
-- **Exactly one.** The reminder uses a fixed identifier and carries a stamp of
-  hour, minute, time zone and copy. Each sync lists what is scheduled: it keeps a
-  single matching reminder, otherwise cancels every reminder it finds (by id or
-  by its data kind) and schedules one. Syncs run one at a time. Other
-  notifications are never touched.
-- **Time zones and DST.** The trigger is a daily local-time trigger, so the
-  phone keeps the wall-clock time across DST. A changed time zone changes the
-  stamp, so the next foreground rebuilds it once.
+- **Exactly one a day.** Each reminder carries a stamp of hour, minute, time
+  zone and copy. Each sync lists what is scheduled, keeps the reminders it wants
+  whose stamp matches, cancels every other reminder (by id prefix or data kind)
+  and schedules what is missing. Syncs run one at a time. Other notifications
+  are never touched.
+- **iOS.** One repeating calendar trigger under a fixed id. iOS fires it at the
+  wall-clock time in whatever zone the phone is in, across DST and travel.
+- **Android.** Expo's repeating daily trigger is an absolute alarm that, once
+  fired, schedules "the next HH:MM after now". After a trip west it fires at the
+  old zone's time and then again at the new zone's the same day. So Android gets
+  one dated, non-repeating reminder per day for the next 14 days
+  (`<id>-YYYY-MM-DD`), topped up on every sync. After travel without opening the
+  app, a day's reminder comes at the old zone's time, once; the next foreground
+  rebuilds them in the new zone. A player who doesn't open the app for 14 days
+  stops being reminded, which is fine for a nudge.
+- **Failures.** A choice the phone cannot store stays as it was, so a restart
+  never brings back what was turned off, and the section says "Your choice
+  wasn't saved." A sync the phone refuses is reported, shows the same notice and
+  retries on the next foreground.
 - **Tap.** Opens `/sudoku?open=today`; the daily card opens today's board, or
   today's result when it is solved (`APP-2225/reminder-tap.png`).
-- **Android.** The reminder has its own channel, named after the setting, so a
-  player can silence it in Android's settings without touching other sounds.
+- **Android channel.** The reminder has its own channel, named after the
+  setting, so a player can silence it alone. A silenced channel reads off, with
+  a notice and Open Settings; the stored choice stays, so turning the channel
+  back on brings it back.
+- **Time picker.** Shows the stored time on a fixed reference date, so 02:30
+  still reads 02:30 on a spring-forward day; Android's dialog and label follow
+  the phone's 12/24-hour clock.
+- **Tap, signed in.** The daily card waits for the server's history (or its
+  offline timeout) before following the tap, so a puzzle solved on the web since
+  opens its result, not a fresh board.

@@ -134,6 +134,7 @@ export const profile = {
 			time: "Time",
 			title: "Daily puzzle",
 			body: "Today's Sudoku is ready.",
+			blocked: "The daily puzzle reminder is off in Android's settings.",
 		},
 		push: {
 			turnTitle: "Your turn",

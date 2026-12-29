@@ -10,6 +10,7 @@ import { usePush } from "./push-provider";
 import {
 	onSudokuReminderChange,
 	readSudokuReminder,
+	readSudokuReminderStatus,
 	syncSudokuReminder,
 	writeSudokuReminder,
 } from "./sudoku-reminder";
@@ -20,19 +21,33 @@ function useStoredReminder() {
 
 export function useSudokuReminder() {
 	const reminder = useStoredReminder();
+	const status = useSyncExternalStore(
+		onSudokuReminderChange,
+		readSudokuReminderStatus,
+	);
 	const { notifications, ask } = usePush();
 	return {
 		reminder,
-		/** On as the player sees it: chosen, and allowed by the phone. */
-		on: reminder.on && notifications === "granted",
+		/**
+		 * On as the player sees it: chosen, allowed by the phone, and its
+		 * Android channel not silenced.
+		 */
+		on: reminder.on && notifications === "granted" && !status.blocked,
+		/** The choice could not be saved, or the phone would not schedule it. */
+		failed: status.failed,
+		/** Android's settings silence the reminder's channel. */
+		blocked: reminder.on && status.blocked,
 		/**
 		 * Turning it on asks the phone first; a refusal leaves it off. Resolves
 		 * to whether it is on now.
 		 */
 		setOn: async (on: boolean) => {
 			const allowed = on ? await ask("settings") : false;
-			writeSudokuReminder({ ...readSudokuReminder(), on: on && allowed });
-			return on && allowed;
+			const saved = writeSudokuReminder({
+				...readSudokuReminder(),
+				on: on && allowed,
+			});
+			return saved ? on && allowed : readSudokuReminder().on;
 		},
 		setTime: (hour: number, minute: number) =>
 			writeSudokuReminder({ ...readSudokuReminder(), hour, minute }),

@@ -137,6 +137,8 @@ export const profile = {
 			time: "Tijdstip",
 			title: "Dagpuzzel",
 			body: "De Sudoku van vandaag staat klaar.",
+			blocked:
+				"De herinnering voor de dagpuzzel staat uit in de instellingen van Android.",
 		},
 		push: {
 			turnTitle: "Jij bent aan de beurt",
