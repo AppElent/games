@@ -195,20 +195,22 @@ export async function joinSession(
 		throw gameError("updateToPlayCube");
 	}
 	const onJoin = ON_JOIN[session.gameType];
+	const before = await ctx.db.get(participantId);
 	const seatClaimed =
 		!args.asSpectator &&
 		((await onJoin?.(ctx, session, participantId, route)) ?? false);
-	// The host hears only of someone the game gave a place to play: a table
-	// seat, a duel's other side, or a lobby's player, never a watcher.
+	// The host hears when someone starts to play: takes a table seat, takes a
+	// duel's other side, or comes into a lobby as a player. A watcher, and
+	// someone back in a place they already had, is no news.
 	const joined = await ctx.db.get(participantId);
 	const { gameType } = session;
-	const playing =
+	const startedPlaying =
 		gameType === "card-games" || gameType === "dice-games"
 			? seatClaimed
 			: gameType in DUEL_ON_JOIN
-				? joined?.seat !== undefined
-				: joined?.role === "player" && session.status === "lobby";
-	if (isNew && !args.asSpectator && playing && joined) {
+				? before?.seat === undefined && joined?.seat !== undefined
+				: isNew && joined?.role === "player" && session.status === "lobby";
+	if (!args.asSpectator && startedPlaying && joined) {
 		await notifyRoomJoin(ctx, session, joined.displayName);
 	}
 	return {

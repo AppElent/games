@@ -6,6 +6,7 @@ import { LocaleProvider } from "../../i18n";
 import { readText, STORAGE_KEYS, writeText } from "../../storage/local-store";
 import {
 	PushProvider,
+	playsWithOthers,
 	RELEASE_WAIT_MS,
 	useAskForPushOnStart,
 	usePush,
@@ -211,5 +212,23 @@ describe("PushProvider", () => {
 			releaseKey: "rel_late",
 		});
 		expect(registeredPush()).toBeNull();
+	});
+});
+
+describe("playsWithOthers", () => {
+	const room = [
+		{ _id: "me", role: "player" },
+		{ _id: "watcher", role: "watcher" },
+		{ _id: "gone", role: "player", kickedAt: 1 },
+	];
+
+	it("asks a player only alongside another player, never a watcher", () => {
+		expect(playsWithOthers(room, "me")).toBe(false);
+		expect(
+			playsWithOthers([...room, { _id: "friend", role: "player" }], "me"),
+		).toBe(true);
+		expect(
+			playsWithOthers([...room, { _id: "friend", role: "player" }], "watcher"),
+		).toBe(false);
 	});
 });

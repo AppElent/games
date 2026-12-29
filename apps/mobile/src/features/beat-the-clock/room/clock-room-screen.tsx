@@ -20,7 +20,10 @@ import { Card } from "../../../ui/card";
 import { Notice } from "../../../ui/notice";
 import { Screen } from "../../../ui/screen";
 import { AppText } from "../../../ui/text";
-import { useAskForPushOnStart } from "../../notifications/push-provider";
+import {
+	playsWithOthers,
+	useAskForPushOnStart,
+} from "../../notifications/push-provider";
 import { RoomHeader } from "../../party/components/room-header";
 import { ReactionsFrame } from "../../party/reactions/reactions-frame";
 import { OnlineScreenFrame } from "../../sessions/components/online-screen-frame";
@@ -75,7 +78,8 @@ function ClockRoomLoaded({
 	const { t, copy, teams } = useClockCopy();
 	const { state, session } = bundle;
 	useAskForPushOnStart(
-		state.phase !== "lobby" && bundle.participants.length > 1,
+		state.phase !== "lobby" &&
+			playsWithOthers(bundle.participants, bundle.viewerId),
 	);
 	const timed =
 		state.phase === "describing" ||

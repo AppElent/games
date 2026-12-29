@@ -225,15 +225,11 @@ describe("registerDevice and releaseDevice", () => {
 		expect(await tokensOf(t, BOB)).toEqual([]);
 	});
 
-	it("releases a token on sign-out only with this registration's release key", async () => {
+	it("releases a token on sign-out only with its release key, which a lost response does not change", async () => {
 		const t = setup();
 		const first = await register(t, HOST_USER, HOST_TOKEN);
-		const second = await register(t, HOST_USER, HOST_TOKEN);
-		expect(second).not.toBe(first);
-		await t.mutation(api.push.releaseDevice, {
-			token: HOST_TOKEN,
-			releaseKey: first,
-		});
+		// Registered again (a language change, or a response the phone lost).
+		expect(await register(t, HOST_USER, HOST_TOKEN, "nl")).toBe(first);
 		await t.mutation(api.push.releaseDevice, {
 			token: HOST_TOKEN,
 			releaseKey: "rel_guess",
@@ -242,7 +238,7 @@ describe("registerDevice and releaseDevice", () => {
 		// Signed out already: no identity is needed.
 		await t.mutation(api.push.releaseDevice, {
 			token: HOST_TOKEN,
-			releaseKey: second,
+			releaseKey: first,
 		});
 		expect(await tokensOf(t, HOST_USER)).toEqual([]);
 	});
@@ -250,7 +246,7 @@ describe("registerDevice and releaseDevice", () => {
 	it("keeps the phone with the account that registered it since", async () => {
 		const t = setup();
 		const hostKey = await register(t, HOST_USER, HOST_TOKEN);
-		await register(t, BOB, HOST_TOKEN);
+		expect(await register(t, BOB, HOST_TOKEN)).not.toBe(hostKey);
 		await t.mutation(api.push.releaseDevice, {
 			token: HOST_TOKEN,
 			releaseKey: hostKey,
@@ -454,6 +450,10 @@ describe("turn pushes", () => {
 		advance(PUSH_AWAY_MS * 3);
 		await wait(t, 1_000);
 		expect(await sentPushes(t)).toEqual([]);
+		// Nor does the web tab count it.
+		expect(
+			(await signedInHost(t).query(api.friends.attention, {}))?.turns,
+		).toBe(0);
 	});
 });
 
@@ -505,6 +505,40 @@ describe("room join pushes", () => {
 			guestId: guestIdOf("cat"),
 		});
 		expect(await sentPushes(t)).toEqual([]);
+	});
+
+	it("tells the host when a watcher at a table takes a seat", async () => {
+		const t = setup();
+		await register(t, HOST_USER, HOST_TOKEN);
+		const { sessionId } = await signedInHost(t).mutation(
+			api.cardGames.createTable,
+			{
+				...HOSTED,
+				seatSecret: seatSecretOf("host"),
+				joinMode: "room",
+				gameId: "pesten",
+				options: [],
+				bots: 0,
+				start: false,
+			},
+		);
+		const joinCode = (await t.run(async (ctx) => ctx.db.get(sessionId)))
+			?.joinCode as string;
+		advance(PUSH_AWAY_MS + 1);
+		await as(t, BOB).mutation(api.sessions.joinByCode, {
+			joinCode,
+			displayName: "Bob",
+			asSpectator: true,
+		});
+		expect(await sentPushes(t)).toEqual([]);
+		await as(t, BOB).mutation(api.sessions.joinByCode, {
+			joinCode,
+			displayName: "Bob",
+			seatSecret: seatSecretOf("bob"),
+		});
+		expect((await sentPushes(t)).map((push) => push.title)).toEqual([
+			"Bob joined your room",
+		]);
 	});
 
 	it("tells a host who is in the room nothing", async () => {
@@ -727,6 +761,35 @@ describe("delivery", () => {
 			on: false,
 		});
 		expect(await deliver(t, deliveries)).toEqual([]);
+	});
+
+	it("counts a turn's ten minutes from a retry's late delivery", async () => {
+		const t = setup();
+		await register(t, BOB, BOB_TOKEN);
+		const { sessionId, white } = await match(t);
+		await passTurnToBob(t, sessionId, white);
+		await wait(t, PUSH_AWAY_MS + 1_000);
+		const deliveries = await queued(t);
+		const queuedAt = Date.now();
+		advance(5 * 60_000);
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async () =>
+				Response.json({ data: [{ status: "ok", id: "ticket-late" }] }),
+			),
+		);
+		try {
+			await t.action(internal.push.sendPush, { deliveries, attempt: 2 });
+		} finally {
+			vi.unstubAllGlobals();
+		}
+		const sent = await t.run(async (ctx) =>
+			ctx.db.query("pushSends").collect(),
+		);
+		expect(sent).toEqual([
+			expect.objectContaining({ event: "turn", at: expect.any(Number) }),
+		]);
+		expect(sent[0].at).toBeGreaterThanOrEqual(queuedAt + 5 * 60_000);
 	});
 
 	it("drops a turn push the player answered before it went", async () => {

@@ -23,6 +23,7 @@ import {
 } from "@arcadeclub/core/push";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 import {
 	internalAction,
 	internalMutation,
@@ -52,8 +53,9 @@ const RECEIPT_DELAY_MS = 15 * 60_000;
 
 /**
  * The waits before posting a batch Expo did not take again: no answer, too
- * many requests, or Expo's own error. Three more tries, all inside the ten
- * minutes before a game may push its player again (`PUSH_REPEAT_MS`).
+ * many requests, or Expo's own error. Three more tries over seven and a half
+ * minutes; a turn push a retry delivers restarts its game's limit
+ * (`markTurnsSent`).
  */
 export const SEND_RETRY_DELAYS_MS = [30_000, 120_000, 300_000] as const;
 
@@ -100,10 +102,11 @@ const deliveryValidator = v.object({
 
 /**
  * Remembers this install's token for the caller, in the language its pushes
- * are written in, and hands back a new release key for it. A token is one
- * install, so a token another account held moves here: the phone changed
- * hands, and the other account must stop getting pushes on it (its release
- * key stops working with it). An account keeps its newest `MAX_PUSH_DEVICES`
+ * are written in, and hands back its release key: the same one while this
+ * account keeps the phone, a new one when it comes from another account. A
+ * token is one install, so a token another account held moves here: the phone
+ * changed hands, and the other account must stop getting pushes on it (its
+ * release key stops working with it). An account keeps its newest `MAX_PUSH_DEVICES`
  * phones.
  */
 export const registerDevice = mutation({
@@ -117,7 +120,7 @@ export const registerDevice = mutation({
 	handler: async (ctx, { token, platform, locale, expectedUserId }) => {
 		const userId = await requireExpectedUserId(ctx, expectedUserId);
 		if (!isExpoPushToken(token)) throw gameError("pushTokenInvalid");
-		const releaseKey = `rel_${crypto.randomUUID().replace(/-/g, "")}`;
+
 		const now = Date.now();
 		const held = await ctx.db
 			.query("pushTokens")
@@ -125,6 +128,13 @@ export const registerDevice = mutation({
 			.collect();
 		const [mine, ...rest] = held;
 		for (const row of rest) await ctx.db.delete(row._id);
+		// The same account registering again keeps its key, so a response the
+		// phone never saw leaves the key it holds working. A phone that changed
+		// hands gets a new one.
+		const releaseKey =
+			mine?.userId === userId
+				? mine.releaseKey
+				: `rel_${crypto.randomUUID().replace(/-/g, "")}`;
 		const fields = { userId, platform, locale, releaseKey, updatedAt: now };
 		if (mine) await ctx.db.patch(mine._id, fields);
 		else await ctx.db.insert("pushTokens", { token, ...fields });
@@ -288,6 +298,7 @@ export const sendPush = internalAction({
 		const gone: string[] = [];
 		const pending: { id: string; token: string }[] = [];
 		const again: typeof deliveries = [];
+		const lateTurns: { userId: string; sessionId: Id<"gameSessions"> }[] = [];
 		for (const batch of chunks(ready, SEND_CHUNK)) {
 			const messages = batch.map(({ delivery, to }) => ({
 				to,
@@ -324,9 +335,14 @@ export const sendPush = internalAction({
 			tickets.forEach((ticket, index) => {
 				const token = messages[index]?.to;
 				if (!token) return;
-				if (ticket.status === "ok" && ticket.id)
+				if (ticket.status === "ok" && ticket.id) {
 					pending.push({ id: ticket.id, token });
-				else if (ticket.details?.error === "DeviceNotRegistered")
+					const { turn, userId } = batch[index]?.delivery ?? {};
+					// A retry went out later than its slot says: the limit counts
+					// from now.
+					if (attempt > 0 && turn && userId)
+						lateTurns.push({ userId, sessionId: turn.sessionId });
+				} else if (ticket.details?.error === "DeviceNotRegistered")
 					gone.push(token);
 				else if (ticket.status === "error")
 					console.error("push.sendPush ticket", ticket.details?.error);
@@ -334,6 +350,9 @@ export const sendPush = internalAction({
 		}
 		if (gone.length) {
 			await ctx.runMutation(internal.push.forgetTokens, { tokens: gone });
+		}
+		if (lateTurns.length) {
+			await ctx.runMutation(internal.push.markTurnsSent, { sends: lateTurns });
 		}
 		if (again.length) {
 			await ctx.scheduler.runAfter(
@@ -398,6 +417,32 @@ export const forgetTokens = internalMutation({
 				.withIndex("by_token", (q) => q.eq("token", token))
 				.collect();
 			for (const row of rows) await ctx.db.delete(row._id);
+		}
+		return null;
+	},
+});
+
+/**
+ * A turn push a retry delivered late: its game's 10-minute limit
+ * (`PUSH_REPEAT_MS`) counts from the delivery, not from when it was queued.
+ */
+export const markTurnsSent = internalMutation({
+	args: {
+		sends: v.array(
+			v.object({ userId: v.string(), sessionId: v.id("gameSessions") }),
+		),
+	},
+	returns: v.null(),
+	handler: async (ctx, { sends }) => {
+		const now = Date.now();
+		for (const { userId, sessionId } of sends) {
+			const row = await ctx.db
+				.query("pushSends")
+				.withIndex("by_user_session_event", (q) =>
+					q.eq("userId", userId).eq("sessionId", sessionId).eq("event", "turn"),
+				)
+				.unique();
+			if (row && row.at < now) await ctx.db.patch(row._id, { at: now });
 		}
 		return null;
 	},

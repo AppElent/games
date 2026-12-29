@@ -32,7 +32,9 @@ vi.mock("convex/react", async () => {
 vi.mock("@tanstack/react-router", () => ({
 	Link: ({ children }: { children?: ReactNode }) => <a href="/">{children}</a>,
 }));
-vi.mock("#/lib/games/seat", () => ({ useSeat: () => "white-seat" }));
+vi.mock("#/lib/games/seat", () => ({
+	useSeat: () => ({ participantId: "white-seat", refused: false }),
+}));
 vi.mock("#/lib/games/sessions", () => ({ useGuestId: () => "guest" }));
 vi.mock("#/lib/games/use-room-presence", () => ({
 	useRoomPresence: () => ({ removed: false }),

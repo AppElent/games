@@ -233,3 +233,21 @@ export function useAskForPushOnStart(started: boolean) {
 		if (started && ready && permission === "undetermined") void ask("game");
 	}, [started, ready, permission, ask]);
 }
+
+type RoomMember = { _id: string; role?: string; kickedAt?: number };
+
+/**
+ * Whether the viewer plays in this room alongside another player: a watcher,
+ * someone removed, or a player alone is never asked.
+ */
+export function playsWithOthers(
+	participants: readonly RoomMember[],
+	viewerId: string | null | undefined,
+) {
+	const playing = participants.filter(
+		(member) => member.role !== "watcher" && !member.kickedAt,
+	);
+	return (
+		playing.some((member) => member._id === viewerId) && playing.length > 1
+	);
+}

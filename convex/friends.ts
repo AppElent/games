@@ -803,9 +803,16 @@ async function turnsWaitingOn(ctx: ReadCtx, userId: string) {
 		if (seat.kickedAt) continue;
 		const session = await ctx.db.get(seat.sessionId);
 		if (session?.status !== "active") continue;
-		const waits = PUSH_TURN_GAME_TYPES.has(session.gameType as never)
-			? (await turnSeats(ctx, session)).waiting.includes(seat._id)
-			: (await waitingOnSeat(ctx, session, seat._id)) !== null;
+		let waits: boolean;
+		if (PUSH_TURN_GAME_TYPES.has(session.gameType as never)) {
+			// As the turn push: against bots alone nobody is waited for.
+			const { waiting, seated } = await turnSeats(ctx, session);
+			waits =
+				waiting.includes(seat._id) &&
+				seated.some((other) => other !== seat._id);
+		} else {
+			waits = (await waitingOnSeat(ctx, session, seat._id)) !== null;
+		}
 		if (waits) count++;
 	}
 	return count;
