@@ -6,7 +6,11 @@
  * Boerenbridge, Toepen and Klaverjassen are meant to fit.
  */
 
-import { randomOf } from "../bot-strength";
+import {
+	type BotStrength,
+	DEFAULT_BOT_STRENGTH,
+	randomOf,
+} from "../bot-strength";
 import { GameRuleError } from "../errors";
 import { type Rng, shuffle } from "../random";
 import type { BotMove } from "../table-engine";
@@ -1873,21 +1877,57 @@ function risk(rules: TricksRules, card: CardId) {
 	);
 }
 
-/** The riskiest cards go: points and high cards, never a card worth having. */
-export function choosePass(rules: TricksRules, hand: readonly CardId[]) {
+/**
+ * The riskiest cards go: points and high cards, never a card worth having. A
+ * `bold` bot holding a moon hand passes its lowest cards instead, and keeps
+ * the high ones it needs to take every trick.
+ */
+export function choosePass(
+	rules: TricksRules,
+	hand: readonly CardId[],
+	bold = false,
+	seats = 4,
+) {
 	const count = rules.passing?.count ?? 0;
+	const lowest = [...hand].sort(
+		(a, b) => rankIndex(rules, a) - rankIndex(rules, b),
+	);
+	if (bold && playsForMoon(rules)) {
+		const kept = lowest.slice(count);
+		const outside = tricksDeck(rules, seats).filter(
+			(card) => !kept.includes(card),
+		);
+		if (isMoonHand(rules, kept, outside, seats, MOON_LOSERS.pass)) {
+			return lowest.slice(0, count);
+		}
+	}
 	return [...hand]
 		.sort((a, b) => risk(rules, b) - risk(rules, a))
 		.slice(0, count);
 }
 
-/** A sensible card: lead low, duck under the winner, dump points when void. */
+/**
+ * A sensible card: lead low, duck under the winner, dump points when void. A
+ * `bold` bot (above Easy) also shoots the moon on a strong hand and takes a
+ * point to stop someone else shooting it.
+ */
 export function chooseTricksCard(
 	rules: TricksRules,
 	state: TricksState,
 	seat: number,
+	bold = false,
 ) {
 	const legal = legalTricksCards(rules, state, seat);
+	if (bold && playsForMoon(rules)) {
+		const planned = shootsTheMoon(rules, state, seat)
+			? chooseMoonCard(rules, state, seat, legal)
+			: stopsTheMoon(rules, state, seat)
+				? chooseStopCard(rules, state, seat, legal)
+				: null;
+		if (planned) {
+			return planned;
+		}
+	}
 	if (rules.scoring === "lastTrick") {
 		// Only the last trick counts: spend the weakest card, keep the best for it.
 		return [...legal].sort(
@@ -1929,6 +1969,205 @@ export function chooseTricksCard(
 		return highest(safe.length > 0 ? safe : following) as CardId;
 	}
 	return spare(following).sort(byRisk)[0];
+}
+
+// Shooting the moon, and stopping someone else from shooting it.
+
+/** How many losing cards a hand may hold and still go for every penalty card. */
+const MOON_LOSERS = {
+	/** Keeping high cards back from the pass: the cards coming in are unknown. */
+	pass: 0,
+	/** Starting an attempt while nobody has taken a point. */
+	start: 1,
+	/** Carrying on once this seat holds every point taken so far. */
+	carry: 2,
+};
+
+/** Scoring where taking every penalty card turns them on everyone else. */
+function playsForMoon(rules: TricksRules) {
+	return rules.scoring === "penaltyCards" && rules.shootTheMoon;
+}
+
+function isPenalty(rules: TricksRules, card: CardId) {
+	return cardValue(rules, card) > 0;
+}
+
+/**
+ * Whether a hand should take every trick that matters. A card loses when more
+ * unseen cards of its suit beat it than the hand holds above it, unless the
+ * hand's higher cards would draw all the others out first. A losing penalty
+ * card is fatal; up to `limit` other losers are allowed.
+ */
+function isMoonHand(
+	rules: TricksRules,
+	hand: readonly CardId[],
+	outside: readonly CardId[],
+	seats: number,
+	limit: number,
+) {
+	let losers = 0;
+	for (const suit of SUITS) {
+		const theirs = outside.filter((card) => suitOf(card) === suit);
+		const mine = hand
+			.filter((card) => suitOf(card) === suit)
+			.sort((a, b) => rankIndex(rules, b) - rankIndex(rules, a));
+		for (const [above, card] of mine.entries()) {
+			const higher = theirs.filter(
+				(other) => rankIndex(rules, other) > rankIndex(rules, card),
+			).length;
+			if (higher > above && theirs.length > above * (seats - 1)) {
+				if (isPenalty(rules, card)) {
+					return false;
+				}
+				losers += 1;
+			}
+		}
+	}
+	return losers <= limit;
+}
+
+/** Seats that have taken a penalty card this deal. */
+function pointTakers(rules: TricksRules, state: TricksState) {
+	return state.taken.flatMap((cards, seat) =>
+		cards.some((card) => isPenalty(rules, card)) ? [seat] : [],
+	);
+}
+
+/**
+ * Whether this seat goes for every penalty card now. Nobody else may hold one,
+ * and the hand must be strong against the cards still out: strict to start,
+ * looser once the seat already holds every point taken, since dropping the
+ * attempt then costs those points.
+ */
+function shootsTheMoon(rules: TricksRules, state: TricksState, seat: number) {
+	const takers = pointTakers(rules, state);
+	if (takers.some((taker) => taker !== seat)) {
+		return false;
+	}
+	const hand = state.hands[seat];
+	const known = new Set([...playedCards(state), ...hand]);
+	const outside = tricksDeck(rules, state.hands.length).filter(
+		(card) => !known.has(card),
+	);
+	return isMoonHand(
+		rules,
+		hand,
+		outside,
+		state.hands.length,
+		takers.includes(seat) ? MOON_LOSERS.carry : MOON_LOSERS.start,
+	);
+}
+
+/** The seat holding every point taken so far, once half the deal is played. */
+function moonShooter(rules: TricksRules, state: TricksState, seat: number) {
+	const takers = pointTakers(rules, state);
+	const deal = tricksPlayed(state) + state.hands[seat].length;
+	return takers.length === 1 &&
+		takers[0] !== seat &&
+		tricksPlayed(state) * 2 >= deal
+		? takers[0]
+		: null;
+}
+
+function stopsTheMoon(rules: TricksRules, state: TricksState, seat: number) {
+	return moonShooter(rules, state, seat) !== null;
+}
+
+/** Whether `card` would take the trick as it stands. */
+function takesTrick(
+	rules: TricksRules,
+	state: TricksState,
+	seat: number,
+	card: CardId,
+) {
+	return (
+		trickWinner(rules, [...state.trick, { seat, card }], state.trump) === seat
+	);
+}
+
+function byRank(rules: TricksRules) {
+	return (a: CardId, b: CardId) => rankIndex(rules, a) - rankIndex(rules, b);
+}
+
+/**
+ * The shooter's card: lead a card nobody can beat (hearts first, to gather
+ * them), win every trick it can, and throw away low plain cards when void.
+ * Null gives the attempt up: a penalty card is going to someone else.
+ */
+function chooseMoonCard(
+	rules: TricksRules,
+	state: TricksState,
+	seat: number,
+	legal: readonly CardId[],
+): CardId | null {
+	const low = byRank(rules);
+	const length = (card: CardId) =>
+		state.hands[seat].filter((other) => suitOf(other) === suitOf(card)).length;
+	if (state.trick.length === 0) {
+		const tops = topCards(rules, state, seat).filter((card) =>
+			legal.includes(card),
+		);
+		const leads = tops.length > 0 ? tops : [...legal];
+		return leads.sort(
+			(a, b) =>
+				Number(isPenalty(rules, b)) - Number(isPenalty(rules, a)) ||
+				length(b) - length(a) ||
+				low(b, a),
+		)[0];
+	}
+	const pointsOut = state.trick.some((play) => isPenalty(rules, play.card));
+	const wins = legal.filter((card) => takesTrick(rules, state, seat, card));
+	if (wins.length > 0) {
+		const last = state.trick.length === state.hands.length - 1;
+		const sorted = wins.sort(low);
+		return (last ? sorted[0] : sorted.at(-1)) as CardId;
+	}
+	if (pointsOut) {
+		return null;
+	}
+	const plain = legal.filter((card) => !isPenalty(rules, card));
+	return plain.length > 0 ? (plain.sort(low)[0] as CardId) : null;
+}
+
+/**
+ * Against a shooter: take a trick with a penalty card in it, with a card
+ * nobody can beat if possible, and never feed the shooter a point when void.
+ * Null leaves the choice to the usual play.
+ */
+function chooseStopCard(
+	rules: TricksRules,
+	state: TricksState,
+	seat: number,
+	legal: readonly CardId[],
+): CardId | null {
+	const low = byRank(rules);
+	const tops = topCards(rules, state, seat);
+	if (state.trick.length === 0) {
+		const point = legal.filter(
+			(card) => isPenalty(rules, card) && tops.includes(card),
+		);
+		return point.length > 0 ? (point.sort(low).at(-1) as CardId) : null;
+	}
+	const pointsOut = state.trick.some((play) => isPenalty(rules, play.card));
+	const wins = legal.filter(
+		(card) =>
+			takesTrick(rules, state, seat, card) &&
+			(pointsOut || isPenalty(rules, card)),
+	);
+	if (wins.length > 0) {
+		const sure = wins.filter((card) => tops.includes(card));
+		return (
+			sure.length > 0 ? sure.sort(low)[0] : wins.sort(low).at(-1)
+		) as CardId;
+	}
+	const led = suitOf(state.trick[0].card);
+	const cannotFollow = legal.every((card) => suitOf(card) !== led);
+	const winner = trickWinner(rules, state.trick, state.trump);
+	if (cannotFollow && winner === moonShooter(rules, state, seat)) {
+		const plain = legal.filter((card) => !isPenalty(rules, card));
+		return plain.length > 0 ? (plain.sort(low).at(-1) as CardId) : null;
+	}
+	return null;
 }
 
 /** Cards nobody can see in a hand any more: taken in tricks or on the table. */
@@ -2313,15 +2552,26 @@ const CARD_CHOOSERS = {
 	lastTrick: chooseTricksCard,
 } satisfies Record<
 	keyof typeof SCORERS,
-	(rules: TricksRules, state: TricksState, seat: number) => CardId
+	(
+		rules: TricksRules,
+		state: TricksState,
+		seat: number,
+		bold: boolean,
+	) => CardId
 >;
 
+/**
+ * The bot's move. Above Easy (`strength`) it plays bold: it shoots the moon
+ * and stops others shooting it; Easy plays as it always did.
+ */
 export function botTricksMove(
 	rules: TricksRules,
 	state: TricksState,
 	bots: readonly number[],
 	random: Rng = Math.random,
+	strength: BotStrength = DEFAULT_BOT_STRENGTH,
 ): BotMove<TricksAction> | null {
+	const bold = strength !== "easy";
 	if (state.phase === "trump") {
 		if (!bots.includes(state.turn)) {
 			return null;
@@ -2374,7 +2624,12 @@ export function botTricksMove(
 					seat,
 					action: {
 						type: "passCards",
-						cards: choosePass(rules, state.hands[seat]),
+						cards: choosePass(
+							rules,
+							state.hands[seat],
+							bold,
+							state.hands.length,
+						),
 					},
 					pace: "turn",
 				};
@@ -2416,7 +2671,7 @@ export function botTricksMove(
 		seat: state.turn,
 		action: {
 			type: "play",
-			card: CARD_CHOOSERS[rules.scoring](rules, state, state.turn),
+			card: CARD_CHOOSERS[rules.scoring](rules, state, state.turn, bold),
 		},
 		pace: firstCard ? "reaction" : "turn",
 	};
