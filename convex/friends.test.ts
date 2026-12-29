@@ -305,10 +305,20 @@ describe("friend requests", () => {
 		expect((await overview(t, ANN)).friends[0].room?.joinCode).toBeNull();
 	});
 
-	it("leaves out a room in a game whose screens send no heartbeat", async () => {
+	it("shows a room in every game played with others, a quiz or a match too", async () => {
 		const t = setup();
 		await befriend(t, ANN, BOB);
 		await room(t, BOB, { gameType: "live-quiz" });
+		expect((await overview(t, ANN)).friends[0].room).toMatchObject({
+			gameType: "live-quiz",
+			joinCode: expect.any(String),
+		});
+	});
+
+	it("leaves out a solo game: nobody can join it", async () => {
+		const t = setup();
+		await befriend(t, ANN, BOB);
+		await room(t, BOB, { gameType: "sudoku" });
 		expect((await overview(t, ANN)).friends[0].room).toBeNull();
 	});
 });

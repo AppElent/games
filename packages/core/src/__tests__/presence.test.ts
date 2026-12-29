@@ -4,6 +4,7 @@ import {
 	CLOCK_OFFSET_STEP_MS,
 	CLOCK_SAMPLE_MAX_ROUND_TRIP_MS,
 	createServerClock,
+	GAMES_WITH_HEARTBEAT,
 	HEARTBEAT_MS,
 	SEAT_SILENT_AFTER_MS,
 } from "../presence";
@@ -77,5 +78,27 @@ describe("createServerClock", () => {
 		stop();
 		clock.sample(NOW, NOW, NOW);
 		expect(calls).toBe(1);
+	});
+});
+
+describe("GAMES_WITH_HEARTBEAT", () => {
+	it("holds every game played with others online, and no solo game", () => {
+		for (const game of [
+			"hitster",
+			"card-games",
+			"dice-games",
+			"beat-the-clock",
+			"live-quiz",
+			"signal-words",
+			"bluff-dice",
+			"chess",
+			"backgammon",
+			"connect-four",
+		] as const) {
+			expect(GAMES_WITH_HEARTBEAT.has(game)).toBe(true);
+		}
+		for (const game of ["sudoku", "word-links", "squad-surge"] as const) {
+			expect(GAMES_WITH_HEARTBEAT.has(game)).toBe(false);
+		}
 	});
 });

@@ -10,6 +10,7 @@ vi.mock("convex/react", () => ({
 	useConvexAuth: () => ({ isLoading: false, isAuthenticated: false }),
 }));
 vi.mock("#/lib/games/seat", () => ({ useSeat: () => "wim" }));
+vi.mock("#/lib/games/use-heartbeat", () => ({ useHeartbeat: vi.fn() }));
 vi.mock("#/lib/games/sessions", () => ({ useGuestId: () => "guest" }));
 vi.mock("@tanstack/react-router", () => ({
 	Link: ({ children, to }: { children: ReactNode; to: string }) => (
