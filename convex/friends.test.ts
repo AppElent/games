@@ -315,6 +315,28 @@ describe("friend requests", () => {
 		});
 	});
 
+	it("offers a two-seat game's share link while its second seat is open", async () => {
+		const t = setup();
+		await befriend(t, ANN, BOB);
+		const { sessionId } = await room(t, BOB, { gameType: "chess" });
+		await t.run((ctx) =>
+			ctx.db.patch(sessionId, {
+				joinMode: "challenge",
+				joinCode: undefined,
+				shareToken: "tok",
+			}),
+		);
+		expect((await overview(t, ANN)).friends[0].room).toMatchObject({
+			gameType: "chess",
+			joinCode: null,
+			shareToken: "tok",
+		});
+		await t.run((ctx) => ctx.db.patch(sessionId, { status: "active" }));
+		expect((await overview(t, ANN)).friends[0].room).toMatchObject({
+			shareToken: null,
+		});
+	});
+
 	it("leaves out a solo game: nobody can join it", async () => {
 		const t = setup();
 		await befriend(t, ANN, BOB);

@@ -16,11 +16,12 @@ jest.mock("../../sessions/room/use-heartbeat", () => ({
 }));
 
 const SEAT = { sessionId: "s1", participantId: "white" };
+let mockOwn: string | null = "white";
 jest.mock("../../sessions/use-seated-session", () => ({
 	useSeatedSession: () => ({
 		id: "s1",
 		seat: SEAT,
-		own: "white",
+		own: mockOwn,
 		busy: false,
 		error: null,
 		run: (action: (seat: typeof SEAT) => Promise<unknown>) => action(SEAT),
@@ -52,6 +53,7 @@ function bundleWith(cube: object) {
 
 beforeEach(() => {
 	mockClosed = false;
+	mockOwn = "white";
 	jest.mocked(useHeartbeat).mockClear();
 	answerDouble.mockClear();
 	// Every mutation hook gets the same mock; only answerDouble is called here.
@@ -91,4 +93,11 @@ it("sends no heartbeat for a closed match", async () => {
 	jest.mocked(useQuery).mockReturnValue(bundleWith({ value: 1 }) as never);
 	await renderHook(() => useOnlineMatch("s1"));
 	expect(useHeartbeat).toHaveBeenLastCalledWith(undefined);
+});
+
+it("sends no heartbeat for a seat the server does not confirm as this player's", async () => {
+	mockOwn = null;
+	jest.mocked(useQuery).mockReturnValue(bundleWith({ value: 1 }) as never);
+	await renderHook(() => useOnlineMatch("s1"));
+	expect(useHeartbeat).toHaveBeenLastCalledWith(null);
 });

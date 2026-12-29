@@ -88,8 +88,10 @@ const person = {
 const liveRoom = v.object({
 	gameType: gameTypeValidator,
 	variant: v.union(v.string(), v.null()),
-	// Only for a lobby that still takes players.
+	// Only for a lobby that still takes players: a room's code, or a
+	// two-seat game's share link while its second seat is open.
 	joinCode: v.union(v.string(), v.null()),
+	shareToken: v.union(v.string(), v.null()),
 	lastSeen: v.number(),
 });
 
@@ -257,12 +259,11 @@ async function liveRoomOf(ctx: ReadCtx, userId: string) {
 			!GAMES_WITH_HEARTBEAT.has(session.gameType)
 		)
 			continue;
+		const open = session.status === "lobby" && !session.locked;
 		room = {
 			session,
-			joinCode:
-				session.status === "lobby" && !session.locked && session.joinCode
-					? session.joinCode
-					: null,
+			joinCode: open ? (session.joinCode ?? null) : null,
+			shareToken: open ? (session.shareToken ?? null) : null,
 			lastSeen: seat.lastSeen,
 		};
 	}

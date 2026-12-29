@@ -5,7 +5,11 @@
  * times, and invites to rooms. An account with no friends and no requests
  * sees why to add some and its friend link.
  */
-import { liveFriendRoom, turnPath } from "@arcadeclub/core/friends";
+import {
+	friendRoomInvite,
+	liveFriendRoom,
+	turnPath,
+} from "@arcadeclub/core/friends";
 import { recentGameName } from "@arcadeclub/core/profile-text";
 import { buildInviteUrl } from "@arcadeclub/core/sessions";
 import { useMutation, useQuery } from "convex/react";
@@ -219,6 +223,7 @@ function FriendRow({
 	const copy = messages.profile.friends;
 	const now = usePresenceNow();
 	const room = liveFriendRoom(friend.room, now);
+	const invite = friendRoomInvite(room);
 	const turn = friend.yourTurn;
 	return (
 		// Rows are their own stacking contexts: lift this one over the cards
@@ -250,11 +255,8 @@ function FriendRow({
 					)
 				}
 			/>
-			{room?.joinCode ? (
-				<a
-					href={buildInviteUrl("", { code: room.joinCode })}
-					className={PRIMARY}
-				>
+			{invite ? (
+				<a href={buildInviteUrl("", invite)} className={PRIMARY}>
 					{copy.join}
 				</a>
 			) : null}

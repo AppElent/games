@@ -5,6 +5,7 @@ import {
 	formatFriendCode,
 	friendCodeFromLink,
 	friendLinkPath,
+	friendRoomInvite,
 	friendsTodayBoard,
 	isFriendCode,
 	liveFriendRoom,
@@ -110,6 +111,19 @@ describe("liveFriendRoom", () => {
 	it("drops a room gone quiet, and no room stays none", () => {
 		expect(liveFriendRoom(room, 1_001 + SEAT_SILENT_AFTER_MS)).toBeNull();
 		expect(liveFriendRoom(null, 0)).toBeNull();
+	});
+});
+
+describe("friendRoomInvite", () => {
+	it("joins a room by code, a two-seat game by its share link, else not at all", () => {
+		expect(friendRoomInvite({ joinCode: "ABCD", shareToken: null })).toEqual({
+			code: "ABCD",
+		});
+		expect(friendRoomInvite({ joinCode: null, shareToken: "tok" })).toEqual({
+			token: "tok",
+		});
+		expect(friendRoomInvite({ joinCode: null, shareToken: null })).toBeNull();
+		expect(friendRoomInvite(null)).toBeNull();
 	});
 });
 

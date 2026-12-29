@@ -92,10 +92,12 @@ skill.
 ### Presence and host controls
 
 - Every open screen of a game played with others online (`GAMES_WITH_HEARTBEAT`: rooms,
-  card and dice tables, and two-seat matches) sends `sessions.heartbeat`, only for a
-  seat the server confirmed. On web a room screen gets it from `useRoomPresence` and a
+  card and dice tables, and two-seat matches) sends `sessions.heartbeat` for the seat
+  it holds, unless the host removed it; the server takes it only from the seat's owner. On web a room screen gets it from `useRoomPresence` and a
   two-seat match from `useDuel`; on the phone from `useHeartbeat`. That keeps `lastSeen`
-  fresh, which the friends list reads to show a friend's open room.
+  fresh, which the friends list reads to show a friend's open room. A friend's open
+  lobby comes with its join code, or a two-seat game's share link while its second
+  seat is free, so the friend row offers Join.
 - In a Beat the Clock or Music Timeline room and at every card and dice table, others
   see a player as away once `lastSeen` is older than `SEAT_SILENT_AFTER_MS`. "Away" is
   worked out from `lastSeen` on each client and never stored; the rule and its timings

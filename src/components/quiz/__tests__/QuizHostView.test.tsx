@@ -2,6 +2,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import type { ComponentProps, ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { useHeartbeat } from "#/lib/games/use-heartbeat";
 import { LocaleProvider } from "#/lib/i18n";
 import { QuizHostView } from "../QuizHostView";
 
@@ -84,5 +85,7 @@ describe("QuizHostView once the quiz is over", () => {
 		expect(rows[1]).toContain("Pim");
 		// The finished quiz's hosting stays where it is.
 		expect(screen.queryByRole("button", { name: /the host/ })).toBeNull();
+		// The host's screen keeps their seat warm, so friends see the room.
+		expect(useHeartbeat).toHaveBeenLastCalledWith("wim");
 	});
 });
