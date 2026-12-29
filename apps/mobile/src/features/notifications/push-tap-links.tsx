@@ -1,7 +1,7 @@
 /**
  * Draws nothing. Opens what a tapped push is about (APP-1238): the game or
- * room, the join screen with an invite's code filled in, or Profile for a
- * friend request. Nothing in a push is trusted beyond the shapes
+ * room, the room an invite is for (joined straight away, APP-2326), or
+ * Profile for a friend request. Nothing in a push is trusted beyond the shapes
  * `pushTargetOf` accepts.
  */
 import { type PushTarget, pushTargetOf } from "@arcadeclub/core/push";
@@ -15,7 +15,13 @@ export function pushHref(target: PushTarget): Href | null {
 		case "game":
 			return roomHref(target.gameType, target.sessionId);
 		case "invite":
-			return { pathname: "/join", params: { code: target.code } };
+			// Joined on opening, but only by the account invited (APP-2326).
+			return {
+				pathname: "/join",
+				params: target.userId
+					? { code: target.code, invitee: target.userId }
+					: { code: target.code },
+			};
 		case "friends":
 			return "/profile";
 	}

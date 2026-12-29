@@ -211,7 +211,7 @@ export async function joinSession(
 				? before?.seat === undefined && joined?.seat !== undefined
 				: isNew && joined?.role === "player" && session.status === "lobby";
 	if (!args.asSpectator && startedPlaying && joined) {
-		await notifyRoomJoin(ctx, session, joined.displayName);
+		await notifyRoomJoin(ctx, session, joined._id);
 	}
 	return {
 		sessionId: session._id,

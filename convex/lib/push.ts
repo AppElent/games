@@ -8,8 +8,10 @@
  * - A turn: `scheduleTurnCheck` after a game state changes. The check runs once
  *   the player could have been away a minute and pushes only to seats that are
  *   away (`PUSH_AWAY_MS`), at most once per game per `PUSH_REPEAT_MS`.
- * - A join: `notifyRoomJoin` when someone new joins a room an account hosts,
- *   unless the host is in it.
+ * - A join: `notifyRoomJoin` when someone new joins a room an account hosts.
+ *   A host already gone (`PUSH_ROOM_AWAY_MS`) hears now; a host still there
+ *   hears at their away mark (`runRoomJoinCheck`), unless their screen was
+ *   open in the room after the join.
  * - An invite and a friend request: `notifyInvite`, `notifyFriendRequest`.
  */
 import { duelTurn, occupant, type SeatColumns } from "@arcadeclub/core/duel";
@@ -19,6 +21,7 @@ import { type Locale, messages } from "@arcadeclub/core/messages";
 import {
 	PUSH_AWAY_MS,
 	PUSH_REPEAT_MS,
+	PUSH_ROOM_AWAY_MS,
 	PUSH_ROOM_GAME_TYPES,
 	PUSH_TURN_GAME_TYPES,
 	type PushEvent,
@@ -180,8 +183,12 @@ async function takeRepeatSlot(
 	return true;
 }
 
-function isAway(seat: Doc<"sessionParticipants">, now: number) {
-	return now - seat.lastSeen > PUSH_AWAY_MS;
+function isAway(
+	seat: Doc<"sessionParticipants">,
+	now: number,
+	after = PUSH_AWAY_MS,
+) {
+	return now - seat.lastSeen > after;
 }
 
 // ---------------------------------------------------------------------------
@@ -342,22 +349,80 @@ export async function runTurnCheck(
 /**
  * Someone new took a place to play in `session` (call it after the game
  * seated them, never for a watcher): its host hears of it when the host is an
- * account, away from the room, and has not heard of a join here in the last
- * `PUSH_REPEAT_MS`.
+ * account and has not heard of a join here in the last `PUSH_REPEAT_MS`. A
+ * host gone from the room hears now; for a host still there, a check runs at
+ * the moment they would count as gone (`runRoomJoinCheck`), so a host who just
+ * switched apps hears of it too.
  */
 export async function notifyRoomJoin(
 	ctx: MutationCtx,
 	session: Doc<"gameSessions">,
-	joinerName: string,
+	joinerId: ParticipantId,
 ) {
 	if (!PUSH_ROOM_GAME_TYPES.has(session.gameType)) return;
+	const host = await roomHost(ctx, session);
+	if (!host) return;
+	if ((await phonesFor(ctx, host.userId, "roomJoin")).length === 0) return;
+	const now = Date.now();
+	if (isAway(host, now, PUSH_ROOM_AWAY_MS)) {
+		await sendRoomJoin(ctx, session, host.userId, joinerId, now);
+		return;
+	}
+	await ctx.scheduler.runAt(
+		host.lastSeen + PUSH_ROOM_AWAY_MS + CHECK_SLACK_MS,
+		internal.push.checkRoomJoin,
+		{ sessionId: session._id, hostId: host._id, joinerId, joinedAt: now },
+	);
+}
+
+/**
+ * The check `notifyRoomJoin` leaves for a host who was still in the room:
+ * pushes once the host is gone, unless a screen of theirs was open in the
+ * room after the join (they saw who came; the phone sends no heartbeat from
+ * the background), the room is over, someone else hosts it now or the
+ * newcomer was removed. Returns when to look again, while the host is not
+ * gone yet.
+ */
+export async function runRoomJoinCheck(
+	ctx: MutationCtx,
+	job: {
+		sessionId: SessionId;
+		hostId: ParticipantId;
+		joinerId: ParticipantId;
+		joinedAt: number;
+	},
+	now: number,
+): Promise<number | null> {
+	const session = await ctx.db.get(job.sessionId);
+	if (session?.status !== "lobby" && session?.status !== "active") return null;
+	if (session.hostParticipantId !== job.hostId) return null;
+	const host = await roomHost(ctx, session);
+	if (!host || host.lastSeen > job.joinedAt) return null;
+	if (!isAway(host, now, PUSH_ROOM_AWAY_MS))
+		return host.lastSeen + PUSH_ROOM_AWAY_MS + CHECK_SLACK_MS;
+	await sendRoomJoin(ctx, session, host.userId, job.joinerId, now);
+	return null;
+}
+
+/** The room's host, when an account still holds that place. */
+async function roomHost(ctx: ReadCtx, session: Doc<"gameSessions">) {
 	const host = session.hostParticipantId
 		? await ctx.db.get(session.hostParticipantId)
 		: null;
-	if (!host?.userId || host.kickedAt) return;
-	const now = Date.now();
-	if (!isAway(host, now)) return;
-	const { userId } = host;
+	if (!host?.userId || host.kickedAt) return null;
+	return { ...host, userId: host.userId };
+}
+
+/** Tells the host who joined, within the room's join limit. */
+async function sendRoomJoin(
+	ctx: MutationCtx,
+	session: Doc<"gameSessions">,
+	userId: string,
+	joinerId: ParticipantId,
+	now: number,
+) {
+	const joiner = await ctx.db.get(joinerId);
+	if (!joiner || joiner.kickedAt || joiner.sessionId !== session._id) return;
 	const phones = await phonesFor(ctx, userId, "roomJoin");
 	if (phones.length === 0) return;
 	if (!(await takeRepeatSlot(ctx, userId, session._id, "roomJoin", now)))
@@ -369,7 +434,7 @@ export async function notifyRoomJoin(
 		"roomJoin",
 		{ kind: "game", gameType, sessionId: session._id },
 		(locale) => ({
-			title: fmt(pushCopy(locale).roomJoinTitle, { name: joinerName }),
+			title: fmt(pushCopy(locale).roomJoinTitle, { name: joiner.displayName }),
 			body: fmt(pushCopy(locale).roomJoinBody, {
 				game: gameName(locale, gameType),
 			}),
@@ -390,7 +455,7 @@ export async function notifyInvite(
 		ctx,
 		await phonesFor(ctx, toUserId, "invite"),
 		"invite",
-		{ kind: "invite", code: joinCode },
+		{ kind: "invite", code: joinCode, userId: toUserId },
 		(locale) => ({
 			title: fmt(pushCopy(locale).inviteTitle, { name: fromName }),
 			body: fmt(pushCopy(locale).inviteBody, {
