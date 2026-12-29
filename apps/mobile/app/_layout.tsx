@@ -12,6 +12,9 @@
  *
  * There is no signed-in shell: guests play everything except
  * hosting online rooms, so `(auth)` is a modal stack over the tabs.
+ *
+ * Push notifications (`features/notifications`) sit just inside the router,
+ * which they read and drive, and never ask anything at launch.
  */
 // First, so a crash while the rest of the app loads is still reported.
 import "../src/observability/init";
@@ -38,6 +41,9 @@ import { publishableKey } from "../src/auth/config";
 import { takeReturnTarget } from "../src/auth/return-target";
 import { AppConvexProvider } from "../src/convex/provider";
 import { AppQueryCacheProvider } from "../src/convex/query-cache";
+import { PushProvider } from "../src/features/notifications/push-provider";
+import { PushReleaseRetry } from "../src/features/notifications/push-release-retry";
+import { PushTapLinks } from "../src/features/notifications/push-tap-links";
 import { useGuestClaim } from "../src/features/profile/avatar/use-guest-claim";
 import { useForgetProfileOnLeave } from "../src/features/profile/home/use-forget-profile-on-leave";
 import { useSudokuCloudSync } from "../src/features/sudoku/saves/use-sudoku-cloud-sync";
@@ -169,13 +175,17 @@ function RootNavigator({ windowReady }: { windowReady: boolean }) {
 	if (!ready) return null;
 
 	return (
-		<Stack screenOptions={headerOptions(colors)}>
-			<Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-			<Stack.Screen
-				name="(auth)"
-				options={{ headerShown: false, presentation: "modal" }}
-			/>
-			<Stack.Screen name="scan" options={{ presentation: "modal" }} />
-		</Stack>
+		<PushProvider>
+			<PushTapLinks />
+			<PushReleaseRetry />
+			<Stack screenOptions={headerOptions(colors)}>
+				<Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+				<Stack.Screen
+					name="(auth)"
+					options={{ headerShown: false, presentation: "modal" }}
+				/>
+				<Stack.Screen name="scan" options={{ presentation: "modal" }} />
+			</Stack>
+		</PushProvider>
 	);
 }

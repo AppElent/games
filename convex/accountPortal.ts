@@ -44,6 +44,9 @@ export const COUNT_KEYS: Partial<Record<TableNames, string>> = {
 	roomInvites: "invites",
 	friendCodeTries: "friendCodeTries",
 	inviteSends: "inviteSends",
+	pushTokens: "pushDevices",
+	pushSettings: "notificationSettings",
+	pushSends: "notificationSends",
 };
 
 const countValidator = v.object({

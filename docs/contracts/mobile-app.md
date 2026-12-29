@@ -96,6 +96,18 @@ the [mobile runbook](../runbooks/mobile.md).
   `convex/friends.ts` queries. A friend link asks before it sends a request, and one
   opened signed out returns to its screen after sign-in (`src/auth/return-target.ts`).
 
+- **Push notifications** (iOS; Android waits for Firebase credentials). The app
+  never asks at launch: the first online game with another person that starts asks once, with one
+  line before iOS's sheet, and Profile → Notifications can ask after that. It has
+  one switch per push (your turn, someone joins your room, room invites, friend
+  requests), saved on the account. The token is registered for the signed-in account
+  with the app's language, and released with the server's release key on
+  sign-out (`push-provider.tsx`; sign-out waits a few seconds at most, and a
+  release that did not land is retried by `PushReleaseRetry`). A tap opens the room, the
+  join screen with an invite's code, or Profile. The server rules are in
+  [the data model](../../designs/notifications/APP-1238-data-model.md); the web shows
+  the same events as a count on the tab title and favicon.
+
 ## Acceptance
 
 - `scripts/app-links.test.ts` and `apps/mobile/src/lib/app-links-config.test.ts`
@@ -108,5 +120,6 @@ the [mobile runbook](../runbooks/mobile.md).
 - `apps/mobile/src/features/play/app-games.test.ts` (including that `APP_GAMES`
   matches the games `features.ts` lists on mobile),
   `apps/mobile/src/features/sessions/session-links.test.ts`,
-  `apps/mobile/src/features/sessions/session-seats.test.ts` and the tests in
+  `apps/mobile/src/features/sessions/session-seats.test.ts`, `convex/push.test.ts`,
+  the tests in `apps/mobile/src/features/notifications` and the tests in
   `apps/mobile/src/features/sudoku/scan` pass.

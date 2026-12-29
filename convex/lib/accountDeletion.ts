@@ -129,6 +129,25 @@ const DELETION: { [T in TableNames]: Treatment<T> } = {
 	inviteSends: {
 		owned: (db, userId, fate) => rateRows(db, "inviteSends", userId, fate),
 	},
+	// Push notifications (APP-1238): the account's phones stop getting pushes.
+	pushTokens: {
+		owned: (db, userId) =>
+			db
+				.query("pushTokens")
+				.withIndex("by_user", (q) => q.eq("userId", userId)),
+	},
+	pushSettings: {
+		owned: (db, userId) =>
+			db
+				.query("pushSettings")
+				.withIndex("by_user", (q) => q.eq("userId", userId)),
+	},
+	pushSends: {
+		owned: (db, userId) =>
+			db
+				.query("pushSends")
+				.withIndex("by_user_at", (q) => q.eq("userId", userId)),
+	},
 	contentDrafts: {
 		owned: (db, userId) =>
 			db

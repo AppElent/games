@@ -4,6 +4,7 @@ import { useKeepAwake } from "expo-keep-awake";
 import { useRouter } from "expo-router";
 import { StyleSheet, View } from "react-native";
 import { useI18n } from "../../../i18n";
+import { useAskForPushOnStart } from "../../notifications/push-provider";
 import { OnlineScreenFrame } from "../../sessions/components/online-screen-frame";
 import { ReconnectingBanner } from "../../sessions/room/reconnecting-banner";
 import { RoomClosedScreen } from "../../sessions/room/room-closed-screen";
@@ -30,6 +31,14 @@ function DiceTable({ sessionId }: { sessionId: string }) {
 	const dice = t.games.dice;
 	const controls = useDiceTable(sessionId);
 	const { table, loading } = controls;
+	// Only a seat at a table with another person: bots never wait on anyone.
+	useAskForPushOnStart(
+		table?.status === "playing" &&
+			table.you !== null &&
+			table.seats.some(
+				(seat, index) => index !== table.you && seat.botIndex === null,
+			),
+	);
 
 	if (controls.closed) {
 		return (

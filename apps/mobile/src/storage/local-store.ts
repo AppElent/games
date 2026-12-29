@@ -34,6 +34,12 @@ export const STORAGE_KEYS = {
 	whatsNewSeen: "arcade:whats-new-seen",
 	/** The last profile Convex answered, for one identity (`profile-cache`). */
 	profile: "arcade:profile",
+	/** The push token this phone registered, and the Clerk session it used (`push-device`). */
+	pushRegistration: "arcade:push:registration",
+	/** A sign-out's push release the server has not confirmed yet. */
+	pushRelease: "arcade:push:release",
+	/** The line before iOS's notification sheet was shown once. */
+	pushExplained: "arcade:push:explained",
 } as const;
 
 /** What was stored under this key, or `null` if nothing readable was. */

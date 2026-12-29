@@ -22,6 +22,7 @@ import {
 	markConnected,
 	requireGuestProof,
 } from "./gameSession";
+import { notifyRoomJoin } from "./push";
 import { claimSeatOnJoin, type TableGameType } from "./tableSeats";
 
 type ParticipantId = Id<"sessionParticipants">;
@@ -59,12 +60,13 @@ export async function findOpenSession(
  * Lets a caller into a session past its auth policy, kicks, lock and
  * participant cap. This identity's existing row is reclaimed (and with it, its
  * seat), not duplicated, and never counts against the cap; kicked rows do.
+ * `isNew` says whether this caller came in for the first time.
  */
 async function admitParticipant(
 	ctx: MutationCtx,
 	session: Doc<"gameSessions">,
 	args: { displayName: string; guestId?: string; asSpectator?: boolean },
-): Promise<ParticipantId> {
+): Promise<{ participantId: ParticipantId; isNew: boolean }> {
 	const userId = await getOptionalUserId(ctx);
 	if (session.authPolicy === "signedInRequired" && !userId) {
 		throw gameError("signInToJoin");
@@ -81,7 +83,7 @@ async function admitParticipant(
 	}
 	if (existing) {
 		await markConnected(ctx, existing._id);
-		return existing._id;
+		return { participantId: existing._id, isNew: false };
 	}
 	if (session.locked) {
 		throw gameError("roomLocked");
@@ -89,13 +91,14 @@ async function admitParticipant(
 	if (participants.length >= MAX_ROOM_PARTICIPANTS) {
 		throw gameError("roomFull");
 	}
-	return await insertParticipant(ctx, {
+	const participantId = await insertParticipant(ctx, {
 		sessionId: session._id,
 		userId,
 		guestId: args.guestId,
 		displayName: args.displayName,
 		role: args.asSpectator ? "watcher" : "player",
 	});
+	return { participantId, isNew: true };
 }
 
 /** How a joiner came in: a room code (with a card seat secret, if any) or a share link. */
@@ -180,7 +183,7 @@ export async function joinSession(
 			route.via === "joinCode" ? "roomNotFound" : "gameUnavailable",
 		);
 	}
-	const participantId = await admitParticipant(ctx, session, args);
+	const { participantId, isNew } = await admitParticipant(ctx, session, args);
 	// Watching skips the game's seating, but would still hand back a seat the
 	// account already plays in: a client that cannot play the game gets none.
 	if (
@@ -191,10 +194,25 @@ export async function joinSession(
 	) {
 		throw gameError("updateToPlayCube");
 	}
+	const onJoin = ON_JOIN[session.gameType];
+	const before = await ctx.db.get(participantId);
 	const seatClaimed =
 		!args.asSpectator &&
-		((await ON_JOIN[session.gameType]?.(ctx, session, participantId, route)) ??
-			false);
+		((await onJoin?.(ctx, session, participantId, route)) ?? false);
+	// The host hears when someone starts to play: takes a table seat, takes a
+	// duel's other side, or comes into a lobby as a player. A watcher, and
+	// someone back in a place they already had, is no news.
+	const joined = await ctx.db.get(participantId);
+	const { gameType } = session;
+	const startedPlaying =
+		gameType === "card-games" || gameType === "dice-games"
+			? seatClaimed
+			: gameType in DUEL_ON_JOIN
+				? before?.seat === undefined && joined?.seat !== undefined
+				: isNew && joined?.role === "player" && session.status === "lobby";
+	if (!args.asSpectator && startedPlaying && joined) {
+		await notifyRoomJoin(ctx, session, joined.displayName);
+	}
 	return {
 		sessionId: session._id,
 		participantId,

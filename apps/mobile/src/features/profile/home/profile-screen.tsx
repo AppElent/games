@@ -34,6 +34,8 @@ import { AppText } from "../../../ui/text";
 import { TextField } from "../../../ui/text-field";
 import { buildInfoLine } from "../../../updates/build-info";
 import { FriendsSection } from "../../friends/list/friends-section";
+import { NotificationsSection } from "../../notifications/notifications-section";
+import { usePush } from "../../notifications/push-provider";
 import { usePlayerIdentity } from "../../players/identity/use-player-identity";
 import { AccountNameCard } from "../account/account-name-card";
 import { ProfileOverview } from "./profile-overview";
@@ -49,7 +51,8 @@ export function ProfileScreen() {
 	const router = useRouter();
 	const { t, locale, setLocale } = useI18n();
 	const copy = t.profile;
-	const { isSignedIn, signOut } = useAuth();
+	const { isSignedIn } = useAuth();
+	const { signOut } = usePush();
 	const { user } = useUser();
 	const identity = usePlayerIdentity();
 	const appearance = useAppearance();
@@ -75,6 +78,7 @@ export function ProfileScreen() {
 		<Screen inTabs>
 			<ProfileOverview name={identity.displayName} guestId={identity.guestId} />
 			{isSignedIn ? <FriendsSection /> : null}
+			{isSignedIn ? <NotificationsSection /> : null}
 			<Section title={copy.account}>
 				{isSignedIn ? <AccountNameCard /> : null}
 				{isSignedIn ? (

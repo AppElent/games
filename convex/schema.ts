@@ -437,6 +437,43 @@ export default defineSchema({
 		at: v.number(),
 	}).index("by_user_at", ["userId", "at"]),
 
+	// Push notifications (APP-1238, designs/notifications/APP-1238-data-model.md).
+	// One row per phone install an account allowed notifications on: its
+	// Expo push token, its language, and the release key the server handed
+	// the phone for this registration, which alone proves a signed-out
+	// phone's release (`push.releaseDevice`).
+	pushTokens: defineTable({
+		userId: v.string(),
+		token: v.string(),
+		platform: v.union(v.literal("ios"), v.literal("android")),
+		locale: v.union(v.literal("en"), v.literal("nl")),
+		releaseKey: v.string(),
+		updatedAt: v.number(),
+	})
+		.index("by_user", ["userId"])
+		.index("by_token", ["token"]),
+
+	// An account's switches, one per event; absent (no row, or no field) is on.
+	pushSettings: defineTable({
+		userId: v.string(),
+		turn: v.optional(v.boolean()),
+		roomJoin: v.optional(v.boolean()),
+		invite: v.optional(v.boolean()),
+		friendRequest: v.optional(v.boolean()),
+		updatedAt: v.number(),
+	}).index("by_user", ["userId"]),
+
+	// The last turn or join push an account got for one session, for the
+	// 10-minute limit (`PUSH_REPEAT_MS`). Pruned a day after it was sent.
+	pushSends: defineTable({
+		userId: v.string(),
+		sessionId: v.id("gameSessions"),
+		event: v.union(v.literal("turn"), v.literal("roomJoin")),
+		at: v.number(),
+	})
+		.index("by_user_session_event", ["userId", "sessionId", "event"])
+		.index("by_user_at", ["userId", "at"]),
+
 	contentDrafts: defineTable({
 		ownerUserId: v.string(),
 		gameType: gameTypeValidator,
