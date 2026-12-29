@@ -108,21 +108,50 @@ function FriendQr({ url }: { url: string }) {
 	);
 }
 
+type Selection = readonly [start: number, end: number];
+
 /**
  * Puts a refused edit back: the field's value as it was, with the caret or
- * selection where it was before the edit. React would restore the value
- * itself, but that moves the caret to the end, so a following Backspace
- * deletes the last character. The edit replaced `[start, end)` of the old
- * value; what follows the caret now is what followed `end`.
+ * selection where it was before the edit (`before`, from `beforeinput`).
+ * React would restore the value itself, but that moves the caret to the
+ * end, so a following Backspace deletes the last character. Without
+ * `before`, the caret goes where the edit started: what follows the caret
+ * now is what followed it then.
  */
-function keepRefusedEdit(input: HTMLInputElement, old: string) {
+function keepRefusedEdit(
+	input: HTMLInputElement,
+	old: string,
+	before: Selection | null,
+) {
 	const edited = input.value;
 	const caret = input.selectionEnd ?? edited.length;
-	const end = Math.max(0, old.length - (edited.length - caret));
-	let start = 0;
-	while (start < end && old[start] === edited[start]) start += 1;
+	const at = Math.max(0, old.length - (edited.length - caret));
+	const [start, end] = before ?? [at, at];
 	input.value = old;
-	input.setSelectionRange(start, end);
+	input.setSelectionRange(
+		Math.min(start, old.length),
+		Math.min(end, old.length),
+	);
+}
+
+/**
+ * The code field's selection just before each edit, which `onChange` no
+ * longer has. React's `onBeforeInput` is not the native event, so this
+ * listens itself.
+ */
+function useSelectionBeforeInput() {
+	const before = useRef<Selection | null>(null);
+	const attach = useCallback((input: HTMLInputElement | null) => {
+		if (!input) return;
+		const record = () => {
+			const start = input.selectionStart;
+			before.current =
+				start === null ? null : [start, input.selectionEnd ?? start];
+		};
+		input.addEventListener("beforeinput", record);
+		return () => input.removeEventListener("beforeinput", record);
+	}, []);
+	return { attach, before };
 }
 
 export function AddFriendDialog({
@@ -144,6 +173,7 @@ export function AddFriendDialog({
 	const [result, setResult] = useState("");
 	const [error, setError] = useState("");
 	const [copied, setCopied] = useState(false);
+	const selection = useSelectionBeforeInput();
 	const { code, getCode } = link;
 
 	useEffect(() => {
@@ -247,12 +277,19 @@ export function AddFriendDialog({
 					{copy.sheet.theirCode}
 				</label>
 				<input
+					ref={selection.attach}
 					id={`${id}-code`}
 					value={formatFriendCode(theirs)}
 					onChange={(event) => {
 						const typed = event.target.value;
+						const before = selection.before.current;
+						selection.before.current = null;
 						if (refusesFriendCodeEdit(typed))
-							keepRefusedEdit(event.currentTarget, formatFriendCode(theirs));
+							keepRefusedEdit(
+								event.currentTarget,
+								formatFriendCode(theirs),
+								before,
+							);
 						else setTheirs(editFriendCode(theirs, typed));
 					}}
 					placeholder={copy.sheet.codePlaceholder}

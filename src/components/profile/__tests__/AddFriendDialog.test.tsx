@@ -109,10 +109,12 @@ describe("AddFriendDialog", () => {
 		const backspaced =
 			at > 0 ? field.value.slice(0, at - 1) + field.value.slice(at) : null;
 		expect(backspaced).toBeNull();
-		// A refused paste over a selection keeps that selection.
+		// A refused paste over a selection keeps that selection, even when the
+		// paste starts like the text it replaces.
 		field.setSelectionRange(4, 7);
+		fireEvent(field, new InputEvent("beforeinput", { bubbles: true }));
 		fireEvent.change(field, {
-			target: { value: "WX2 AAAA", selectionStart: 8, selectionEnd: 8 },
+			target: { value: "WX2 YAAA", selectionStart: 8, selectionEnd: 8 },
 		});
 		expect(field.value).toBe("WX2 YZ3");
 		expect([field.selectionStart, field.selectionEnd]).toEqual([4, 7]);
