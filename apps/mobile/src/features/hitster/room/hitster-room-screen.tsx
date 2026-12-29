@@ -7,6 +7,7 @@ import { gameErrorMessage } from "@arcadeclub/core/errors";
 import {
 	hitsterAsksArtistTitle,
 	hitsterTimelineFor,
+	hitsterWatchedGap,
 } from "@arcadeclub/core/hitster";
 import { useKeepAwake } from "expo-keep-awake";
 import { useEffect, useState } from "react";
@@ -131,6 +132,17 @@ function HitsterRoomLoaded({
 	const myCards = view.myTimeline
 		? timelineCards(live, view.myTimeline.cardIds)
 		: [];
+	// Watching: the gap the active player is on, locked in or still looking.
+	const watched = view.isActive ? undefined : hitsterWatchedGap(live);
+	const watchedMarker = watched && {
+		label: fmt(
+			watched.locked
+				? copy.bits.timeline.lockedHere
+				: copy.bits.timeline.lookingHere,
+			{ name: activeName },
+		),
+		locked: watched.locked,
+	};
 
 	const status =
 		live.phase === "lobby"
@@ -260,6 +272,9 @@ function HitsterRoomLoaded({
 											submitLabel={copy.stage.lockPlacement}
 											submitTestID="hitster-lock"
 											busy={room.busy}
+											onDropChange={(dropIndex) =>
+												room.preview(live.roundNumber, dropIndex)
+											}
 											onSubmit={(answer) => {
 												haptics.moveMade();
 												void room.guess(answer);
@@ -280,7 +295,8 @@ function HitsterRoomLoaded({
 									{!stealOpen && !config.shared ? (
 										<TimelineList
 											testID="active-timeline"
-											selectedDrop={live.pendingGuess?.dropIndex}
+											selectedDrop={watched?.dropIndex}
+											marker={watchedMarker}
 											cards={timelineCards(
 												live,
 												hitsterTimelineFor(live, view.activeParticipantId)
@@ -398,7 +414,14 @@ function HitsterRoomLoaded({
 									: copy.stage.yourTimelineHeading,
 							).toUpperCase()}
 						</AppText>
-						<TimelineList cards={myCards} testID="hitster-timeline" />
+						<TimelineList
+							cards={myCards}
+							testID="hitster-timeline"
+							// Co-op: the team's timeline is the one being placed on.
+							{...(config.shared && live.phase === "nowPlaying"
+								? { selectedDrop: watched?.dropIndex, marker: watchedMarker }
+								: {})}
+						/>
 					</View>
 				) : null}
 			</Screen>

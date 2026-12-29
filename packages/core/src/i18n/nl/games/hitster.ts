@@ -35,6 +35,9 @@ export const hitster = {
 		timeline: {
 			placeHereShort: "Hier plaatsen",
 			selectedSpot: "Gekozen plek",
+			/** A spectator, before lock-in: the gap the active player is on. */
+			lookingHere: "{name} kijkt hier",
+			lockedHere: "{name} koos hier",
 			placeHere: "Hier plaatsen (positie {position})",
 		},
 		tokens: {

@@ -1,6 +1,8 @@
 /**
  * A timeline as a vertical list, oldest first. When placing, a "place here"
  * slot sits before, between and after the cards; the chosen slot is marked.
+ * Watching, `marker` labels the active player's gap: outlined while they are
+ * still looking, filled once locked in.
  */
 import type { HitsterCard } from "@arcadeclub/core/hitster-packs";
 import { Fragment, useRef } from "react";
@@ -26,11 +28,13 @@ export function TimelineList({
 	cards,
 	selectedDrop,
 	onSelectDrop,
+	marker,
 	testID,
 }: {
 	cards: HitsterCard[];
 	selectedDrop?: number;
 	onSelectDrop?: (index: number) => void;
+	marker?: { label: string; locked: boolean };
 	testID?: string;
 }) {
 	const { t } = useI18n();
@@ -72,14 +76,25 @@ export function TimelineList({
 		},
 	});
 	const slot = (index: number) => {
-		if (!onSelectDrop)
-			return index === selectedDrop ? (
-				<View style={[styles.slot, styles.slotSelected]}>
-					<AppText variant="control" style={{ color: tokens.onAccent }}>
-						{copy.selectedSpot}
+		if (!onSelectDrop) {
+			if (index !== selectedDrop) return null;
+			const filled = marker?.locked ?? true;
+			return (
+				<View
+					testID="watched-gap"
+					accessible
+					accessibilityLiveRegion="polite"
+					style={[styles.slot, filled && styles.slotSelected]}
+				>
+					<AppText
+						variant="control"
+						style={{ color: filled ? tokens.onAccent : tokens.accent }}
+					>
+						{marker?.label ?? copy.selectedSpot}
 					</AppText>
 				</View>
-			) : null;
+			);
+		}
 		const selected = selectedDrop === index;
 		const move = (to: number) =>
 			to >= 0 && to <= cards.length ? (

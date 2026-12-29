@@ -40,6 +40,7 @@ export function useHitsterRoom(sessionId: string) {
 	const revealMutation = useMutation(api.hitster.reveal);
 	const nextMutation = useMutation(api.hitster.nextRound);
 	const playAgainMutation = useMutation(api.hitster.playAgain);
+	const previewMutation = useMutation(api.hitster.previewGap);
 
 	return {
 		seat,
@@ -56,6 +57,15 @@ export function useHitsterRoom(sessionId: string) {
 			run((seat) => guessMutation({ ...seat, ...answer })),
 		steal: (answer: Answer) =>
 			run((seat) => stealMutation({ ...seat, ...answer })),
+		/**
+		 * Shares the gap being considered with spectators. Best effort: a lost
+		 * or late preview only means they see it a moment later, so it neither
+		 * blocks the form nor reports an error.
+		 */
+		preview: (roundNumber: number, dropIndex: number | undefined) => {
+			if (!seat) return;
+			previewMutation({ ...seat, roundNumber, dropIndex }).catch(() => {});
+		},
 	};
 }
 

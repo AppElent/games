@@ -36,6 +36,9 @@ export const hitster = {
 		timeline: {
 			placeHereShort: "Place here",
 			selectedSpot: "Selected spot",
+			/** A spectator, before lock-in: the gap the active player is on. */
+			lookingHere: "{name} is looking here",
+			lockedHere: "{name} locked in here",
 			placeHere: "Place here (position {position})",
 		},
 		tokens: {

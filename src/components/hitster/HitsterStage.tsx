@@ -4,6 +4,7 @@ import {
 	hitsterAsksArtistTitle,
 	hitsterSecondsLeft,
 	hitsterTimelineFor,
+	hitsterWatchedGap,
 } from "@arcadeclub/core/hitster";
 import { useMutation } from "convex/react";
 import { useState } from "react";
@@ -123,6 +124,7 @@ function PlacementForm({
 	const state = bundle.state as HitsterState;
 	const submitGuess = useMutation(api.hitster.submitGuess);
 	const submitSteal = useMutation(api.hitster.submitSteal);
+	const previewGap = useMutation(api.hitster.previewGap);
 	const [dropIndex, setDropIndex] = useState<number | undefined>(undefined);
 	const [artist, setArtist] = useState("");
 	const [title, setTitle] = useState("");
@@ -142,7 +144,20 @@ function PlacementForm({
 			<TimelineRow
 				cards={cards}
 				selectedDrop={dropIndex}
-				onSelectDrop={setDropIndex}
+				onSelectDrop={(index) => {
+					setDropIndex(index);
+					// Spectators follow the active player's gap. Best effort: a lost
+					// preview only delays what they see, so it reports nothing.
+					if (!forSteal) {
+						previewGap({
+							sessionId: bundle.session._id,
+							participantId,
+							guestId,
+							roundNumber: state.roundNumber,
+							dropIndex: index,
+						}).catch(() => {});
+					}
+				}}
 			/>
 			<AnswerInputs
 				mode={state.mode}
@@ -220,6 +235,20 @@ export function HitsterStage({
 		(claim) => claim.participantId === participantId,
 	);
 	const isPlaying = state.turnOrder.includes(participantId);
+	const watched = isActive ? undefined : hitsterWatchedGap(state);
+	const watchedMarker = watched && {
+		dropIndex: watched.dropIndex,
+		label: fmt(
+			watched.locked
+				? messages.games.hitster.bits.timeline.lockedHere
+				: messages.games.hitster.bits.timeline.lookingHere,
+			{ name: activeName },
+		),
+		locked: watched.locked,
+	};
+	const activeTimeline = config.shared
+		? undefined
+		: hitsterTimelineFor(state, activeParticipantId);
 
 	const status =
 		state.phase === "lobby"
@@ -302,6 +331,14 @@ export function HitsterStage({
 								{ name: activeName },
 							)}
 						</p>
+						{activeTimeline && !stealOpen ? (
+							<div className="mt-5 text-left" data-testid="active-timeline">
+								<TimelineRow
+									cards={resolveTimelineCards(state, activeTimeline.cardIds)}
+									marker={watchedMarker}
+								/>
+							</div>
+						) : null}
 						{config.stealsEnabled && isPlaying ? (
 							myClaim ? (
 								<p className="mt-4 text-sm font-semibold text-blue-700 dark:text-blue-200">
@@ -388,6 +425,8 @@ export function HitsterStage({
 								? state.lastRecap?.cardId
 								: undefined
 						}
+						// Co-op: the team's timeline is the one being placed on.
+						marker={config.shared ? watchedMarker : undefined}
 					/>
 				</section>
 			) : null}

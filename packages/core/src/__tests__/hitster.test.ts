@@ -5,6 +5,7 @@ import {
 	getHitsterCoopOutcome,
 	HITSTER_MODES,
 	type HitsterMode,
+	hitsterWatchedGap,
 	matchesHitsterArtist,
 	matchesHitsterTitle,
 	normalizeHitsterAnswer,
@@ -369,5 +370,43 @@ describe("deck shuffle", () => {
 		const deck = shuffle([1, 2, 3, 4], () => 0);
 		expect([...deck].sort()).toEqual([1, 2, 3, 4]);
 		expect(HITSTER_MODES).toContain("coop");
+	});
+});
+
+describe("hitsterWatchedGap", () => {
+	const turn = {
+		phase: "nowPlaying" as const,
+		roundNumber: 3,
+		turnOrder: ["a", "b"],
+		activeIndex: 1,
+	};
+	const preview = { participantId: "b", roundNumber: 3, dropIndex: 2 };
+
+	it("shows the live preview as tentative", () => {
+		expect(hitsterWatchedGap({ ...turn, previewGap: preview })).toEqual({
+			dropIndex: 2,
+			locked: false,
+		});
+	});
+
+	it("puts the lock-in over the preview", () => {
+		expect(
+			hitsterWatchedGap({
+				...turn,
+				previewGap: preview,
+				pendingGuess: { dropIndex: 0 },
+			}),
+		).toEqual({ dropIndex: 0, locked: true });
+	});
+
+	it("shows nothing for another seat, another round or outside the turn", () => {
+		for (const state of [
+			{ ...turn, previewGap: { ...preview, participantId: "a" } },
+			{ ...turn, previewGap: { ...preview, roundNumber: 2 } },
+			{ ...turn, phase: "reveal" as const, previewGap: preview },
+			turn,
+		]) {
+			expect(hitsterWatchedGap(state)).toBeUndefined();
+		}
 	});
 });

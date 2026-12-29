@@ -1,11 +1,13 @@
 /**
  * Music Timeline on the TV: lobby, the turn (the active player's public
- * timeline and where they locked in), the reveal and game over. It reads the
- * watcher's bundle, which never carries the song before the reveal.
+ * timeline and the gap they are on, then where they locked in), the reveal
+ * and game over. It reads the watcher's bundle, which never carries the song
+ * before the reveal.
  */
 import {
 	getHitsterModeConfig,
 	hitsterTimelineFor,
+	hitsterWatchedGap,
 } from "@arcadeclub/core/hitster";
 import {
 	getHitsterCard,
@@ -263,8 +265,10 @@ function Turn({ bundle, state }: ScreenProps) {
 	const name = tvNameOf(bundle.participants, activeId);
 	const host = tvNameOf(bundle.participants, bundle.session.hostParticipantId);
 	const cards = timelineOf(state, activeId);
-	// The drop is public once locked in; the song stays hidden until the reveal.
-	const drop = state.pendingGuess?.dropIndex;
+	// The gap is public, tentative until locked in; the song stays hidden until the reveal.
+	const watched = hitsterWatchedGap(state);
+	const drop = watched?.dropIndex;
+	const locked = watched?.locked ?? false;
 	// A removed player's turn waits for the host to reveal and move on.
 	const removed = isRemovedParticipant(bundle.participants, activeId);
 	const cardWidth = timelineCardWidth({
@@ -281,7 +285,12 @@ function Turn({ bundle, state }: ScreenProps) {
 		row.splice(
 			Math.min(drop, row.length),
 			0,
-			<div key="gap" className="tv-gap" data-testid="tv-gap">
+			<div
+				key="gap"
+				className="tv-gap"
+				data-testid="tv-gap"
+				data-tentative={locked ? undefined : ""}
+			>
 				<Plus
 					aria-hidden="true"
 					style={{
@@ -357,7 +366,7 @@ function Turn({ bundle, state }: ScreenProps) {
 						className="tv-body flex items-center"
 						style={{ gap: tvSize(0.45) }}
 					>
-						{removed ? null : drop === undefined ? (
+						{removed ? null : !locked ? (
 							<span className="tv-spinner text-[var(--tv-hue)]" />
 						) : (
 							<Check
@@ -370,7 +379,7 @@ function Turn({ bundle, state }: ScreenProps) {
 							? fmt(messages.games.hitster.bits.recap.activeRemovedLine, {
 									name,
 								})
-							: fmt(drop === undefined ? copy.choosing : copy.lockedIn, {
+							: fmt(locked ? copy.lockedIn : copy.choosing, {
 									name,
 								})}
 					</p>

@@ -56,20 +56,42 @@ export function VinylDisc({ spinning }: { spinning: boolean }) {
 	);
 }
 
+/**
+ * A timeline, oldest first. Placing, a slot sits in every gap. Watching,
+ * `marker` labels the active player's gap: dashed while they are still
+ * looking, filled once locked in.
+ */
 export function TimelineRow({
 	cards,
 	selectedDrop,
 	onSelectDrop,
+	marker,
 	highlightCardId,
 }: {
 	cards: HitsterCard[];
 	selectedDrop?: number;
 	onSelectDrop?: (index: number) => void;
+	marker?: { dropIndex: number; label: string; locked: boolean };
 	highlightCardId?: string;
 }) {
 	const messages = useMessages();
 	const slots: React.ReactNode[] = [];
 	for (let index = 0; index <= cards.length; index += 1) {
+		if (!onSelectDrop && marker?.dropIndex === index) {
+			slots.push(
+				<div
+					key="watched-gap"
+					data-testid="watched-gap"
+					className={`flex h-24 w-28 shrink-0 items-center justify-center self-center rounded-xl border-2 px-2 text-center text-xs font-bold ${
+						marker.locked
+							? "border-blue-500 bg-blue-500/20 text-blue-700 dark:text-blue-200"
+							: "border-dashed border-blue-500 text-blue-700 dark:text-blue-200"
+					}`}
+				>
+					{marker.label}
+				</div>,
+			);
+		}
 		if (onSelectDrop) {
 			const selected = selectedDrop === index;
 			slots.push(

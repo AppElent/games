@@ -245,6 +245,17 @@ const hitsterGuessValidator = v.object({
 	submittedAt: v.number(),
 });
 
+/**
+ * The gap the active player is considering before lock-in, for spectators.
+ * It never scores: the bundle only shows it for its own round and seat.
+ */
+const hitsterPreviewGapValidator = v.object({
+	participantId: v.id("sessionParticipants"),
+	roundNumber: v.number(),
+	dropIndex: v.number(),
+	updatedAt: v.number(),
+});
+
 const hitsterTimelineValidator = v.object({
 	// Undefined participantId marks the shared cooperative timeline.
 	participantId: v.optional(v.id("sessionParticipants")),
@@ -579,6 +590,7 @@ export default defineSchema({
 		tokens: v.array(hitsterTokensValidator),
 		coopTokens: v.optional(v.number()),
 		pendingGuess: v.optional(hitsterGuessValidator),
+		previewGap: v.optional(hitsterPreviewGapValidator),
 		stealClaims: v.array(hitsterGuessValidator),
 		lastRecap: v.optional(hitsterRecapValidator),
 		coopResult: v.optional(v.union(v.literal("won"), v.literal("lost"))),

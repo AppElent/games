@@ -404,6 +404,76 @@ describe("HitsterRoomScreen", () => {
 			).toBeTruthy();
 		});
 
+		it("shares the gap being considered, and spectators follow it until lock-in", async () => {
+			const turn = {
+				phase: "nowPlaying",
+				participants: players,
+				state: { packId: pack.id, activeIndex: 1, roundNumber: 3, timelines },
+			};
+			const view = await openRoom({ viewer: "Bob", ...turn });
+			mockMutate.mockClear();
+			await fireEvent.press(screen.getByTestId("hitster-slot-1"));
+			expect(mockMutate).toHaveBeenCalledWith(
+				"hitster:previewGap",
+				expect.objectContaining({
+					participantId: "Bob",
+					roundNumber: 3,
+					dropIndex: 1,
+				}),
+			);
+			// A preview is no guess.
+			expect(mockMutate).not.toHaveBeenCalledWith(
+				"hitster:submitGuess",
+				expect.anything(),
+			);
+			await view.unmount();
+
+			const watching = await openRoom({
+				viewer: "Cy",
+				...turn,
+				state: {
+					...turn.state,
+					previewGap: { participantId: "Bob", roundNumber: 3, dropIndex: 1 },
+				},
+			});
+			const timeline = messages.en.games.hitster.bits.timeline;
+			expect(screen.getByTestId("watched-gap")).toHaveTextContent(
+				timeline.lookingHere.replace("{name}", "Bob"),
+			);
+			await watching.unmount();
+
+			await openRoom({
+				viewer: "Cy",
+				...turn,
+				state: {
+					...turn.state,
+					// A stale preview from an earlier round shows nothing.
+					previewGap: { participantId: "Bob", roundNumber: 2, dropIndex: 1 },
+				},
+			});
+			expect(screen.queryByTestId("watched-gap")).toBeNull();
+		});
+
+		it("shows spectators the locked-in gap in place of the preview", async () => {
+			await openRoom({
+				viewer: "Cy",
+				phase: "nowPlaying",
+				participants: players,
+				state: {
+					packId: pack.id,
+					activeIndex: 1,
+					timelines,
+					pendingGuess: { participantId: "Bob", dropIndex: 0 },
+				},
+			});
+			expect(screen.getByTestId("watched-gap")).toHaveTextContent(
+				messages.en.games.hitster.bits.timeline.lockedHere.replace(
+					"{name}",
+					"Bob",
+				),
+			);
+		});
+
 		it("marks the submitted gap beside the corrected timeline", async () => {
 			const older =
 				pack.cards.find((c) => c.releaseYear < second.releaseYear) ??
