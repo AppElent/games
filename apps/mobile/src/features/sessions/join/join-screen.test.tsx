@@ -126,6 +126,34 @@ describe("JoinScreen", () => {
 		expect(joinByCode).toHaveBeenCalledTimes(1);
 	});
 
+	it("joins nothing once signed out during the game check", async () => {
+		let answer: (value: unknown) => void = () => {};
+		inviteGameType.mockReturnValue(
+			new Promise((resolve) => {
+				answer = resolve;
+			}),
+		);
+		const view = await renderScreen(invite());
+		await waitFor(() => expect(inviteGameType).toHaveBeenCalledTimes(1));
+		clerk({ isLoaded: true, userId: null });
+		await view.rerender(invite());
+		answer("backgammon");
+		await waitFor(() => expect(screen.getByText(copy.submit)).toBeTruthy());
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(joinByCode).not.toHaveBeenCalled();
+	});
+
+	it("leaves a code the player changed while signing in to their press", async () => {
+		convexHoldsToken(false);
+		const view = await renderScreen(invite());
+		await fireEvent.changeText(screen.getByTestId("join-code"), "XYZ789");
+		convexHoldsToken(true);
+		await view.rerender(invite());
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(inviteGameType).not.toHaveBeenCalled();
+		expect(joinByCode).not.toHaveBeenCalled();
+	});
+
 	it.each([
 		["signed out since", null],
 		["signed in as someone else", "user_cat"],

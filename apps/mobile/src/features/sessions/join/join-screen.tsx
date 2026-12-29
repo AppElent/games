@@ -64,24 +64,32 @@ export function JoinScreen({ shareToken, initialCode, invitee }: Props) {
 	} | null>(null);
 
 	const ready = shareToken ? true : isJoinCodeLike(code);
+	// Clerk first, so only the invited account joins, as itself; `busy`
+	// covers Convex's token.
+	const auth = useAuth();
+	const asInvitee =
+		!!invitee && auth.isLoaded && auth.isSignedIn && auth.userId === invitee;
+	// Read after the game check: signed out or switched since, it stops there.
+	const stillInvitee = useRef(asInvitee);
+	stillInvitee.current = asInvitee;
 	// One join at a time, the game check before it included: a press during an
 	// automatic join (or a double press) waits for it.
 	const inFlight = useRef(false);
 	const [submitting, setSubmitting] = useState(false);
 
-	async function submit(joinName = name) {
+	async function submit(joinName = name, auto = false) {
 		if (!ready || busy || inFlight.current) return;
 		inFlight.current = true;
 		setSubmitting(true);
 		try {
-			await joinWith(joinName);
+			await joinWith(joinName, auto);
 		} finally {
 			inFlight.current = false;
 			setSubmitting(false);
 		}
 	}
 
-	async function joinWith(joinName: string) {
+	async function joinWith(joinName: string, auto: boolean) {
 		setUnsupported(null);
 		const invite = shareToken
 			? { token: shareToken }
@@ -102,6 +110,7 @@ export function JoinScreen({ shareToken, initialCode, invitee }: Props) {
 			showUnsupported(gameType);
 			return;
 		}
+		if (auto && !stillInvitee.current) return;
 		const result = await join(invite, joinName, watchOnly);
 		if (!result) return;
 		if (!isOnlineAppGame(result.gameType)) {
@@ -112,14 +121,9 @@ export function JoinScreen({ shareToken, initialCode, invitee }: Props) {
 		router.push(onlineSessionHref(result.gameType, result.sessionId));
 	}
 
-	// Clerk first, so only the invited account joins, as itself; `busy`
-	// covers Convex's token.
-	const auth = useAuth();
-	const asInvitee =
-		!!invitee && auth.isLoaded && auth.isSignedIn && auth.userId === invitee;
 	const autoJoined = useRef(false);
 	// The name is read when it joins: Clerk's first name may load after mount.
-	const joinNow = useEffectEvent(() => submit(identity.displayName));
+	const joinNow = useEffectEvent(() => submit(identity.displayName, true));
 	useEffect(() => {
 		if (!asInvitee || autoJoined.current || busy || !ready) return;
 		autoJoined.current = true;
@@ -142,11 +146,13 @@ export function JoinScreen({ shareToken, initialCode, invitee }: Props) {
 				<TextField
 					label={t.common.session.roomCode}
 					value={code}
-					onChangeText={(next) =>
+					onChangeText={(next) => {
+						// A code the player typed is theirs to join with a press.
+						autoJoined.current = true;
 						setCode(
 							formatJoinCode(next).slice(0, FORMATTED_JOIN_CODE_MAX_LENGTH),
-						)
-					}
+						);
+					}}
 					placeholder={copy.codePlaceholder}
 					autoCapitalize="characters"
 					autoCorrect={false}

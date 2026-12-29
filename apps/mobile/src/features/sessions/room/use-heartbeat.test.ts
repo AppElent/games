@@ -95,11 +95,12 @@ it("sets the server clock from the reply, whatever this phone's clock says", asy
 	expect(serverClock.now() - Date.now()).toBe(SKEW);
 });
 
-it("learns nothing from a beat sent offline, whose reply waited in a queue", async () => {
-	serverClock.sample(Date.now(), Date.now(), Date.now());
+it("sends nothing offline, where a beat would land late, and beats again on reconnecting", async () => {
 	mockOnline = false;
-	await renderHook(() => useHeartbeat(SEAT));
-	await act(async () => {});
+	const { rerender } = await renderHook(() => useHeartbeat(SEAT));
+	await act(async () => jest.advanceTimersByTime(HEARTBEAT_MS * 2));
+	expect(mockBeat).not.toHaveBeenCalled();
+	mockOnline = true;
+	await rerender({});
 	expect(mockBeat).toHaveBeenCalledTimes(1);
-	expect(serverClock.now() - Date.now()).toBe(0);
 });
