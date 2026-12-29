@@ -27,6 +27,7 @@ export function ConfirmDialog({
 }) {
 	const id = useId();
 	const first = useRef<HTMLButtonElement>(null);
+	const box = useRef<HTMLDivElement>(null);
 	useEffect(() => {
 		const opener =
 			document.activeElement instanceof HTMLElement
@@ -35,9 +36,16 @@ export function ConfirmDialog({
 		first.current?.focus();
 		return () => opener?.focus();
 	}, []);
+	// Both buttons disable while it works; the dialog keeps focus meanwhile, so
+	// Escape and Tab still land here and not on a menu behind it.
+	useEffect(() => {
+		if (busy) box.current?.focus();
+	}, [busy]);
 	return (
 		<div className="fixed inset-0 z-40 flex items-center justify-center bg-[rgba(2,6,23,0.7)] p-4 backdrop-blur-sm">
 			<div
+				ref={box}
+				tabIndex={-1}
 				role="alertdialog"
 				aria-modal="true"
 				aria-labelledby={`${id}-title`}
@@ -55,7 +63,11 @@ export function ConfirmDialog({
 						),
 					];
 					const edge = event.shiftKey ? buttons[0] : buttons.at(-1);
-					if (!edge || document.activeElement !== edge) return;
+					if (!edge) {
+						event.preventDefault();
+						return;
+					}
+					if (document.activeElement !== edge) return;
 					event.preventDefault();
 					(event.shiftKey ? buttons.at(-1) : buttons[0])?.focus();
 				}}

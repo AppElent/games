@@ -273,8 +273,11 @@ describe("ClockRoomScreen", () => {
 
 	it("lobby: a failed close keeps the room and says so", async () => {
 		await openRoom(lobby(), "Ann");
-		mockMutate.mockImplementationOnce(() =>
-			Promise.reject(new Error("offline")),
+		const plain = mockMutate.getMockImplementation();
+		mockMutate.mockImplementation((...args: unknown[]) =>
+			args[0] === "sessions:cancel"
+				? Promise.reject(new Error("offline"))
+				: (plain?.(...args) ?? Promise.resolve(null)),
 		);
 		const alert = jest.spyOn(Alert, "alert");
 		await fireEvent.press(screen.getByTestId("lobby-close"));
@@ -288,6 +291,38 @@ describe("ClockRoomScreen", () => {
 		).toBeTruthy();
 		expect(mockRouter.replace).not.toHaveBeenCalled();
 		expect(screen.getByTestId("lobby-close")).toBeTruthy();
+		if (plain) mockMutate.mockImplementation(plain);
+		alert.mockRestore();
+	});
+
+	it("lobby: while a close runs, no copy of the actions offers another try", async () => {
+		let finish = () => {};
+		const pending = new Promise<null>((resolve) => {
+			finish = () => resolve(null);
+		});
+		const plain = mockMutate.getMockImplementation();
+		mockMutate.mockImplementation((...args: unknown[]) =>
+			args[0] === "sessions:cancel"
+				? pending
+				: (plain?.(...args) ?? Promise.resolve(null)),
+		);
+		await openRoom(lobby(), "Ann");
+		await fireEvent.press(screen.getByTestId("clock-menu"));
+		expect(screen.getAllByTestId("lobby-close")).toHaveLength(2);
+		const alert = jest.spyOn(Alert, "alert");
+		await fireEvent.press(screen.getAllByTestId("lobby-close")[1]);
+		const exit = messages.en.common.lobbyExit;
+		const buttons = alert.mock.calls[0]?.[2] ?? [];
+		await act(async () => {
+			buttons.find((b) => b.text === exit.closeConfirm)?.onPress?.();
+		});
+		for (const close of screen.getAllByTestId("lobby-close"))
+			expect(close).toBeDisabled();
+		for (const signIn of screen.getAllByTestId("lobby-sign-in"))
+			expect(signIn).toBeDisabled();
+		await act(async () => finish());
+		expect(mockRouter.replace).toHaveBeenCalledWith("/");
+		if (plain) mockMutate.mockImplementation(plain);
 		alert.mockRestore();
 	});
 
@@ -309,6 +344,8 @@ describe("ClockRoomScreen", () => {
 		expect(screen.getByText(copy.describer.readyTitle)).toBeTruthy();
 		expect(screen.getByTestId("clock-go")).toBeTruthy();
 		await ready.unmount();
+		// Only the live turn's queries count below, not the ready screen's.
+		jest.mocked(useQuery).mockClear();
 
 		const live = describing();
 		await openRoom(live.state, live.describer, live.describer);

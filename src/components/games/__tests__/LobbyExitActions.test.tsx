@@ -54,7 +54,9 @@ describe("LobbyExitActions (APP-2243)", () => {
 
 	function confirmClose() {
 		fireEvent.click(screen.getByRole("button", { name: "Close room" }));
-		const dialog = screen.getByRole("alertdialog");
+		const dialog = screen.getByRole("alertdialog", {
+			name: "Close this room?",
+		});
 		const confirm = [...dialog.querySelectorAll("button")].find(
 			(button) => button.textContent === "Close room",
 		);
@@ -112,7 +114,13 @@ describe("LobbyExitActions (APP-2243)", () => {
 		const dialog = confirmClose();
 		const keep = screen.getByRole("button", { name: "Keep it" });
 		expect((keep as HTMLButtonElement).disabled).toBe(true);
-		fireEvent.keyDown(dialog, { key: "Escape" });
+		// Focus stays in the dialog, so Escape reaches it and not a menu behind.
+		expect(document.activeElement).toBe(dialog);
+		const behind = vi.fn();
+		window.addEventListener("keydown", behind);
+		fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
+		window.removeEventListener("keydown", behind);
+		expect(behind).not.toHaveBeenCalled();
 		expect(screen.getByRole("alertdialog")).toBeTruthy();
 		finish();
 		await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: "/" }));

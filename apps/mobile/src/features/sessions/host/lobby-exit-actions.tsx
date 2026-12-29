@@ -4,14 +4,17 @@
  * room to the account (`profile.claimGuest`) and rebuilds the app on Play,
  * so the room is named as the place to come back to.
  */
-import { gameErrorMessage } from "@arcadeclub/core/errors";
+import { gameErrorData, gameErrorMessage } from "@arcadeclub/core/errors";
 import { useMutation } from "convex/react";
 import { useRouter } from "expo-router";
+import { useSyncExternalStore } from "react";
 import { Alert, Pressable, StyleSheet, View } from "react-native";
 import { returnAfterSignIn } from "../../../auth/return-target";
 import { api } from "../../../convex/api";
 import { useQuery } from "../../../convex/query-cache";
+import { haptics } from "../../../feedback/haptics";
 import { useI18n } from "../../../i18n";
+import { reportError } from "../../../observability/report";
 import { radius, spacing, type Tokens, useThemedStyles } from "../../../theme";
 import { Button } from "../../../ui/button";
 import { Notice } from "../../../ui/notice";
@@ -20,7 +23,28 @@ import { type OnlineGameType, onlineSessionHref } from "../../play/app-games";
 import { forgetSeat } from "../session-seats";
 import { useBackendAuthReady } from "../use-backend-auth-ready";
 import type { SeatArgs } from "../use-seated-session";
-import { useSessionAction } from "../use-session-action";
+
+type Closing = { busy: boolean; error: unknown };
+const IDLE: Closing = { busy: false, error: null };
+
+/**
+ * A room's close in flight, shared by every copy of these actions (the lobby
+ * and its menu), so none of them offers a second try or a sign-in meanwhile.
+ */
+const closing = new Map<string, Closing>();
+const listeners = new Set<() => void>();
+function setClosing(sessionId: string, next: Closing) {
+	if (next === IDLE) closing.delete(sessionId);
+	else closing.set(sessionId, next);
+	for (const listener of listeners) listener();
+}
+function subscribe(listener: () => void) {
+	listeners.add(listener);
+	return () => listeners.delete(listener);
+}
+function useClosing(sessionId: string) {
+	return useSyncExternalStore(subscribe, () => closing.get(sessionId) ?? IDLE);
+}
 
 export function LobbyExitActions({
 	game,
@@ -45,7 +69,7 @@ export function LobbyExitActions({
 	const router = useRouter();
 	const auth = useBackendAuthReady();
 	const cancel = useMutation(api.sessions.cancel);
-	const { run, busy, error } = useSessionAction();
+	const { busy, error } = useClosing(seat.sessionId);
 	// The phone can still hold a seat that is no longer the caller's, such as
 	// an account's after signing out; offer nothing the server would refuse.
 	const own = useQuery(api.sessions.ownSeat, {
@@ -55,23 +79,33 @@ export function LobbyExitActions({
 	});
 	if (sessionStatus !== "lobby" || own !== seat.participantId) return null;
 
+	async function close() {
+		setClosing(seat.sessionId, { busy: true, error: null });
+		try {
+			await cancel({
+				sessionId: seat.sessionId,
+				hostParticipantId: seat.participantId,
+				guestId: seat.guestId,
+			});
+		} catch (caught) {
+			haptics.actionFailed();
+			if (!gameErrorData(caught)) reportError(caught);
+			setClosing(seat.sessionId, { busy: false, error: caught });
+			return;
+		}
+		setClosing(seat.sessionId, IDLE);
+		onLeave?.();
+		forgetSeat(seat.sessionId);
+		router.replace("/");
+	}
+
 	const confirmClose = () =>
 		Alert.alert(copy.closeTitle, copy.closeBody, [
 			{ text: copy.keep, style: "cancel" },
 			{
 				text: copy.closeConfirm,
 				style: "destructive",
-				onPress: () =>
-					void run(async () => {
-						await cancel({
-							sessionId: seat.sessionId,
-							hostParticipantId: seat.participantId,
-							guestId: seat.guestId,
-						});
-						onLeave?.();
-						forgetSeat(seat.sessionId);
-						router.replace("/");
-					}),
+				onPress: () => void close(),
 			},
 		]);
 
