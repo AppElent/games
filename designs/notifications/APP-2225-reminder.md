@@ -27,7 +27,11 @@ One opt-in daily reminder for the daily Sudoku, scheduled on the phone.
   came due, and a day (as the current time zone counts it) that already had one
   gets no other: after a trip west the day's reminder comes once, at the old
   zone's time, and a new time picked after today's went off starts tomorrow.
-  A reminder whose alarm failed to set is cancelled, so the retry sets it. A
+  A reminder that came due but is still waiting (Android may hold an inexact
+  alarm back a few minutes) is kept, and its day counts as had. A reminder whose
+  alarm failed to set is cancelled, or replaced on the next sync if even that
+  fails. The record drops a reminder as soon as it is cancelled, and a record
+  the phone cannot store stays in memory and fails the sync, so it shows. A
   player who doesn't open the app for 60 days stops being reminded: a nudge, not
   a nag, and no background task needed.
 - **Failures.** A choice the phone cannot store stays as it was, so a restart

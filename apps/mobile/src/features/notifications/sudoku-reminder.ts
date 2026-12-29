@@ -120,6 +120,8 @@ export function onSudokuReminderChange(listener: () => void) {
 export function resetSudokuReminderCache() {
 	current = null;
 	status = { failed: false, blocked: false };
+	dueRecord = null;
+	broken.clear();
 }
 
 /** What a scheduled reminder carries, to tell whether it still matches. */
@@ -183,12 +185,40 @@ type Wanted = {
 	at?: number;
 };
 
-/** When Android's scheduled reminders are or were due, in ms. */
-function parseDue(value: unknown): number[] | null {
-	return Array.isArray(value) && value.every((item) => typeof item === "number")
-		? value
-		: null;
+/** One of Android's scheduled reminders, and when it is or was due, in ms. */
+type Due = { id: string; at: number };
+
+function parseDue(value: unknown): Due[] | null {
+	if (!Array.isArray(value)) return null;
+	const valid = value.every(
+		(item) =>
+			typeof item === "object" &&
+			item !== null &&
+			typeof (item as Due).id === "string" &&
+			typeof (item as Due).at === "number",
+	);
+	return valid ? (value as Due[]) : null;
 }
+
+/** The record as last saved, or as last meant to be when saving failed. */
+let dueRecord: Due[] | null = null;
+
+function readDue() {
+	dueRecord ??= readJson(STORAGE_KEYS.sudokuReminderDue, parseDue) ?? [];
+	return dueRecord;
+}
+
+function saveDue(next: Due[]) {
+	dueRecord = next;
+	if (!writeJson(STORAGE_KEYS.sudokuReminderDue, next))
+		throw new Error("The Sudoku reminder's record could not be saved");
+}
+
+/**
+ * Reminders whose alarm failed to set and that could not be cancelled
+ * either: stored, but never going off. The next sync replaces them.
+ */
+const broken = new Set<string>();
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -246,35 +276,65 @@ async function sync(
 					body: text.body,
 				}
 			: null;
-	const now = new Date();
-	// Android's that came due since: they went off, so their day has had one,
-	// in the day as this time zone counts it.
-	const due = (readJson(STORAGE_KEYS.sudokuReminderDue, parseDue) ?? []).filter(
-		(at) => at <= now.getTime() && at > now.getTime() - 2 * DAY_MS,
+	const now = Date.now();
+	const android = Platform.OS === "android";
+	const pending = new Set(scheduled.map((request) => request.identifier));
+	const matches = (request: Notifications.NotificationRequest) =>
+		stamp !== null &&
+		!broken.has(request.identifier) &&
+		sameStamp(stampOf(request), stamp);
+	const record = android
+		? readDue().filter((entry) => entry.at > now - 2 * DAY_MS)
+		: [];
+	// Came due and left the schedule: it went off.
+	const delivered = record.filter(
+		(entry) => entry.at <= now && !pending.has(entry.id),
 	);
-	const spent = new Set(due.map((at) => day(new Date(at))));
-	const want = stamp ? wanted(stamp, now, spent) : [];
-	const ids = new Set(want.map((item) => item.identifier));
-	const kept = new Set<string>();
-	for (const request of scheduled) {
+	// Came due but still waiting: Android may hold an inexact alarm back a
+	// little. Kept while it still matches; it will go off.
+	const late = record.filter(
+		(entry) =>
+			entry.at <= now &&
+			scheduled.some(
+				(request) => request.identifier === entry.id && matches(request),
+			),
+	);
+	// A day that had one, as this time zone counts days, gets no other.
+	const spent = new Set(
+		[...delivered, ...late].map((entry) => day(new Date(entry.at))),
+	);
+	const want = stamp ? wanted(stamp, new Date(now), spent) : [];
+	const kept = new Set(late.map((entry) => entry.id));
+	for (const item of want)
 		if (
-			stamp &&
-			ids.has(request.identifier) &&
-			!kept.has(request.identifier) &&
-			sameStamp(stampOf(request), stamp)
+			scheduled.some(
+				(request) => request.identifier === item.identifier && matches(request),
+			)
 		)
-			kept.add(request.identifier);
-		else
-			await Notifications.cancelScheduledNotificationAsync(request.identifier);
+			kept.add(item.identifier);
+
+	let saved = record;
+	for (const request of scheduled) {
+		if (kept.has(request.identifier)) continue;
+		await Notifications.cancelScheduledNotificationAsync(request.identifier);
+		broken.delete(request.identifier);
+		if (android) {
+			saved = saved.filter((entry) => entry.id !== request.identifier);
+			saveDue(saved);
+		}
 	}
-	const remember = (pending: Wanted[]) => {
-		if (Platform.OS !== "android") return;
-		writeJson(STORAGE_KEYS.sudokuReminderDue, [
-			...due,
-			...pending.flatMap((item) => item.at ?? []),
-		]);
-	};
-	remember(want.filter((item) => kept.has(item.identifier)));
+	const entryOf = (item: Wanted): Due => ({
+		id: item.identifier,
+		at: item.at ?? 0,
+	});
+	if (android) {
+		saved = [
+			...delivered,
+			...late,
+			...want.filter((item) => kept.has(item.identifier)).map(entryOf),
+		];
+		saveDue(saved);
+	}
 	if (!stamp) return { blocked: false };
 	await createSudokuReminderChannel(text.channel);
 	for (const item of want) {
@@ -294,11 +354,13 @@ async function sync(
 			// failed would look scheduled to the next sync.
 			await Notifications.cancelScheduledNotificationAsync(
 				item.identifier,
-			).catch(() => {});
+			).catch(() => broken.add(item.identifier));
 			throw error;
 		}
-		kept.add(item.identifier);
-		remember(want.filter((other) => kept.has(other.identifier)));
+		if (android) {
+			saved = [...saved, entryOf(item)];
+			saveDue(saved);
+		}
 	}
 	if (Platform.OS !== "android") return { blocked: false };
 	const channel = await Notifications.getNotificationChannelAsync(
