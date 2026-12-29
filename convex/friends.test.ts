@@ -315,24 +315,27 @@ describe("friend requests", () => {
 		});
 	});
 
-	it("offers a two-seat game's share link while its second seat is open", async () => {
+	it("offers a two-seat game's share link only while its second seat is free", async () => {
 		const t = setup();
 		await befriend(t, ANN, BOB);
-		const { sessionId } = await room(t, BOB, { gameType: "chess" });
-		await t.run((ctx) =>
-			ctx.db.patch(sessionId, {
-				joinMode: "challenge",
-				joinCode: undefined,
-				shareToken: "tok",
-			}),
-		);
+		const { shareToken } = await as(t, BOB).mutation(api.chess.create, {
+			title: "Chess",
+			displayName: "Bob",
+			timeControl: "untimed",
+			hostColor: "white",
+		});
 		expect((await overview(t, ANN)).friends[0].room).toMatchObject({
 			gameType: "chess",
 			joinCode: null,
-			shareToken: "tok",
+			shareToken,
 		});
-		await t.run((ctx) => ctx.db.patch(sessionId, { status: "active" }));
+		// Cat takes the second seat; the game waits for its first move.
+		await as(t, CAT).mutation(api.sessions.joinByToken, {
+			shareToken: shareToken ?? "",
+			displayName: "Cat",
+		});
 		expect((await overview(t, ANN)).friends[0].room).toMatchObject({
+			gameType: "chess",
 			shareToken: null,
 		});
 	});
