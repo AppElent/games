@@ -48,6 +48,7 @@ import {
 	startFreshCards,
 	tricksChoices,
 	tricksDealSummary,
+	tricksDealWinnerLine,
 	tricksHint,
 	tricksMatchTitle,
 	tricksRoundLabel,
@@ -1494,6 +1495,34 @@ describe("team tables", () => {
 		);
 		expect(solo.map((row) => row.total)).toEqual([2, 4, 9]);
 		expect(solo[0].best).toBe(true);
+	});
+
+	it("puts the last one standing first, even on the same total as a seat that went out", () => {
+		const standings = tricksStandings(
+			tricksView({ totals: [10, 10, 12], winners: [1] }),
+			table,
+			cards,
+			false,
+		);
+		expect(standings.map((row) => [row.row, row.best])).toEqual([
+			[1, true],
+			[0, false],
+			[2, false],
+		]);
+	});
+
+	it("names the cards of a four of a kind that won the deal", () => {
+		const four = ["S9#0", "H9#0", "D9#0", "C9#0"];
+		const line = tricksDealWinnerLine(
+			{
+				dealWinner: 0,
+				shown: { seat: 0, cards: four, claim: "fourOfAKind", valid: true },
+			},
+			table,
+			words,
+		);
+		expect(line).toContain("9♠");
+		expect(line).not.toMatch(/[{}]/);
 	});
 
 	it("labels the round by deals or by target", () => {

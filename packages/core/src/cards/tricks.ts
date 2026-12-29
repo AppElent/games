@@ -1647,16 +1647,18 @@ function showWitteWas(
 	hand: readonly CardId[],
 	random: Rng,
 ): TricksState {
+	const held = state.hands[seat];
+	const same =
+		hand.length === held.length &&
+		new Set(hand).size === hand.length &&
+		hand.every((card) => held.includes(card));
+	// Checked first: a claim on a hand that has gone was never about this one.
+	if ((rules.witteWas ?? []).length > 0 && !same) {
+		throw new GameRuleError("cardsHandChanged");
+	}
 	const why = witteWasRefusal(rules, state, seat);
 	if (why) {
 		throw new GameRuleError(why);
-	}
-	const held = state.hands[seat];
-	if (
-		hand.length !== held.length ||
-		!hand.every((card) => held.includes(card))
-	) {
-		throw new GameRuleError("cardsHandChanged");
 	}
 	const cards = [...state.hands[seat]];
 	const valid = isWitteWas(rules, cards);

@@ -658,6 +658,23 @@ describe("hand rules together", () => {
 			() => act(state, 0, { type: "showWitteWas", hand: HANDS[0] }, all),
 			"cardsHandChanged",
 		);
+		expectRule(
+			() =>
+				act(
+					state,
+					0,
+					{ type: "showWitteWas", hand: Array(4).fill(WHITE[0]) },
+					all,
+				),
+			"cardsHandChanged",
+		);
+		// After a blind redeal, the old hand is still the wrong one.
+		const blind = ["blindKnock", ...all];
+		const unseen = dealt([WHITE, ...HANDS.slice(1)], {}, blind);
+		expectRule(
+			() => act(unseen, 0, { type: "showWitteWas", hand: HANDS[0] }, blind),
+			"cardsHandChanged",
+		);
 	});
 
 	it("allows one witte was claim a deal: after a false one, no more", () => {

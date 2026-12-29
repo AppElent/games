@@ -192,7 +192,8 @@ House rules are shallow patches on these fields, as in the other families.
   a claim that no longer matches it (someone else's redeal landed first) is refused
   (`cardsHandChanged`), unshown and free.
 - When a false witte was's point takes the deal's winner over the limit along with
-  everyone else, the deal's winner stays in and wins the match.
+  everyone else, the deal's winner stays in and wins the match. Standings list the
+  match's winners first, as a winner can end level with a seat that went out.
 - `lastTrick` scoring: the winner of the last trick, the seat that showed four of a
   kind, or the last seat in, wins; every other seat still in loses the stake.
 - The bot knocks with cards no unseen card of their suit can beat (now and then

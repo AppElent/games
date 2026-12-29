@@ -790,23 +790,34 @@ export function tricksScoreRows(
 	};
 }
 
-/** The final order, best first, by team in a team game. */
+/**
+ * The final order, best first, by team in a team game. Seat by seat, the
+ * match's winners lead: in a last-standing match the winner can end on the
+ * same total as a seat that went out.
+ */
 export function tricksStandings(
-	view: TricksScoreView,
+	view: TricksScoreView & Pick<TricksView, "winners">,
 	table: TableSeats,
 	cards: CardMessages,
 	highest: boolean,
 ) {
 	const rows = tricksScoreRows(view, table, cards);
+	const bySeat = !isTeamGame(view) && view.winners.length > 0;
 	const best = highest ? Math.max(...rows.totals) : Math.min(...rows.totals);
+	const won = (row: number) =>
+		bySeat ? view.winners.includes(row) : rows.totals[row] === best;
 	return rows.labels
 		.map((label, row) => ({
 			row,
 			label,
 			total: rows.totals[row],
-			best: rows.totals[row] === best,
+			best: won(row),
 		}))
-		.sort((a, b) => (highest ? b.total - a.total : a.total - b.total));
+		.sort(
+			(a, b) =>
+				Number(b.best) - Number(a.best) ||
+				(highest ? b.total - a.total : a.total - b.total),
+		);
 }
 
 /** The end screen's headline. */
@@ -1338,12 +1349,15 @@ export function tricksDealWinnerLine(
 		return null;
 	}
 	const four =
-		view.shown?.claim === "fourOfAKind" && view.shown.seat === winner;
+		view.shown?.claim === "fourOfAKind" && view.shown.seat === winner
+			? faceUpCards(cards, view.shown.cards).text
+			: null;
 	if (winner === table.you) {
-		return four ? t.youFourWon : t.youDealWinner;
+		return four ? fmt(t.youFourWon, { cards: four }) : t.youDealWinner;
 	}
 	return fmt(four ? t.fourWon : t.dealWinner, {
 		name: seatName(cards, table, winner),
+		...(four ? { cards: four } : {}),
 	});
 }
 
