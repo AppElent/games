@@ -7,7 +7,7 @@ import {
 	hitsterWatchedGap,
 } from "@arcadeclub/core/hitster";
 import { useMutation } from "convex/react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useGuestId } from "#/lib/games/sessions";
 import { useGameAction } from "#/lib/games/use-game-action";
 import { fmt, plural, useI18n } from "#/lib/i18n";
@@ -212,6 +212,8 @@ export function HitsterStage({
 	const stage = messages.games.hitster.stage;
 	const state = bundle.state;
 	const [stealOpen, setStealOpen] = useState(false);
+	// Cancel hands focus back to the steal button it replaced.
+	const refocusSteal = useRef(false);
 	// A steal form belongs to one turn. Round numbers restart with Play Again,
 	// so the turn is known by when it started.
 	const [stealTurn, setStealTurn] = useState(state?.roundStartedAt);
@@ -370,11 +372,27 @@ export function HitsterStage({
 												participantId={participantId}
 												forSteal
 											/>
+											<button
+												type="button"
+												className="mt-3 rounded-xl px-5 py-2.5 font-semibold text-[var(--club-muted)] hover:text-[var(--club-text)]"
+												onClick={() => {
+													refocusSteal.current = true;
+													setStealOpen(false);
+												}}
+											>
+												{messages.common.actions.cancel}
+											</button>
 										</div>
 									) : (
 										<div className="text-center">
 											<button
 												type="button"
+												ref={(node) => {
+													if (node && refocusSteal.current) {
+														refocusSteal.current = false;
+														node.focus();
+													}
+												}}
 												className="rounded-xl club-btn-outline px-5 py-2.5 font-semibold text-[var(--club-text)] hover:border-[var(--club-soft)]"
 												onClick={() => setStealOpen(true)}
 											>

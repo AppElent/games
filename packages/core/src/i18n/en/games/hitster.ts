@@ -160,7 +160,7 @@ export const hitster = {
 		placementLocked: "Placement locked",
 		waitingForHostReveal: "Waiting for the host to reveal the year.",
 		nowPlayingHeading: "Now playing · answers hidden",
-		activePlacingSongLocked: "{name} is placing the song. Placement locked.",
+		activePlacingSongLocked: "{name} locked in their placement.",
 		activePlacingSongListen: "{name} is placing the song. Listen along.",
 		stealClaimLocked: "Steal claim locked. The reveal decides.",
 		stealButton: "Think they're wrong? Steal for 1 token",
