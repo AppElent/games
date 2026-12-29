@@ -24,16 +24,16 @@ vi.mock("@arcadeclub/core/sudoku-hints", async (importOriginal) => ({
 }));
 vi.mock("@clerk/react", () => ({ useAuth: () => ({ isSignedIn: false }) }));
 vi.mock("convex/react", () => ({
+	useConvex: () => ({ mutation: async () => null }),
 	useConvexAuth: () => ({ isAuthenticated: false, isLoading: false }),
 	useQuery: () => undefined,
 	useMutation: () => () => Promise.resolve(null),
 }));
 vi.mock("@tanstack/react-router", () => ({ Link: () => null }));
 
+import { sudokuInputSettingsStore } from "#/lib/games/sudoku-input-settings";
 import { SoloPuzzle } from "../SoloPuzzle";
 import type { PuzzleStateDoc } from "../useSoloPuzzleSession";
-
-const SETTINGS_KEY = "arcade-club.sudoku.input-settings";
 
 const single: SudokuHint = {
 	technique: "naked-single",
@@ -81,9 +81,9 @@ function classic(): PuzzleStateDoc {
 }
 
 function play(settings: Partial<SudokuInputSettings> = {}) {
-	localStorage.setItem(
-		SETTINGS_KEY,
-		JSON.stringify({ ...DEFAULT_SUDOKU_INPUT_SETTINGS, ...settings }),
+	sudokuInputSettingsStore().change(
+		{ ...DEFAULT_SUDOKU_INPUT_SETTINGS, ...settings },
+		null,
 	);
 	render(
 		<LocaleProvider initialLocale="en">

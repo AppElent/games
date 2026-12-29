@@ -2,6 +2,7 @@ import {
 	DEFAULT_SUDOKU_INPUT_SETTINGS,
 	type SudokuInputSettings,
 } from "@arcadeclub/core/sudoku-input";
+import type { SudokuInputAccount } from "@arcadeclub/core/sudoku-input-sync";
 import { act, renderHook, waitFor } from "@testing-library/react-native";
 import { remove, STORAGE_KEYS } from "../../../storage/local-store";
 import {
@@ -17,7 +18,7 @@ const CYCLE_OFF: SudokuInputSettings = {
 
 const mockBackend = {
 	userId: null as string | null,
-	account: null as SudokuInputSettings | null,
+	account: null as SudokuInputAccount | null,
 	offline: false,
 	calls: [] as string[],
 };
@@ -35,17 +36,25 @@ jest.mock("../../../convex/query-cache", () => ({
 jest.mock("../../../observability/report", () => ({ reportError: jest.fn() }));
 jest.mock("convex/react", () => {
 	const client = {
-		mutation: async (ref: unknown, args: { settings: SudokuInputSettings }) => {
+		mutation: async (
+			ref: unknown,
+			args: { settings: SudokuInputSettings; base?: number },
+		) => {
 			const { getFunctionName } = jest.requireActual("convex/server");
 			const name: string = getFunctionName(ref);
 			mockBackend.calls.push(name);
 			if (mockBackend.offline) throw new Error("offline");
 			if (name === "sudokuSettings:claimInputSettings") {
-				mockBackend.account ??= args.settings;
+				mockBackend.account ??= { settings: args.settings, revision: 1 };
 				return mockBackend.account;
 			}
-			mockBackend.account = args.settings;
-			return null;
+			const row = mockBackend.account;
+			if (row && row.revision !== args.base) return { applied: false, ...row };
+			mockBackend.account = {
+				settings: args.settings,
+				revision: (row?.revision ?? 0) + 1,
+			};
+			return { applied: true, ...mockBackend.account };
 		},
 	};
 	return { useConvex: () => client };
@@ -73,7 +82,7 @@ describe("sudoku input settings sync on the phone", () => {
 
 	it("takes the settings saved on another device at sign-in", async () => {
 		mockBackend.userId = "user_eric";
-		mockBackend.account = CYCLE_OFF;
+		mockBackend.account = { settings: CYCLE_OFF, revision: 4 };
 		const { result } = await renderHook(() => {
 			useSudokuInputSettingsSync();
 			return useSudokuInputSettings();
@@ -82,17 +91,23 @@ describe("sudoku input settings sync on the phone", () => {
 	});
 
 	it("sends an offline change once the phone is back online", async () => {
-		mockBackend.userId = "user_eric";
+		// The store lives for the app run: another account claims afresh.
+		mockBackend.userId = "user_phone";
 		const { result, rerender, unmount } = await renderHook(() => {
 			useSudokuInputSettingsSync();
 			return useSudokuInputSettings();
 		});
 		await waitFor(() =>
-			expect(mockBackend.account).toEqual(DEFAULT_SUDOKU_INPUT_SETTINGS),
+			expect(mockBackend.account).toEqual({
+				settings: DEFAULT_SUDOKU_INPUT_SETTINGS,
+				revision: 1,
+			}),
 		);
 		mockBackend.offline = true;
 		await act(async () => result.current[1](CYCLE_OFF));
-		expect(mockBackend.account).toEqual(DEFAULT_SUDOKU_INPUT_SETTINGS);
+		expect(mockBackend.account?.settings).toEqual(
+			DEFAULT_SUDOKU_INPUT_SETTINGS,
+		);
 		// The account's older settings arrive; the waiting change stays.
 		await rerender({});
 		expect(result.current[0]).toEqual(CYCLE_OFF);
@@ -101,6 +116,8 @@ describe("sudoku input settings sync on the phone", () => {
 		// Opened again with signal: the waiting change goes out.
 		await unmount();
 		await renderHook(() => useSudokuInputSettingsSync());
-		await waitFor(() => expect(mockBackend.account).toEqual(CYCLE_OFF));
+		await waitFor(() =>
+			expect(mockBackend.account).toEqual({ settings: CYCLE_OFF, revision: 2 }),
+		);
 	});
 });

@@ -75,14 +75,17 @@ the [mobile runbook](../runbooks/mobile.md).
 - Sudoku input settings (tap cycle, corner-note layout, hints) are kept on the device,
   so a guest's stay there. A signed-in player's also follow them to every device, web
   and phone (`api.sudokuSettings`, shared logic in `@arcadeclub/core/sudoku-input-sync`,
-  the phone's mounted at the root): at sign-in the device offers its settings, which
+  mounted at the root of both apps): at sign-in the device offers its settings, which
   the account keeps only when it has none, and then takes the account's. A change is
   kept on the device first and also kept as the account's pending change, so one made
   offline is sent once the phone is back online (at the next foreground or app start),
   also after a sign-out and back in; until then the account's older settings do not undo
-  it, and a guest's edits in between stay on the device only. Another account signing in
-  on the device drops a change the previous one never sent. Both calls name the account
-  (`expectedSubject`).
+  it, and a guest's edits in between stay on the device only. Each change names the
+  account revision it was made on; one made on an older revision gives way to the
+  account's settings, so a resend after a lost answer cannot undo a later change.
+  Another account signing in on the device drops a change the previous one never sent.
+  Both calls name the account (`expectedSubject`). See
+  [ADR 0004](../adr/0004-sudoku-input-settings-sync-offline.md).
 - The Sudoku screen opens with today's [daily Sudoku](sudoku-daily.md).
 - On iOS, Sudoku scans a paper puzzle from the camera or the photo library
   (`/sudoku/scan`). Apple Vision finds the grid and reads digits on the device

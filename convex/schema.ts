@@ -602,6 +602,10 @@ export default defineSchema({
 	sudokuInputSettings: defineTable({
 		userId: v.string(),
 		...sudokuInputSettingsFields,
+		// Raised by each saved change. A device sends the revision its change was
+		// made on, so a change made before another device's, such as an offline
+		// one or a replay after a lost answer, does not replace it.
+		revision: v.number(),
 		updatedAt: v.number(),
 	}).index("by_user", ["userId"]),
 

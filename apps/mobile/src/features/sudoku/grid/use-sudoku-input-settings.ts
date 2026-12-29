@@ -59,9 +59,10 @@ function useCloud(): SudokuInputCloud {
 					settings,
 					expectedSubject,
 				}),
-			set: (settings, expectedSubject) =>
+			set: (settings, base, expectedSubject) =>
 				convex.mutation(api.sudokuSettings.setInputSettings, {
 					settings,
+					base,
 					expectedSubject,
 				}),
 		}),

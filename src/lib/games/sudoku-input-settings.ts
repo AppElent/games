@@ -6,16 +6,11 @@ import {
 import {
 	createSudokuInputSettingsStore,
 	type SudokuInputCloud,
+	type SudokuInputSettingsStore,
 } from "@arcadeclub/core/sudoku-input-sync";
 import { useAuth } from "@clerk/react";
-import { useConvexAuth, useMutation, useQuery } from "convex/react";
-import {
-	useCallback,
-	useEffect,
-	useMemo,
-	useState,
-	useSyncExternalStore,
-} from "react";
+import { useConvex, useConvexAuth, useQuery } from "convex/react";
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { readJson, readStored, writeJson } from "#/lib/games/local-store";
 import { api } from "../../../convex/_generated/api";
 
@@ -42,66 +37,104 @@ export function saveSudokuInputSettings(settings: SudokuInputSettings) {
 	writeJson(KEY, settings);
 }
 
-function createStore() {
-	return createSudokuInputSettingsStore({
+let store: SudokuInputSettingsStore | null = null;
+
+/** One store per page, shared by the root sync and every board. Browser only. */
+export function sudokuInputSettingsStore(): SudokuInputSettingsStore {
+	store ??= createSudokuInputSettingsStore({
 		readSettings: loadSudokuInputSettings,
 		writeSettings: saveSudokuInputSettings,
 		readMark: () => readJson<unknown>(SYNC_KEY, null),
 		writeMark: (mark) => writeJson(SYNC_KEY, mark),
 	});
+	return store;
+}
+
+const subscribe = (listener: () => void) =>
+	sudokuInputSettingsStore().subscribe(listener);
+const snapshot = () => sudokuInputSettingsStore().get();
+const serverSnapshot = () => DEFAULT_SUDOKU_INPUT_SETTINGS;
+
+/** The signed-in account Convex holds the token of, or null. */
+function useAccount() {
+	const { userId } = useAuth();
+	const { isAuthenticated } = useConvexAuth();
+	return userId && isAuthenticated ? userId : null;
+}
+
+function useCloud(): SudokuInputCloud {
+	const convex = useConvex();
+	return useMemo(
+		() => ({
+			claim: (settings, expectedSubject) =>
+				convex.mutation(api.sudokuSettings.claimInputSettings, {
+					settings,
+					expectedSubject,
+				}),
+			set: (settings, base, expectedSubject) =>
+				convex.mutation(api.sudokuSettings.setInputSettings, {
+					settings,
+					base,
+					expectedSubject,
+				}),
+		}),
+		[convex],
+	);
 }
 
 /**
- * The settings for one Sudoku board, kept in step with the account while it
- * is open: claimed at sign-in, a change sent as it is made, and a change on
- * another device taken as it arrives. Render it in the browser only.
+ * Claims, or sends what waits. The Convex client instrument reports a failed
+ * call; the change stays here, marked pending, and the next run retries.
  */
-export function useSudokuInputSettings() {
-	const [store] = useState(createStore);
-	const settings = useSyncExternalStore(store.subscribe, store.get, store.get);
-	const { userId } = useAuth();
-	const { isAuthenticated } = useConvexAuth();
-	const account = userId && isAuthenticated ? userId : null;
-	const claim = useMutation(api.sudokuSettings.claimInputSettings);
-	const set = useMutation(api.sudokuSettings.setInputSettings);
-	const cloud = useMemo<SudokuInputCloud>(
-		() => ({
-			claim: (next, expectedSubject) =>
-				claim({ settings: next, expectedSubject }),
-			set: (next, expectedSubject) => set({ settings: next, expectedSubject }),
-		}),
-		[claim, set],
-	);
+function syncNow(userId: string, cloud: SudokuInputCloud) {
+	sudokuInputSettingsStore()
+		.sync(userId, cloud)
+		.catch(() => {});
+}
+
+/**
+ * Keeps a signed-in player's settings in step with their account on every
+ * page, beside the guest claim: claimed at sign-in, so a guest's settings
+ * reach the account even when they never reopen Sudoku, sent again when the
+ * browser is back online, and a change on another device taken as it arrives.
+ */
+export function SudokuInputSettingsSync() {
+	const account = useAccount();
+	const cloud = useCloud();
 	const accountSettings = useQuery(
 		api.sudokuSettings.inputSettings,
 		account ? {} : "skip",
 	);
 
-	const sync = useCallback(
-		(userId: string) => {
-			// The Convex client instrument reports a failed call. The change
-			// stays here, marked pending, and the next change or visit retries.
-			store.sync(userId, cloud).catch(() => {});
-		},
-		[store, cloud],
-	);
-
 	useEffect(() => {
-		if (account) sync(account);
-	}, [account, sync]);
+		if (!account) return;
+		syncNow(account, cloud);
+		const online = () => syncNow(account, cloud);
+		window.addEventListener("online", online);
+		return () => window.removeEventListener("online", online);
+	}, [account, cloud]);
 
 	useEffect(() => {
 		if (account && accountSettings !== undefined) {
-			store.applyAccount(accountSettings, account);
+			sudokuInputSettingsStore().applyAccount(accountSettings, account);
 		}
-	}, [store, account, accountSettings]);
+	}, [account, accountSettings]);
 
+	return null;
+}
+
+/** The settings for a Sudoku board, and a change that syncs when signed in. */
+export function useSudokuInputSettings() {
+	const settings = useSyncExternalStore(subscribe, snapshot, serverSnapshot);
+	const { userId } = useAuth();
+	const account = useAccount();
+	const cloud = useCloud();
 	const change = useCallback(
 		(next: SudokuInputSettings) => {
-			store.change(next, userId ?? null);
-			if (account) sync(account);
+			sudokuInputSettingsStore().change(next, userId ?? null);
+			if (account) syncNow(account, cloud);
 		},
-		[store, userId, account, sync],
+		[userId, account, cloud],
 	);
 	return [settings, change] as const;
 }
