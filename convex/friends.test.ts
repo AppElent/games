@@ -436,6 +436,60 @@ describe("blocking", () => {
 		expect(await as(t, BOB).query(api.friends.invites, {})).toHaveLength(1);
 	});
 
+	it("refuses a block past 200, so the blocked list always shows them all", async () => {
+		const t = setup();
+		await codeOf(t, ANN);
+		await t.run(async (ctx) => {
+			for (let i = 0; i < 200; i++)
+				await ctx.db.insert("blocks", {
+					userId: ANN,
+					blockedUserId: `user_${i}`,
+					createdAt: Date.now() + i,
+				});
+		});
+		await codeOf(t, BOB);
+		await expectCode(
+			as(t, ANN).mutation(api.friends.block, {
+				playerId: await playerIdOf(t, BOB),
+			}),
+			"blockListFull",
+		);
+		const blocked = await as(t, ANN).query(api.friends.blocked, {});
+		expect(blocked).toHaveLength(200);
+	});
+
+	it("never brings back an invite from before the block, past the 100 a block drops", async () => {
+		const t = setup();
+		await befriend(t, ANN, BOB);
+		const open = await room(t, BOB);
+		const done = await room(t, BOB, { status: "completed" });
+		await t.run(async (ctx) => {
+			const invite = (sessionId: SessionId, createdAt: number) =>
+				ctx.db.insert("roomInvites", {
+					sessionId,
+					fromUserId: BOB,
+					toUserId: ANN,
+					createdAt,
+				});
+			// The open room's invite sits between 100 older and 50 newer ones.
+			for (let i = 0; i < 100; i++)
+				await invite(done.sessionId, Date.now() + i);
+			await invite(open.sessionId, Date.now() + 100);
+			for (let i = 101; i <= 150; i++)
+				await invite(done.sessionId, Date.now() + i);
+		});
+		expect(await as(t, ANN).query(api.friends.invites, {})).toHaveLength(1);
+
+		await as(t, ANN).mutation(api.friends.block, {
+			playerId: await playerIdOf(t, BOB),
+		});
+		const [row] = await as(t, ANN).query(api.friends.blocked, {});
+		if (!row) throw new Error("Bob is not blocked");
+		await as(t, ANN).mutation(api.friends.unblock, { blockId: row.blockId });
+
+		expect(await as(t, ANN).query(api.friends.invites, {})).toEqual([]);
+	});
+
 	it("ignores an unblock of a lifted block or of someone else's", async () => {
 		const t = setup();
 		await codeOf(t, ANN);

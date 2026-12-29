@@ -73,8 +73,11 @@ const RECENT_SEATS = 300;
 /** Open invites shown to their recipient, from at most `INVITES_READ` of theirs. */
 const INVITES_SHOWN = 20;
 const INVITES_READ = 200;
-/** The caller's own blocks the blocked list reads. */
-const MAX_BLOCKS_READ = 200;
+/**
+ * More blocks than anyone places; bounds the blocked list, which shows them
+ * all, so a block that would pass it is refused (`blockListFull`).
+ */
+const MAX_BLOCKS = 200;
 /** Invites between two players a block deletes in one go. */
 const MAX_INVITES_DROPPED = 100;
 /** Bounds what a caller may send. */
@@ -503,12 +506,15 @@ async function dropInvites(
 	fromUserId: string,
 	toUserId: string,
 ) {
-	// Bounded: the block hides any left over (`invites` checks blocks).
+	// Bounded, newest first: only recent invites can still be to an open
+	// room. A block hides any left over (`invites` checks blocks), and an
+	// unblock drops the next batch.
 	const invites = await ctx.db
 		.query("roomInvites")
 		.withIndex("by_pair", (q) =>
 			q.eq("fromUserId", fromUserId).eq("toUserId", toUserId),
 		)
+		.order("desc")
 		.take(MAX_INVITES_DROPPED);
 	for (const invite of invites) await ctx.db.delete(invite._id);
 }
@@ -929,6 +935,11 @@ export const block = mutation({
 			)
 			.first();
 		if (!existing) {
+			const placed = await ctx.db
+				.query("blocks")
+				.withIndex("by_pair", (q) => q.eq("userId", userId))
+				.take(MAX_BLOCKS);
+			if (placed.length >= MAX_BLOCKS) throw gameError("blockListFull");
 			await ctx.db.insert("blocks", {
 				userId,
 				blockedUserId: otherUserId,
@@ -955,7 +966,7 @@ export const blocked = query({
 		const rows = await ctx.db
 			.query("blocks")
 			.withIndex("by_pair", (q) => q.eq("userId", userId))
-			.take(MAX_BLOCKS_READ);
+			.take(MAX_BLOCKS);
 		rows.sort((a, b) => b.createdAt - a.createdAt);
 		const people = [];
 		for (const row of rows) {
@@ -982,7 +993,11 @@ export const unblock = mutation({
 	handler: async (ctx, { blockId }) => {
 		const userId = await requireUserId(ctx);
 		const row = await ctx.db.get(blockId);
-		if (row?.userId === userId) await ctx.db.delete(blockId);
+		if (row?.userId !== userId) return null;
+		await ctx.db.delete(blockId);
+		// Invites a block left over must not come back with the player.
+		await dropInvites(ctx, userId, row.blockedUserId);
+		await dropInvites(ctx, row.blockedUserId, userId);
 		return null;
 	},
 });
