@@ -1058,6 +1058,11 @@ function tricksView(over: Partial<TricksView> = {}): TricksView {
 		lastKnocker: null,
 		canKnock: false,
 		canSwap: false,
+		looked: [true, true, true],
+		canLook: false,
+		canShowFour: false,
+		canShowWitteWas: false,
+		shown: null,
 		dealWinner: null,
 		...over,
 	};
@@ -1254,7 +1259,31 @@ describe("toepen at the table", () => {
 			knock: true,
 			answer: false,
 			swap: true,
+			look: false,
+			four: false,
+			witteWas: false,
 		});
+	});
+
+	it("asks a blind seat to look, offers four of a kind, and notes blind and false claims", () => {
+		const blind = stakesView({
+			canLook: true,
+			canKnock: true,
+			looked: [false, true, false],
+		});
+		expect(tricksHint(blind, 0, words, rules)).toBe(cards.tricks.lookHint);
+		expect(tricksChoices(blind, 0)).toMatchObject({ look: true, knock: true });
+		expect(tricksSeatNote(blind, 2, words)).toBe("0 of 10 · Blind");
+		const four = stakesView({ canShowFour: true, canShowWitteWas: true });
+		expect(tricksHint(four, 0, words, rules)).toBe(cards.tricks.fourHint);
+		expect(tricksChoices(four, 0)).toMatchObject({
+			four: true,
+			witteWas: true,
+		});
+		const claimed = stakesView({
+			shown: { seat: 1, cards: [], claim: "witteWas", valid: false },
+		});
+		expect(tricksSeatNote(claimed, 1, words)).toBe("0 of 10 · False witte was");
 	});
 
 	it("notes each seat's penalty points and what it did", () => {

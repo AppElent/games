@@ -98,6 +98,22 @@ export type TricksRules = {
 	 * one before the deal's first card. Absent or empty: no swapping.
 	 */
 	swapHands?: readonly (readonly Rank[])[];
+	/**
+	 * A seat dealt four cards of one rank may show them before the deal's first
+	 * card and win the deal on the spot (vier gelijke).
+	 */
+	fourOfAKind?: boolean;
+	/**
+	 * Hands are dealt face down: a seat looks at its cards when it chooses, and
+	 * may knock before it has (blind toepen). It must look before it plays.
+	 */
+	blindKnock?: boolean;
+	/**
+	 * Witte was: a hand made only of these ranks may be shown before the deal's
+	 * first card, and the whole table is dealt again. A false claim costs
+	 * `WITTE_WAS_PENALTY`. Absent or empty: no such claim.
+	 */
+	witteWas?: readonly Rank[];
 	/** Bids before play; absent or null for none. */
 	bidding?: TricksBidding | null;
 	/** The highest total wins instead of the lowest. */
@@ -239,7 +255,25 @@ export type TricksState = {
 	stock?: CardId[];
 	/** Folded and swapped-away cards, face down. Private. */
 	mucked?: CardId[];
+	/**
+	 * With `blindKnock`: which seats have looked at their hand this deal.
+	 * Absent: everyone sees their cards, as at tables dealt before it existed.
+	 */
+	looked?: boolean[];
+	/** A hand shown face up for a claim this deal; public. */
+	shown?: ShownHand | null;
 };
+
+/** A hand put face up for a claim: four of a kind, or witte was (true or false). */
+export type ShownHand = {
+	seat: number;
+	cards: CardId[];
+	claim: "fourOfAKind" | "witteWas";
+	valid: boolean;
+};
+
+/** What a false witte was claim costs: one point, a life in Toepen. */
+export const WITTE_WAS_PENALTY = 1;
 
 /** A raise waiting for answers. `by` is null for the last-life raise. */
 export type KnockState = {
@@ -258,6 +292,9 @@ export type TricksAction =
 	| { type: "stay" }
 	| { type: "fold" }
 	| { type: "swapHand" }
+	| { type: "look" }
+	| { type: "showFour" }
+	| { type: "showWitteWas" }
 	| { type: "passTrump" }
 	| { type: "chooseTrump"; suit: Suit };
 
@@ -271,6 +308,9 @@ export const TRICKS_ACTIONS: Record<TricksAction["type"], true> = {
 	stay: true,
 	fold: true,
 	swapHand: true,
+	look: true,
+	showFour: true,
+	showWitteWas: true,
 	passTrump: true,
 	chooseTrump: true,
 };
@@ -336,6 +376,13 @@ export type TricksView = {
 	/** Whether this seat may knock, or swap its hand, right now. */
 	canKnock: boolean;
 	canSwap: boolean;
+	/** With `blindKnock`: which seats have looked at their cards; all true otherwise. */
+	looked: boolean[];
+	/** Whether this seat may look at its cards, show four of a kind, or claim witte was now. */
+	canLook: boolean;
+	canShowFour: boolean;
+	canShowWitteWas: boolean;
+	shown: ShownHand | null;
 	dealWinner: number | null;
 };
 
@@ -478,6 +525,19 @@ const isOut = (state: TricksState, seat: number) => state.out?.[seat] === true;
 const inDeal = (state: TricksState, seat: number) =>
 	!isOut(state, seat) && state.folded?.[seat] !== true;
 
+/** Has looked at its cards; always, unless the table plays `blindKnock`. */
+const seen = (state: TricksState, seat: number) =>
+	state.looked?.[seat] !== false;
+
+/** No card played yet this deal, while hands may still be swapped or shown. */
+function beforeFirstCard(state: TricksState) {
+	return (
+		(state.phase === "playing" || state.phase === "knocking") &&
+		state.trick.length === 0 &&
+		state.tricksTaken.every((count) => count === 0)
+	);
+}
+
 function nextWhere(
 	state: TricksState,
 	seat: number,
@@ -607,7 +667,7 @@ export function legalTricksCards(
 	state: TricksState,
 	seat: number,
 ) {
-	if (state.phase !== "playing" || state.turn !== seat) {
+	if (state.phase !== "playing" || state.turn !== seat || !seen(state, seat)) {
 		return [];
 	}
 	return state.hands[seat].filter(
@@ -793,6 +853,9 @@ function dealTricks(
 		state.knock = null;
 		state.dealWinner = null;
 	}
+	if (rules.blindKnock) {
+		state.looked = hands.map(() => false);
+	}
 	// While cards are being passed nobody has the turn, and naming the 2 of
 	// clubs' holder early would say who was dealt it: the exchange picks the
 	// opener. A trump call and bidding start left of the dealer, so the dealer
@@ -913,8 +976,13 @@ function scoreBids(rules: TricksRules, state: TricksState): DealScore {
  */
 function scoreLastTrick(_rules: TricksRules, state: TricksState): DealScore {
 	const playing = seatsInDeal(state);
+	const four =
+		state.shown?.claim === "fourOfAKind" && state.shown.valid
+			? state.shown.seat
+			: null;
 	const winner =
-		playing.length === 1 ? playing[0] : (state.lastTrick?.winner ?? -1);
+		four ??
+		(playing.length === 1 ? playing[0] : (state.lastTrick?.winner ?? -1));
 	const stake = state.stake ?? 1;
 	return {
 		points: state.hands.map(
@@ -1242,6 +1310,9 @@ function playCard(
 	if (state.turn !== seat) {
 		throw new GameRuleError("notYourTurn");
 	}
+	if (!seen(state, seat)) {
+		throw new GameRuleError("cardsLookFirst");
+	}
 	const why = refusal(rules, state, seat, card);
 	if (why) {
 		throw new GameRuleError(why);
@@ -1340,7 +1411,9 @@ function knockRefusal(rules: TricksRules, state: TricksState, seat: number) {
 		return "cardsKnockedLast";
 	}
 	// Losing more than this would put the seat past the limit for nothing.
-	const total = totalsOf(state.scores, state.hands.length)[seat];
+	const total =
+		totalsOf(state.scores, state.hands.length)[seat] +
+		(state.paid?.[seat] ?? 0);
 	if (
 		rules.matchEnd === "lastStanding" &&
 		total + (state.stake ?? 1) >= limitOf(rules)
@@ -1365,7 +1438,12 @@ function knock(rules: TricksRules, state: TricksState, seat: number) {
 		next = nextInDeal(state, next);
 	}
 	state.knock = { by: seat, asked, answers: state.hands.map(() => null) };
-	pushEvent(state, { type: "raise", seat, stake: state.stake });
+	pushEvent(state, {
+		type: "raise",
+		seat,
+		stake: state.stake,
+		...(seen(state, seat) ? {} : { blind: true }),
+	});
 }
 
 function answerKnock(
@@ -1441,18 +1519,9 @@ function swapRefusal(rules: TricksRules, state: TricksState, seat: number) {
 	if (sets.length === 0) {
 		return "cardsWrongAction";
 	}
-	if (
-		(state.phase !== "playing" && state.phase !== "knocking") ||
-		state.trick.length > 0 ||
-		tricksPlayed(state) > 0
-	) {
-		return "cardsSwapTooLate";
-	}
-	if (isOut(state, seat)) {
-		return "cardsOutOfMatch";
-	}
-	if (!inDeal(state, seat)) {
-		return "cardsFolded";
+	const why = openingRefusal(state, seat);
+	if (why) {
+		return why;
 	}
 	const hand = state.hands[seat];
 	const fits = sets.some((ranks) =>
@@ -1465,6 +1534,143 @@ function swapRefusal(rules: TricksRules, state: TricksState, seat: number) {
 		return "cardsStockEmpty";
 	}
 	return null;
+}
+
+/**
+ * Why `seat` can't swap or show its hand now: the first card is down, it is
+ * not in the deal, or it hasn't looked at its cards yet.
+ */
+function openingRefusal(state: TricksState, seat: number) {
+	if (!beforeFirstCard(state)) {
+		return "cardsSwapTooLate";
+	}
+	if (isOut(state, seat)) {
+		return "cardsOutOfMatch";
+	}
+	if (!inDeal(state, seat)) {
+		return "cardsFolded";
+	}
+	if (!seen(state, seat)) {
+		return "cardsLookFirst";
+	}
+	return null;
+}
+
+/** Four cards of one rank. */
+function isFourOfAKind(hand: readonly CardId[]) {
+	return (
+		hand.length === 4 &&
+		hand.every((card) => parseCard(card).rank === parseCard(hand[0]).rank)
+	);
+}
+
+/** Why `seat` can't show four of a kind now, or null when it can. */
+function fourRefusal(rules: TricksRules, state: TricksState, seat: number) {
+	if (!rules.fourOfAKind) {
+		return "cardsWrongAction";
+	}
+	return (
+		openingRefusal(state, seat) ??
+		(isFourOfAKind(state.hands[seat]) ? null : "cardsNotFourOfAKind")
+	);
+}
+
+/** Show four of a kind: the deal ends and this seat wins it. */
+function showFour(rules: TricksRules, state: TricksState, seat: number) {
+	const why = fourRefusal(rules, state, seat);
+	if (why) {
+		throw new GameRuleError(why);
+	}
+	const cards = [...state.hands[seat]];
+	state.shown = { seat, cards, claim: "fourOfAKind", valid: true };
+	state.knock = null;
+	state.phase = "playing";
+	pushEvent(state, { type: "fourOfAKind", seat, cards });
+	scoreDeal(rules, state);
+}
+
+/** A hand made only of the witte was ranks. */
+function isWitteWas(rules: TricksRules, hand: readonly CardId[]) {
+	const ranks = rules.witteWas ?? [];
+	return (
+		hand.length > 0 &&
+		hand.every((card) => ranks.includes(parseCard(card).rank as Rank))
+	);
+}
+
+/**
+ * Why `seat` can't claim witte was now, or null when it can. Any hand may be
+ * claimed: a false claim is shown and costs a point. A claim waits for no
+ * knock: once stakes have moved, the deal is played out.
+ */
+function witteWasRefusal(rules: TricksRules, state: TricksState, seat: number) {
+	if ((rules.witteWas ?? []).length === 0) {
+		return "cardsWrongAction";
+	}
+	const why = openingRefusal(state, seat);
+	if (why) {
+		return why;
+	}
+	if (
+		state.phase !== "playing" ||
+		(state.lastKnocker ?? null) !== null ||
+		state.folded?.some(Boolean) === true
+	) {
+		return "cardsWitteWasTooLate";
+	}
+	if (state.shown?.seat === seat) {
+		return "cardsAlreadyShown";
+	}
+	return null;
+}
+
+/**
+ * Claim witte was: the hand goes face up. A true claim deals every seat again;
+ * a false one costs a point and the deal goes on.
+ */
+function showWitteWas(
+	rules: TricksRules,
+	state: TricksState,
+	seat: number,
+	random: Rng,
+): TricksState {
+	const why = witteWasRefusal(rules, state, seat);
+	if (why) {
+		throw new GameRuleError(why);
+	}
+	const cards = [...state.hands[seat]];
+	const valid = isWitteWas(rules, cards);
+	pushEvent(state, {
+		type: "witteWas",
+		seat,
+		cards,
+		valid,
+		...(valid ? {} : { cost: WITTE_WAS_PENALTY }),
+	});
+	if (valid) {
+		return dealTricks(rules, state.hands.length, random, state.dealer, {
+			round: state.round,
+			scores: state.scores,
+			events: state.events,
+			nextSeq: state.nextSeq,
+			out: state.out,
+		});
+	}
+	const paid = state.paid ?? state.hands.map(() => 0);
+	paid[seat] += WITTE_WAS_PENALTY;
+	state.paid = paid;
+	state.shown = { seat, cards, claim: "witteWas", valid };
+	return state;
+}
+
+function look(rules: TricksRules, state: TricksState, seat: number) {
+	if (!rules.blindKnock) {
+		throw new GameRuleError("cardsWrongAction");
+	}
+	if (!state.looked || seen(state, seat)) {
+		throw new GameRuleError("cardsAlreadyLooked");
+	}
+	state.looked[seat] = true;
 }
 
 function swapHand(rules: TricksRules, state: TricksState, seat: number) {
@@ -1507,6 +1713,14 @@ export function applyTricks(
 		case "swapHand":
 			swapHand(rules, state, seat);
 			return state;
+		case "look":
+			look(rules, state, seat);
+			return state;
+		case "showFour":
+			showFour(rules, state, seat);
+			return state;
+		case "showWitteWas":
+			return showWitteWas(rules, state, seat, random);
 		case "passTrump":
 			passTrump(state, seat);
 			return state;
@@ -1565,7 +1779,7 @@ export function viewTricks(
 		handCounts: state.hands.map(
 			(hand, index) => hand.length + (state.passing[index]?.length ?? 0),
 		),
-		hand: seat === null ? [] : state.hands[seat],
+		hand: seat === null || !seen(state, seat) ? [] : state.hands[seat],
 		legal: seat === null ? [] : legalTricksCards(rules, state, seat),
 		passDirection: state.passDirection,
 		passCount: state.passDirection === "keep" ? 0 : (rules.passing?.count ?? 0),
@@ -1597,6 +1811,16 @@ export function viewTricks(
 		lastKnocker: state.lastKnocker ?? null,
 		canKnock: seat !== null && knockRefusal(rules, state, seat) === null,
 		canSwap: seat !== null && swapRefusal(rules, state, seat) === null,
+		looked: state.hands.map((_, index) => seen(state, index)),
+		canLook:
+			seat !== null &&
+			!seen(state, seat) &&
+			state.hands[seat].length > 0 &&
+			(state.phase === "playing" || state.phase === "knocking"),
+		canShowFour: seat !== null && fourRefusal(rules, state, seat) === null,
+		canShowWitteWas:
+			seat !== null && witteWasRefusal(rules, state, seat) === null,
+		shown: state.shown ?? null,
 		dealWinner: state.dealWinner ?? null,
 	};
 }
@@ -1765,6 +1989,51 @@ export function wantsToStay(
 		return best >= STRONG_FROM + 1;
 	}
 	return best >= STRONG_FROM;
+}
+
+/** How often the computer knocks before looking, with `blindKnock`. */
+const BLIND_KNOCK_CHANCE = 0.1;
+
+/**
+ * Opening moves at a table with Toepen's hand rules: look at the cards (now
+ * and then knocking blind first when it is this bot's turn), show four of a
+ * kind, or claim a true witte was. Null when none applies.
+ */
+function openingBotMove(
+	rules: TricksRules,
+	state: TricksState,
+	bots: readonly number[],
+	random: Rng,
+): BotMove<TricksAction> | null {
+	const turn = state.turn;
+	if (bots.includes(turn) && inDeal(state, turn) && !seen(state, turn)) {
+		const blind =
+			knockRefusal(rules, state, turn) === null &&
+			random() < BLIND_KNOCK_CHANCE;
+		return {
+			seat: turn,
+			action: { type: blind ? "knock" : "look" },
+			pace: "turn",
+		};
+	}
+	const blind = bots.find((bot) => inDeal(state, bot) && !seen(state, bot));
+	if (blind !== undefined) {
+		// Everyone picks up their cards at once; only the seat to play takes its time.
+		return { seat: blind, action: { type: "look" }, pace: "followUp" };
+	}
+	const four = bots.find((bot) => fourRefusal(rules, state, bot) === null);
+	if (four !== undefined) {
+		return { seat: four, action: { type: "showFour" }, pace: "turn" };
+	}
+	const witte = bots.find(
+		(bot) =>
+			witteWasRefusal(rules, state, bot) === null &&
+			isWitteWas(rules, state.hands[bot]),
+	);
+	if (witte !== undefined) {
+		return { seat: witte, action: { type: "showWitteWas" }, pace: "turn" };
+	}
+	return null;
 }
 
 /** Swap a hand of only weak cards; a strong one stays. */
@@ -2073,6 +2342,10 @@ export function botTricksMove(
 	if (state.phase !== "playing") {
 		return null;
 	}
+	const opening = openingBotMove(rules, state, bots, random);
+	if (opening) {
+		return opening;
+	}
 	const swapper = bots.find((bot) => wantsSwap(rules, state, bot));
 	if (swapper !== undefined) {
 		return { seat: swapper, action: { type: "swapHand" }, pace: "turn" };
@@ -2083,9 +2356,11 @@ export function botTricksMove(
 	if (wantsKnock(rules, state, state.turn, random)) {
 		return { seat: state.turn, action: { type: "knock" }, pace: "turn" };
 	}
-	// Before the first card, people may still swap their hands: give them time.
-	const opening =
-		(rules.swapHands?.length ?? 0) > 0 &&
+	// Before the first card, people may still swap or show their hands: give them time.
+	const firstCard =
+		((rules.swapHands?.length ?? 0) > 0 ||
+			rules.fourOfAKind === true ||
+			(rules.witteWas?.length ?? 0) > 0) &&
 		state.trick.length === 0 &&
 		tricksPlayed(state) === 0;
 	return {
@@ -2094,7 +2369,7 @@ export function botTricksMove(
 			type: "play",
 			card: CARD_CHOOSERS[rules.scoring](rules, state, state.turn),
 		},
-		pace: opening ? "reaction" : "turn",
+		pace: firstCard ? "reaction" : "turn",
 	};
 }
 

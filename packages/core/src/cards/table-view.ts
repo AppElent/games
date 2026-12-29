@@ -483,6 +483,11 @@ export function describeEvent(
 			if (event.seat === null) {
 				return fmt(e.lastLifeRaise, { stake: event.stake });
 			}
+			if (event.blind) {
+				return mine(event.seat)
+					? fmt(e.youBlindRaise, { stake: event.stake })
+					: fmt(e.blindRaise, { stake: event.stake, name: name(event.seat) });
+			}
 			return mine(event.seat)
 				? fmt(e.youRaise, { stake: event.stake })
 				: fmt(e.raise, { stake: event.stake, name: name(event.seat) });
@@ -498,6 +503,27 @@ export function describeEvent(
 			return mine(event.seat)
 				? e.youSwapHand
 				: fmt(e.swapHand, { name: name(event.seat) });
+		case "fourOfAKind": {
+			const shown = faceUpCards(cards, event.cards).text;
+			return mine(event.seat)
+				? fmt(e.youFourOfAKind, { cards: shown })
+				: fmt(e.fourOfAKind, { cards: shown, name: name(event.seat) });
+		}
+		case "witteWas": {
+			const shown = faceUpCards(cards, event.cards).text;
+			if (event.valid) {
+				return mine(event.seat)
+					? fmt(e.youWitteWas, { cards: shown })
+					: fmt(e.witteWas, { cards: shown, name: name(event.seat) });
+			}
+			const cost = event.cost ?? 0;
+			return mine(event.seat)
+				? fmt(countOf(cost, e.youWitteWasFalse), { cards: shown })
+				: fmt(countOf(cost, e.witteWasFalse), {
+						cards: shown,
+						name: name(event.seat),
+					});
+		}
 		case "dealWon":
 			return mine(event.seat)
 				? e.youDealWon
@@ -865,6 +891,12 @@ export function tricksHint(
 	if (view.folded[you] && view.phase === "playing") {
 		return t.foldedHint;
 	}
+	if (view.canLook) {
+		return t.lookHint;
+	}
+	if (view.canShowFour) {
+		return t.fourHint;
+	}
 	if (view.canSwap && view.turn !== you) {
 		return t.swapHint;
 	}
@@ -975,6 +1007,8 @@ export function tricksSeatNote(
 		| "teams"
 		| "trumpPassed"
 		| "maker"
+		| "looked"
+		| "shown"
 	>,
 	seat: number,
 	{ cards, fmt }: Pick<CardWords, "cards" | "fmt">,
@@ -1000,7 +1034,13 @@ export function tricksSeatNote(
 						? knock.answers[seat] === "stay"
 							? t.stayedNote
 							: t.decidingNote
-						: null;
+						: view.shown?.seat === seat &&
+								view.shown.claim === "witteWas" &&
+								!view.shown.valid
+							? t.witteWasFalseNote
+							: !view.looked[seat] && view.phase === "playing"
+								? t.blindNote
+								: null;
 		return status ? `${points} · ${status}` : points;
 	}
 	if (view.phase === "trump" && view.trumpPassed[seat]) {
@@ -1128,6 +1168,11 @@ export function tricksRuleLines(
 					...(rules.swapHands ?? []).map((set) =>
 						fmt(r.swap, { ranks: ranks(set) }),
 					),
+					...(rules.fourOfAKind ? [r.fourOfAKind] : []),
+					...(rules.blindKnock ? [r.blindKnock] : []),
+					...((rules.witteWas ?? []).length > 0
+						? [fmt(r.witteWas, { ranks: ranks(rules.witteWas ?? []) })]
+						: []),
 				]
 			: [],
 		trump: called
@@ -1223,7 +1268,10 @@ export function openTrickSlots(
 	).length;
 }
 
-/** The stake buttons this seat gets now: knock, answer a knock, or swap its hand. */
+/**
+ * The stake buttons this seat gets now: knock, answer a knock, swap its hand,
+ * look at a hand dealt face down, or show four of a kind or witte was.
+ */
 export function tricksChoices(view: TricksView, you: number | null) {
 	const knock = view.knock;
 	return {
@@ -1234,7 +1282,36 @@ export function tricksChoices(view: TricksView, you: number | null) {
 			knock?.asked.includes(you) === true &&
 			knock.answers[you] === null,
 		swap: view.canSwap,
+		look: view.canLook,
+		four: view.canShowFour,
+		witteWas: view.canShowWitteWas,
 	};
+}
+
+/** Ids for a hand dealt face down, one per card, drawn as card backs. */
+export function hiddenHand(count: number): CardId[] {
+	return Array.from({ length: count }, (_, index) => `hidden-${index}`);
+}
+
+/** Who won the deal, for the round's result; four of a kind says so. Null when nobody did. */
+export function tricksDealWinnerLine(
+	view: Pick<TricksView, "dealWinner" | "shown">,
+	table: TableSeats,
+	{ cards, fmt }: Pick<CardWords, "cards" | "fmt">,
+) {
+	const t = cards.tricks;
+	const winner = view.dealWinner;
+	if (winner === null) {
+		return null;
+	}
+	const four =
+		view.shown?.claim === "fourOfAKind" && view.shown.seat === winner;
+	if (winner === table.you) {
+		return four ? t.youFourWon : t.youDealWinner;
+	}
+	return fmt(four ? t.fourWon : t.dealWinner, {
+		name: seatName(cards, table, winner),
+	});
 }
 
 /** How the match is won, for the scores sheet. */
