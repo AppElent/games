@@ -189,6 +189,7 @@ export function SheddingTable({
 			center={
 				<>
 					<Piles
+						pending={controls.pending}
 						stockCount={view.stockCount}
 						top={view.top}
 						underTop={view.underTop}
@@ -258,6 +259,7 @@ export function SheddingTable({
 					{view.canCallLast ? (
 						<ActionButton
 							className="btn-gold call-pulse"
+							pending={controls.pending}
 							onClick={() => controls.act({ type: "callLast" })}
 						>
 							{cards.shedding.callLast}

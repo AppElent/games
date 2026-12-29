@@ -162,4 +162,22 @@ describe("TurnStatus focus home", () => {
 			"Waiting for the others",
 		]);
 	});
+
+	it("follows to the turn line when the hint it held goes", () => {
+		const { rerender } = render(status(false, "Waiting for the others"));
+		const hint = screen.getByText("Waiting for the others");
+		hint.focus();
+		rerender(status(true, null));
+		expect(document.activeElement?.className).toBe("status-line");
+	});
+
+	it("stays put once the player clicked away from the line", async () => {
+		const { rerender } = render(status(false, "Waiting for the others"));
+		const hint = screen.getByText("Waiting for the others");
+		hint.focus();
+		hint.blur();
+		await act(async () => new Promise((done) => setTimeout(done)));
+		rerender(status(true, null));
+		expect(document.activeElement).toBe(document.body);
+	});
 });

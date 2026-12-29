@@ -278,6 +278,7 @@ export function RummyTable({
 			center={
 				<div className="rummy-board">
 					<Piles
+						pending={controls.pending}
 						stockCount={view.stockCount}
 						top={view.top}
 						underTop={view.underTop}
@@ -330,6 +331,7 @@ export function RummyTable({
 											: cards.rummy.swapOnMeld,
 										{ kind },
 									)}: ${faces.join(", ")}`}
+									pending={controls.pending}
 									onClick={() => runMeldAction(meld, action)}
 								>
 									{content}

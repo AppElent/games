@@ -810,7 +810,8 @@ button.pile {
 	cursor: pointer;
 }
 
-button.pile:disabled {
+button.pile:disabled,
+button.pile[aria-disabled="true"] {
 	cursor: default;
 }
 
@@ -1472,6 +1473,12 @@ button.meld[data-target="true"] {
 	background: rgba(230, 192, 106, 0.16);
 	animation: chip-pulse 1.2s ease-in-out infinite;
 	cursor: pointer;
+}
+
+/* While the move is on its way. */
+button.meld[aria-disabled="true"] {
+	animation: none;
+	cursor: default;
 }
 
 .staged {

@@ -261,6 +261,7 @@ function MexenTray({
 					<p className="text-sm">{dice.table.autopilotActive}</p>
 					<ActionButton
 						className="btn-gold"
+						pending={controls.pending}
 						onClick={() => controls.setAutopilot(you, false)}
 					>
 						{dice.table.autopilotBack}

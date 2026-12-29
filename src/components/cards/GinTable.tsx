@@ -283,6 +283,7 @@ export function GinTable({
 			center={
 				<div className="rummy-board">
 					<Piles
+						pending={controls.pending}
 						stockCount={view.stockCount}
 						top={view.top}
 						underTop={view.underTop}
@@ -330,6 +331,7 @@ export function GinTable({
 									{...meldTargetAttr}
 									{...zoneAttr(meldZone(meld.id))}
 									aria-label={`${fmt(cards.gin.layOffOn, { kind })}: ${faces.join(", ")}`}
+									pending={controls.pending}
 									onClick={() => layOff(meld, order)}
 								>
 									{content}
