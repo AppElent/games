@@ -5,10 +5,10 @@
  */
 import { gameErrorMessage } from "@arcadeclub/core/errors";
 import { useMutation } from "convex/react";
-import { useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
+import { useIsFocused } from "expo-router";
+import { useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { api } from "../../../convex/api";
+import { api, type Id } from "../../../convex/api";
 import { usePaginatedQuery } from "../../../convex/query-cache";
 import { fmt, useI18n } from "../../../i18n";
 import { spacing } from "../../../theme";
@@ -25,17 +25,42 @@ import { PersonRow } from "../components/person-row";
 const BLOCKS_PAGE = 50;
 
 /**
- * Profile's tab stays mounted after you leave it, so leaving restarts the
- * list: it closes, and only its first page stays subscribed, like the rest
- * of Profile's reads.
+ * Profile's tab stays mounted after you leave it, so the paged list mounts
+ * only while Profile is in view: leaving closes it and ends every page
+ * subscription. An unblock and its error notice live here, so they outlast
+ * a tab switch.
  */
 export function BlockedList() {
-	const [visit, setVisit] = useState(0);
-	useFocusEffect(useCallback(() => () => setVisit((value) => value + 1), []));
-	return <BlockedPages key={visit} />;
+	const { t } = useI18n();
+	const focused = useIsFocused();
+	const unblock = useMutation(api.friends.unblock);
+	const action = useSessionAction();
+	return (
+		<>
+			{focused ? (
+				<BlockedPages
+					busy={action.busy}
+					onUnblock={(blockId) => void action.run(() => unblock({ blockId }))}
+				/>
+			) : null}
+			<Notice
+				message={
+					action.error
+						? gameErrorMessage(t, action.error, t.profile.friends.failed)
+						: null
+				}
+			/>
+		</>
+	);
 }
 
-function BlockedPages() {
+function BlockedPages({
+	busy,
+	onUnblock,
+}: {
+	busy: boolean;
+	onUnblock: (blockId: Id<"blocks">) => void;
+}) {
 	const { t } = useI18n();
 	const copy = t.profile.friends.blocked;
 	const { ready } = useBackendAuthReady();
@@ -46,8 +71,6 @@ function BlockedPages() {
 	} = usePaginatedQuery(api.friends.blocked, ready ? {} : "skip", {
 		initialNumItems: BLOCKS_PAGE,
 	});
-	const unblock = useMutation(api.friends.unblock);
-	const action = useSessionAction();
 	const [open, setOpen] = useState(false);
 	// Nobody blocked only once paging is done, not on an empty page with more
 	// to come.
@@ -87,12 +110,8 @@ function BlockedPages() {
 											accessibilityLabel={fmt(copy.unblockLabel, {
 												name: person.name,
 											})}
-											disabled={action.busy}
-											onPress={() =>
-												void action.run(() =>
-													unblock({ blockId: person.blockId }),
-												)
-											}
+											disabled={busy}
+											onPress={() => onUnblock(person.blockId)}
 											testID={`friends-unblock-${index}`}
 										/>
 									</PersonRow>
@@ -117,13 +136,6 @@ function BlockedPages() {
 					</>
 				)
 			) : null}
-			<Notice
-				message={
-					action.error
-						? gameErrorMessage(t, action.error, t.profile.friends.failed)
-						: null
-				}
-			/>
 		</View>
 	);
 }

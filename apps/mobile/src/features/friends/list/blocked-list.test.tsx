@@ -1,7 +1,7 @@
 import { messages } from "@arcadeclub/core/messages";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { getFunctionName } from "convex/server";
-import { useFocusEffect } from "expo-router";
+import { useIsFocused } from "expo-router";
 import { useEffect } from "react";
 import { renderScreen } from "../../../../test/render-screen";
 import { usePaginatedQuery } from "../../../convex/query-cache";
@@ -39,6 +39,7 @@ const row = (blockId: string, name: string) => ({
 });
 
 beforeEach(() => {
+	jest.mocked(useIsFocused).mockReturnValue(true);
 	for (const key of Object.keys(mockMutations)) delete mockMutations[key];
 	status = "Exhausted";
 	loadMore.mockClear();
@@ -108,34 +109,57 @@ describe("BlockedList", () => {
 		expect(screen.getByText(copy.blocked.empty)).toBeTruthy();
 	});
 
-	it("drops its extra pages and closes when you leave Profile", async () => {
-		const pages = { mounted: 0, released: 0 };
+	it("ends every page subscription when you leave Profile, and starts afresh on return", async () => {
+		const pages = { active: 0, started: 0 };
 		jest.mocked(usePaginatedQuery).mockImplementation((() => {
 			// One subscription per mounted list, released when it unmounts.
 			useEffect(() => {
-				pages.mounted++;
+				pages.active++;
+				pages.started++;
 				return () => {
-					pages.released++;
+					pages.active--;
 				};
 			}, []);
 			return { results: blocked, status, loadMore };
 		}) as never);
 		blocked = [row("b1", "Cat")];
 		status = "CanLoadMore";
-		await renderScreen(<BlockedList />);
+		const view = await renderScreen(<BlockedList />);
 		await fireEvent.press(screen.getByTestId("friends-blocked-toggle"));
 		expect(screen.getByText(copy.blocked.more)).toBeTruthy();
 
-		const focus = jest.mocked(useFocusEffect).mock.lastCall?.[0];
-		if (!focus) throw new Error("no focus effect");
-		const leave = focus();
-		await act(async () => {
-			if (typeof leave === "function") leave();
-		});
+		jest.mocked(useIsFocused).mockReturnValue(false);
+		await view.rerender(<BlockedList />);
+		expect(pages).toEqual({ active: 0, started: 1 });
+		expect(screen.queryByTestId("friends-blocked-toggle")).toBeNull();
 
-		expect(pages).toEqual({ mounted: 2, released: 1 });
+		jest.mocked(useIsFocused).mockReturnValue(true);
+		await view.rerender(<BlockedList />);
+		expect(pages).toEqual({ active: 1, started: 2 });
 		expect(screen.getByText(copy.blocked.show)).toBeTruthy();
 		expect(screen.queryByText(copy.blocked.more)).toBeNull();
+	});
+
+	it("still shows an unblock that failed after you left Profile", async () => {
+		blocked = [row("b1", "Cat")];
+		let fail: (error: Error) => void = () => {};
+		mockMutations["friends:unblock"] = jest.fn(
+			() =>
+				new Promise((_, reject) => {
+					fail = reject;
+				}),
+		);
+		const view = await renderScreen(<BlockedList />);
+		await fireEvent.press(screen.getByTestId("friends-blocked-toggle"));
+		await fireEvent.press(screen.getByTestId("friends-unblock-0"));
+
+		jest.mocked(useIsFocused).mockReturnValue(false);
+		await view.rerender(<BlockedList />);
+		await act(async () => fail(new Error("offline")));
+		jest.mocked(useIsFocused).mockReturnValue(true);
+		await view.rerender(<BlockedList />);
+
+		expect(await screen.findByText(copy.failed)).toBeTruthy();
 	});
 
 	it("shows why an unblock failed", async () => {
