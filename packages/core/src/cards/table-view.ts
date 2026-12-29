@@ -1512,24 +1512,30 @@ export function tricksRuleSections(
 	);
 }
 
-/** Everything a rummy turn allows, given what this player has selected and set aside. */
+/**
+ * Everything a rummy turn allows, given what this player has selected and set aside.
+ * On `autopilot` the turn is still `mine`, but the bot makes every move.
+ */
 export function rummyTurn({
 	view,
 	rules,
 	you,
 	selected,
 	staged,
+	autopilot = false,
 }: {
 	view: RummyView;
 	rules: RummyRules;
 	you: number | null;
 	selected: readonly CardId[];
 	staged: readonly (readonly CardId[])[];
+	autopilot?: boolean;
 }) {
 	const live = view.phase === "draw" || view.phase === "play";
 	const mine = live && view.turn === you;
-	const drawing = mine && view.phase === "draw";
-	const playing = mine && view.phase === "play";
+	const moving = mine && !autopilot;
+	const drawing = moving && view.phase === "draw";
+	const playing = moving && view.phase === "play";
 	const opened = you !== null && view.opened[you];
 	const stagedFlat = staged.flat();
 	const inHand = view.hand.filter((card) => !stagedFlat.includes(card));
@@ -1751,17 +1757,22 @@ export function rummyHint(
 		: cards.rummy.discardHint;
 }
 
-/** Everything a gin turn allows, given what this player has selected. */
+/**
+ * Everything a gin turn allows, given what this player has selected.
+ * On `autopilot` the turn is still `mine`, but the bot makes every move.
+ */
 export function ginTurn({
 	view,
 	rules,
 	you,
 	selected,
+	autopilot = false,
 }: {
 	view: GinView;
 	rules: GinRules;
 	you: number | null;
 	selected: readonly CardId[];
+	autopilot?: boolean;
 }) {
 	const live =
 		view.phase === "upcard" ||
@@ -1769,14 +1780,15 @@ export function ginTurn({
 		view.phase === "play" ||
 		view.phase === "layoff";
 	const mine = live && view.turn === you;
-	const deciding = mine && view.phase === "upcard";
-	const drawing = mine && view.phase === "draw";
+	const moving = mine && !autopilot;
+	const deciding = moving && view.phase === "upcard";
+	const drawing = moving && view.phase === "draw";
 	// Both passed the first upcard: the stock is the only way to start.
 	const upcardRefused =
 		view.upcardPassed.length > 0 &&
 		view.upcardPassed.length === view.handCounts.length;
-	const playing = mine && view.phase === "play";
-	const layingOff = mine && view.phase === "layoff";
+	const playing = moving && view.phase === "play";
+	const layingOff = moving && view.phase === "layoff";
 	const selection = selected.filter((card) => view.hand.includes(card));
 	const singleCard = selection.length === 1 ? selection[0] : null;
 	const cantReturn = singleCard !== null && singleCard === view.takenDiscard;
@@ -1797,7 +1809,7 @@ export function ginTurn({
 	const deadwood =
 		you === null || !live
 			? null
-			: playing
+			: mine && view.phase === "play"
 				? (bestDiscard(view.hand, rules, view.takenDiscard)?.points ?? 0)
 				: arrangeHand(view.hand, rules).points;
 	return {

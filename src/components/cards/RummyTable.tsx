@@ -4,6 +4,7 @@ import type { Meld } from "@arcadeclub/core/cards/melds";
 import type { RummyView } from "@arcadeclub/core/cards/rummy";
 import {
 	meldCardNames,
+	onAutopilot,
 	rummyHint,
 	rummyMeldAction,
 	rummyTurn,
@@ -85,7 +86,14 @@ export function RummyTable({
 	const rules = rummyRules;
 	const name = cards.games[game.id].name;
 	const you = table.you;
-	const turn = rummyTurn({ view, rules, you, selected, staged });
+	const turn = rummyTurn({
+		view,
+		rules,
+		you,
+		selected,
+		staged,
+		autopilot: onAutopilot(table),
+	});
 	const {
 		live,
 		mine,
