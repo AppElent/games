@@ -193,11 +193,21 @@ export function GinTable({
 		target: view.targetScore,
 	});
 
+	const turnText = !live
+		? null
+		: mine
+			? cards.table.yourTurn
+			: fmt(cards.table.theirTurn, {
+					name: seatName(cards, table, view.turn),
+				});
+
 	return (
 		<TableFrame
 			game={game}
 			table={table}
 			name={name}
+			turn={turnText}
+			events={view.events}
 			mine={mine}
 			zones={flights.zones}
 			error={controls.error}
@@ -340,13 +350,7 @@ export function GinTable({
 						style={mine ? styles.mine : null}
 						testID="cards-turn"
 					>
-						{!live
-							? " "
-							: mine
-								? cards.table.yourTurn
-								: fmt(cards.table.theirTurn, {
-										name: seatName(cards, table, view.turn),
-									})}
+						{turnText ?? " "}
 					</FeltText>
 					<FeltText
 						variant="secondary"
