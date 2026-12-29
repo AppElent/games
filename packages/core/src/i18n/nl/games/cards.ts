@@ -399,6 +399,30 @@ export const cards = {
 		firstTo: "Wie het eerst {target} punten heeft, wint.",
 		noScores: "De stand verschijnt na de eerste ronde.",
 		scoreTotal: "Totaal",
+		upcardHint: "Pak de open kaart of pas.",
+		upcardPassedHint:
+			"Jullie pasten allebei voor de open kaart: pak van de trekstapel.",
+		passUpcard: "Passen",
+		upcardPassedNote: "Gepast",
+		chooseMelds: "Kies combinaties",
+		chooseMeldsHint:
+			"Leg je hand op een andere manier open. Houd je een kaart uit een rij, dan kan je tegenstander daar niet aanleggen, maar je houdt misschien meer losse punten over.",
+		arrangement: {
+			one: "Optie {n}: {count} los punt",
+			other: "Optie {n}: {count} losse punten",
+		},
+		knockWithMelds: "Klop met deze combinaties",
+		deadwoodLabel: "Losse kaarten",
+		bonusHeading: "Partijbonussen",
+		handPointsRow: "Rondepunten",
+		handPointsTotal: { one: "{count} rondepunt", other: "{count} rondepunten" },
+		gameBonusRow: "Partijbonus",
+		boxBonusRow: {
+			one: "Rondebonus ({count} ronde)",
+			other: "Rondebonus ({count} rondes)",
+		},
+		shutoutRow: "Alle rondes gewonnen: verdubbeld",
+		finalTotalRow: "Eindscore",
 	},
 	suits: { S: "schoppen", H: "harten", D: "ruiten", C: "klaveren" },
 	ranks: {
@@ -792,6 +816,10 @@ export const cards = {
 			set: "Groep: 3 of 4 kaarten van dezelfde waarde.",
 			run: "Rij: 3 of meer kaarten van één kleur op volgorde. De aas is altijd laag: A-2-3, nooit V-H-A.",
 			points: "Losse kaarten tellen: aas 1, 2-10 hun waarde, B V H {face}.",
+			upcard:
+				"De eerste open kaart: wie niet deelt mag hem pakken of passen, daarna de gever. Passen beiden, dan pakt wie niet deelt van de trekstapel.",
+			bonuses:
+				"Aan het eind van de partij krijgt de winnaar {game} punten, iedereen {box} per gewonnen ronde, en won de ander geen enkele ronde, dan wordt de score van de winnaar verdubbeld.",
 		},
 	},
 	games: {
@@ -1105,6 +1133,14 @@ export const cards = {
 				straightGin: {
 					label: "Alleen gin",
 					hint: "Kloppen mag niet: alleen gin beëindigt een hand.",
+				},
+				upcardPass: {
+					label: "Passen op de eerste kaart",
+					hint: "Pak de eerste open kaart of pas voordat iemand van de trekstapel pakt.",
+				},
+				matchBonuses: {
+					label: "Partijbonussen",
+					hint: "100 voor de partij, 25 per gewonnen ronde, verdubbeld als de ander niets won.",
 				},
 			},
 		},

@@ -27,9 +27,11 @@ import {
 	arrangeHand,
 	bestDiscard,
 	fitLayoff,
+	type GinBonuses,
 	type GinHandResult,
 	type GinRules,
 	type GinView,
+	knockArrangements,
 } from "./gin";
 import {
 	buildMeld,
@@ -1762,22 +1764,34 @@ export function ginTurn({
 	selected: readonly CardId[];
 }) {
 	const live =
-		view.phase === "draw" || view.phase === "play" || view.phase === "layoff";
+		view.phase === "upcard" ||
+		view.phase === "draw" ||
+		view.phase === "play" ||
+		view.phase === "layoff";
 	const mine = live && view.turn === you;
+	const deciding = mine && view.phase === "upcard";
 	const drawing = mine && view.phase === "draw";
+	// Both passed the first upcard: the stock is the only way to start.
+	const upcardRefused =
+		view.upcardPassed.length > 0 &&
+		view.upcardPassed.length === view.handCounts.length;
 	const playing = mine && view.phase === "play";
 	const layingOff = mine && view.phase === "layoff";
 	const selection = selected.filter((card) => view.hand.includes(card));
 	const singleCard = selection.length === 1 ? selection[0] : null;
 	const cantReturn = singleCard !== null && singleCard === view.takenDiscard;
 	const canDiscard = playing && singleCard !== null && !cantReturn;
-	const knockDeadwood = canDiscard
-		? arrangeHand(
-				view.hand.filter((card) => card !== singleCard),
-				rules,
-			).points
+	const knockHand = canDiscard
+		? view.hand.filter((card) => card !== singleCard)
 		: null;
+	const knockDeadwood = knockHand ? arrangeHand(knockHand, rules).points : null;
 	const canKnock = knockDeadwood !== null && knockDeadwood <= rules.knockLimit;
+	// Gin lays everything down and nothing can be laid off, so only a real
+	// knock offers a choice of melds.
+	const arrangements =
+		knockHand && canKnock && knockDeadwood > 0
+			? knockArrangements(knockHand, rules)
+			: [];
 	// With eleven cards the count that matters is what the best discard leaves;
 	// while laying off, it's what the hand would leave to score now.
 	const deadwood =
@@ -1798,10 +1812,15 @@ export function ginTurn({
 		canDiscard,
 		knockDeadwood,
 		canKnock,
+		/** The ways to lay the knock open, best first; one or none means no choice. */
+		arrangements,
 		gin: canKnock && knockDeadwood === 0,
 		knockPossible: playing && deadwood !== null && deadwood <= rules.knockLimit,
 		deadwood,
-		canTakeDiscard: drawing && view.top !== null,
+		deciding,
+		canTakeDiscard:
+			(deciding || (drawing && !upcardRefused)) && view.top !== null,
+		canPassUpcard: deciding,
 	};
 }
 
@@ -1813,6 +1832,38 @@ export function ginLayoffOrder(turn: GinTurn, meld: Meld) {
 		return null;
 	}
 	return fitLayoff(meld, turn.selection)?.order ?? null;
+}
+
+/**
+ * One seat's match-end lines when the table plays match bonuses: the hand
+ * points, each bonus it earned, then the final score (`final`).
+ */
+export function ginBonusRows(
+	bonuses: GinBonuses,
+	handPoints: number,
+	seat: number,
+	{ cards, countOf }: Pick<CardWords, "cards" | "countOf">,
+): Array<{ label: string; value: string; final?: boolean }> {
+	const g = cards.gin;
+	const plus = (points: number) => `+${points}`;
+	return [
+		{ label: g.handPointsRow, value: String(handPoints) },
+		...(bonuses.game[seat] > 0
+			? [{ label: g.gameBonusRow, value: plus(bonuses.game[seat]) }]
+			: []),
+		...(bonuses.box[seat] > 0
+			? [
+					{
+						label: countOf(bonuses.handsWon[seat], g.boxBonusRow),
+						value: plus(bonuses.box[seat]),
+					},
+				]
+			: []),
+		...(bonuses.shutout[seat] > 0
+			? [{ label: g.shutoutRow, value: plus(bonuses.shutout[seat]) }]
+			: []),
+		{ label: g.finalTotalRow, value: String(bonuses.total[seat]), final: true },
+	];
 }
 
 /** What to do now on a gin turn; null when it isn't this player's turn. */
@@ -1827,8 +1878,13 @@ export function ginHint(
 	}: Pick<CardWords, "cards" | "fmt"> &
 		Pick<Messages, "serverErrors"> & { knocker: string },
 ) {
+	if (turn.deciding) {
+		return cards.gin.upcardHint;
+	}
 	if (turn.drawing) {
-		return cards.gin.drawHint;
+		return turn.canTakeDiscard
+			? cards.gin.drawHint
+			: cards.gin.upcardPassedHint;
 	}
 	if (turn.layingOff) {
 		if (turn.selection.length === 0) {

@@ -53,6 +53,22 @@ seat claims, read [the decision](../adr/0001-card-games-use-rule-families-and-co
   the view's `discardToUse`). It shares the `discard` group with `stockOnly`. Bots
   follow the same plan, and still go out in one go when that pays. The new state
   fields are optional.
+- Gin Rummy (`gin`) has two house rules with engine support and one choice
+  every knock offers. `upcardPass` deals into an `upcard` phase: the non-dealer
+  takes the upcard (`takeDiscard`) or passes (`passUpcard`, a public `pass`
+  event), then the dealer; the stock stays closed until someone took it or both
+  passed (`cardsUpcardFirst`). After two passes the non-dealer must draw from the
+  stock (`cardsUpcardPassed`); `upcardPassed` lists who passed and clears on
+  that draw. `matchBonuses` adds, at match end, `gameBonus` (100) for the winner,
+  `boxBonus` (25) per hand each seat won, and with `shutout` doubles the
+  winner's total when the other seat won no hand. The state and view keep them
+  apart in `bonuses` (`ginBonusRows` lists them); `totals` stay the hand points,
+  so placement and the winner don't move. A knock may carry `melds`: the server
+  checks they are valid, disjoint and in the hand (`cardsKnockMeldsInvalid`) and
+  within the knock limit; without them it lays the least deadwood. The tables
+  knock with the best arrangement and offer "Choose melds" when
+  `knockArrangements` finds more than one real choice (none for gin). The new
+  state fields are optional.
 - A table's bot strength is stored among its options as `strength:<level>`; see
   [Dice games](dice-games.md), which owns the table machinery both share.
 - In the `bank` family every seat plays its own hand against a computer bank that is

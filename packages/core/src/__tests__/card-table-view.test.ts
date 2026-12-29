@@ -999,6 +999,51 @@ describe("gin turns", () => {
 		expect(turn.deadwood).toBe(9 + 10 - 9);
 	});
 
+	it("offers the first upcard, then only the stock once both passed", () => {
+		const deciding = turnFor(
+			state(DEFENDER.replace("S5", "SA"), {
+				phase: "upcard",
+				upcardPassed: [],
+			}),
+			0,
+		);
+		expect(deciding.turn.canTakeDiscard).toBe(true);
+		expect(deciding.turn.canPassUpcard).toBe(true);
+		expect(deciding.turn.drawing).toBe(false);
+		expect(deciding.hint).toBe(cards.gin.upcardHint);
+
+		const passed = turnFor(
+			state(DEFENDER.replace("S5", "SA"), {
+				phase: "draw",
+				upcardPassed: [0, 1],
+			}),
+			0,
+		);
+		expect(passed.turn.drawing).toBe(true);
+		expect(passed.turn.canTakeDiscard).toBe(false);
+		expect(passed.turn.canPassUpcard).toBe(false);
+		expect(passed.hint).toBe(cards.gin.upcardPassedHint);
+	});
+
+	it("offers other melds to knock with only when there is a choice", () => {
+		// The nine of hearts fits the run or the set of nines.
+		const knockRules = { ...ginRules, knockLimit: 13 };
+		const game = state("H6 H7 H8 H9 C9 D9 S9 SA S2 CK DK");
+		const view = viewGin(knockRules, game, 0);
+		const pick = (selected: string) =>
+			ginTurn({ view, rules: knockRules, you: 0, selected: ids(selected) });
+		expect(pick("DK").arrangements.length).toBeGreaterThan(1);
+		expect(pick("DK").arrangements[0].points).toBe(13);
+		// One way only: no choice to offer.
+		expect(
+			turnFor(state(`${KNOCKER} C9 SK`), 0, "SK").turn.arrangements,
+		).toHaveLength(1);
+		// Gin has nothing to lay off on, so no choice either.
+		expect(
+			turnFor(state(`${KNOCKER} D8 CK`), 0, "CK").turn.arrangements,
+		).toEqual([]);
+	});
+
 	it("waits on the other player, and shows a spectator no count", () => {
 		const game = state(`${KNOCKER} C9 SK`);
 		const other = turnFor(game, 1);

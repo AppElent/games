@@ -396,6 +396,32 @@ export const cards = {
 		firstTo: "First to {target} points wins.",
 		noScores: "Scores appear after the first hand.",
 		scoreTotal: "Total",
+		upcardHint: "Take the upcard or pass.",
+		upcardPassedHint: "You both passed the upcard: draw from the stock.",
+		passUpcard: "Pass",
+		upcardPassedNote: "Passed",
+		chooseMelds: "Choose melds",
+		chooseMeldsHint:
+			"Lay your hand open another way. Keeping a card out of a run can stop your opponent laying off on it, though it may cost you deadwood.",
+		arrangement: {
+			one: "Option {n}: {count} deadwood point",
+			other: "Option {n}: {count} deadwood points",
+		},
+		knockWithMelds: "Knock with these melds",
+		deadwoodLabel: "Deadwood",
+		bonusHeading: "Match bonuses",
+		handPointsRow: "Hand points",
+		handPointsTotal: {
+			one: "{count} hand point",
+			other: "{count} hand points",
+		},
+		gameBonusRow: "Game bonus",
+		boxBonusRow: {
+			one: "Box bonus ({count} hand)",
+			other: "Box bonus ({count} hands)",
+		},
+		shutoutRow: "Shutout: doubled",
+		finalTotalRow: "Final score",
 	},
 	suits: { S: "spades", H: "hearts", D: "diamonds", C: "clubs" },
 	ranks: {
@@ -780,6 +806,10 @@ export const cards = {
 			set: "Set: 3 or 4 cards of the same rank.",
 			run: "Run: 3 or more cards of one suit in order. The ace is always low: A-2-3, never Q-K-A.",
 			points: "Deadwood counts ace 1, 2-10 their face value, J Q K {face}.",
+			upcard:
+				"The first upcard: the non-dealer may take it or pass, then the dealer. If both pass, the non-dealer draws from the stock.",
+			bonuses:
+				"At the end of the match the winner gets {game} points, each player {box} per hand won, and a winner whose opponent won no hand doubles their score.",
 		},
 	},
 	games: {
@@ -1093,6 +1123,14 @@ export const cards = {
 				straightGin: {
 					label: "Straight gin",
 					hint: "Nobody may knock: only gin ends a hand.",
+				},
+				upcardPass: {
+					label: "Pass the first upcard",
+					hint: "Take the first upcard or pass before anyone draws from the stock.",
+				},
+				matchBonuses: {
+					label: "Match bonuses",
+					hint: "100 for the game, 25 per hand won, doubled in a shutout.",
 				},
 			},
 		},
