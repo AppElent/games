@@ -2,7 +2,7 @@ import {
 	DEFAULT_SUDOKU_INPUT_SETTINGS,
 	type SudokuInputSettings,
 } from "@arcadeclub/core/sudoku-input";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "./_generated/api";
 import { expectCode, HOST_USER, setup, type T } from "./test.helpers";
 
@@ -21,6 +21,38 @@ function read(t: T, subject = HOST_USER) {
 	return player(t, subject).query(api.sudokuSettings.inputSettings, {});
 }
 
+/** The clock the first revision is taken from. */
+const NOW = 1_800_000_000_000;
+
+beforeEach(() => {
+	vi.useFakeTimers({ toFake: ["Date"] });
+	vi.setSystemTime(NOW);
+});
+afterEach(() => {
+	vi.useRealTimers();
+});
+
+function claim(t: T, settings: SudokuInputSettings) {
+	return player(t).mutation(api.sudokuSettings.claimInputSettings, {
+		settings,
+		expectedSubject: HOST_USER,
+	});
+}
+
+function save(
+	t: T,
+	settings: SudokuInputSettings,
+	base: number,
+	token: string,
+) {
+	return player(t).mutation(api.sudokuSettings.setInputSettings, {
+		settings,
+		base,
+		token,
+		expectedSubject: HOST_USER,
+	});
+}
+
 function rows(t: T) {
 	return t.run((ctx) => ctx.db.query("sudokuInputSettings").collect());
 }
@@ -34,12 +66,8 @@ describe("inputSettings", () => {
 
 	it("shows each account only its own settings", async () => {
 		const t = setup();
-		await player(t).mutation(api.sudokuSettings.setInputSettings, {
-			settings: CUSTOM,
-			base: 0,
-			expectedSubject: HOST_USER,
-		});
-		expect(await read(t)).toEqual({ settings: CUSTOM, revision: 1 });
+		await save(t, CUSTOM, 0, "first");
+		expect(await read(t)).toEqual({ settings: CUSTOM, revision: NOW });
 		expect(await read(t, OTHER_USER)).toBeNull();
 		expect(await t.query(api.sudokuSettings.inputSettings, {})).toBeNull();
 	});
@@ -48,26 +76,17 @@ describe("inputSettings", () => {
 describe("claimInputSettings", () => {
 	it("keeps a first sign-in's device settings on the account", async () => {
 		const t = setup();
-		const result = await player(t).mutation(
-			api.sudokuSettings.claimInputSettings,
-			{ settings: CUSTOM, expectedSubject: HOST_USER },
-		);
-		expect(result).toEqual({ settings: CUSTOM, revision: 1 });
-		expect(await read(t)).toEqual({ settings: CUSTOM, revision: 1 });
+		expect(await claim(t, CUSTOM)).toEqual({ settings: CUSTOM, revision: NOW });
+		expect(await read(t)).toEqual({ settings: CUSTOM, revision: NOW });
 	});
 
 	it("returns the account's settings and keeps them when it has some", async () => {
 		const t = setup();
-		await player(t).mutation(api.sudokuSettings.claimInputSettings, {
+		await claim(t, CUSTOM);
+		expect(await claim(t, DEFAULT_SUDOKU_INPUT_SETTINGS)).toEqual({
 			settings: CUSTOM,
-			expectedSubject: HOST_USER,
+			revision: NOW,
 		});
-		const second = await player(t).mutation(
-			api.sudokuSettings.claimInputSettings,
-			{ settings: DEFAULT_SUDOKU_INPUT_SETTINGS, expectedSubject: HOST_USER },
-		);
-		expect(second).toEqual({ settings: CUSTOM, revision: 1 });
-		expect(await read(t)).toEqual({ settings: CUSTOM, revision: 1 });
 		expect(await rows(t)).toHaveLength(1);
 	});
 
@@ -94,51 +113,49 @@ describe("claimInputSettings", () => {
 describe("setInputSettings", () => {
 	it("saves a change made on the account's revision and raises it", async () => {
 		const t = setup();
-		const first = await player(t).mutation(
-			api.sudokuSettings.setInputSettings,
-			{ settings: CUSTOM, base: 0, expectedSubject: HOST_USER },
-		);
-		expect(first).toEqual({ applied: true, settings: CUSTOM, revision: 1 });
-		const second = await player(t).mutation(
-			api.sudokuSettings.setInputSettings,
-			{
-				settings: DEFAULT_SUDOKU_INPUT_SETTINGS,
-				base: 1,
-				expectedSubject: HOST_USER,
-			},
-		);
-		expect(second).toEqual({
+		await claim(t, CUSTOM);
+		expect(await save(t, DEFAULT_SUDOKU_INPUT_SETTINGS, NOW, "a")).toEqual({
 			applied: true,
 			settings: DEFAULT_SUDOKU_INPUT_SETTINGS,
-			revision: 2,
+			revision: NOW + 1,
+			token: "a",
 		});
 		expect(await read(t)).toEqual({
 			settings: DEFAULT_SUDOKU_INPUT_SETTINGS,
-			revision: 2,
+			revision: NOW + 1,
 		});
 		expect(await rows(t)).toHaveLength(1);
 	});
 
-	it("keeps a later change when one made on an older revision arrives", async () => {
+	it("keeps a later change, naming who saved it, when an older one arrives", async () => {
 		const t = setup();
-		await player(t).mutation(api.sudokuSettings.claimInputSettings, {
-			settings: DEFAULT_SUDOKU_INPUT_SETTINGS,
-			expectedSubject: HOST_USER,
-		});
-		// Another device saves first, on revision 1.
-		await player(t).mutation(api.sudokuSettings.setInputSettings, {
+		await claim(t, DEFAULT_SUDOKU_INPUT_SETTINGS);
+		// Another device saves first.
+		await save(t, CUSTOM, NOW, "elsewhere");
+		// This device's change, or a replay of one already saved, was made on NOW.
+		expect(await save(t, DEFAULT_SUDOKU_INPUT_SETTINGS, NOW, "mine")).toEqual({
+			applied: false,
 			settings: CUSTOM,
-			base: 1,
-			expectedSubject: HOST_USER,
+			revision: NOW + 1,
+			token: "elsewhere",
 		});
-		// This device's change, or a replay of one already saved, was made on 1.
-		const late = await player(t).mutation(api.sudokuSettings.setInputSettings, {
-			settings: DEFAULT_SUDOKU_INPUT_SETTINGS,
-			base: 1,
-			expectedSubject: HOST_USER,
+		expect(await read(t)).toEqual({ settings: CUSTOM, revision: NOW + 1 });
+	});
+
+	it("never reuses an old revision after the settings were deleted", async () => {
+		const t = setup();
+		await claim(t, DEFAULT_SUDOKU_INPUT_SETTINGS);
+		await t.run(async (ctx) => {
+			for (const row of await ctx.db.query("sudokuInputSettings").collect()) {
+				await ctx.db.delete(row._id);
+			}
 		});
-		expect(late).toEqual({ applied: false, settings: CUSTOM, revision: 2 });
-		expect(await read(t)).toEqual({ settings: CUSTOM, revision: 2 });
+		vi.setSystemTime(NOW + 60_000);
+		await claim(t, CUSTOM);
+		// An offline change made on the deleted row's revision gives way.
+		const late = await save(t, DEFAULT_SUDOKU_INPUT_SETTINGS, NOW, "old");
+		expect(late).toMatchObject({ applied: false, settings: CUSTOM });
+		expect(await read(t)).toEqual({ settings: CUSTOM, revision: NOW + 60_000 });
 	});
 
 	it("refuses a guest and a call meant for another account", async () => {
@@ -147,6 +164,7 @@ describe("setInputSettings", () => {
 			t.mutation(api.sudokuSettings.setInputSettings, {
 				settings: CUSTOM,
 				base: 0,
+				token: "t0",
 				expectedSubject: HOST_USER,
 			}),
 			"signInRequired",
@@ -155,6 +173,7 @@ describe("setInputSettings", () => {
 			player(t, OTHER_USER).mutation(api.sudokuSettings.setInputSettings, {
 				settings: CUSTOM,
 				base: 0,
+				token: "t0",
 				expectedSubject: HOST_USER,
 			}),
 			"accountChanged",
@@ -171,6 +190,7 @@ describe("setInputSettings", () => {
 					cornerLayout: "sideways",
 				} as unknown as SudokuInputSettings,
 				base: 0,
+				token: "t0",
 				expectedSubject: HOST_USER,
 			}),
 		).rejects.toThrow(/Validator|validator/);
@@ -181,6 +201,7 @@ describe("setInputSettings", () => {
 					tapCycle: { corner: true },
 				} as unknown as SudokuInputSettings,
 				base: 0,
+				token: "t0",
 				expectedSubject: HOST_USER,
 			}),
 		).rejects.toThrow(/Validator|validator/);

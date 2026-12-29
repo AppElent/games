@@ -49,7 +49,12 @@ function memory(settings?: unknown, mark?: SudokuInputSyncMark) {
 	};
 }
 
-type Row = SudokuInputAccount | null;
+/** The row without the token, which tests do not pin. */
+function rowOf(row: Row) {
+	return row && { settings: row.settings, revision: row.revision };
+}
+
+type Row = (SudokuInputAccount & { token?: string }) | null;
 
 /** One account on the server, as `convex/sudokuSettings.ts` treats it. */
 function server(saved: SudokuInputSettings | null = null) {
@@ -59,8 +64,8 @@ function server(saved: SudokuInputSettings | null = null) {
 		loseAnswers: false,
 	};
 	/** A change saved directly, as another device would. */
-	function saveElsewhere(settings: SudokuInputSettings) {
-		state.row = { settings, revision: (state.row?.revision ?? 0) + 1 };
+	function saveElsewhere(settings: SudokuInputSettings, token = "elsewhere") {
+		state.row = { settings, revision: (state.row?.revision ?? 0) + 1, token };
 		return state.row;
 	}
 	const cloud = {
@@ -71,20 +76,21 @@ function server(saved: SudokuInputSettings | null = null) {
 			): Promise<SudokuInputAccount> => {
 				if (state.offline) throw new Error("offline");
 				state.row ??= { settings, revision: 1 };
-				return state.row;
+				return { settings: state.row.settings, revision: state.row.revision };
 			},
 		),
 		set: vi.fn(
 			async (
 				settings: SudokuInputSettings,
 				base: number,
+				token: string,
 				_userId: string,
-			): Promise<SudokuInputAccount & { applied: boolean }> => {
+			): Promise<SudokuInputAccount & { applied: boolean; token?: string }> => {
 				if (state.offline) throw new Error("offline");
 				if (state.row && state.row.revision !== base) {
 					return { applied: false, ...state.row };
 				}
-				const row = saveElsewhere(settings);
+				const row = saveElsewhere(settings, token);
 				// The save committed, but its answer never reaches the device.
 				if (state.loseAnswers) throw new Error("answer lost");
 				return { applied: true, ...row };
@@ -96,15 +102,35 @@ function server(saved: SudokuInputSettings | null = null) {
 
 describe("normalizeSudokuInputSyncMark", () => {
 	it("reads a mark and refuses anything else", () => {
-		const pending = { settings: TOP_RIGHT, base: 2, id: 1 };
+		const pending = { settings: TOP_RIGHT, base: 2, id: 1, token: "t" };
 		expect(
-			normalizeSudokuInputSyncMark({ account: ERIC, known: 2, pending }),
-		).toEqual({ account: ERIC, known: 2, pending });
+			normalizeSudokuInputSyncMark({
+				v: 1,
+				account: ERIC,
+				known: 2,
+				pending,
+				sent: ["t", 3],
+			}),
+		).toEqual({ v: 1, account: ERIC, known: 2, pending, sent: ["t"] });
 		expect(
-			normalizeSudokuInputSyncMark({ account: ERIC, known: 2, pending: true }),
-		).toEqual({ account: ERIC, known: 2 });
-		expect(normalizeSudokuInputSyncMark({ account: ERIC })).toBeNull();
-		expect(normalizeSudokuInputSyncMark({ account: "", known: 1 })).toBeNull();
+			normalizeSudokuInputSyncMark({
+				v: 1,
+				account: ERIC,
+				known: 2,
+				pending: true,
+			}),
+		).toEqual({ v: 1, account: ERIC, known: 2 });
+		// A mark from before versions, or of another version, is not misread.
+		expect(
+			normalizeSudokuInputSyncMark({ account: ERIC, known: 2 }),
+		).toBeNull();
+		expect(
+			normalizeSudokuInputSyncMark({ v: 2, account: ERIC, known: 2 }),
+		).toBeNull();
+		expect(normalizeSudokuInputSyncMark({ v: 1, account: ERIC })).toBeNull();
+		expect(
+			normalizeSudokuInputSyncMark({ v: 1, account: "", known: 1 }),
+		).toBeNull();
 		expect(normalizeSudokuInputSyncMark("x")).toBeNull();
 		expect(normalizeSudokuInputSyncMark(null)).toBeNull();
 	});
@@ -136,7 +162,7 @@ describe("signing in", () => {
 		expect(cloud.claim).toHaveBeenCalledWith(TOP_RIGHT, ERIC);
 		expect(state.row?.settings).toEqual(TOP_RIGHT);
 		expect(store.get()).toEqual(TOP_RIGHT);
-		expect(disk.mark).toEqual({ account: ERIC, known: 1 });
+		expect(disk.mark).toEqual({ v: 1, account: ERIC, known: 1 });
 	});
 
 	it("takes the account's settings when it has some", async () => {
@@ -163,7 +189,11 @@ describe("signing in", () => {
 	});
 
 	it("claims again for another account on the same device", async () => {
-		const { disk, storage } = memory(undefined, { account: ERIC, known: 1 });
+		const { disk, storage } = memory(undefined, {
+			v: 1,
+			account: ERIC,
+			known: 1,
+		});
 		const { cloud } = server(TOP_RIGHT);
 		const store = createSudokuInputSettingsStore(storage);
 		await store.sync(OTHER, cloud);
@@ -172,7 +202,41 @@ describe("signing in", () => {
 			OTHER,
 		);
 		expect(store.get()).toEqual(TOP_RIGHT);
-		expect(disk.mark).toEqual({ account: OTHER, known: 1 });
+		expect(disk.mark).toEqual({ v: 1, account: OTHER, known: 1 });
+	});
+
+	it("offers a change waiting for the account, never a later guest's", async () => {
+		const { storage } = memory();
+		const { state, cloud } = server();
+		const store = createSudokuInputSettingsStore(storage);
+		state.offline = true;
+		store.change(CYCLE_OFF, ERIC);
+		await expect(store.sync(ERIC, cloud)).rejects.toThrow("offline");
+		store.signedIn(null);
+		store.change(BEGINNER, null);
+		state.offline = false;
+		await store.sync(ERIC, cloud);
+		expect(cloud.claim).toHaveBeenLastCalledWith(CYCLE_OFF, ERIC);
+		expect(rowOf(state.row)).toEqual({ settings: CYCLE_OFF, revision: 1 });
+		expect(store.get()).toEqual(CYCLE_OFF);
+	});
+
+	it("lets a change made before a lost claim answer give way to a later one", async () => {
+		const { storage } = memory();
+		const { state, cloud, saveElsewhere } = server(
+			DEFAULT_SUDOKU_INPUT_SETTINGS,
+		);
+		const store = createSudokuInputSettingsStore(storage);
+		store.change(CYCLE_OFF, ERIC);
+		cloud.claim.mockRejectedValueOnce(new Error("answer lost"));
+		await expect(store.sync(ERIC, cloud)).rejects.toThrow("answer lost");
+		saveElsewhere(TOP_RIGHT);
+
+		const restarted = createSudokuInputSettingsStore(storage);
+		await restarted.sync(ERIC, cloud);
+		expect(rowOf(state.row)).toEqual({ settings: TOP_RIGHT, revision: 2 });
+		expect(restarted.get()).toEqual(TOP_RIGHT);
+		expect(cloud.set).not.toHaveBeenCalled();
 	});
 
 	it("keeps a change made during the claim and sends it next", async () => {
@@ -185,7 +249,7 @@ describe("signing in", () => {
 		});
 		await store.sync(ERIC, cloud);
 		expect(store.get()).toEqual(TOP_RIGHT);
-		expect(state.row).toEqual({ settings: TOP_RIGHT, revision: 2 });
+		expect(rowOf(state.row)).toEqual({ settings: TOP_RIGHT, revision: 2 });
 	});
 });
 
@@ -202,14 +266,25 @@ describe("changing a setting while signed in", () => {
 		const { state, cloud, disk, store } = await signedIn();
 		store.change(CYCLE_OFF, ERIC);
 		expect(disk.mark).toEqual({
+			v: 1,
 			account: ERIC,
 			known: 1,
-			pending: { settings: CYCLE_OFF, base: 1, id: 1 },
+			pending: {
+				settings: CYCLE_OFF,
+				base: 1,
+				id: 1,
+				token: expect.any(String),
+			},
 		});
 		await store.sync(ERIC, cloud);
-		expect(cloud.set).toHaveBeenCalledWith(CYCLE_OFF, 1, ERIC);
-		expect(state.row).toEqual({ settings: CYCLE_OFF, revision: 2 });
-		expect(disk.mark).toEqual({ account: ERIC, known: 2 });
+		expect(cloud.set).toHaveBeenCalledWith(
+			CYCLE_OFF,
+			1,
+			expect.any(String),
+			ERIC,
+		);
+		expect(rowOf(state.row)).toEqual({ settings: CYCLE_OFF, revision: 2 });
+		expect(disk.mark).toEqual({ v: 1, account: ERIC, known: 2 });
 	});
 
 	it("sends each change in turn, each on the one saved before", async () => {
@@ -218,7 +293,7 @@ describe("changing a setting while signed in", () => {
 		await store.sync(ERIC, cloud);
 		store.change(TOP_RIGHT, ERIC);
 		await store.sync(ERIC, cloud);
-		expect(state.row).toEqual({ settings: TOP_RIGHT, revision: 3 });
+		expect(rowOf(state.row)).toEqual({ settings: TOP_RIGHT, revision: 3 });
 		expect(store.get()).toEqual(TOP_RIGHT);
 	});
 
@@ -239,8 +314,8 @@ describe("changing a setting while signed in", () => {
 
 		state.offline = false;
 		await restarted.sync(ERIC, cloud);
-		expect(state.row).toEqual({ settings: CYCLE_OFF, revision: 2 });
-		expect(disk.mark).toEqual({ account: ERIC, known: 2 });
+		expect(rowOf(state.row)).toEqual({ settings: CYCLE_OFF, revision: 2 });
+		expect(disk.mark).toEqual({ v: 1, account: ERIC, known: 2 });
 	});
 
 	it("sends a second change made while the first was on its way", async () => {
@@ -254,8 +329,8 @@ describe("changing a setting while signed in", () => {
 		store.change(CYCLE_OFF, ERIC);
 		await store.sync(ERIC, cloud);
 		expect(cloud.set).toHaveBeenCalledTimes(2);
-		expect(state.row).toEqual({ settings: TOP_RIGHT, revision: 3 });
-		expect(disk.mark).toEqual({ account: ERIC, known: 3 });
+		expect(rowOf(state.row)).toEqual({ settings: TOP_RIGHT, revision: 3 });
+		expect(disk.mark).toEqual({ v: 1, account: ERIC, known: 3 });
 	});
 
 	it("gives way to a later change saved on another device", async () => {
@@ -266,7 +341,7 @@ describe("changing a setting while signed in", () => {
 		saveElsewhere(TOP_RIGHT);
 		state.offline = false;
 		await store.sync(ERIC, cloud);
-		expect(state.row).toEqual({ settings: TOP_RIGHT, revision: 2 });
+		expect(rowOf(state.row)).toEqual({ settings: TOP_RIGHT, revision: 2 });
 		expect(store.get()).toEqual(TOP_RIGHT);
 	});
 
@@ -280,7 +355,24 @@ describe("changing a setting while signed in", () => {
 
 		const restarted = createSudokuInputSettingsStore(storage);
 		await restarted.sync(ERIC, cloud);
-		expect(state.row).toEqual({ settings: TOP_RIGHT, revision: 3 });
+		expect(rowOf(state.row)).toEqual({ settings: TOP_RIGHT, revision: 3 });
+		expect(restarted.get()).toEqual(TOP_RIGHT);
+	});
+
+	it("sends a change made after a lost answer on top of its own saved one", async () => {
+		const { state, cloud, storage, store } = await signedIn();
+		state.loseAnswers = true;
+		store.change(CYCLE_OFF, ERIC);
+		await expect(store.sync(ERIC, cloud)).rejects.toThrow("answer lost");
+		state.loseAnswers = false;
+		state.offline = true;
+		store.change(TOP_RIGHT, ERIC);
+		await expect(store.sync(ERIC, cloud)).rejects.toThrow("offline");
+		state.offline = false;
+
+		const restarted = createSudokuInputSettingsStore(storage);
+		await restarted.sync(ERIC, cloud);
+		expect(rowOf(state.row)).toEqual({ settings: TOP_RIGHT, revision: 3 });
 		expect(restarted.get()).toEqual(TOP_RIGHT);
 	});
 
@@ -303,18 +395,18 @@ describe("the account's settings from another device", () => {
 		await store.sync(ERIC, cloud);
 		store.applyAccount({ settings: CYCLE_OFF, revision: 2 }, ERIC);
 		expect(store.get()).toEqual(CYCLE_OFF);
-		expect(disk.mark).toEqual({ account: ERIC, known: 2 });
+		expect(disk.mark).toEqual({ v: 1, account: ERIC, known: 2 });
 	});
 
 	it("wait for the claim, and never apply to another account's device", () => {
-		const { storage } = memory(TOP_RIGHT, { account: OTHER, known: 1 });
+		const { storage } = memory(TOP_RIGHT, { v: 1, account: OTHER, known: 1 });
 		const store = createSudokuInputSettingsStore(storage);
 		store.applyAccount({ settings: CYCLE_OFF, revision: 1 }, ERIC);
 		expect(store.get()).toEqual(TOP_RIGHT);
 	});
 
 	it("leave the device's settings when the account has none", () => {
-		const { storage } = memory(TOP_RIGHT, { account: ERIC, known: 1 });
+		const { storage } = memory(TOP_RIGHT, { v: 1, account: ERIC, known: 1 });
 		const store = createSudokuInputSettingsStore(storage);
 		store.applyAccount(null, ERIC);
 		expect(store.get()).toEqual(TOP_RIGHT);
@@ -325,7 +417,7 @@ describe("switching account or signing out", () => {
 	it("drops a claim's answer once another account is signed in", async () => {
 		const { disk, storage } = memory();
 		const eric = server(CYCLE_OFF);
-		const other = server(DEFAULT_SUDOKU_INPUT_SETTINGS);
+		const other = server();
 		const store = createSudokuInputSettingsStore(storage);
 		let answer: (account: SudokuInputAccount) => void = () => {};
 		eric.cloud.claim.mockImplementationOnce(
@@ -333,13 +425,39 @@ describe("switching account or signing out", () => {
 		);
 		const first = store.sync(ERIC, eric.cloud);
 		// The other account signs in and changes a setting before Eric's answer.
+		store.signedIn(OTHER);
 		void store.sync(OTHER, other.cloud);
 		store.change(TOP_RIGHT, OTHER);
 		answer({ settings: CYCLE_OFF, revision: 1 });
 		await first;
-		expect(other.state.row).toEqual({ settings: TOP_RIGHT, revision: 2 });
+		expect(rowOf(other.state.row)).toEqual({
+			settings: TOP_RIGHT,
+			revision: 1,
+		});
 		expect(store.get()).toEqual(TOP_RIGHT);
-		expect(disk.mark).toEqual({ account: OTHER, known: 2 });
+		expect(disk.mark).toEqual({ v: 1, account: OTHER, known: 1 });
+	});
+
+	it("keeps a new account's edit made before the backend knows it", async () => {
+		const { disk, storage } = memory();
+		const eric = server(CYCLE_OFF);
+		const store = createSudokuInputSettingsStore(storage);
+		let answer: (account: SudokuInputAccount) => void = () => {};
+		eric.cloud.claim.mockImplementationOnce(
+			() => new Promise<SudokuInputAccount>((done) => (answer = done)),
+		);
+		const first = store.sync(ERIC, eric.cloud);
+		// Clerk has switched to the other account; Convex has not caught up.
+		store.signedIn(OTHER);
+		store.change(TOP_RIGHT, OTHER);
+		answer({ settings: CYCLE_OFF, revision: 1 });
+		await first;
+		expect(store.get()).toEqual(TOP_RIGHT);
+		expect(disk.mark).toMatchObject({
+			account: OTHER,
+			pending: { settings: TOP_RIGHT },
+		});
+		expect(eric.cloud.claim).toHaveBeenCalledOnce();
 	});
 
 	it("leaves a guest's edits alone when a claim answers after sign-out", async () => {
@@ -351,7 +469,7 @@ describe("switching account or signing out", () => {
 			() => new Promise<SudokuInputAccount>((done) => (answer = done)),
 		);
 		const first = store.sync(ERIC, cloud);
-		store.signOut();
+		store.signedIn(null);
 		store.change(TOP_RIGHT, null);
 		answer({ settings: CYCLE_OFF, revision: 1 });
 		await first;
@@ -372,13 +490,13 @@ describe("switching account or signing out", () => {
 		});
 		store.change(CYCLE_OFF, ERIC);
 		const sending = store.sync(ERIC, cloud);
-		store.signOut();
+		store.signedIn(null);
 		store.change(BEGINNER, null);
 		answer();
 		await sending;
 		expect(store.get()).toEqual(BEGINNER);
-		expect(state.row).toEqual({ settings: CYCLE_OFF, revision: 2 });
-		expect(device.disk.mark).toEqual({ account: ERIC, known: 2 });
+		expect(rowOf(state.row)).toEqual({ settings: CYCLE_OFF, revision: 2 });
+		expect(device.disk.mark).toEqual({ v: 1, account: ERIC, known: 2 });
 	});
 
 	it("still runs a sync asked for during one that fails", async () => {
@@ -409,14 +527,21 @@ describe("switching account or signing out", () => {
 		store.change(BEGINNER, null);
 		expect(store.get()).toEqual(BEGINNER);
 		expect(disk.mark).toEqual({
+			v: 1,
 			account: ERIC,
 			known: 1,
-			pending: { settings: CYCLE_OFF, base: 1, id: 1 },
+			pending: {
+				settings: CYCLE_OFF,
+				base: 1,
+				id: 1,
+				token: expect.any(String),
+			},
+			sent: [expect.any(String)],
 		});
 
 		state.offline = false;
 		await store.sync(ERIC, cloud);
-		expect(state.row).toEqual({ settings: CYCLE_OFF, revision: 2 });
+		expect(rowOf(state.row)).toEqual({ settings: CYCLE_OFF, revision: 2 });
 		expect(store.get()).toEqual(CYCLE_OFF);
 	});
 });

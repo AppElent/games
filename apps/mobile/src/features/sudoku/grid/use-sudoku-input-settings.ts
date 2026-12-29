@@ -59,10 +59,11 @@ function useCloud(): SudokuInputCloud {
 					settings,
 					expectedSubject,
 				}),
-			set: (settings, base, expectedSubject) =>
+			set: (settings, base, token, expectedSubject) =>
 				convex.mutation(api.sudokuSettings.setInputSettings, {
 					settings,
 					base,
+					token,
 					expectedSubject,
 				}),
 		}),
@@ -104,7 +105,7 @@ export function useSudokuInputSettingsSync() {
 	);
 
 	useEffect(() => {
-		if (!userId) sudokuInputSettings.signOut();
+		sudokuInputSettings.signedIn(userId ?? null);
 	}, [userId]);
 
 	useEffect(() => {

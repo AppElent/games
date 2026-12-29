@@ -41,7 +41,7 @@ vi.mock("convex/react", () => {
 				settings,
 				revision: (backend.account?.revision ?? 0) + 1,
 			};
-			return { applied: true, ...backend.account };
+			return { applied: true, ...backend.account, token: args.token };
 		},
 	};
 	return {
@@ -149,8 +149,28 @@ describe("Sudoku input settings on the web", () => {
 		);
 		expect(backend.calls.at(-1)).toEqual({
 			name: "sudokuSettings:setInputSettings",
-			args: { settings: CYCLE_OFF, base: 1, expectedSubject: "user_eric" },
+			args: {
+				settings: CYCLE_OFF,
+				base: 1,
+				token: expect.any(String),
+				expectedSubject: "user_eric",
+			},
 		});
+	});
+
+	it("leaves a guest's change alone when a claim answers after sign-out", async () => {
+		backend.userId = "user_eric";
+		backend.account = { settings: CYCLE_OFF, revision: 3 };
+		const { result, rerender } = renderHook(() => {
+			mod.SudokuInputSettingsSync();
+			return mod.useSudokuInputSettings();
+		});
+		backend.userId = null;
+		rerender();
+		act(() => result.current[1](TOP_RIGHT));
+		await waitFor(() => expect(backend.calls).toHaveLength(1));
+		await Promise.resolve();
+		expect(result.current[0]).toEqual(TOP_RIGHT);
 	});
 
 	it("shares one store between boards, so a change shows on each", async () => {

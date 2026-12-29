@@ -6,8 +6,9 @@
  * to, and a change made here that still has to reach that account.
  *
  * - At sign-in (no mark for this account yet), the device offers its settings
- *   with `claim`: the server keeps them only when the account has none, and
- *   returns the account's settings either way, which the device takes.
+ *   with `claim` (a change already waiting for that account, if any): the
+ *   server keeps them only when the account has none, and returns the
+ *   account's settings either way, which the device takes.
  * - A change while signed in is kept locally first and copied into the mark
  *   as pending, then sent with `set`. A pending change survives an app kill
  *   and a sign-out, and goes out on the next run for its account, so a change
@@ -31,23 +32,31 @@ export type SudokuInputAccount = {
 
 /**
  * A change made on this device: the settings, the account revision it was
- * made on, and its number on this device, which tells changes apart.
+ * made on, its number on this device (which tells changes apart during a
+ * claim) and a random token the server keeps with the change it saved last.
  */
 export type SudokuInputChange = {
 	settings: SudokuInputSettings;
 	base: number;
 	id: number;
+	token: string;
 };
+
+/** Bumped when the stored mark changes shape; an older mark is not misread. */
+export const SUDOKU_INPUT_SYNC_MARK_VERSION = 1;
 
 /**
  * The account this device's settings belong to, the account revision it last
- * knew, and the change made here that the account does not have yet (absent
- * when none waits).
+ * knew (0 before its claim answered), the change made here that the account
+ * does not have yet, and the tokens of changes sent but not yet answered, by
+ * which a lost answer is recognised as this device's own saved change.
  */
 export type SudokuInputSyncMark = {
+	v: typeof SUDOKU_INPUT_SYNC_MARK_VERSION;
 	account: string;
 	known: number;
 	pending?: SudokuInputChange;
+	sent?: string[];
 };
 
 export type SudokuInputSyncStorage = {
@@ -68,41 +77,57 @@ export type SudokuInputCloud = {
 		userId: string,
 	): Promise<SudokuInputAccount>;
 	/**
-	 * Saves a change made on revision `base` if the account is still at it;
-	 * otherwise (`applied: false`) another device saved first, which also
-	 * covers this change sent again after its answer was lost. Returns the
-	 * account's settings either way.
+	 * Saves a change made on revision `base` if the account is still at it,
+	 * keeping `token` with it; otherwise (`applied: false`) returns the
+	 * account's settings with the token of the change saved last, so a device
+	 * whose answer was lost knows when that change was its own.
 	 */
 	set(
 		settings: SudokuInputSettings,
 		base: number,
+		token: string,
 		userId: string,
-	): Promise<SudokuInputAccount & { applied: boolean }>;
+	): Promise<SudokuInputAccount & { applied: boolean; token?: string }>;
 };
+
+/** Tokens of changes sent but not yet answered that a mark remembers. */
+const SENT_KEPT = 8;
 
 function isCount(value: unknown): value is number {
 	return typeof value === "number" && Number.isInteger(value) && value >= 0;
 }
 
-/** A stored mark, or null when it is missing or not a mark. */
+function newToken(): string {
+	return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+
+/** A stored mark, or null when it is missing, of another version or not a mark. */
 export function normalizeSudokuInputSyncMark(
 	value: unknown,
 ): SudokuInputSyncMark | null {
 	if (typeof value !== "object" || value === null) return null;
-	const { account, known, pending } = value as Record<string, unknown>;
+	const { v, account, known, pending, sent } = value as Record<string, unknown>;
+	if (v !== SUDOKU_INPUT_SYNC_MARK_VERSION) return null;
 	if (typeof account !== "string" || account === "" || !isCount(known)) {
 		return null;
 	}
-	if (typeof pending !== "object" || pending === null) {
-		return { account, known };
+	const mark: SudokuInputSyncMark = { v, account, known };
+	if (Array.isArray(sent)) {
+		const tokens = sent.filter((t): t is string => typeof t === "string");
+		if (tokens.length > 0) mark.sent = tokens.slice(-SENT_KEPT);
 	}
-	const { settings, base, id } = pending as Record<string, unknown>;
-	if (!isCount(base) || !isCount(id)) return { account, known };
-	return {
-		account,
-		known,
-		pending: { settings: normalizeSudokuInputSettings(settings), base, id },
-	};
+	if (typeof pending === "object" && pending !== null) {
+		const { settings, base, id, token } = pending as Record<string, unknown>;
+		if (isCount(base) && isCount(id) && typeof token === "string") {
+			mark.pending = {
+				settings: normalizeSudokuInputSettings(settings),
+				base,
+				id,
+				token,
+			};
+		}
+	}
+	return mark;
 }
 
 export function sameSudokuInputSettings(
@@ -137,7 +162,8 @@ export function createSudokuInputSettingsStore(
 	const listeners = new Set<() => void>();
 	let running = false;
 	let again = false;
-	let latest: { userId: string; cloud: SudokuInputCloud } | null = null;
+	type Active = { userId: string; cloud: SudokuInputCloud };
+	let latest: Active | null = null;
 
 	function put(next: SudokuInputSettings) {
 		if (sameSudokuInputSettings(settings, next)) return;
@@ -146,9 +172,14 @@ export function createSudokuInputSettingsStore(
 		for (const listener of listeners) listener();
 	}
 
-	function setMark(next: SudokuInputSyncMark) {
-		mark = next;
-		storage.writeMark(next);
+	function setMark(next: Omit<SudokuInputSyncMark, "v">) {
+		mark = { v: SUDOKU_INPUT_SYNC_MARK_VERSION, ...next };
+		storage.writeMark(mark);
+	}
+
+	/** This account's mark, or null when the device's belongs to another. */
+	function markOf(userId: string) {
+		return mark?.account === userId ? mark : null;
 	}
 
 	/** Takes the account's settings while this account is the one signed in. */
@@ -158,55 +189,70 @@ export function createSudokuInputSettingsStore(
 		}
 	}
 
-	async function runOnce(userId: string, cloud: SudokuInputCloud) {
-		const current = mark;
-		// Revisions start at 1, so a mark still at 0 has not claimed yet: a
-		// change made before the claim answered goes out after the claim.
-		const claimed = current?.account === userId && current.known > 0;
-		if (claimed && current.pending) {
-			const sent = current.pending;
-			const answer = await cloud.set(sent.settings, sent.base, userId);
-			if (mark?.account !== userId || !mark.pending) {
-				again = true;
-				return;
-			}
-			if (mark.pending.id !== sent.id && answer.applied) {
-				// A later change made here builds on the one just saved.
-				setMark({
-					account: userId,
-					known: answer.revision,
-					pending: { ...mark.pending, base: answer.revision },
-				});
-				again = true;
-				return;
-			}
-			// Saved, or another device saved first: the account's settings
-			// stand, and changes made here on the older revision give way.
-			setMark({ account: userId, known: answer.revision });
-			take(userId, answer);
+	async function send(userId: string, cloud: SudokuInputCloud) {
+		const before = markOf(userId);
+		if (!before?.pending) return;
+		const change = before.pending;
+		const sent = [...(before.sent ?? []), change.token].slice(-SENT_KEPT);
+		setMark({ ...before, sent });
+		const answer = await cloud.set(
+			change.settings,
+			change.base,
+			change.token,
+			userId,
+		);
+		const now = markOf(userId);
+		// Another account took the device meanwhile; it starts afresh.
+		if (!now) return;
+		const savedLast = answer.applied ? change.token : answer.token;
+		const mine =
+			savedLast !== undefined && (now.sent ?? []).includes(savedLast);
+		if (mine && now.pending && now.pending.token !== savedLast) {
+			// The account holds this device's last sent change; a later one made
+			// here builds on it and goes out next.
+			setMark({
+				account: userId,
+				known: answer.revision,
+				pending: { ...now.pending, base: answer.revision },
+			});
+			again = true;
 			return;
 		}
-		if (claimed) return;
-		const account = await cloud.claim(settings, userId);
+		// Saved, or another device saved first: the account's settings stand,
+		// and changes made here on an older revision give way.
+		setMark({ account: userId, known: answer.revision });
+		take(userId, answer);
+	}
+
+	async function claim(userId: string, cloud: SudokuInputCloud) {
+		// A change already waiting for this account was made before the device
+		// knew its settings: it is what the device offers, never a guest's.
+		const waiting = markOf(userId)?.pending;
+		const account = await cloud.claim(waiting?.settings ?? settings, userId);
 		// The player signed out or switched account during the claim: the
 		// answer is stale, and the next sign-in claims again.
-		if (latest?.userId !== userId) {
-			again = latest !== null;
-			return;
-		}
-		if (mark?.account === userId && mark.pending) {
+		if (latest?.userId !== userId) return;
+		const now = markOf(userId);
+		if (now?.pending && now.pending.id !== waiting?.id) {
 			// A change made during the claim is newer than what the account
 			// holds: it goes out next, on the revision the claim returned.
 			setMark({
 				account: userId,
 				known: account.revision,
-				pending: { ...mark.pending, base: account.revision },
+				pending: { ...now.pending, base: account.revision },
 			});
 			again = true;
 			return;
 		}
 		setMark({ account: userId, known: account.revision });
 		take(userId, account);
+	}
+
+	async function runOnce(userId: string, cloud: SudokuInputCloud) {
+		// Revisions are never 0, so a mark still at 0 has not claimed yet.
+		const known = markOf(userId)?.known ?? 0;
+		if (known > 0) await send(userId, cloud);
+		else await claim(userId, cloud);
 	}
 
 	return {
@@ -225,10 +271,9 @@ export function createSudokuInputSettingsStore(
 		change(next: SudokuInputSettings, userId: string | null) {
 			put(next);
 			if (!userId) return;
-			// Before this account's claim answers, the device knows no revision
-			// yet (0); the claim's answer rebases the change. A change another
-			// account left unsent is dropped once this account takes the mark.
-			const mine = mark?.account === userId ? mark : null;
+			// A change another account left unsent is dropped once this account
+			// takes the mark.
+			const mine = markOf(userId);
 			const known = mine?.known ?? 0;
 			setMark({
 				account: userId,
@@ -237,7 +282,9 @@ export function createSudokuInputSettingsStore(
 					settings: next,
 					base: mine?.pending?.base ?? known,
 					id: (mine?.pending?.id ?? 0) + 1,
+					token: newToken(),
 				},
+				...(mine?.sent ? { sent: mine.sent } : {}),
 			});
 		},
 		/**
@@ -247,17 +294,19 @@ export function createSudokuInputSettingsStore(
 		 */
 		applyAccount(account: SudokuInputAccount | null, userId: string) {
 			if (!account) return;
-			if (mark?.account !== userId || mark.pending) return;
+			const mine = markOf(userId);
+			if (!mine || mine.known === 0 || mine.pending) return;
 			setMark({ account: userId, known: account.revision });
 			put(normalizeSudokuInputSettings(account.settings));
 		},
 		/**
-		 * The player signed out: an answer still on its way no longer touches
-		 * the device's settings, which are now a guest's, and nothing more is
-		 * sent until the next `sync`. A pending change stays in the mark.
+		 * Who is signed in now (null: nobody). Call it as soon as that changes,
+		 * before the backend knows: an answer still on its way for another
+		 * account then no longer touches this device's settings, and nothing
+		 * more goes out for it. Its pending change stays in the mark.
 		 */
-		signOut() {
-			latest = null;
+		signedIn(userId: string | null) {
+			if (latest && latest.userId !== userId) latest = null;
 		},
 		/**
 		 * Claims at sign-in, or sends a pending change. One run at a time; a
@@ -274,15 +323,17 @@ export function createSudokuInputSettingsStore(
 			running = true;
 			let failure: { error: unknown } | null = null;
 			try {
-				do {
+				let run: Active | null = latest;
+				while (run) {
 					again = false;
 					failure = null;
 					try {
-						await runOnce(latest.userId, latest.cloud);
+						await runOnce(run.userId, run.cloud);
 					} catch (error) {
 						failure = { error };
 					}
-				} while (again);
+					run = again || latest?.userId !== run.userId ? latest : null;
+				}
 			} finally {
 				running = false;
 			}

@@ -71,34 +71,38 @@ export const claimInputSettings = mutation({
 		const userId = await requireExpectedUserId(ctx, expectedSubject);
 		const row = await rowOf(ctx, userId);
 		if (row) return accountOf(row);
+		const now = Date.now();
 		await ctx.db.insert("sudokuInputSettings", {
 			userId,
 			...settings,
-			revision: 1,
-			updatedAt: Date.now(),
+			revision: now,
+			updatedAt: now,
 		});
-		return { settings, revision: 1 };
+		return { settings, revision: now };
 	},
 });
 
 /**
  * Saves a change made on one of the caller's devices on revision `base`,
  * unless another change was saved since: then the account's settings stand
- * (`applied: false`). That also keeps a change sent again after its answer
- * was lost from undoing a later one. Returns the account's settings.
+ * (`applied: false`), with the token of the change saved last, so a device
+ * whose answer was lost can tell it was its own. That also keeps a change
+ * sent again after its answer was lost from undoing a later one.
  */
 export const setInputSettings = mutation({
 	args: {
 		settings: sudokuInputSettingsValidator,
 		base: v.number(),
+		token: v.string(),
 		expectedSubject: v.string(),
 	},
 	returns: v.object({
 		applied: v.boolean(),
 		settings: sudokuInputSettingsValidator,
 		revision: v.number(),
+		token: v.optional(v.string()),
 	}),
-	handler: async (ctx, { settings, base, expectedSubject }) => {
+	handler: async (ctx, { settings, base, token, expectedSubject }) => {
 		const userId = await requireExpectedUserId(ctx, expectedSubject);
 		const row = await rowOf(ctx, userId);
 		const now = Date.now();
@@ -107,14 +111,26 @@ export const setInputSettings = mutation({
 			await ctx.db.insert("sudokuInputSettings", {
 				userId,
 				...settings,
-				revision: 1,
+				revision: now,
+				token,
 				updatedAt: now,
 			});
-			return { applied: true, settings, revision: 1 };
+			return { applied: true, settings, revision: now, token };
 		}
-		if (row.revision !== base) return { applied: false, ...accountOf(row) };
+		if (row.revision !== base) {
+			return {
+				applied: false,
+				...accountOf(row),
+				...(row.token === undefined ? {} : { token: row.token }),
+			};
+		}
 		const revision = row.revision + 1;
-		await ctx.db.patch(row._id, { ...settings, revision, updatedAt: now });
-		return { applied: true, settings, revision };
+		await ctx.db.patch(row._id, {
+			...settings,
+			revision,
+			token,
+			updatedAt: now,
+		});
+		return { applied: true, settings, revision, token };
 	},
 });

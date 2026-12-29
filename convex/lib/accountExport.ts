@@ -287,7 +287,7 @@ export const EXPORT: { [T in TableNames]: ExportTreatment<T> } = {
 			db
 				.query("sudokuInputSettings")
 				.withIndex("by_user", (q) => q.eq("userId", userId)),
-		view: ({ userId: _owner, ...settings }) => settings,
+		view: ({ userId: _owner, token: _token, ...settings }) => settings,
 	},
 	sudokuDailyResults: {
 		owned: (db, userId) =>
