@@ -240,6 +240,10 @@ export const cards = {
 		stayButton: "Meegaan",
 		foldButton: "Passen",
 		swapButton: "Nieuwe hand",
+		lookButton: "Bekijk kaarten",
+		hiddenCard: "Dichte kaart",
+		showFourButton: "Toon vier gelijke",
+		witteWasButton: "Witte was",
 		stakePill: "Inzet {stake}",
 		knockAnswer: {
 			one: "De inzet is nu {stake}. Ga mee, of pas en krijg {count} punt.",
@@ -252,6 +256,12 @@ export const cards = {
 		},
 		knockWaiting: "Wachten tot iedereen op de toep heeft gereageerd.",
 		swapHint: "Je mag deze hand ruilen voor nieuwe kaarten.",
+		lookHint: "Je kaarten liggen dicht. Bekijk ze, of toep eerst blind.",
+		fourHint: "Vier gelijke: laat ze zien en je wint deze ronde.",
+		blindNote: "Blind",
+		witteWasFalseNote: "Valse witte was ({cards})",
+		fourWon: "{name} wint met vier gelijke ({cards})",
+		youFourWon: "Jij wint met vier gelijke ({cards})",
 		foldedHint: "Je hebt gepast. Wacht op de volgende ronde.",
 		outHint: "Je bent af. Kijk hoe de anderen verder spelen.",
 		knockedNote: "Toept",
@@ -525,6 +535,24 @@ export const cards = {
 		},
 		swapHand: "{name} ruilt voor een nieuwe hand.",
 		youSwapHand: "Jij ruilt voor een nieuwe hand.",
+		blindRaise: "{name} toept blind: de inzet is nu {stake}.",
+		youBlindRaise: "Jij toept blind: de inzet is nu {stake}.",
+		fourOfAKind: "{name} toont vier gelijke ({cards}) en wint de ronde.",
+		youFourOfAKind: "Jij toont vier gelijke ({cards}) en wint de ronde.",
+		witteWas:
+			"{name} toont een witte was ({cards}): iedereen krijgt nieuwe kaarten.",
+		youWitteWas:
+			"Jij toont een witte was ({cards}): iedereen krijgt nieuwe kaarten.",
+		witteWasFalse: {
+			one: "{name} roept witte was, maar dat is het niet ({cards}): {count} punt.",
+			other:
+				"{name} roept witte was, maar dat is het niet ({cards}): {count} punten.",
+		},
+		youWitteWasFalse: {
+			one: "Jij roept witte was, maar dat is het niet ({cards}): {count} punt.",
+			other:
+				"Jij roept witte was, maar dat is het niet ({cards}): {count} punten.",
+		},
 		dealWon: "{name} wint de ronde.",
 		youDealWon: "Jij wint de ronde.",
 		out: "{name} is af.",
@@ -704,6 +732,12 @@ export const cards = {
 			lastLife:
 				"Zolang iemand één punt van af is, begint elke ronde met inzet 2.",
 			swap: "Een hand met alleen {ranks} mag je vóór de eerste kaart ruilen voor nieuwe kaarten.",
+			fourOfAKind:
+				"Vier kaarten van één soort gekregen? Laat ze vóór de eerste kaart zien en je wint de ronde.",
+			blindKnock:
+				"De kaarten worden dicht gedeeld. Je mag toepen voordat je kijkt, maar vóór je speelt moet je kijken.",
+			witteWas:
+				"Een hand met alleen {ranks} mag je laten zien zolang niemand heeft getoept of gespeeld: iedereen krijgt nieuwe kaarten. Een valse witte was kost 1 punt.",
 			goalHigh:
 				"Haal de meeste punten. Het spel eindigt zodra iemand {target} haalt; de hoogste score wint.",
 			goalLastHigh:
@@ -968,6 +1002,18 @@ export const cards = {
 				lastLife: {
 					label: "Pelt",
 					hint: "Zolang iemand één punt van af is, begint elke ronde met inzet 2.",
+				},
+				fourOfAKind: {
+					label: "Vier gelijke",
+					hint: "Vier kaarten van één soort winnen de ronde meteen.",
+				},
+				blindKnock: {
+					label: "Blind toepen",
+					hint: "De kaarten komen dicht: toep voordat je kijkt, als je durft.",
+				},
+				witteWas: {
+					label: "Witte was",
+					hint: "Laat een hand met alleen boeren, vrouwen, heren en azen zien voor een nieuwe deling. Een valse witte was kost een punt.",
 				},
 			},
 		},

@@ -241,6 +241,10 @@ export const cards = {
 		stayButton: "Stay in",
 		foldButton: "Fold",
 		swapButton: "New hand",
+		lookButton: "Look at cards",
+		hiddenCard: "Face-down card",
+		showFourButton: "Show four of a kind",
+		witteWasButton: "Witte was",
 		stakePill: "Stake {stake}",
 		knockAnswer: {
 			one: "The stake is now {stake}. Stay in, or fold and take {count} point.",
@@ -254,6 +258,12 @@ export const cards = {
 		},
 		knockWaiting: "Waiting for everyone to answer the knock.",
 		swapHint: "Your hand may be swapped for new cards.",
+		lookHint: "Your cards are face down. Look at them, or knock blind first.",
+		fourHint: "Four of a kind: show them to win this round.",
+		blindNote: "Blind",
+		witteWasFalseNote: "False witte was ({cards})",
+		fourWon: "{name} wins with four of a kind ({cards})",
+		youFourWon: "You win with four of a kind ({cards})",
 		foldedHint: "You folded. Wait for the next round.",
 		outHint: "You're out. Watch the others play on.",
 		knockedNote: "Knocked",
@@ -523,6 +533,20 @@ export const cards = {
 		},
 		swapHand: "{name} swaps for a new hand.",
 		youSwapHand: "You swap for a new hand.",
+		blindRaise: "{name} knocks blind: the stake is now {stake}.",
+		youBlindRaise: "You knock blind: the stake is now {stake}.",
+		fourOfAKind: "{name} shows four of a kind ({cards}) and wins the round.",
+		youFourOfAKind: "You show four of a kind ({cards}) and win the round.",
+		witteWas: "{name} shows witte was ({cards}): everyone gets new cards.",
+		youWitteWas: "You show witte was ({cards}): everyone gets new cards.",
+		witteWasFalse: {
+			one: "{name} claims witte was, but it isn't ({cards}): {count} point.",
+			other: "{name} claims witte was, but it isn't ({cards}): {count} points.",
+		},
+		youWitteWasFalse: {
+			one: "You claim witte was, but it isn't ({cards}): {count} point.",
+			other: "You claim witte was, but it isn't ({cards}): {count} points.",
+		},
 		dealWon: "{name} wins the round.",
 		youDealWon: "You win the round.",
 		out: "{name} is out.",
@@ -697,6 +721,12 @@ export const cards = {
 			lastLife:
 				"While someone is one point from out, every round starts at a stake of 2.",
 			swap: "A hand of only {ranks} may be swapped for new cards before the first card is played.",
+			fourOfAKind:
+				"Dealt four cards of one rank? Show them before the first card is played and you win the round.",
+			blindKnock:
+				"Cards are dealt face down. You may knock before you look, but you must look before you play.",
+			witteWas:
+				"A hand of only {ranks} may be shown before anyone knocks or plays: everyone gets new cards. A false claim costs 1 point.",
 			goalHigh:
 				"Score the most points. The game ends when someone reaches {target}; the highest total wins.",
 			goalLastHigh:
@@ -960,6 +990,18 @@ export const cards = {
 				lastLife: {
 					label: "Last life",
 					hint: "While someone is one point from out, every round starts at a stake of 2.",
+				},
+				fourOfAKind: {
+					label: "Four of a kind",
+					hint: "Four cards of one rank win the round straight away.",
+				},
+				blindKnock: {
+					label: "Blind knock",
+					hint: "Cards come face down: knock before you look, if you dare.",
+				},
+				witteWas: {
+					label: "Witte was",
+					hint: "Show a hand of only jacks, queens, kings and aces for a new deal. A false claim costs a point.",
 				},
 			},
 		},

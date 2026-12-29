@@ -6,6 +6,7 @@ import {
 	bidTotal,
 	cardName,
 	cardTilt,
+	hiddenHand,
 	isTeamGame,
 	onAutopilot,
 	openTrickSlots,
@@ -14,6 +15,7 @@ import {
 	teamName,
 	tricksChoices,
 	tricksDealSummary,
+	tricksDealWinnerLine,
 	tricksHint,
 	tricksMatchTitle,
 	tricksRoundLabel,
@@ -41,7 +43,7 @@ import { useCardWords } from "../deck/use-card-words";
 import { BidPicker } from "./bid-picker";
 import { FeltText, Pill, PillRow, TableButton } from "./felt-ui";
 import { type CardZones, useFlights } from "./flights";
-import { Hand } from "./hand";
+import { Hand, type HandCardState } from "./hand";
 import { EndPanel, TablePanel } from "./result-panel";
 import { ScoreBoard } from "./score-board";
 import { SeatRow } from "./seat-row";
@@ -50,6 +52,8 @@ import type { CardTableBundle, CardTableControls } from "./use-card-table";
 import { useFreshCards } from "./use-fresh-cards";
 
 const NO_MELD = () => null;
+/** A card of a hand not looked at yet: a back, not tappable. */
+const FACE_DOWN: HandCardState = { faceDown: true, disabled: true };
 /** Keeps a line's height while it has nothing to say. */
 const BLANK = " ";
 
@@ -280,6 +284,9 @@ export function TricksTable({
 		controls.act(action);
 	}
 	const roundLabel = tricksRoundLabel(view, words);
+	const dealWinnerLine = tricksDealWinnerLine(view, table, words);
+	// Dealt face down (blind knock): card backs until this seat looks.
+	const blindHand = choices.look && you !== null ? view.handCounts[you] : 0;
 	const teamGame = isTeamGame(view);
 	const teams = teamGame ? tricksTeams(view, you) : [];
 	const scoreRows = tricksScoreRows(view, table, cards);
@@ -560,6 +567,33 @@ export function TricksTable({
 										testID="cards-swap-hand"
 									/>
 								) : null}
+								{choices.look ? (
+									<TableButton
+										label={tt.lookButton}
+										disabled={controls.pending}
+										onPress={() => choose({ type: "look" })}
+										testID="cards-look"
+									/>
+								) : null}
+								{choices.four ? (
+									<TableButton
+										label={tt.showFourButton}
+										disabled={controls.pending}
+										onPress={() => choose({ type: "showFour" })}
+										testID="cards-show-four"
+									/>
+								) : null}
+								{choices.witteWas ? (
+									<TableButton
+										label={tt.witteWasButton}
+										ghost
+										disabled={controls.pending}
+										onPress={() =>
+											choose({ type: "showWitteWas", hand: view.hand })
+										}
+										testID="cards-witte-was"
+									/>
+								) : null}
 							</>
 						)}
 						{onAutopilot(table) && you !== null ? (
@@ -574,11 +608,18 @@ export function TricksTable({
 			}
 			hand={
 				<Hand
-					cards={sortTricksHand(view.hand, rules, view.trump)}
-					handSize={view.hand.length}
+					cards={
+						blindHand
+							? hiddenHand(blindHand)
+							: sortTricksHand(view.hand, rules, view.trump)
+					}
+					handSize={blindHand || view.hand.length}
 					fresh={fresh}
 					zones={flights.zones}
 					stateOf={(card) => {
+						if (blindHand) {
+							return FACE_DOWN;
+						}
 						if (choosing) {
 							return { selected: selected.includes(card) };
 						}
@@ -630,13 +671,9 @@ export function TricksTable({
 											})}
 								</FeltText>
 							) : null}
-							{view.dealWinner !== null ? (
+							{dealWinnerLine ? (
 								<FeltText variant="body" style={styles.centered}>
-									{view.dealWinner === you
-										? tt.youDealWinner
-										: fmt(tt.dealWinner, {
-												name: seatName(cards, table, view.dealWinner),
-											})}
+									{dealWinnerLine}
 								</FeltText>
 							) : null}
 							{dealSummary?.headlines.map((line) => (

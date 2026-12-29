@@ -1008,7 +1008,7 @@ describe("toepen", () => {
 		await expectCode(
 			t.mutation(
 				api.cardGames.createTable,
-				tableArgs({ gameId: "toepen", options: ["blindKnock"] }),
+				tableArgs({ gameId: "toepen", options: ["noSuchRule"] }),
 			),
 			"cardsUnknownOption",
 		);
