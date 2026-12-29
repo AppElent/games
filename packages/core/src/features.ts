@@ -195,6 +195,16 @@ export const FEATURES = defineFeatures([
 		routes: { web: ["friend"], mobile: ["friend"] },
 	},
 	{
+		// What waits on the player (APP-1238). Mobile: opt-in pushes with a
+		// switch per kind on Profile; web: the same count on the tab title and
+		// favicon, with no web push.
+		id: "notifications",
+		kind: "product",
+		status: "parity",
+		platforms: ["web", "mobile"],
+		routes: {},
+	},
+	{
 		id: "workbench",
 		kind: "product",
 		status: "exclusive",

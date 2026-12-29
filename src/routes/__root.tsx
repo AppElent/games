@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { useEffect } from "react";
+import { AttentionBadge } from "#/lib/attention/AttentionBadge";
 import { THEME_INIT_SCRIPT, ThemeSync } from "#/lib/auth";
 import "#/lib/router-static-data";
 import { GuestDailiesMove } from "#/components/sudoku/daily/use-sudoku-daily";
@@ -107,6 +108,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 							<SentryUser />
 							<LanguageSync />
 							<TitleSync />
+							<AttentionBadge />
 							<GuestClaim />
 							<GuestDailiesMove />
 							{!isFullscreen && <Header />}
