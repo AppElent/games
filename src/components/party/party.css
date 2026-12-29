@@ -312,6 +312,21 @@
 	left: calc(var(--tv-u) * 25.15);
 	right: calc(var(--tv-u) * 4);
 }
+/*
+ * The lobby's waiting line sits above the reaction layer on the screen's own
+ * background, so a burst of reactions passes behind it and the line stays
+ * readable (APP-2113).
+ */
+.tv-lobby-wait {
+	position: relative;
+	z-index: 31;
+	align-self: flex-start;
+	padding: calc(var(--tv-u) * 0.2) calc(var(--tv-u) * 0.5);
+	margin-left: calc(var(--tv-u) * -0.5);
+	border-radius: 999px;
+	background: var(--club-bg);
+	box-shadow: 0 0 calc(var(--tv-u) * 0.6) calc(var(--tv-u) * 0.3) var(--club-bg);
+}
 .party-bubbles[data-scale="tv"] .party-bubble-emoji {
 	font-size: calc(var(--tv-u) * 2.25);
 }
