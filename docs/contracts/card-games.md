@@ -87,7 +87,7 @@ A game sets these `TricksRules` fields:
 | `passing` | Cards passed before a deal and the direction cycle; null for none | 3, left/right/across/keep | null | null |
 | `firstLead` | The face that opens each deal; null means left of the dealer leads | C2 | null | null |
 | `breaking` | A suit nobody leads until it has been played, and faces that also break it | hearts | null | null |
-| `cleanFirstTrick` | Optional. On a deal's first trick a seat that can't follow may not play a card worth points, unless its hand holds nothing else (refused with `cardsNoPointsFirstTrick`) | absent (on with house rule `cleanFirstTrick`) | absent | absent |
+| `cleanFirstTrick` | Optional. On a deal's first trick a seat that can't follow may not play a penalty card (one worth more than 0 points), unless its hand holds nothing else (refused with `cardsNoPointsFirstTrick`) | absent (on with house rule `cleanFirstTrick`) | absent | absent |
 | `schedule` | Which function in `SCHEDULES` sets each seat's hand size per deal; cards left over stay undealt, and a schedule with no next deal ends the match | `fullDeck` | `fourEach` | `upDown` (`up`, `down`) |
 | `maxHand` | Optional. No hand bigger than this for `up`, `down` and `upDown` (house rule `shortHands`: 7); nothing changes where the deck already deals fewer | absent | absent | absent (7 with `shortHands`) |
 | `trumpChoice` | Which function in `TRUMPS` picks a deal's trump suit from the undealt cards | `none` | `none` | `turnUp` |

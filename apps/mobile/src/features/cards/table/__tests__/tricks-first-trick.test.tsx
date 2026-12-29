@@ -6,17 +6,17 @@ import {
 import type { TricksState, TricksView } from "@arcadeclub/core/cards/tricks";
 import { cards } from "@arcadeclub/core/i18n/en/games/cards";
 import { screen } from "@testing-library/react-native";
-import { renderScreen } from "../../../../test/render-screen";
-import { TricksTable } from "./tricks-table";
-import type { CardTableBundle, CardTableControls } from "./use-card-table";
+import { renderScreen } from "../../../../../test/render-screen";
+import { TricksTable } from "../tricks-table";
+import type { CardTableBundle, CardTableControls } from "../use-card-table";
 
 jest.mock(
 	"react-native-reanimated",
-	() => require("../../../../test/reanimated-mock").reanimatedMock,
+	() => require("../../../../../test/reanimated-mock").reanimatedMock,
 );
 jest.mock(
 	"react-native-worklets",
-	() => require("../../../../test/reanimated-mock").workletsMock,
+	() => require("../../../../../test/reanimated-mock").workletsMock,
 );
 
 const seat = (index: number) => ({
