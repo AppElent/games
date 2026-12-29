@@ -18,7 +18,7 @@ export type ClockBundle = NonNullable<
  */
 export function useClockActions(sessionId: Id<"gameSessions">) {
 	const copy = useMessages().games.beatTheClock;
-	const { participantId, seat, error, run } = useSeatAction(sessionId);
+	const { participantId, refused, seat, error, run } = useSeatAction(sessionId);
 	const [pending, setPending] = useState<string | null>(null);
 	const mutations = {
 		pickTeam: useMutation(api.beatTheClock.pickTeam),
@@ -57,6 +57,7 @@ export function useClockActions(sessionId: Id<"gameSessions">) {
 
 	return {
 		participantId,
+		refused,
 		seat,
 		error,
 		pending,

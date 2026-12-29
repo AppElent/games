@@ -22,7 +22,7 @@ function HitsterHostPage() {
 	const messages = useMessages();
 	const session = messages.games.hitster.session;
 	const { sessionId } = Route.useParams();
-	const participantId = useSeat(sessionId);
+	const { participantId, refused } = useSeat(sessionId);
 	const guestId = useGuestId();
 	const bundle = useQuery(api.hitster.getBundle, {
 		sessionId: sessionId as Id<"gameSessions">,
@@ -43,7 +43,11 @@ function HitsterHostPage() {
 		>
 			{(loaded) =>
 				participantId ? (
-					<HitsterRoom bundle={loaded} participantId={participantId} />
+					<HitsterRoom
+						bundle={loaded}
+						participantId={participantId}
+						refused={refused}
+					/>
 				) : (
 					shell(session.hostSessionExpired, "notFound")
 				)

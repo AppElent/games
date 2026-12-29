@@ -33,10 +33,9 @@ export function useDuel<
 	Participant extends { _id: ParticipantId; kickedAt?: number },
 >(bundle: DuelBundle<Seat, Participant>, seats: readonly [Seat, Seat]) {
 	const { state, participants } = bundle;
-	const { participantId, seat, seatAction, error, run } = useSeatAction(
-		bundle.session._id,
-	);
-	useRoomPresence(participants, participantId);
+	const { participantId, refused, seat, seatAction, error, run } =
+		useSeatAction(bundle.session._id);
+	useRoomPresence(participants, participantId, { refused });
 	const localColor = state ? seatOf(seats, state, participantId) : undefined;
 	const opponentJoined = Boolean(
 		state && seats.every((seat) => occupant(state, seat)),

@@ -31,10 +31,10 @@ export function BluffDiceRoom({
 	const submitClaim = useMutation(api.bluffDice.submitClaim);
 	const challenge = useMutation(api.bluffDice.challenge);
 	const rematch = useMutation(api.bluffDice.rematch);
-	const { participantId, seat, seatAction, error } = useSeatAction(
+	const { participantId, refused, seat, seatAction, error } = useSeatAction(
 		bundle.session._id,
 	);
-	useRoomPresence(bundle.participants, participantId);
+	useRoomPresence(bundle.participants, participantId, { refused });
 	const [quantity, setQuantity] = useState(2);
 	const [face, setFace] = useState(3);
 

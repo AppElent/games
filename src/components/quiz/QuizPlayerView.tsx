@@ -14,16 +14,21 @@ type QuizBundle = NonNullable<FunctionReturnType<typeof api.quiz.getBundle>>;
 export function QuizPlayerView({
 	bundle,
 	participantId,
+	refused,
 }: {
 	bundle: QuizBundle;
 	participantId: Id<"sessionParticipants"> | "";
+	/** The server says the seat is not this caller's (`useSeat`). */
+	refused: boolean;
 }) {
 	const messages = useMessages();
 	const submitAnswer = useMutation(api.quiz.submitAnswer);
 	const [pendingChoice, setPendingChoice] = useState("");
 	const { error, run } = useGameAction();
 	const guestId = useGuestId();
-	useRoomPresence(bundle.participants, participantId || undefined);
+	useRoomPresence(bundle.participants, participantId || undefined, {
+		refused,
+	});
 	const state = bundle.quizState;
 	const question = state
 		? bundle.quizSet?.questions[state.currentQuestionIndex]
