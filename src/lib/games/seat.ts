@@ -60,12 +60,16 @@ export function forgetSeat(sessionId: string) {
  * remembered seat at all, for a page a guest only reaches by link. Without an
  * answer the held seat stands, as it always did for guests. Unset on the first
  * render unless linked, so server and client render the same markup.
+ *
+ * `refused`: the server answered that the held seat is not the caller's (say,
+ * someone else's join link opened on this device). The screen still shows it,
+ * but nothing may send heartbeats for it.
  */
 export function useSeat(
 	sessionId: string,
 	linked?: ParticipantId | "",
 	{ linkOnly = false }: { linkOnly?: boolean } = {},
-): ParticipantId | undefined {
+): { participantId: ParticipantId | undefined; refused: boolean } {
 	const [stored, setStored] = useState<{ sessionId: string; seat?: string }>();
 	const guestId = useGuestId();
 	useEffect(() => {
@@ -87,7 +91,10 @@ export function useSeat(
 				}
 			: "skip",
 	);
-	return own ?? (held as ParticipantId | undefined);
+	return {
+		participantId: own ?? (held as ParticipantId | undefined),
+		refused: own === null && Boolean(held),
+	};
 }
 
 /** The `?participantId=` a join link carries, "" when absent. */

@@ -28,9 +28,9 @@ function QuizPlayerPage() {
 	const messages = useMessages();
 	const title = messages.catalog["live-quiz"].title;
 	const { sessionId } = Route.useParams();
-	const participantId =
-		useSeat(sessionId, Route.useSearch().participantId, { linkOnly: true }) ??
-		"";
+	const seat = useSeat(sessionId, Route.useSearch().participantId, {
+		linkOnly: true,
+	});
 	const bundle = useQuery(api.quiz.getBundle, {
 		sessionId: sessionId as Id<"gameSessions">,
 	});
@@ -47,7 +47,11 @@ function QuizPlayerPage() {
 					title={title}
 					className="flex min-h-[70vh] items-center justify-center"
 				>
-					<QuizPlayerView bundle={loaded} participantId={participantId} />
+					<QuizPlayerView
+						bundle={loaded}
+						participantId={seat.participantId ?? ""}
+						refused={seat.refused}
+					/>
 				</FullscreenGamePage>
 			)}
 		</SessionBundleRoute>

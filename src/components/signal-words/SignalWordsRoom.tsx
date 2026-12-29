@@ -49,10 +49,10 @@ export function SignalWordsRoom({
 	const submitGuess = useMutation(api.signalWords.submitGuess);
 	const pass = useMutation(api.signalWords.pass);
 	const rematch = useMutation(api.signalWords.rematch);
-	const { participantId, seat, seatAction, error } = useSeatAction(
+	const { participantId, refused, seat, seatAction, error } = useSeatAction(
 		bundle.session._id,
 	);
-	useRoomPresence(bundle.participants, participantId);
+	useRoomPresence(bundle.participants, participantId, { refused });
 	const [clue, setClue] = useState("");
 	const [count, setCount] = useState(2);
 

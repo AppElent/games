@@ -24,7 +24,10 @@ function HitsterPlayerPage() {
 	const hitster = messages.games.hitster;
 	const { sessionId } = Route.useParams();
 	// A join link names the seat; otherwise this tab's remembered one.
-	const participantId = useSeat(sessionId, Route.useSearch().participantId);
+	const { participantId, refused } = useSeat(
+		sessionId,
+		Route.useSearch().participantId,
+	);
 	const guestId = useGuestId();
 	const bundle = useQuery(api.hitster.getBundle, {
 		sessionId: sessionId as Id<"gameSessions">,
@@ -45,7 +48,11 @@ function HitsterPlayerPage() {
 		>
 			{(loaded) =>
 				participantId ? (
-					<HitsterRoom bundle={loaded} participantId={participantId} />
+					<HitsterRoom
+						bundle={loaded}
+						participantId={participantId}
+						refused={refused}
+					/>
 				) : (
 					shell(hitster.session.joinFirst, "notFound")
 				)

@@ -37,6 +37,7 @@ function BeatTheClockRoomPage() {
 	const { removed } = useRoomPresence(
 		bundle?.participants ?? [],
 		actions.seat?.participantId,
+		{ refused: actions.refused },
 	);
 	// No floating shell menu on any state: the room draws its own header.
 	const shell = (text: string) => (
