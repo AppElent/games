@@ -336,10 +336,11 @@ describe("narration", () => {
 			{ type: "play", card: "HJ#0", suit: "S", callLast: true },
 			mulberry32(1),
 		) as SheddingState;
-		expect(played.events.at(-1)?.type).toBe("lastCard");
+		const call = played.events.at(-1);
+		expect(call?.type).toBe("lastCard");
 		const text = latestEventText(played.events, words, table);
 		expect(text).toContain(cardName(cards, "HJ#0"));
-		expect(text).toContain(describeEvent(played.events.at(-1)!, words, table));
+		if (call) expect(text).toContain(describeEvent(call, words, table));
 	});
 
 	it("puts a skip after the play that caused it", () => {
