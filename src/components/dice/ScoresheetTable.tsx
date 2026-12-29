@@ -12,6 +12,10 @@ import { useState } from "react";
 import { CoachTip } from "#/components/games/CoachTip";
 import { Toast } from "#/components/games/Toast";
 import { Avatar } from "#/components/profile/Avatar";
+import {
+	TableAnnouncer,
+	type TableNews,
+} from "#/components/table/TableAnnouncer";
 import { useCoach } from "#/lib/games/coach";
 import { usePresenceNow } from "#/lib/games/use-presence-now";
 import { fmt, plural, useI18n, useMessages } from "#/lib/i18n";
@@ -96,12 +100,9 @@ export function ScoresheetTable({
 				/>
 			) : null}
 			<div className="dice-layout">
-				<DiceTray table={table} view={view} controls={controls} />
+				<DiceTray table={table} view={view} controls={controls} news={news} />
 				<ScoreSheet game={game} table={table} view={view} controls={controls} />
 			</div>
-			<p className="sr-only" aria-live="polite">
-				{news ? <span key={news.seq}>{news.text}</span> : null}
-			</p>
 			{controls.error ? (
 				<Toast className="dice-error">{controls.error}</Toast>
 			) : null}
@@ -126,8 +127,16 @@ export function ScoresheetTable({
 	);
 }
 
-/** Whose turn, the dice, and the roll button. Holds stay on this device until the roll. */
-function DiceTray({ table, view, controls }: Omit<Props, "game">) {
+/**
+ * Whose turn, the dice, and the roll button, and the announcer that reads out
+ * the latest move before the turn. Holds stay on this device until the roll.
+ */
+function DiceTray({
+	table,
+	view,
+	controls,
+	news,
+}: Omit<Props, "game"> & { news: TableNews }) {
 	const { locale } = useI18n();
 	const dice = useMessages().games.dice;
 	const you = table.you;
@@ -147,7 +156,14 @@ function DiceTray({ table, view, controls }: Omit<Props, "game">) {
 		!controls.pending &&
 		!(step === "hold" && held.every(Boolean));
 	const mine = step === "start" || step === "hold" || step === "score";
-	const turnName = diceSeatName(dice, table, view.turn);
+	const turnText =
+		view.phase === "finished"
+			? null
+			: mine
+				? dice.table.yourTurn
+				: fmt(dice.table.theirTurn, {
+						name: diceSeatName(dice, table, view.turn),
+					});
 	const hint =
 		step === "start"
 			? dice.table.startHint
@@ -161,13 +177,10 @@ function DiceTray({ table, view, controls }: Omit<Props, "game">) {
 			className="cards-panel dice-tray"
 			aria-label={dice.table.diceLabel}
 		>
-			<p className="dice-status" data-mine={mine} aria-live="polite">
-				{view.phase === "finished"
-					? null
-					: mine
-						? dice.table.yourTurn
-						: fmt(dice.table.theirTurn, { name: turnName })}
+			<p className="dice-status" data-mine={mine}>
+				{turnText}
 			</p>
+			<TableAnnouncer news={news} turn={turnText} />
 			{hint ? <p className="dice-hint">{hint}</p> : null}
 			{view.rollsUsed === 0 ? (
 				<p className="dice-empty">{dice.table.noDice}</p>

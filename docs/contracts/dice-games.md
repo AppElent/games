@@ -72,6 +72,10 @@ engine, its rolls or stored state, read [the decision](../adr/0003-dice-games-sh
   steps, picks, names and standings from `packages/core/src/dice/table-view.ts`. Dice are
   real buttons whose held or set-aside state screen readers announce, and the score sheet
   is a table. At a bidding table every bid, call and reveal is read out in a live region.
+- On the web every card and dice table speaks through one `TableAnnouncer`
+  (`src/components/table/TableAnnouncer.tsx`): the latest move first, then whose turn it
+  is when that changed. Moves that land within its settle time are read out together. The
+  visible turn and event lines have no `aria-live` of their own.
 
 ## Acceptance
 
