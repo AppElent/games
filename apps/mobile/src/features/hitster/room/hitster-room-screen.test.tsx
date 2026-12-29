@@ -342,6 +342,9 @@ describe("HitsterRoomScreen", () => {
 			expect(screen.getAllByTestId(/^player-avatar-/, HIDDEN)).toHaveLength(3);
 			expect(screen.queryByTestId("hitster-timeline")).toBeNull();
 			expect(screen.queryByTestId("reaction-tray")).toBeNull();
+			// A signed-out host can keep the room by signing in, or close it.
+			expect(screen.getAllByTestId("lobby-sign-in").length).toBeGreaterThan(0);
+			expect(screen.getAllByTestId("lobby-close").length).toBeGreaterThan(0);
 		});
 
 		it("drags the mystery song to the last gap without a tap first", async () => {

@@ -99,7 +99,10 @@ function ClockRoomLoaded({
 	const hostName = view.name(session.hostParticipantId);
 	const running = state.phase === "describing" || state.phase === "timeUp";
 
-	const reacting = state.phase !== "lobby";
+	// The describer can't react while holding the words, and needs the whole
+	// screen for them and End turn early, so their tray steps aside (APP-2243).
+	const reacting =
+		state.phase !== "lobby" && !(running && view.role === "describer");
 	// The describer and referees keep the words to themselves, a pause included.
 	const secret = view.holdsWords;
 

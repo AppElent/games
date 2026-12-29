@@ -12,6 +12,7 @@ import { Avatar } from "#/components/profile/Avatar";
 import { useI18n } from "#/lib/i18n";
 import { canShareLinks, shareLink } from "#/lib/share-link";
 import { useCopyFeedback } from "#/lib/use-copy-feedback";
+import { LobbyExitActions } from "../games/LobbyExitActions";
 import { ShowOnTvButton } from "../party/ShowOnTvButton";
 import {
 	InviteFriendsButton,
@@ -40,7 +41,12 @@ export function ClockLobby(props: ClockScreenProps) {
 		{ ...state, deck: [], used: [], turn: undefined },
 		view.players.map((p) => p._id),
 	);
+	// A host alone has nobody to sort into teams yet: no team cards, no
+	// "No team yet" line about themselves and no Shuffle until someone joins.
 	const alone = view.players.length <= 1 && view.isHost;
+	const host = bundle.participants.find(
+		(p) => p._id === session.hostParticipantId,
+	);
 	const myTeam = view.myTeam;
 
 	return (
@@ -92,17 +98,32 @@ export function ClockLobby(props: ClockScreenProps) {
 					<p className="text-sm text-[var(--club-muted)]">
 						{copy.lobby.emptyBody}
 					</p>
+					<p className="mt-2 flex items-center gap-2 text-sm font-semibold text-[var(--club-text)]">
+						<Avatar
+							name={hostName}
+							avatar={host?.avatar}
+							hue={host?.hue}
+							size={24}
+						/>
+						{copy.lobby.aloneHost}
+					</p>
 				</Card>
 			) : (
 				<TeamCards {...props} />
 			)}
 
-			{view.unassigned.length > 0 || (view.isHost && !alone) ? (
+			{!alone && (view.unassigned.length > 0 || view.isHost) ? (
 				<div className="flex flex-wrap items-center justify-between gap-2">
 					<p className="min-w-0 flex-1 text-sm text-[var(--club-muted)]">
 						{view.unassigned.length > 0
 							? fmt(copy.lobby.noTeam, {
-									names: teams.names(view.unassigned.map((p) => p.displayName)),
+									names: teams.names(
+										view.unassigned.map((p) =>
+											p._id === bundle.viewerId
+												? fmt(copy.lobby.you, { name: p.displayName })
+												: p.displayName,
+										),
+									),
 								})
 							: null}
 					</p>
@@ -134,6 +155,12 @@ export function ClockLobby(props: ClockScreenProps) {
 						>
 							{copy.lobby.start}
 						</PrimaryButton>
+						{actions.seat ? (
+							<LobbyExitActions
+								sessionId={session._id}
+								hostParticipantId={actions.seat.participantId}
+							/>
+						) : null}
 					</>
 				) : (
 					<p

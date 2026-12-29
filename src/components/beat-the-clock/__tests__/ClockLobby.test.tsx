@@ -16,7 +16,7 @@ vi.mock("qrcode", () => ({
 
 afterEach(cleanup);
 
-function lobby() {
+function lobby({ alone = false, hostPicked = true } = {}) {
 	let state = createClockState({
 		packId: "everyday",
 		locale: "en",
@@ -24,8 +24,10 @@ function lobby() {
 		target: 20,
 		teamCount: 2,
 	});
-	state = pickTeam(state, "a", 0);
-	state = pickTeam(state, "b", 1);
+	if (!alone) {
+		if (hostPicked) state = pickTeam(state, "a", 0);
+		state = pickTeam(state, "b", 1);
+	}
 	const { deck: _deck, used: _used, turn: _turn, ...rest } = state;
 	const publicState = { ...rest, deckLeft: 100, packWillRunLow: false };
 	const participants = [
@@ -36,7 +38,7 @@ function lobby() {
 			avatar: "fox" as const,
 			hue: "pink" as const,
 		},
-		{ _id: "b", displayName: "Bram", role: "player" },
+		...(alone ? [] : [{ _id: "b", displayName: "Bram", role: "player" }]),
 	];
 	return {
 		bundle: {
@@ -65,5 +67,30 @@ describe("Beat the Clock lobby teams", () => {
 		const bram = screen.getByText("Bram", { selector: "span" });
 		expect(anna.querySelector("img")).not.toBeNull();
 		expect(bram.querySelector("img")).not.toBeNull();
+	});
+
+	it("a host alone sees themselves as host, with no team controls yet (APP-2243)", () => {
+		render(
+			<LocaleProvider initialLocale="en">
+				<ClockLobby {...lobby({ alone: true })} />
+			</LocaleProvider>,
+		);
+		expect(screen.getByText("Nobody has joined yet")).toBeTruthy();
+		expect(
+			screen.getByText("You're in as the host. Teams open once someone joins."),
+		).toBeTruthy();
+		expect(screen.queryByText(/No team yet/)).toBeNull();
+		expect(screen.queryByRole("button", { name: "Shuffle teams" })).toBeNull();
+	});
+
+	it("once someone joins, the host's own no-team line and Shuffle appear", () => {
+		render(
+			<LocaleProvider initialLocale="en">
+				<ClockLobby {...lobby({ hostPicked: false })} />
+			</LocaleProvider>,
+		);
+		expect(screen.getByText("No team yet: Anna (you)")).toBeTruthy();
+		expect(screen.getByRole("button", { name: "Shuffle teams" })).toBeTruthy();
+		expect(screen.queryByText("Nobody has joined yet")).toBeNull();
 	});
 });

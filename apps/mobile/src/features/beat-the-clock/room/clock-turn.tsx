@@ -152,18 +152,19 @@ function DescriberTurn(props: ClockScreenProps) {
 					testID="clock-send"
 				/>
 			) : (
-				<>
-					<AppText variant="secondary" style={s.centerText}>
+				<View style={s.actionRow}>
+					<AppText variant="secondary" style={s.flex}>
 						{fmt(copy.guessedCount, { n: ticked })}
 					</AppText>
 					<Button
-						variant="plain"
+						variant="secondary"
+						compact
 						label={copy.describer.endEarly}
 						disabled={room.pending === "send" || state.paused}
 						onPress={() => void room.send()}
 						testID="clock-end-early"
 					/>
-				</>
+				</View>
 			)}
 			<ScoreStrip
 				scores={state.scores}
@@ -345,6 +346,13 @@ const createStyles = (colors: Tokens) =>
 		fullWidth: { alignSelf: "stretch" },
 		flex: { flex: 1 },
 		row: { flexDirection: "row", alignItems: "center", gap: spacing.lg },
+		actionRow: {
+			flexDirection: "row",
+			flexWrap: "wrap",
+			alignItems: "center",
+			justifyContent: "flex-end",
+			gap: spacing.md,
+		},
 		note: {
 			borderRadius: radius.md,
 			backgroundColor: colors.surface2,

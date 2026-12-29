@@ -10,6 +10,7 @@ import { Link } from "@tanstack/react-router";
 import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ConfirmDialog } from "#/components/games/ConfirmDialog";
+import { LobbyExitActions } from "#/components/games/LobbyExitActions";
 import { ModerationActions } from "#/components/games/ModerationActions";
 import {
 	type ListedParticipant,
@@ -254,6 +255,12 @@ export function ClockMenu(props: ClockScreenProps & { onClose: () => void }) {
 						{view.isHost && lobby ? (
 							<li className="mt-3 flex flex-col gap-3">
 								<HostModeration {...props} />
+								{actions.seat ? (
+									<LobbyExitActions
+										sessionId={session._id}
+										hostParticipantId={actions.seat.participantId}
+									/>
+								) : null}
 								<Link
 									to="/"
 									className="inline-flex min-h-11 items-center justify-center rounded-full club-btn-outline font-bold text-[var(--club-text)]"

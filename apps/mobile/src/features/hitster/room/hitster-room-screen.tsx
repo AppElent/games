@@ -223,6 +223,7 @@ function HitsterRoomLoaded({
 						modeLabel={modeLabel}
 						target={live.targetCards}
 						isHost={view.isHost}
+						seat={room.seat}
 						busy={room.busy}
 						onStart={() => void room.start()}
 					/>

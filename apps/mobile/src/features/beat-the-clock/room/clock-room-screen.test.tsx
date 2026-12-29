@@ -13,8 +13,9 @@ import {
 } from "@arcadeclub/core/beat-the-clock";
 import { messages } from "@arcadeclub/core/messages";
 import { mulberry32 } from "@arcadeclub/core/random";
-import { fireEvent, screen } from "@testing-library/react-native";
+import { act, fireEvent, screen } from "@testing-library/react-native";
 import { getFunctionName } from "convex/server";
+import { Alert } from "react-native";
 import { renderScreen } from "../../../../test/render-screen";
 import { useQuery } from "../../../convex/query-cache";
 import * as avatars from "../../profile/avatar/avatar";
@@ -52,8 +53,9 @@ jest.mock("expo-router", () => ({
 		Screen: ({ options }: { options: { headerRight?: () => unknown } }) =>
 			options.headerRight?.() ?? null,
 	},
-	useRouter: () => ({ replace: jest.fn() }),
+	useRouter: () => mockRouter,
 }));
+const mockRouter = { replace: jest.fn(), push: jest.fn() };
 
 const copy = messages.en.games.beatTheClock;
 const reactions = messages.en.party.reactions;
@@ -121,7 +123,12 @@ function wordsFor(state: ClockState, viewer: string, describer: string) {
 		: null;
 }
 
-function openRoom(state: ClockState, viewer: string, describer = "") {
+function openRoom(
+	state: ClockState,
+	viewer: string,
+	describer = "",
+	people = participants,
+) {
 	const { deck, used: _used, turn, ...shared } = state;
 	const bundle = {
 		session: {
@@ -131,7 +138,7 @@ function openRoom(state: ClockState, viewer: string, describer = "") {
 			hostParticipantId: "Ann",
 			status: state.phase === "lobby" ? "lobby" : "active",
 		},
-		participants,
+		participants: people,
 		viewerId: viewer,
 		state: {
 			...shared,
@@ -186,6 +193,8 @@ function expectRoomHeader(name: string) {
 }
 beforeEach(() => {
 	mockMutate.mockClear();
+	mockRouter.replace.mockClear();
+	mockRouter.push.mockClear();
 	avatarRender.mockClear();
 });
 
@@ -211,6 +220,47 @@ describe("ClockRoomScreen", () => {
 		expect(screen.queryByTestId("reaction-tray")).toBeNull();
 	});
 
+	it("lobby: a host alone sees themselves as host, with no team controls yet", async () => {
+		const alone = createClockState({
+			...CLOCK_DEFAULTS,
+			packId: "pack",
+			locale: "en",
+		});
+		await openRoom(alone, "Ann", "", [participants[0]]);
+		expect(screen.getByText(copy.lobby.emptyTitle)).toBeTruthy();
+		expect(screen.getByText(copy.lobby.aloneHost)).toBeTruthy();
+		expect(screen.queryByText(/No team yet/)).toBeNull();
+		expect(screen.queryByTestId("clock-shuffle")).toBeNull();
+	});
+
+	it("lobby: a signed-out host can sign in and keep the room, or close it", async () => {
+		await openRoom(lobby(), "Ann");
+		await fireEvent.press(screen.getByTestId("lobby-sign-in"));
+		expect(mockRouter.push).toHaveBeenCalledWith("/sign-in");
+
+		const alert = jest.spyOn(Alert, "alert");
+		await fireEvent.press(screen.getByTestId("lobby-close"));
+		const exit = messages.en.common.lobbyExit;
+		expect(alert).toHaveBeenCalledWith(
+			exit.closeTitle,
+			exit.closeBody,
+			expect.any(Array),
+		);
+		const buttons = alert.mock.calls[0]?.[2] ?? [];
+		await act(async () => {
+			await buttons.find((b) => b.text === exit.closeConfirm)?.onPress?.();
+		});
+		expect(mockMutate).toHaveBeenCalledWith(
+			"sessions:cancel",
+			expect.objectContaining({
+				sessionId: "session-1",
+				hostParticipantId: "Ann",
+			}),
+		);
+		expect(mockRouter.replace).toHaveBeenCalledWith("/");
+		alert.mockRestore();
+	});
+
 	it("turn: the describer readies up, then ticks the words with the tray off", async () => {
 		const turn = dealt();
 		const ready = await openRoom(turn.state, turn.describer, turn.describer);
@@ -226,7 +276,14 @@ describe("ClockRoomScreen", () => {
 				new RegExp(word),
 			);
 		expect(screen.getByTestId("clock-word-0")).toBeChecked();
-		expectTrayOff();
+		// The tray steps aside so End turn early sits under the words (APP-2243).
+		expect(screen.queryByTestId("reaction-tray")).toBeNull();
+		expect(screen.getByTestId("clock-end-early")).toHaveTextContent(
+			copy.describer.endEarly,
+		);
+		expect(
+			screen.getByText(copy.guessedCount.replace("{n}", "1")),
+		).toBeTruthy();
 	});
 
 	it("turn: the guessers react without the words; the referees hold them", async () => {
@@ -241,13 +298,13 @@ describe("ClockRoomScreen", () => {
 		expectTrayOff();
 	});
 
-	it("pause: the describer's tray stays off with the secret note, the words hidden", async () => {
+	it("pause: the describer's tray stays away, the words hidden", async () => {
 		const live = describing();
 		const paused = pause(live.state, ago(2_000));
 		const describer = await openRoom(paused, live.describer, live.describer);
 		expect(screen.getByText(copy.paused.title)).toBeTruthy();
 		for (const word of WORDS) expect(screen.queryByText(word)).toBeNull();
-		expectTrayOff();
+		expect(screen.queryByTestId("reaction-tray")).toBeNull();
 		await describer.unmount();
 
 		const referee = await openRoom(paused, live.referee, live.describer);
