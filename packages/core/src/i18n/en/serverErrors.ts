@@ -94,6 +94,10 @@ export const serverErrors = {
 		"You can knock with {limit} or less; this leaves {deadwood}.",
 	cardsAfterKnock: "Someone knocked: only laying off is left.",
 	cardsNoKnock: "Nobody has knocked yet.",
+	cardsNoUpcard: "The upcard is no longer on offer.",
+	cardsUpcardFirst: "Take the upcard or pass first.",
+	cardsUpcardPassed: "You both passed the upcard: draw from the stock.",
+	cardsKnockMeldsInvalid: "Those melds don't fit your hand.",
 	signInRequired: "Sign in required.",
 	accountChanged:
 		"You switched accounts. Sign in to the account you started with and try again.",

@@ -42,5 +42,12 @@ export const ginRummy = {
 		{ id: "shortMatch", patch: { targetScore: 50 } },
 		// Only gin ends a hand: nobody may knock with deadwood.
 		{ id: "straightGin", patch: { knockLimit: 0 } },
+		// The first upcard is offered to the non-dealer, then the dealer.
+		{ id: "upcardPass", patch: { upcardPass: true } },
+		// Game bonus, a box per hand won, and a shutout doubles.
+		{
+			id: "matchBonuses",
+			patch: { gameBonus: 100, boxBonus: 25, shutout: true },
+		},
 	],
 } as const satisfies CardGameDefinition;

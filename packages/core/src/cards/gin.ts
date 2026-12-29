@@ -45,6 +45,32 @@ export type GinRules = MeldRules & {
 	targetScore: number;
 	/** A hand that leaves this few cards in the stock without a knock is called off. */
 	stockFloor: number;
+	/**
+	 * Optional. The first upcard is offered before anyone draws: the
+	 * non-dealer may take it or pass, then the dealer; when both pass, the
+	 * non-dealer draws from the stock.
+	 */
+	upcardPass?: boolean;
+	/** Optional. Added at match end for the winner. */
+	gameBonus?: number;
+	/** Optional. Added at match end for every hand a seat won. */
+	boxBonus?: number;
+	/** Optional. A winner whose opponent won no hand doubles their match total. */
+	shutout?: boolean;
+};
+
+/**
+ * Points added at match end, per seat, when the table plays match bonuses.
+ * `total` is the hand points plus every bonus.
+ */
+export type GinBonuses = {
+	game: number[];
+	box: number[];
+	/** Hands each seat won, which earned the box bonus. */
+	handsWon: number[];
+	/** The extra points a shutout adds: the winner's total once more. */
+	shutout: number[];
+	total: number[];
 };
 
 /** How a hand ended. `winner` scored `points`; a void hand scores nobody. */
@@ -72,7 +98,8 @@ export type GinState = {
 	discard: CardId[];
 	turn: number;
 	dealer: number;
-	phase: "draw" | "play" | "layoff" | "handOver" | "finished";
+	/** `upcard`: the hand's first upcard is on offer (`upcardPass`). */
+	phase: "upcard" | "draw" | "play" | "layoff" | "handOver" | "finished";
 	/** Hand number in the match, from 1. */
 	round: number;
 	/** Points scored per finished hand, one entry per seat. */
@@ -86,6 +113,14 @@ export type GinState = {
 	nextMeldId: number;
 	result: GinHandResult | null;
 	winners: number[];
+	/**
+	 * Seats that passed this hand's first upcard. Once both have, the
+	 * non-dealer must draw from the stock; cleared by that draw. Optional, so
+	 * tables dealt before the upcard pass still read.
+	 */
+	upcardPassed?: number[];
+	/** Set when a match with match bonuses ends. Optional for older tables. */
+	bonuses?: GinBonuses | null;
 	events: CardEvent[];
 	nextSeq: number;
 };
@@ -94,7 +129,12 @@ export type GinAction =
 	| { type: "drawStock" }
 	| { type: "takeDiscard" }
 	| { type: "discard"; card: CardId }
-	| { type: "knock"; card: CardId }
+	| { type: "passUpcard" }
+	/**
+	 * `melds`: the arrangement to lay open, when the knocker chose one;
+	 * otherwise the one with the least deadwood.
+	 */
+	| { type: "knock"; card: CardId; melds?: CardId[][] }
 	| { type: "layOff"; meldId: number; cards: CardId[] }
 	| { type: "finishLayoff" }
 	| { type: "nextRound" };
@@ -103,6 +143,7 @@ export type GinAction =
 export const GIN_ACTIONS: Record<GinAction["type"], true> = {
 	drawStock: true,
 	takeDiscard: true,
+	passUpcard: true,
 	discard: true,
 	knock: true,
 	layOff: true,
@@ -131,6 +172,10 @@ export type GinView = {
 	totals: number[];
 	result: GinHandResult | null;
 	winners: number[];
+	/** Seats that passed the first upcard this hand. */
+	upcardPassed: number[];
+	/** Match bonuses once a match that plays them ends; null otherwise. */
+	bonuses: GinBonuses | null;
 	events: CardEvent[];
 };
 
@@ -274,6 +319,101 @@ export function arrangeHand(
 }
 
 /**
+ * Every way to lay these cards open as melds with at most `limit` deadwood
+ * points, least deadwood first. Only arrangements that leave no meld unmade in
+ * the deadwood, and no deadwood card one of their melds could take, count, so
+ * each one is a real choice. The first is what
+ * `arrangeHand` picks.
+ */
+export function knockArrangements(
+	hand: readonly CardId[],
+	rules: GinRules,
+	limit = rules.knockLimit,
+): GinArrangement[] {
+	const options = possibleMelds(hand, rules);
+	const found: GinArrangement[] = [];
+	const used = new Set<CardId>();
+	const chosen: MeldShape[] = [];
+	const search = (start: number) => {
+		const free = (meld: MeldShape) =>
+			meld.cards.every((card) => !used.has(card));
+		if (!options.some(free)) {
+			const deadwood = hand.filter((card) => !used.has(card));
+			const points = handPoints(deadwood, rules);
+			// A card left out that one of these melds could take only adds deadwood.
+			const wasted = deadwood.some((card) =>
+				chosen.some((meld) => ginMeld([...meld.cards, card], rules)),
+			);
+			if (points <= limit && !wasted) {
+				found.push({ melds: [...chosen], deadwood, points });
+			}
+		}
+		for (let index = start; index < options.length; index += 1) {
+			const meld = options[index];
+			if (!free(meld)) {
+				continue;
+			}
+			for (const card of meld.cards) {
+				used.add(card);
+			}
+			chosen.push(meld);
+			search(index + 1);
+			chosen.pop();
+			for (const card of meld.cards) {
+				used.delete(card);
+			}
+		}
+	};
+	search(0);
+	const best = arrangeHand(hand, rules);
+	const key = (arrangement: GinArrangement) =>
+		arrangement.melds
+			.map((meld) => [...meld.cards].sort().join())
+			.sort()
+			.join("|");
+	const seen = new Set<string>([key(best)]);
+	const others = found
+		.filter((arrangement) => {
+			const id = key(arrangement);
+			if (seen.has(id)) {
+				return false;
+			}
+			seen.add(id);
+			return true;
+		})
+		.sort((a, b) => a.points - b.points);
+	return best.points <= limit ? [best, ...others] : others;
+}
+
+/**
+ * The arrangement the knocker asked for, checked against their hand: every
+ * meld valid, no card twice, every card from `hand`. Null when it isn't.
+ */
+export function checkArrangement(
+	hand: readonly CardId[],
+	melds: readonly (readonly CardId[])[],
+	rules: GinRules,
+): GinArrangement | null {
+	const used = new Set<CardId>();
+	const shapes: MeldShape[] = [];
+	for (const cards of melds) {
+		for (const card of cards) {
+			if (used.has(card) || !hand.includes(card)) {
+				return null;
+			}
+			used.add(card);
+		}
+		const shape = ginMeld(cards, rules);
+		if (!shape) {
+			return null;
+		}
+		shapes.push(shape);
+	}
+	const deadwood = hand.filter((card) => !used.has(card));
+	return { melds: shapes, deadwood, points: handPoints(deadwood, rules) };
+}
+
+/**
  * The discard that leaves the least deadwood, never the card just taken from
  * the pile. Ties shed the highest card.
  */
@@ -317,7 +457,7 @@ export function createGin(
 		discard: [stock.pop() as CardId],
 		turn: (dealer + 1) % seats,
 		dealer,
-		phase: "draw",
+		phase: rules.upcardPass ? "upcard" : "draw",
 		round: carried?.round ?? 1,
 		scores: carried?.scores ?? [],
 		takenDiscard: null,
@@ -326,6 +466,7 @@ export function createGin(
 		nextMeldId: 1,
 		result: null,
 		winners: [],
+		...(rules.upcardPass ? { upcardPassed: [] } : {}),
 		events: carried?.events ?? [],
 		nextSeq: carried?.nextSeq ?? 0,
 	};
@@ -393,10 +534,45 @@ function endHand(
 	if (reached.length > 0) {
 		state.phase = "finished";
 		state.winners = reached;
+		state.bonuses = matchBonuses(rules, state, totals);
 		pushEvent(state, { type: "win", seats: reached });
 		return;
 	}
 	state.phase = "handOver";
+}
+
+/** The match bonuses for a finished match, or null when the table doesn't play them. */
+function matchBonuses(
+	rules: GinRules,
+	state: GinState,
+	totals: readonly number[],
+): GinBonuses | null {
+	if (!rules.gameBonus && !rules.boxBonus && !rules.shutout) {
+		return null;
+	}
+	const seats = state.hands.map((_, seat) => seat);
+	const handsWon = seats.map(
+		(seat) => state.scores.filter((row) => (row[seat] ?? 0) > 0).length,
+	);
+	const game = seats.map((seat) =>
+		state.winners.includes(seat) ? (rules.gameBonus ?? 0) : 0,
+	);
+	const box = seats.map((seat) => handsWon[seat] * (rules.boxBonus ?? 0));
+	const before = seats.map((seat) => totals[seat] + game[seat] + box[seat]);
+	const shutout = seats.map((seat) =>
+		rules.shutout &&
+		state.winners.includes(seat) &&
+		seats.every((other) => other === seat || handsWon[other] === 0)
+			? before[seat]
+			: 0,
+	);
+	return {
+		game,
+		box,
+		handsWon,
+		shutout,
+		total: seats.map((seat) => before[seat] + shutout[seat]),
+	};
 }
 
 /** Nobody knocked before the stock ran low: the hand scores nothing. */
@@ -483,7 +659,11 @@ function scoreKnock(rules: GinRules, state: GinState) {
 	);
 }
 
-function requireTurn(state: GinState, seat: number, phase: "draw" | "play") {
+function requireTurn(
+	state: GinState,
+	seat: number,
+	phase: "upcard" | "draw" | "play",
+) {
 	if (state.phase === "handOver" || state.phase === "finished") {
 		throw new GameRuleError("noActiveRound");
 	}
@@ -492,6 +672,14 @@ function requireTurn(state: GinState, seat: number, phase: "draw" | "play") {
 	}
 	if (state.turn !== seat) {
 		throw new GameRuleError("notYourTurn");
+	}
+	if (phase === "upcard" || state.phase === "upcard") {
+		if (state.phase !== phase) {
+			throw new GameRuleError(
+				phase === "upcard" ? "cardsNoUpcard" : "cardsUpcardFirst",
+			);
+		}
+		return;
 	}
 	if (state.phase !== phase) {
 		throw new GameRuleError(
@@ -558,6 +746,7 @@ export function applyGin(
 		}
 		case "drawStock": {
 			requireTurn(state, seat, "draw");
+			delete state.upcardPassed;
 			const card = state.stock.pop();
 			if (!card) {
 				voidHand(rules, state);
@@ -569,7 +758,14 @@ export function applyGin(
 			return state;
 		}
 		case "takeDiscard": {
-			requireTurn(state, seat, "draw");
+			if (state.phase === "upcard" && state.turn === seat) {
+				delete state.upcardPassed;
+			} else {
+				requireTurn(state, seat, "draw");
+				if (state.upcardPassed?.length === state.hands.length) {
+					throw new GameRuleError("cardsUpcardPassed");
+				}
+			}
 			const card = state.discard.pop();
 			if (!card) {
 				throw new GameRuleError("cardsDiscardEmpty");
@@ -578,6 +774,19 @@ export function applyGin(
 			state.takenDiscard = card;
 			state.phase = "play";
 			pushEvent(state, { type: "draw", seat, count: 1, source: "discard" });
+			return state;
+		}
+		case "passUpcard": {
+			requireTurn(state, seat, "upcard");
+			const passed = [...(state.upcardPassed ?? []), seat];
+			state.upcardPassed = passed;
+			pushEvent(state, { type: "pass", seat });
+			const nonDealer = (state.dealer + 1) % state.hands.length;
+			state.turn = (seat + 1) % state.hands.length;
+			if (passed.length === state.hands.length) {
+				state.turn = nonDealer;
+				state.phase = "draw";
+			}
 			return state;
 		}
 		case "discard": {
@@ -595,7 +804,12 @@ export function applyGin(
 			requireTurn(state, seat, "play");
 			requireDiscardable(state, seat, action.card);
 			const rest = state.hands[seat].filter((card) => card !== action.card);
-			const arranged = arrangeHand(rest, rules);
+			const arranged = action.melds
+				? checkArrangement(rest, action.melds, rules)
+				: arrangeHand(rest, rules);
+			if (!arranged) {
+				throw new GameRuleError("cardsKnockMeldsInvalid");
+			}
 			if (arranged.points > rules.knockLimit) {
 				throw new GameRuleError("cardsKnockTooHigh", {
 					deadwood: arranged.points,
@@ -670,7 +884,10 @@ export function viewGin(
 	state: GinState,
 	seat: number | null,
 ): GinView {
-	const live = state.phase === "draw" || state.phase === "play";
+	const live =
+		state.phase === "upcard" ||
+		state.phase === "draw" ||
+		state.phase === "play";
 	const isTurn = seat !== null && state.turn === seat && live;
 	return {
 		family: "gin",
@@ -689,6 +906,8 @@ export function viewGin(
 		totals: totalsOf(state.scores, state.hands.length),
 		result: state.result,
 		winners: state.winners,
+		upcardPassed: state.upcardPassed ?? [],
+		bonuses: state.bonuses ?? null,
 		events: state.events,
 	};
 }
@@ -736,15 +955,21 @@ export function botGinMove(
 			pace: "followUp",
 		};
 	}
-	if (state.phase === "draw") {
+	if (state.phase === "upcard" || state.phase === "draw") {
 		const top = state.discard[state.discard.length - 1];
 		const now = arrangeHand(hand, rules).points;
-		const taking = top ? bestDiscard([...hand, top], rules, top) : null;
+		const mayTake =
+			state.phase === "upcard" ||
+			state.upcardPassed?.length !== state.hands.length;
+		const taking =
+			top && mayTake ? bestDiscard([...hand, top], rules, top) : null;
+		const take = taking !== null && taking.points < now;
 		return {
 			seat,
-			action:
-				taking && taking.points < now
-					? { type: "takeDiscard" }
+			action: take
+				? { type: "takeDiscard" }
+				: state.phase === "upcard"
+					? { type: "passUpcard" }
 					: { type: "drawStock" },
 			pace: "turn",
 		};

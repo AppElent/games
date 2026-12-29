@@ -554,7 +554,8 @@ export function cardsWaitingOn(state: CardGameState): number[] {
 				? [state.turn]
 				: [];
 		case "gin":
-			return state.phase === "draw" ||
+			return state.phase === "upcard" ||
+				state.phase === "draw" ||
 				state.phase === "play" ||
 				state.phase === "layoff"
 				? [state.turn]

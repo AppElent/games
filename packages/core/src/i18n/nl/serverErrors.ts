@@ -97,6 +97,11 @@ export const serverErrors = {
 	cardsKnockTooHigh:
 		"Kloppen mag met {limit} of minder; dit laat {deadwood} over.",
 	cardsAfterKnock: "Er is geklopt: alleen aanleggen kan nog.",
+	cardsNoUpcard: "De open kaart is niet meer te pakken.",
+	cardsUpcardFirst: "Pak eerst de open kaart of pas.",
+	cardsUpcardPassed:
+		"Jullie pasten allebei voor de open kaart: pak van de trekstapel.",
+	cardsKnockMeldsInvalid: "Die combinaties passen niet bij je hand.",
 	cardsNoKnock: "Er is nog niet geklopt.",
 	signInRequired: "Inloggen vereist.",
 	accountChanged:

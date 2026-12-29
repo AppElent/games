@@ -175,6 +175,7 @@ export function RulesSheet({
 					<Section heading={r.turnHeading}>
 						<Lines
 							lines={[
+								...(resolved.rules.upcardPass ? [r.gin.upcard] : []),
 								r.gin.turnDraw,
 								r.gin.turnDiscard,
 								fmt(r.gin.knock, { limit: resolved.rules.knockLimit }),
@@ -183,6 +184,14 @@ export function RulesSheet({
 								r.gin.score,
 								fmt(r.gin.undercut, { bonus: resolved.rules.undercutBonus }),
 								fmt(r.gin.void, { count: resolved.rules.stockFloor }),
+								...(resolved.rules.gameBonus
+									? [
+											fmt(r.gin.bonuses, {
+												game: resolved.rules.gameBonus,
+												box: resolved.rules.boxBonus ?? 0,
+											}),
+										]
+									: []),
 							]}
 						/>
 					</Section>
