@@ -248,19 +248,25 @@ export function useTableGame<M extends TableModule>(
 
 	useEffect(() => () => clearTimeout(errorTimer.current), []);
 
-	async function run(move: () => Promise<unknown>, fallback: string) {
+	/** Resolves true once the server took the move, false if it never went or was refused. */
+	async function run(
+		move: () => Promise<unknown>,
+		fallback: string,
+	): Promise<boolean> {
 		// One move at a time, so a double tap can't reach the server as two.
-		if (inFlight.current) return;
+		if (inFlight.current) return false;
 		inFlight.current = true;
 		setPending(true);
 		setError("");
 		try {
 			await move();
+			return true;
 		} catch (caught) {
 			// Someone else dealt the next round or rematch first: nothing went wrong.
 			if (gameErrorData(caught)?.code !== "currentGameNotFinished") {
 				showError(gameErrorMessage(t, caught, fallback));
 			}
+			return false;
 		} finally {
 			inFlight.current = false;
 			setPending(false);
@@ -271,7 +277,7 @@ export function useTableGame<M extends TableModule>(
 		move: (seated: Creds) => Promise<unknown>,
 		fallback: string,
 	) {
-		if (seat) void run(() => move(seat), fallback);
+		return seat ? run(() => move(seat), fallback) : Promise.resolve(false);
 	}
 
 	return {

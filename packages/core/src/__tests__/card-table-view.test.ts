@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { CARD_ASPECT, cardBackArt, cardFaceArt } from "../cards/art";
 import type { BankView } from "../cards/bank";
 import { buildDeck, type CardId, parseCard } from "../cards/deck";
-import { getCardGame, resolvedRules } from "../cards/engine";
+import { CARD_ENGINE, getCardGame, resolvedRules } from "../cards/engine";
 import type { CardEvent } from "../cards/events";
 import {
 	applyGin,
@@ -13,7 +13,7 @@ import {
 } from "../cards/gin";
 import { buildMeld, type Meld } from "../cards/melds";
 import type { RummyRules, RummyView } from "../cards/rummy";
-import type { SheddingView } from "../cards/shedding";
+import type { SheddingState, SheddingView } from "../cards/shedding";
 import {
 	bankHint,
 	bankSeatNote,
@@ -63,6 +63,7 @@ import type { TricksRules, TricksView } from "../cards/tricks";
 import { en } from "../i18n/en";
 import { fmt } from "../i18n/format";
 import { nl } from "../i18n/nl";
+import { mulberry32 } from "../random";
 import { seatIsSilent } from "../table-engine";
 
 function wordsFor(cards: typeof en.games.cards): CardWords {
@@ -312,6 +313,33 @@ describe("narration", () => {
 			expect(text.length).toBeGreaterThan(0);
 			expect(text).not.toMatch(/[{}]|undefined/);
 		}
+	});
+
+	it("says the play along with a last card called with it", () => {
+		const dealt = CARD_ENGINE.create(
+			"pesten",
+			[],
+			2,
+			mulberry32(7),
+			0,
+		) as SheddingState;
+		const state: SheddingState = {
+			...dealt,
+			turn: 0,
+			hands: [["HJ#0", dealt.hands[0][0]], dealt.hands[1]],
+		};
+		const played = CARD_ENGINE.apply(
+			"pesten",
+			[],
+			state,
+			0,
+			{ type: "play", card: "HJ#0", suit: "S", callLast: true },
+			mulberry32(1),
+		) as SheddingState;
+		expect(played.events.at(-1)?.type).toBe("lastCard");
+		const text = latestEventText(played.events, words, table);
+		expect(text).toContain(cardName(cards, "HJ#0"));
+		expect(text).toContain(describeEvent(played.events.at(-1)!, words, table));
 	});
 
 	it("puts a skip after the play that caused it", () => {

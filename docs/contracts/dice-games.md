@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing dice games (Yatzy, 10.000, Mexen, Liar's Dice), the dice engine, its rolls, stored state, score sheets, push-your-luck turns, rounds with lives or hidden cups.
-version: 1.5.0
+version: 1.6.0
 status: current
 ---
 

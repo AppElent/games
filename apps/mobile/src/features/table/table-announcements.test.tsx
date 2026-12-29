@@ -17,9 +17,11 @@ import {
 } from "@testing-library/react-native";
 import { AccessibilityInfo, Platform } from "react-native";
 import { renderScreen } from "../../../test/render-screen";
+import type { Id } from "../../convex/api";
 import { useQuery } from "../../convex/query-cache";
 import { CardTableScreen } from "../cards/table/card-table-screen";
 import { DiceTableScreen } from "../dice/table/dice-table-screen";
+import { forgetSeat, rememberSeat } from "../sessions/session-seats";
 import { useTableAnnouncer } from "./use-table-announcer";
 
 // The animation libraries need their native side; plain stand-ins do here.
@@ -31,6 +33,28 @@ jest.mock(
 	"react-native-worklets",
 	() => require("../../../test/reanimated-mock").workletsMock,
 );
+
+// Moves go to the server; `mockServer.refuse` turns every move down.
+const mockServer = { refuse: false };
+jest.mock("convex/react", () => ({
+	...jest.requireActual("convex/react"),
+	useConvexAuth: () => ({ isLoading: false, isAuthenticated: false }),
+	useConvexConnectionState: () => ({ isWebSocketConnected: true }),
+	useMutation: () =>
+		Object.assign(
+			jest.fn((args: { action?: unknown }) =>
+				args?.action && mockServer.refuse
+					? Promise.reject(new Error("refused"))
+					: Promise.resolve(null),
+			),
+			{
+				withOptimisticUpdate() {
+					return this;
+				},
+			},
+		),
+	useAction: () => jest.fn(() => Promise.resolve(null)),
+}));
 
 const SEATS = [
 	{
@@ -70,6 +94,14 @@ function tableOf(gameId: string, options: string[], view: unknown) {
 	};
 }
 
+/** Sam's stored seat, so moves reach the (mocked) server. */
+const SAM = {
+	sessionId: "session-1" as Id<"gameSessions">,
+	gameType: "card-games",
+	participantId: "p1" as Id<"sessionParticipants">,
+	seatSecret: "secret-sam-0123456789",
+} as const;
+
 let announce: jest.SpyInstance;
 let focus: jest.SpyInstance;
 
@@ -83,6 +115,8 @@ beforeEach(() => {
 		.mockImplementation(() => {});
 	announce.mockClear();
 	focus.mockClear();
+	mockServer.refuse = false;
+	forgetSeat("session-1");
 });
 
 afterEach(() => {
@@ -162,14 +196,17 @@ describe("Pesten on the phone", () => {
 		expect(focus).toHaveBeenCalledTimes(1);
 		expect(focus).toHaveBeenLastCalledWith(expect.anything(), "focus");
 		const heading = focus.mock.calls[0][0];
+		// The focusable header View, not the Text inside it.
+		expect(heading.props.testID).toBe("cards-suit-heading");
 
 		await fireEvent.press(screen.getByTestId("cards-suit-cancel"));
 		expect(focus).toHaveBeenCalledTimes(2);
-		expect(focus.mock.calls[1][0]).not.toBe(heading);
+		expect(focus.mock.calls[1][0].props.testID).toBe("hand-HJ#0");
 		expect(focus).toHaveBeenLastCalledWith(expect.anything(), "focus");
 	});
 
 	it("returns focus to the hand once the chosen jack has left it", async () => {
+		rememberSeat(SAM);
 		jest
 			.mocked(useQuery)
 			.mockReturnValue(
@@ -182,8 +219,10 @@ describe("Pesten on the phone", () => {
 		const { rerender } = await renderScreen(
 			<CardTableScreen sessionId="session-1" />,
 		);
+		await act(async () => {});
 		await fireEvent.press(screen.getByTestId("hand-HJ#0"));
 		await fireEvent.press(screen.getByRole("button", { name: words.suits.S }));
+		await act(async () => {});
 		// The jack is still held until the server takes the play.
 		expect(focus).toHaveBeenCalledTimes(1);
 
@@ -207,6 +246,30 @@ describe("Pesten on the phone", () => {
 		await rerender(<CardTableScreen sessionId="session-1" />);
 		expect(focus).toHaveBeenCalledTimes(2);
 		expect(focus).toHaveBeenLastCalledWith(expect.anything(), "focus");
+		const landed = focus.mock.calls[1][0].props.testID;
+		expect(landed).toMatch(/^hand-/);
+		expect(landed).not.toBe("hand-HJ#0");
+	});
+
+	it("lands back on the jack when the server refuses the play", async () => {
+		rememberSeat(SAM);
+		mockServer.refuse = true;
+		jest
+			.mocked(useQuery)
+			.mockReturnValue(
+				tableOf(
+					"pesten",
+					options,
+					CARD_ENGINE.view("pesten", options, state, 0),
+				),
+			);
+		await renderScreen(<CardTableScreen sessionId="session-1" />);
+		await act(async () => {});
+		await fireEvent.press(screen.getByTestId("hand-HJ#0"));
+		await fireEvent.press(screen.getByRole("button", { name: words.suits.S }));
+		await act(async () => {});
+		expect(focus).toHaveBeenCalledTimes(2);
+		expect(focus.mock.calls[1][0].props.testID).toBe("hand-HJ#0");
 	});
 
 	it("speaks your move before the computer's turn", async () => {

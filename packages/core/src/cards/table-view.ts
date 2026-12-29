@@ -664,11 +664,17 @@ export function latestEventText(
 	if (!latest) {
 		return "";
 	}
+	const previous = events.at(-2);
 	const before = FOLLOWS_A_PLAY.has(latest.type)
 		? events.slice(-3, -1).find((event) => event.type === "play")
 		: FOLLOWS_A_SHOWN_HAND.has(latest.type)
 			? shownHandBefore(events)
-			: null;
+			: // Calling last card with the play: say the play too, not only the call.
+				latest.type === "lastCard" &&
+					previous?.type === "play" &&
+					previous.seat === latest.seat
+				? previous
+				: null;
 	return [before, latest]
 		.filter((event) => event != null)
 		.map((event) => describeEvent(event, words, table))

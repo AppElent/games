@@ -65,15 +65,21 @@ export function createTableAnnouncer(
 	let seen = opening.news?.seq ?? null;
 	let spokenTurn = opening.turn;
 	let latestTurn = opening.turn;
+	// The turn moved during this batch, even if it came back to where it was.
+	let turnMoved = false;
 	let pending: string[] = [];
 	let cancel: (() => void) | null = null;
 
 	const flush = () => {
 		cancel = null;
 		const now = latestTurn;
-		const text = announcementText(pending, now === spokenTurn ? null : now);
+		const text = announcementText(
+			pending,
+			now === spokenTurn && !turnMoved ? null : now,
+		);
 		pending = [];
 		spokenTurn = now;
+		turnMoved = false;
 		if (text) {
 			speak(text);
 		}
@@ -81,12 +87,15 @@ export function createTableAnnouncer(
 
 	return {
 		update(news, turn) {
+			if (turn !== latestTurn) {
+				turnMoved = true;
+			}
 			latestTurn = turn;
 			if (news?.text && news.seq !== seen) {
 				seen = news.seq;
 				pending = queueNews(pending, news.text);
 			}
-			if (pending.length === 0 && turn === spokenTurn) {
+			if (pending.length === 0 && turn === spokenTurn && !turnMoved) {
 				return;
 			}
 			cancel?.();

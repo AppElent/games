@@ -118,6 +118,22 @@ describe("createTableAnnouncer", () => {
 		expect(speak).toHaveBeenCalledWith("Anna rolled 1. Anna rolled 2.");
 	});
 
+	it("says whose turn it is when two quick moves bring it back", () => {
+		const speak = vi.fn();
+		const clock = manualClock();
+		const announcer = createTableAnnouncer(
+			{ news: null, turn: "Your turn" },
+			speak,
+			clock.schedule,
+		);
+		announcer.update({ seq: 1, text: "You play the two." }, "Anna's turn");
+		announcer.update({ seq: 2, text: "Anna plays the four." }, "Your turn");
+		clock.advance(ANNOUNCE_SETTLE_MS);
+		expect(speak).toHaveBeenCalledWith(
+			"You play the two. Anna plays the four. Your turn.",
+		);
+	});
+
 	it("speaks nothing after dispose", () => {
 		const speak = vi.fn();
 		const clock = manualClock();

@@ -1,10 +1,9 @@
 /** The small things that sit on the felt: text, gold and ghost buttons, pills. */
-import type { ReactNode, Ref } from "react";
+import type { ReactNode } from "react";
 import {
 	ActivityIndicator,
 	Pressable,
 	StyleSheet,
-	type TextInstance,
 	type TextProps,
 	View,
 } from "react-native";
@@ -20,11 +19,7 @@ export function FeltText({
 	muted = false,
 	style,
 	...rest
-}: TextProps & {
-	variant?: TextVariant;
-	muted?: boolean;
-	ref?: Ref<TextInstance>;
-}) {
+}: TextProps & { variant?: TextVariant; muted?: boolean }) {
 	return (
 		<AppText
 			variant={variant}
