@@ -29,6 +29,7 @@ import {
 import { FullscreenGameShell } from "#/components/games/FullscreenGameShell";
 import { Toast } from "#/components/games/Toast";
 import { Avatar } from "#/components/profile/Avatar";
+import { ActionButton, FOCUS_HOME } from "#/components/table/ActionButton";
 import { TableAnnouncer } from "#/components/table/TableAnnouncer";
 import { useBotStrengthLabel } from "#/lib/games/bot-strength-label";
 import { usePresenceNow } from "#/lib/games/use-presence-now";
@@ -232,6 +233,7 @@ export function Piles({
 	landing,
 	stockAction,
 	discardAction,
+	pending = false,
 	children,
 }: {
 	stockCount: number;
@@ -240,6 +242,8 @@ export function Piles({
 	landing: boolean;
 	stockAction?: { label: string; run: () => void; pulse?: boolean };
 	discardAction?: { label: string; run: () => void; pulse?: boolean };
+	/** A move is on its way to the server. */
+	pending?: boolean;
 	children?: ReactNode;
 }) {
 	const { locale } = useI18n();
@@ -271,16 +275,16 @@ export function Piles({
 		<div className="piles">
 			{children}
 			{stockAction ? (
-				<button
-					type="button"
+				<ActionButton
 					className="pile pile-stock"
 					{...zoneAttr("stock")}
 					data-pulse={stockAction.pulse}
 					aria-label={`${stockAction.label}. ${countLabel}`}
+					pending={pending}
 					onClick={stockAction.run}
 				>
 					{stockFace}
-				</button>
+				</ActionButton>
 			) : (
 				<div
 					className="pile pile-stock"
@@ -292,17 +296,17 @@ export function Piles({
 				</div>
 			)}
 			{discardAction ? (
-				<button
-					type="button"
+				<ActionButton
 					className="pile"
 					{...zoneAttr("discard")}
 					data-landing={landing}
 					data-pulse={discardAction.pulse}
 					aria-label={discardAction.label}
+					pending={pending}
 					onClick={discardAction.run}
 				>
 					{discardFace}
-				</button>
+				</ActionButton>
 			) : (
 				<section
 					className="pile"
@@ -337,13 +341,13 @@ function AutopilotBack({
 }) {
 	const cards = useMessages().games.cards;
 	return (
-		<button
-			type="button"
+		<ActionButton
 			className="btn-gold"
+			pending={controls.pending}
 			onClick={() => controls.setAutopilot(seat, false)}
 		>
 			{cards.table.autopilotBack}
-		</button>
+		</ActionButton>
 	);
 }
 
@@ -557,6 +561,43 @@ export function TurnStatus({
 			? cards.table.yourTurn
 			: fmt(cards.table.theirTurn, { name: seatName(cards, table, turn) });
 	const eventText = latestEventText(events, words, table);
+	// Where focus goes when a status action disappears: the first line that says something.
+	const home = turnText ? "turn" : hint ? "hint" : "news";
+	const homeRef = useRef<HTMLParagraphElement | null>(null);
+	// Whether focus last went to that line. If the status changes under it (the
+	// hint goes once someone has the turn), focus follows to the new line.
+	const holding = useRef(false);
+	useEffect(() => {
+		const onFocusIn = (event: FocusEvent) => {
+			holding.current = event.target === homeRef.current;
+		};
+		// Clicking the page leaves the line without focusing anything else.
+		const onFocusOut = (event: FocusEvent) => {
+			const from = event.target;
+			if (from !== homeRef.current || !(from instanceof Element)) {
+				return;
+			}
+			window.setTimeout(() => {
+				if (from.isConnected && document.activeElement === document.body) {
+					holding.current = false;
+				}
+			});
+		};
+		document.addEventListener("focusin", onFocusIn);
+		document.addEventListener("focusout", onFocusOut);
+		return () => {
+			document.removeEventListener("focusin", onFocusIn);
+			document.removeEventListener("focusout", onFocusOut);
+		};
+	}, []);
+	useLayoutEffect(() => {
+		const line = homeRef.current;
+		if (holding.current && line && document.activeElement !== line) {
+			line.focus();
+		}
+	});
+	const homeIf = (on: boolean) =>
+		on ? { ref: homeRef, tabIndex: -1, ...FOCUS_HOME } : {};
 	const latestSeq = events.at(-1)?.seq ?? null;
 	// Everything since the last news, so a move's side effects are all said.
 	const heardSeq = useRef(latestSeq);
@@ -565,12 +606,18 @@ export function TurnStatus({
 	}, [latestSeq]);
 	return (
 		<>
-			<p className="status-line" data-mine={mine}>
+			<p className="status-line" data-mine={mine} {...homeIf(home === "turn")}>
 				{turnText}
 			</p>
-			{hint ? <p className="status-hint">{hint}</p> : null}
+			{hint ? (
+				<p className="status-hint" {...homeIf(home === "hint")}>
+					{hint}
+				</p>
+			) : null}
 			{/* The latest thing that happened; the announcer reads it out. */}
-			<p className="ticker">{eventText}</p>
+			<p className="ticker" {...homeIf(home === "news")}>
+				{eventText}
+			</p>
 			<TableAnnouncer
 				news={cardNewsSince(events, heardSeq.current, words, table)}
 				turn={turnText}
