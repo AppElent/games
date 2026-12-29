@@ -433,6 +433,29 @@ export function Hand({
 		list.scrollBy({ left: past });
 	}, [fresh]);
 
+	// The card that has focus. Playing it unmounts it, which would drop focus to
+	// the page, so the card that takes its place (or the hand) gets focus instead.
+	const focused = useRef<{
+		card: CardId;
+		index: number;
+		element: Element;
+	} | null>(null);
+	useLayoutEffect(() => {
+		const list = scroller.current;
+		const last = focused.current;
+		if (!list || !last || hand.includes(last.card)) {
+			return;
+		}
+		focused.current = null;
+		const active = document.activeElement;
+		if (active && active !== document.body) {
+			return;
+		}
+		const slot = list.children[Math.min(last.index, hand.length - 1)];
+		const next = slot?.querySelector<HTMLElement>("button, [tabindex]");
+		(next ?? list).focus();
+	}, [hand]);
+
 	const total = hand.length;
 	// Wide enough to hit with a thumb: past this the hand scrolls instead of squeezing.
 	const minStep = Math.max(30, metrics.card * 0.3);
@@ -450,7 +473,30 @@ export function Hand({
 				className="hand"
 				data-scrolls={total > 1 && !fanned}
 				aria-label={label}
+				tabIndex={-1}
 				style={{ "--overlap": `${overlap}px` } as CSSProperties}
+				onFocus={(event) => {
+					const slot = (event.target as HTMLElement).closest("li");
+					const index = slot
+						? Array.prototype.indexOf.call(event.currentTarget.children, slot)
+						: -1;
+					focused.current =
+						index >= 0 && hand[index]
+							? { card: hand[index], index, element: event.target }
+							: null;
+				}}
+				onBlur={(event) => {
+					// Leaving a card that is still there forgets it; losing focus to its unmount does not.
+					const from = event.target;
+					window.setTimeout(() => {
+						if (from.isConnected && from === document.activeElement) {
+							return;
+						}
+						if (from.isConnected && focused.current?.element === from) {
+							focused.current = null;
+						}
+					});
+				}}
 			>
 				{hand.map((card, index) => {
 					const middle = (total - 1) / 2;
