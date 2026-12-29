@@ -25,6 +25,7 @@ import { backgammonSituations } from "@arcadeclub/core/coach";
 import { useEffect, useRef, useState } from "react";
 import {
 	BackgammonBoard,
+	type BackgammonBoardCube,
 	type BackgammonOptionKey,
 } from "#/components/backgammon/BackgammonBoard";
 import { BackgammonRulesSheet } from "#/components/backgammon/BackgammonRulesSheet";
@@ -209,12 +210,29 @@ export function BackgammonLocalMatch({
 		});
 	}
 
+	const boardCube: BackgammonBoardCube | undefined = cube && {
+		value: cube.value,
+		owner: cube.owner,
+		offeredBy: cube.offeredBy,
+		onDouble:
+			playerActs && canDoubleLocal(match)
+				? () => dispatch({ type: "double" })
+				: undefined,
+		onTake:
+			playerActs && pending
+				? () => dispatch({ type: "take", dice: rollBackgammonDice() })
+				: undefined,
+		onPass:
+			playerActs && pending ? () => dispatch({ type: "pass" }) : undefined,
+	};
+
 	return (
 		<FullscreenGameShell
 			title={computer ? backgammon.computer.title : backgammon.localPlay.title}
 			onRestart={handleReset}
 		>
 			<BackgammonStage
+				cube={boardCube}
 				align="top"
 				board={
 					<BackgammonBoard
@@ -229,26 +247,7 @@ export function BackgammonLocalMatch({
 							canToggleCube(match) && !winner ? [] : ["doublingCube"]
 						}
 						onToggleOption={handleToggleOption}
-						cube={
-							cube && {
-								value: cube.value,
-								owner: cube.owner,
-								offeredBy: cube.offeredBy,
-								onDouble:
-									playerActs && canDoubleLocal(match)
-										? () => dispatch({ type: "double" })
-										: undefined,
-								onTake:
-									playerActs && pending
-										? () =>
-												dispatch({ type: "take", dice: rollBackgammonDice() })
-										: undefined,
-								onPass:
-									playerActs && pending
-										? () => dispatch({ type: "pass" })
-										: undefined,
-							}
-						}
+						cube={boardCube}
 						onPlan={handlePlan}
 						onRoll={handleRoll}
 						onEndTurn={handleEndTurn}

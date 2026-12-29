@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "#/lib/i18n";
 import { BackgammonBoard, type BackgammonBoardCube } from "../BackgammonBoard";
+import { BackgammonCubeAnswer } from "../BackgammonCubeAnswer";
 
 function board(cube?: BackgammonBoardCube) {
 	return render(
@@ -86,5 +87,51 @@ describe("BackgammonBoard doubling cube", () => {
 	it("draws no cube in a game without it", () => {
 		const { queryByTestId } = board();
 		expect(queryByTestId("bg-cube")).toBeNull();
+	});
+});
+
+describe("BackgammonCubeAnswer", () => {
+	afterEach(cleanup);
+
+	function answer(cube?: BackgammonBoardCube) {
+		return render(
+			<LocaleProvider initialLocale="en">
+				<BackgammonCubeAnswer cube={cube} />
+			</LocaleProvider>,
+		);
+	}
+
+	it("gives the answering player full-size take and pass for a portrait screen", () => {
+		const onTake = vi.fn();
+		const onPass = vi.fn();
+		const { getByTestId } = answer({ value: 2, onTake, onPass });
+		expect(getByTestId("bg-cube-answer").className).toContain(
+			"portrait:max-lg:flex",
+		);
+		expect(getByTestId("bg-take-touch").className).toContain("min-h-12");
+		fireEvent.click(getByTestId("bg-take-touch"));
+		fireEvent.click(getByTestId("bg-pass-touch"));
+		expect(onTake).toHaveBeenCalledTimes(1);
+		expect(onPass).toHaveBeenCalledTimes(1);
+	});
+
+	it("holds both while a cube call is on its way", () => {
+		const onPass = vi.fn();
+		const { getByTestId } = answer({
+			value: 2,
+			onTake: vi.fn(),
+			onPass,
+			busy: true,
+		});
+		fireEvent.click(getByTestId("bg-pass-touch"));
+		expect(onPass).not.toHaveBeenCalled();
+		expect((getByTestId("bg-take-touch") as HTMLButtonElement).disabled).toBe(
+			true,
+		);
+	});
+
+	it("shows nothing to a player with no double to answer", () => {
+		const { queryByTestId } = answer({ value: 2, onDouble: vi.fn() });
+		expect(queryByTestId("bg-cube-answer")).toBeNull();
 	});
 });

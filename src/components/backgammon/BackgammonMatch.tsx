@@ -21,6 +21,7 @@ import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 import {
 	BackgammonBoard,
+	type BackgammonBoardCube,
 	type BackgammonBoardOptions,
 	type BackgammonOptionKey,
 } from "#/components/backgammon/BackgammonBoard";
@@ -210,6 +211,35 @@ export function BackgammonMatch({
 		);
 	}
 
+	const boardCube: BackgammonBoardCube | undefined = cube && {
+		value: cube.value,
+		owner: cube.owner,
+		offeredBy: cube.offeredBy,
+		busy: cubeBusy,
+		onDouble:
+			myTurn &&
+			localColor &&
+			canOfferDouble(
+				turnState,
+				cube,
+				localColor,
+				bundle.state?.phase === "active",
+			)
+				? () => {
+						const offer = seatAction(offerDouble, backgammon.cube.doubleError);
+						return offer && cubeCall(offer);
+					}
+				: undefined,
+		onTake:
+			pending && localColor && localColor !== pending
+				? () => answer(true)
+				: undefined,
+		onPass:
+			pending && localColor && localColor !== pending
+				? () => answer(false)
+				: undefined,
+	};
+
 	return (
 		<FullscreenGameShell
 			title={bundle.session.title}
@@ -224,6 +254,7 @@ export function BackgammonMatch({
 			}
 		>
 			<BackgammonStage
+				cube={boardCube}
 				board={
 					<BackgammonBoard
 						state={turnState}
@@ -236,39 +267,7 @@ export function BackgammonMatch({
 						options={options}
 						optionKeys={ONLINE_OPTION_KEYS}
 						onToggleOption={handleToggleOption}
-						cube={
-							cube && {
-								value: cube.value,
-								owner: cube.owner,
-								offeredBy: cube.offeredBy,
-								busy: cubeBusy,
-								onDouble:
-									myTurn &&
-									localColor &&
-									canOfferDouble(
-										turnState,
-										cube,
-										localColor,
-										bundle.state?.phase === "active",
-									)
-										? () => {
-												const offer = seatAction(
-													offerDouble,
-													backgammon.cube.doubleError,
-												);
-												return offer && cubeCall(offer);
-											}
-										: undefined,
-								onTake:
-									pending && localColor && localColor !== pending
-										? () => answer(true)
-										: undefined,
-								onPass:
-									pending && localColor && localColor !== pending
-										? () => answer(false)
-										: undefined,
-							}
-						}
+						cube={boardCube}
 						onPlan={handlePlan}
 						onRoll={seatAction(rollDice, backgammon.waitingRoom.rollError)}
 						onEndTurn={seatAction(endTurn, backgammon.waitingRoom.endTurnError)}
