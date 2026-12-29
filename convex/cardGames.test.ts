@@ -1008,7 +1008,7 @@ describe("toepen", () => {
 		await expectCode(
 			t.mutation(
 				api.cardGames.createTable,
-				tableArgs({ gameId: "toepen", options: ["blindKnock"] }),
+				tableArgs({ gameId: "toepen", options: ["noSuchRule"] }),
 			),
 			"cardsUnknownOption",
 		);
@@ -1138,6 +1138,39 @@ describe("gin rummy", () => {
 		});
 		const after = await read(t, creds(sessionId, participantId));
 		expect(after.view.hand).toHaveLength(10);
+	});
+
+	it("offers the first upcard and checks a chosen knock", async () => {
+		const t = setup();
+		const { sessionId, participantId } = await t.mutation(
+			api.cardGames.createTable,
+			tableArgs({ gameId: "gin-rummy", bots: 1, options: ["upcardPass"] }),
+		);
+		const me = creds(sessionId, participantId);
+		const dealt = await read(t, me);
+		expect(dealt.view.phase).toBe("upcard");
+		await expectCode(
+			t.mutation(api.cardGames.act, { ...me, action: { type: "drawStock" } }),
+			"cardsUpcardFirst",
+		);
+		await t.mutation(api.cardGames.act, {
+			...me,
+			action: { type: "takeDiscard" },
+		});
+		const took = await read(t, me);
+		expect(took.view.phase).toBe("play");
+		// A card twice is never a meld, whatever was dealt.
+		await expectCode(
+			t.mutation(api.cardGames.act, {
+				...me,
+				action: {
+					type: "knock",
+					card: took.view.hand[0],
+					melds: [[took.view.hand[1], took.view.hand[1], took.view.hand[2]]],
+				},
+			}),
+			"cardsKnockMeldsInvalid",
+		);
 	});
 
 	it("plays a whole match on autopilot", async () => {

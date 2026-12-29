@@ -41,6 +41,9 @@ export const cards = {
 		openRoom: "Kamer openen",
 		creating: "Schudden...",
 		couldNotCreate: "De tafel kon niet worden klaargezet",
+		matchLength: "{rounds} rondes, tot {cards} kaarten per speler.",
+		matchLengthRange:
+			"Van {fewest} rondes met {max} spelers tot {most} met {min}.",
 		rulesButton: "Spelregels",
 		youFallback: "Jij",
 	},
@@ -132,6 +135,8 @@ export const cards = {
 	rummy: {
 		drawHint: "Pak van de trekstapel of neem de bovenste aflegkaart.",
 		drawStockHint: "Pak van de trekstapel.",
+		drawUseHint:
+			"Pak van de trekstapel, of neem de aflegkaart om hem deze beurt in een groep of rij te leggen.",
 		selectHint: "Tik kaarten aan en leg ze neer, of leg er één af.",
 		discardHint: "Sluit je beurt af door een kaart af te leggen.",
 		stagedHint: "Leg deze samen neer, of neem ze terug om af te leggen.",
@@ -166,6 +171,7 @@ export const cards = {
 		roundWinner: "{name} is uit",
 		roundYouOut: "Jij bent uit",
 		roundNoWinner: "Niemand is uit",
+		roundInOne: "In één keer uit: de punten van de anderen tellen dubbel.",
 		nextRound: "Ronde {round} delen",
 		waitingNextRound: "Wachten tot een speler de volgende ronde deelt.",
 		seeResult: "Bekijk de eindstand",
@@ -240,6 +246,10 @@ export const cards = {
 		stayButton: "Meegaan",
 		foldButton: "Passen",
 		swapButton: "Nieuwe hand",
+		lookButton: "Bekijk kaarten",
+		hiddenCard: "Dichte kaart",
+		showFourButton: "Toon vier gelijke",
+		witteWasButton: "Witte was",
 		stakePill: "Inzet {stake}",
 		knockAnswer: {
 			one: "De inzet is nu {stake}. Ga mee, of pas en krijg {count} punt.",
@@ -252,6 +262,12 @@ export const cards = {
 		},
 		knockWaiting: "Wachten tot iedereen op de toep heeft gereageerd.",
 		swapHint: "Je mag deze hand ruilen voor nieuwe kaarten.",
+		lookHint: "Je kaarten liggen dicht. Bekijk ze, of toep eerst blind.",
+		fourHint: "Vier gelijke: laat ze zien en je wint deze ronde.",
+		blindNote: "Blind",
+		witteWasFalseNote: "Valse witte was ({cards})",
+		fourWon: "{name} wint met vier gelijke ({cards})",
+		youFourWon: "Jij wint met vier gelijke ({cards})",
 		foldedHint: "Je hebt gepast. Wacht op de volgende ronde.",
 		outHint: "Je bent af. Kijk hoe de anderen verder spelen.",
 		knockedNote: "Toept",
@@ -297,6 +313,8 @@ export const cards = {
 		voidTrump: "Geen {suit} meer: troef.",
 		voidOvertrump: "Geen {suit} meer: troef hoger.",
 		voidNoUndertrump: "Geen {suit} meer: elke kaart behalve een lagere troef.",
+		voidCleanFirstTrick:
+			"Geen {suit} meer: geen strafkaarten in de eerste slag.",
 		overtrump: "Troef gevraagd: troef hoger.",
 		roem: "Roem +{points}",
 		roemKinds: {
@@ -381,6 +399,30 @@ export const cards = {
 		firstTo: "Wie het eerst {target} punten heeft, wint.",
 		noScores: "De stand verschijnt na de eerste ronde.",
 		scoreTotal: "Totaal",
+		upcardHint: "Pak de open kaart of pas.",
+		upcardPassedHint:
+			"Jullie pasten allebei voor de open kaart: pak van de trekstapel.",
+		passUpcard: "Passen",
+		upcardPassedNote: "Gepast",
+		chooseMelds: "Kies combinaties",
+		chooseMeldsHint:
+			"Leg je hand op een andere manier open. Houd je een kaart uit een rij, dan kan je tegenstander daar niet aanleggen, maar je houdt misschien meer losse punten over.",
+		arrangement: {
+			one: "Optie {n}: {count} los punt",
+			other: "Optie {n}: {count} losse punten",
+		},
+		knockWithMelds: "Klop met deze combinaties",
+		deadwoodLabel: "Losse kaarten",
+		bonusHeading: "Partijbonussen",
+		handPointsRow: "Rondepunten",
+		handPointsTotal: { one: "{count} rondepunt", other: "{count} rondepunten" },
+		gameBonusRow: "Partijbonus",
+		boxBonusRow: {
+			one: "Rondebonus ({count} ronde)",
+			other: "Rondebonus ({count} rondes)",
+		},
+		shutoutRow: "Alle rondes gewonnen: verdubbeld",
+		finalTotalRow: "Eindscore",
 	},
 	suits: { S: "schoppen", H: "harten", D: "ruiten", C: "klaveren" },
 	ranks: {
@@ -476,6 +518,8 @@ export const cards = {
 		youGin: "Jij gaat gin!",
 		roundEnd: "{name} is uit. De ronde is voorbij!",
 		youRoundEnd: "Jij bent uit. De ronde is voorbij!",
+		roundEndInOne: "{name} is in één keer uit. Dubbele punten!",
+		youRoundEndInOne: "Jij bent in één keer uit. Dubbele punten!",
 		roundEndNobody: "De ronde wordt afgebroken.",
 		win: "{name} wint!",
 		passReady: "{name} heeft kaarten gekozen om door te geven.",
@@ -523,6 +567,24 @@ export const cards = {
 		},
 		swapHand: "{name} ruilt voor een nieuwe hand.",
 		youSwapHand: "Jij ruilt voor een nieuwe hand.",
+		blindRaise: "{name} toept blind: de inzet is nu {stake}.",
+		youBlindRaise: "Jij toept blind: de inzet is nu {stake}.",
+		fourOfAKind: "{name} toont vier gelijke ({cards}) en wint de ronde.",
+		youFourOfAKind: "Jij toont vier gelijke ({cards}) en wint de ronde.",
+		witteWas:
+			"{name} toont een witte was ({cards}): iedereen krijgt nieuwe kaarten.",
+		youWitteWas:
+			"Jij toont een witte was ({cards}): iedereen krijgt nieuwe kaarten.",
+		witteWasFalse: {
+			one: "{name} roept witte was, maar dat is het niet ({cards}): {count} punt.",
+			other:
+				"{name} roept witte was, maar dat is het niet ({cards}): {count} punten.",
+		},
+		youWitteWasFalse: {
+			one: "Jij roept witte was, maar dat is het niet ({cards}): {count} punt.",
+			other:
+				"Jij roept witte was, maar dat is het niet ({cards}): {count} punten.",
+		},
 		dealWon: "{name} wint de ronde.",
 		youDealWon: "Jij wint de ronde.",
 		out: "{name} is af.",
@@ -608,11 +670,15 @@ export const cards = {
 			goal: "Raak je kaarten kwijt door groepen en rijen neer te leggen. De anderen krijgen strafpunten voor wat ze overhouden; het laagste totaal na {rounds} rondes wint.",
 			turnDraw: "Pak van de trekstapel of neem de bovenste aflegkaart.",
 			turnDrawStock: "Pak van de trekstapel.",
+			turnDrawUse:
+				"Pak van de trekstapel, of neem de bovenste aflegkaart alleen als je hem dezelfde beurt in een groep of rij legt.",
 			turnLay:
 				"Leg groepen en rijen neer, leg aan bij wat op tafel ligt of ruil een joker voor de kaart die hij voorstelt.",
 			turnDiscard:
 				"Sluit af door één kaart af te leggen. Leg je je laatste kaart af, dan is de ronde voorbij.",
 			noEarlyOut: "Niemand gaat uit voordat iedereen aan de beurt is geweest.",
+			outInOne:
+				"Leg je je hele hand in één beurt neer zonder eerder uitgekomen te zijn, dan tellen de strafpunten van de anderen dubbel.",
 			opening:
 				"De eerste keer dat je neerlegt moet in één beurt minstens {points} punten zijn. Tot die tijd blijf je van de tafel af.",
 			set: "Groep: {min} of 4 kaarten van dezelfde waarde, allemaal een andere kleur.",
@@ -654,6 +720,8 @@ export const cards = {
 			breaking:
 				"Niemand komt uit met {suit} voordat er een gespeeld is, tenzij je niets anders hebt.",
 			breakingAlso: "Wie {card} speelt, breekt ze ook.",
+			cleanFirstTrick:
+				"Wie in de eerste slag geen kleur kan bekennen, mag geen strafkaart spelen, tenzij je niets anders hebt.",
 			pointSuit: {
 				one: "Elke kaart in {suit}: {count} punt",
 				other: "Elke kaart in {suit}: {count} punten",
@@ -700,6 +768,12 @@ export const cards = {
 			lastLife:
 				"Zolang iemand één punt van af is, begint elke ronde met inzet 2.",
 			swap: "Een hand met alleen {ranks} mag je vóór de eerste kaart ruilen voor nieuwe kaarten.",
+			fourOfAKind:
+				"Vier kaarten van één soort gekregen? Laat ze vóór de eerste kaart zien en je wint de ronde.",
+			blindKnock:
+				"De kaarten worden dicht gedeeld. Je mag toepen voordat je kijkt, maar vóór je speelt moet je kijken.",
+			witteWas:
+				"Een hand met alleen {ranks} mag je laten zien zolang niemand heeft getoept of gespeeld: iedereen krijgt nieuwe kaarten. Een valse witte was kost 1 punt.",
 			goalHigh:
 				"Haal de meeste punten. Het spel eindigt zodra iemand {target} haalt; de hoogste score wint.",
 			goalLastHigh:
@@ -742,6 +816,10 @@ export const cards = {
 			set: "Groep: 3 of 4 kaarten van dezelfde waarde.",
 			run: "Rij: 3 of meer kaarten van één kleur op volgorde. De aas is altijd laag: A-2-3, nooit V-H-A.",
 			points: "Losse kaarten tellen: aas 1, 2-10 hun waarde, B V H {face}.",
+			upcard:
+				"De eerste open kaart: wie niet deelt mag hem pakken of passen, daarna de gever. Passen beiden, dan pakt wie niet deelt van de trekstapel.",
+			bonuses:
+				"Aan het eind van de partij krijgt de winnaar {game} punten, iedereen {box} per gewonnen ronde, en won de ander geen enkele ronde, dan wordt de score van de winnaar verdubbeld.",
 		},
 	},
 	games: {
@@ -874,6 +952,14 @@ export const cards = {
 					label: "Uitkomen zonder minimum",
 					hint: "De eerste keer uitleggen hoeft geen minimum aan punten te halen.",
 				},
+				discardMustBeUsed: {
+					label: "Aflegkaart meteen gebruiken",
+					hint: "Neem de bovenste aflegkaart alleen als je hem die beurt in een groep of rij legt.",
+				},
+				outInOne: {
+					label: "In één keer uit telt dubbel",
+					hint: "Leg je hele hand in één beurt neer zonder eerder uit te komen, en de anderen krijgen dubbele strafpunten.",
+				},
 			},
 		},
 		eenentwintigen: {
@@ -936,6 +1022,10 @@ export const cards = {
 					label: "Geen maan schieten",
 					hint: "Wie alle strafkaarten pakt, krijgt gewoon alle punten.",
 				},
+				cleanFirstTrick: {
+					label: "Geen strafkaarten in de eerste slag",
+					hint: "Kun je in de eerste slag niet bekennen? Geen harten of schoppenvrouw, tenzij je niets anders hebt.",
+				},
 			},
 		},
 		toepen: {
@@ -950,8 +1040,8 @@ export const cards = {
 					hint: "Speel tot 15 strafpunten in plaats van 10.",
 				},
 				vuileWas: {
-					label: "Vuile was",
-					hint: "Een hand met alleen boeren, vrouwen, heren en azen mag je ruilen voor een nieuwe.",
+					label: "Witte was ruilen",
+					hint: "Ruil je eigen hand met alleen boeren, vrouwen, heren en azen voor nieuwe kaarten van de stapel. De anderen houden hun kaarten.",
 				},
 				armoede: {
 					label: "Armoede",
@@ -960,6 +1050,18 @@ export const cards = {
 				lastLife: {
 					label: "Pelt",
 					hint: "Zolang iemand één punt van af is, begint elke ronde met inzet 2.",
+				},
+				fourOfAKind: {
+					label: "Vier gelijke",
+					hint: "Vier kaarten van één soort winnen de ronde meteen.",
+				},
+				blindKnock: {
+					label: "Blind toepen",
+					hint: "De kaarten komen dicht: toep voordat je kijkt, als je durft.",
+				},
+				witteWas: {
+					label: "Witte was",
+					hint: "Laat een hand met alleen boeren, vrouwen, heren en azen zien en iedereen krijgt nieuwe kaarten. Een valse witte was kost een punt.",
 				},
 			},
 		},
@@ -1031,6 +1133,14 @@ export const cards = {
 				straightGin: {
 					label: "Alleen gin",
 					hint: "Kloppen mag niet: alleen gin beëindigt een hand.",
+				},
+				upcardPass: {
+					label: "Passen op de eerste kaart",
+					hint: "Pak de eerste open kaart of pas voordat iemand van de trekstapel pakt.",
+				},
+				matchBonuses: {
+					label: "Partijbonussen",
+					hint: "100 voor de partij, 25 per gewonnen ronde, verdubbeld als de ander niets won.",
 				},
 			},
 		},

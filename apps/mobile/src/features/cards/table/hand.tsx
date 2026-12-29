@@ -5,8 +5,16 @@
 import { CARD_ASPECT } from "@arcadeclub/core/cards/art";
 import type { CardId } from "@arcadeclub/core/cards/deck";
 import { cardName } from "@arcadeclub/core/cards/table-view";
-import { useCallback, useEffect, useRef, useState } from "react";
 import {
+	type Ref,
+	useCallback,
+	useEffect,
+	useImperativeHandle,
+	useRef,
+	useState,
+} from "react";
+import {
+	AccessibilityInfo,
 	type HostInstance,
 	Pressable,
 	ScrollView,
@@ -49,6 +57,8 @@ export type HandCardState = {
 	selected?: boolean;
 	playable?: boolean;
 	disabled?: boolean;
+	/** Drawn as a card back, for a hand not looked at yet. */
+	faceDown?: boolean;
 	/** A number badge on the card, e.g. the meld it belongs to. `label` is what a screen reader adds. */
 	mark?: { value: number; label: string };
 };
@@ -63,6 +73,7 @@ function HandCard({
 	fresh,
 	label,
 	onTap,
+	register,
 }: {
 	card: CardId;
 	width: number;
@@ -74,6 +85,7 @@ function HandCard({
 	label: string;
 	/** False refuses the tap, which shakes the card. Absent, the card is only shown. */
 	onTap?: (card: CardId, view: HostInstance) => boolean;
+	register: (card: CardId, view: HostInstance | null) => void;
 }) {
 	const quiet = useReducedMotion();
 	const view = useRef<HostInstance>(null);
@@ -108,7 +120,7 @@ function HandCard({
 	const spoken = state.mark ? `${label}, ${state.mark.label}` : label;
 	const face = (
 		<>
-			<PlayingCard card={card} width={width} />
+			<PlayingCard card={state.faceDown ? null : card} width={width} />
 			{state.mark ? (
 				<View pointerEvents="none" style={styles.mark}>
 					<AppText
@@ -154,7 +166,10 @@ function HandCard({
 	return (
 		<Animated.View style={[styles.card, motion]}>
 			<Pressable
-				ref={view}
+				ref={(node) => {
+					view.current = node;
+					register(card, node);
+				}}
 				accessibilityRole="button"
 				accessibilityLabel={spoken}
 				accessibilityState={{
@@ -180,6 +195,12 @@ function HandCard({
 	);
 }
 
+/** Lets a table move screen-reader focus back into the hand. */
+export type HandHandle = {
+	/** Focuses that card when it is still held, else the first card. */
+	focus(card?: CardId | null): void;
+};
+
 export function Hand({
 	cards: hand,
 	handSize,
@@ -187,6 +208,7 @@ export function Hand({
 	zones,
 	stateOf,
 	onTap,
+	ref,
 }: {
 	cards: readonly CardId[];
 	/** Everything held, staged cards too, so staging doesn't resize the hand. */
@@ -196,11 +218,29 @@ export function Hand({
 	/** Absent for a hand that is only shown, such as at the bank. */
 	stateOf?: (card: CardId) => HandCardState;
 	onTap?: (card: CardId, view: HostInstance) => boolean;
+	ref?: Ref<HandHandle>;
 }) {
 	const { t } = useI18n();
 	const copy = t.games.cards;
 	const { width: screen } = useWindowDimensions();
 	const scroller = useRef<ScrollViewInstance>(null);
+	const hosts = useRef(new Map<CardId, HostInstance>());
+	const register = useCallback((card: CardId, view: HostInstance | null) => {
+		if (view) hosts.current.set(card, view);
+		else hosts.current.delete(card);
+	}, []);
+	useImperativeHandle(
+		ref,
+		() => ({
+			focus(card) {
+				const target =
+					(card ? hosts.current.get(card) : undefined) ??
+					hand.map((id) => hosts.current.get(id)).find(Boolean);
+				if (target) AccessibilityInfo.sendAccessibilityEvent(target, "focus");
+			},
+		}),
+		[hand],
+	);
 	const many = handSize >= MANY_CARDS;
 	const cardWidth = Math.round(
 		many
@@ -274,6 +314,7 @@ export function Hand({
 			>
 				{hand.map((card, index) => {
 					const offset = index - middle;
+					const state = stateOf?.(card) ?? SHOWN;
 					return (
 						<HandCard
 							key={card}
@@ -287,10 +328,13 @@ export function Hand({
 									: 0)
 							}
 							tilt={fanned ? offset * spread : 0}
-							state={stateOf?.(card) ?? SHOWN}
+							state={state}
 							fresh={fresh.has(card)}
-							label={cardName(copy, card)}
+							label={
+								state.faceDown ? copy.tricks.hiddenCard : cardName(copy, card)
+							}
 							onTap={onTap}
+							register={register}
 						/>
 					);
 				})}

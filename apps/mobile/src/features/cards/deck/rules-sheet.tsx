@@ -175,6 +175,7 @@ export function RulesSheet({
 					<Section heading={r.turnHeading}>
 						<Lines
 							lines={[
+								...(resolved.rules.upcardPass ? [r.gin.upcard] : []),
 								r.gin.turnDraw,
 								r.gin.turnDiscard,
 								fmt(r.gin.knock, { limit: resolved.rules.knockLimit }),
@@ -183,6 +184,14 @@ export function RulesSheet({
 								r.gin.score,
 								fmt(r.gin.undercut, { bonus: resolved.rules.undercutBonus }),
 								fmt(r.gin.void, { count: resolved.rules.stockFloor }),
+								...(resolved.rules.gameBonus
+									? [
+											fmt(r.gin.bonuses, {
+												game: resolved.rules.gameBonus,
+												box: resolved.rules.boxBonus ?? 0,
+											}),
+										]
+									: []),
 							]}
 						/>
 					</Section>
@@ -205,13 +214,18 @@ export function RulesSheet({
 					<Section heading={r.turnHeading}>
 						<Lines
 							lines={[
-								resolved.rules.takeFromDiscard
-									? r.rummy.turnDraw
-									: r.rummy.turnDrawStock,
+								!resolved.rules.takeFromDiscard
+									? r.rummy.turnDrawStock
+									: resolved.rules.discardMustBeUsed
+										? r.rummy.turnDrawUse
+										: r.rummy.turnDraw,
 								r.rummy.turnLay,
 								r.rummy.turnDiscard,
 								r.rummy.noEarlyOut,
 								fmt(r.rummy.opening, { points: resolved.rules.openingPoints }),
+								...(resolved.rules.outInOneMultiplier > 1
+									? [r.rummy.outInOne]
+									: []),
 							]}
 						/>
 					</Section>

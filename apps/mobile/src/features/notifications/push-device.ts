@@ -4,9 +4,10 @@
  *
  * What it registered is kept in `push-registration`.
  *
- * iOS only for now: Android needs Firebase credentials the builds do not have
- * yet, so on Android every answer here is `unavailable` and nothing is asked
- * or registered.
+ * Pushes are iOS only for now: Android needs Firebase credentials the builds
+ * do not have yet, so on Android every push answer here is `unavailable` and
+ * nothing is registered. The phone's own notifications (the daily reminder,
+ * APP-2225) need no server, so their permission is read and asked on both.
  */
 import { pushTargetOf } from "@arcadeclub/core/push";
 import Constants from "expo-constants";
@@ -60,15 +61,18 @@ function answerOf(
 	return permissions.canAskAgain ? "undetermined" : "denied";
 }
 
-/** What iOS says now, without asking. */
-export async function readPushPermission(): Promise<PushPermission> {
-	if (Platform.OS !== "ios") return "unavailable";
+/** Whether this phone may receive pushes, as well as show notifications. */
+export const PUSH_PLATFORM = Platform.OS === "ios";
+
+/** What the phone says now about showing notifications, without asking. */
+export async function readNotificationPermission(): Promise<PushPermission> {
+	if (Platform.OS !== "ios" && Platform.OS !== "android") return "unavailable";
 	return answerOf(await Notifications.getPermissionsAsync());
 }
 
-/** iOS's own sheet. Only ever after the player did something. */
-export async function requestPushPermission(): Promise<PushPermission> {
-	if (Platform.OS !== "ios") return "unavailable";
+/** The phone's own sheet. Only ever after the player did something. */
+export async function requestNotificationPermission(): Promise<PushPermission> {
+	if (Platform.OS !== "ios" && Platform.OS !== "android") return "unavailable";
 	return answerOf(
 		await Notifications.requestPermissionsAsync({
 			ios: { allowAlert: true, allowSound: true, allowBadge: false },

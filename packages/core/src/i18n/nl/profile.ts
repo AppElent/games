@@ -131,6 +131,15 @@ export const profile = {
 			allow: "Zet aan",
 			notNow: "Niet nu",
 		},
+		reminder: {
+			label: "Herinnering dagpuzzel",
+			hint: "Eén melding per dag, op het tijdstip dat je kiest",
+			time: "Tijdstip",
+			title: "Dagpuzzel",
+			body: "De Sudoku van vandaag staat klaar.",
+			blocked:
+				"De herinnering voor de dagpuzzel staat uit in de instellingen van Android.",
+		},
 		push: {
 			turnTitle: "Jij bent aan de beurt",
 			turnBody: "{game} wacht op je.",
@@ -220,6 +229,16 @@ export const profile = {
 			from: "{name} nodigt je uit voor {game}",
 			join: "Naar ‘Meedoen’",
 			dismiss: "Negeren",
+		},
+		blocked: {
+			show: "Geblokkeerde spelers tonen",
+			more: "Meer tonen",
+			hide: "Geblokkeerde spelers verbergen",
+			title: "Geblokkeerde spelers",
+			unblock: "Deblokkeren",
+			unblockLabel: "{name} deblokkeren",
+			empty: "Je hebt niemand geblokkeerd.",
+			note: "Deblokkeren maakt jullie niet weer vrienden. Die persoon kan je wel weer een verzoek sturen.",
 		},
 		invite: {
 			action: "Vriend uitnodigen",

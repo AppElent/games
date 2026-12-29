@@ -15,10 +15,13 @@ import {
 	diceSeatName,
 	revealSentences,
 } from "@arcadeclub/core/dice/table-view";
+import type { TableNews } from "@arcadeclub/core/table-announce";
 import { Bot, Minus, MoreHorizontal, Plus } from "lucide-react";
 import { useState } from "react";
 import { Toast } from "#/components/games/Toast";
 import { Avatar } from "#/components/profile/Avatar";
+import { ActionButton, FOCUS_HOME } from "#/components/table/ActionButton";
+import { TableAnnouncer } from "#/components/table/TableAnnouncer";
 import { usePresenceNow } from "#/lib/games/use-presence-now";
 import { fmt, plural, useI18n, useMessages } from "#/lib/i18n";
 import { DicePage } from "./Chrome";
@@ -70,12 +73,9 @@ export function BiddingTable({ game, table, view, controls }: Props) {
 			/>
 			<SpectatorNote table={table} />
 			<div className="dice-layout">
-				<YourCup table={table} view={view} controls={controls} />
+				<YourCup table={table} view={view} controls={controls} news={news} />
 				<BidBoard table={table} view={view} controls={controls} />
 			</div>
-			<p className="sr-only" aria-live="polite">
-				{news ? <span key={news.seq}>{news.text}</span> : null}
-			</p>
 			{controls.error ? (
 				<Toast className="dice-error">{controls.error}</Toast>
 			) : null}
@@ -106,8 +106,16 @@ export function BiddingTable({ game, table, view, controls }: Props) {
 
 type PanelProps = Omit<Props, "game">;
 
-/** Your own dice, which no one else sees, and the bid or call you make with them. */
-function YourCup({ table, view, controls }: PanelProps) {
+/**
+ * Your own dice, which no one else sees, the bid or call you make with them,
+ * and the announcer that reads out the latest bid before the turn.
+ */
+function YourCup({
+	table,
+	view,
+	controls,
+	news,
+}: PanelProps & { news: TableNews }) {
 	const dice = useMessages().games.dice;
 	const bidding = dice.bidding;
 	const you = table.you;
@@ -126,9 +134,10 @@ function YourCup({ table, view, controls }: PanelProps) {
 
 	return (
 		<section className="cards-panel dice-tray" aria-label={bidding.yourDice}>
-			<p className="dice-status" data-mine={mine}>
+			<p className="dice-status" data-mine={mine} tabIndex={-1} {...FOCUS_HOME}>
 				{status}
 			</p>
+			<TableAnnouncer news={news} turn={status} />
 			{you === null ? null : step === "out" ? (
 				<p className="dice-empty">{bidding.outOfDice}</p>
 			) : (
@@ -188,7 +197,7 @@ function BidPicker({
 	const [chosen, setChosen] = useState(start?.quantity ?? least);
 	const quantity = Math.max(chosen, least);
 	const bid: Bid = { quantity, face };
-	const canBid = quantity <= view.totalDice && !controls.pending;
+	const canBid = quantity <= view.totalDice;
 
 	return (
 		<div className="bid-picker">
@@ -242,33 +251,31 @@ function BidPicker({
 				</div>
 			</div>
 			<div className="dice-actions">
-				<button
-					type="button"
+				<ActionButton
 					className="btn-gold min-h-12 text-lg"
+					pending={controls.pending}
 					disabled={!canBid}
 					onClick={() => controls.act({ type: "bid", quantity, face })}
 				>
 					{fmt(bidding.placeBid, { bid: bidText({ dice, locale }, bid) })}
-				</button>
+				</ActionButton>
 				{previous ? (
 					<div className="bid-calls">
-						<button
-							type="button"
+						<ActionButton
 							className="btn-ghost"
-							disabled={controls.pending}
+							pending={controls.pending}
 							onClick={() => controls.act({ type: "liar" })}
 						>
 							{bidding.liar}
-						</button>
+						</ActionButton>
 						{view.rules.spotOn ? (
-							<button
-								type="button"
+							<ActionButton
 								className="btn-ghost"
-								disabled={controls.pending}
+								pending={controls.pending}
 								onClick={() => controls.act({ type: "spotOn" })}
 							>
 								{bidding.spotOn}
-							</button>
+							</ActionButton>
 						) : null}
 					</div>
 				) : null}

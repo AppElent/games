@@ -70,17 +70,24 @@ jest.mock("convex/react", () => ({
 	...jest.requireActual("convex/react"),
 	useConvexAuth: () => ({ isLoading: false, isAuthenticated: false }),
 	useConvexConnectionState: jest.fn(() => ({ isWebSocketConnected: true })),
-	useMutation: () =>
+	// A test steers it, e.g. `jest.mocked(useMutation).mockImplementation(…)` for a refused move.
+	useMutation: jest.fn(() =>
 		Object.assign(
 			jest.fn(() => Promise.resolve(null)),
 			{ withOptimisticUpdate() { return this; } },
 		),
+	),
 	useAction: () => jest.fn(() => Promise.resolve(null)),
 }));
 
 // The cached `useQuery` every screen reads through; see `src/convex/query-cache.tsx`.
 jest.mock("../src/convex/query-cache", () => ({
 	useQuery: jest.fn(),
+	usePaginatedQuery: jest.fn(() => ({
+		results: [],
+		status: "LoadingFirstPage",
+		loadMore: jest.fn(),
+	})),
 }));
 
 // Push notifications: no native module. iOS has not been asked yet.
@@ -97,6 +104,15 @@ jest.mock("expo-notifications", () => ({
 	),
 	getLastNotificationResponse: jest.fn(() => null),
 	addNotificationResponseReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
+	getAllScheduledNotificationsAsync: jest.fn(() => Promise.resolve([])),
+	scheduleNotificationAsync: jest.fn((request: { identifier?: string }) =>
+		Promise.resolve(request.identifier ?? "scheduled"),
+	),
+	cancelScheduledNotificationAsync: jest.fn(() => Promise.resolve()),
+	setNotificationChannelAsync: jest.fn(() => Promise.resolve(null)),
+	getNotificationChannelAsync: jest.fn(() => Promise.resolve(null)),
+	SchedulableTriggerInputTypes: { DAILY: "daily", DATE: "date" },
+	AndroidImportance: { NONE: 2, DEFAULT: 5 },
 	IosAuthorizationStatus: { PROVISIONAL: 3, EPHEMERAL: 4 },
 	DEFAULT_ACTION_IDENTIFIER: "expo.modules.notifications.actions.DEFAULT",
 }));
@@ -106,8 +122,19 @@ jest.mock("../src/features/notifications/push-provider", () => ({
 	...jest.requireActual("../src/features/notifications/push-provider"),
 	usePush: jest.fn(() => ({
 		permission: null,
+		notifications: null,
 		ask: jest.fn(() => Promise.resolve(false)),
 		signOut: jest.fn(() => Promise.resolve()),
 	})),
 	useAskForPushOnStart: jest.fn(),
 }));
+
+// SwiftUI's time picker: a plain view that reports a picked time.
+jest.mock("@expo/ui/community/datetime-picker", () => {
+	const { createElement } = require("react");
+	const { View } = require("react-native");
+	return {
+		DateTimePicker: (props: Record<string, unknown>) =>
+			createElement(View, { ...props, testID: props.testID }),
+	};
+});

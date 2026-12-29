@@ -78,7 +78,7 @@ export function ProfileScreen() {
 		<Screen inTabs>
 			<ProfileOverview name={identity.displayName} guestId={identity.guestId} />
 			{isSignedIn ? <FriendsSection /> : null}
-			{isSignedIn ? <NotificationsSection /> : null}
+			<NotificationsSection />
 			<Section title={copy.account}>
 				{isSignedIn ? <AccountNameCard /> : null}
 				{isSignedIn ? (

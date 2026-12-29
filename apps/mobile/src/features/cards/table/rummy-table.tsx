@@ -85,7 +85,14 @@ export function RummyTable({
 	}
 	const name = cards.games[game.id].name;
 	const you = table.you;
-	const turn = rummyTurn({ view, rules, you, selected, staged });
+	const turn = rummyTurn({
+		view,
+		rules,
+		you,
+		selected,
+		staged,
+		autopilot: onAutopilot(table),
+	});
 	const {
 		live,
 		mine,
@@ -214,11 +221,21 @@ export function RummyTable({
 		total: view.totalRounds,
 	});
 
+	const turnText = !live
+		? null
+		: mine
+			? cards.table.yourTurn
+			: fmt(cards.table.theirTurn, {
+					name: seatName(cards, table, view.turn),
+				});
+
 	return (
 		<TableFrame
 			game={game}
 			table={table}
 			name={name}
+			turn={turnText}
+			events={view.events}
 			mine={mine}
 			zones={flights.zones}
 			error={controls.error}
@@ -403,13 +420,7 @@ export function RummyTable({
 						style={mine ? styles.mine : null}
 						testID="cards-turn"
 					>
-						{!live
-							? " "
-							: mine
-								? cards.table.yourTurn
-								: fmt(cards.table.theirTurn, {
-										name: seatName(cards, table, view.turn),
-									})}
+						{turnText ?? " "}
 					</FeltText>
 					<FeltText
 						variant="secondary"
@@ -550,6 +561,15 @@ export function RummyTable({
 												name: seatName(cards, table, view.roundWinner),
 											})}
 							</FeltText>
+							{view.roundMultiplier > 1 ? (
+								<FeltText
+									variant="caption"
+									style={styles.center}
+									testID="cards-round-in-one"
+								>
+									{cards.rummy.roundInOne}
+								</FeltText>
+							) : null}
 							<ScoreBoard
 								table={table}
 								scores={view.scores}

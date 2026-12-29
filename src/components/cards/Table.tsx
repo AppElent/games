@@ -5,6 +5,7 @@ import {
 } from "@arcadeclub/core/cards/engine";
 import type { CardEvent } from "@arcadeclub/core/cards/events";
 import {
+	cardNewsSince,
 	cardTilt,
 	latestEventText,
 	nextFreshCards,
@@ -28,6 +29,8 @@ import {
 import { FullscreenGameShell } from "#/components/games/FullscreenGameShell";
 import { Toast } from "#/components/games/Toast";
 import { Avatar } from "#/components/profile/Avatar";
+import { ActionButton, FOCUS_HOME } from "#/components/table/ActionButton";
+import { TableAnnouncer } from "#/components/table/TableAnnouncer";
 import { useBotStrengthLabel } from "#/lib/games/bot-strength-label";
 import { usePresenceNow } from "#/lib/games/use-presence-now";
 import { fmt, plural, useI18n, useMessages } from "#/lib/i18n";
@@ -230,6 +233,7 @@ export function Piles({
 	landing,
 	stockAction,
 	discardAction,
+	pending = false,
 	children,
 }: {
 	stockCount: number;
@@ -238,6 +242,8 @@ export function Piles({
 	landing: boolean;
 	stockAction?: { label: string; run: () => void; pulse?: boolean };
 	discardAction?: { label: string; run: () => void; pulse?: boolean };
+	/** A move is on its way to the server. */
+	pending?: boolean;
 	children?: ReactNode;
 }) {
 	const { locale } = useI18n();
@@ -269,16 +275,16 @@ export function Piles({
 		<div className="piles">
 			{children}
 			{stockAction ? (
-				<button
-					type="button"
+				<ActionButton
 					className="pile pile-stock"
 					{...zoneAttr("stock")}
 					data-pulse={stockAction.pulse}
 					aria-label={`${stockAction.label}. ${countLabel}`}
+					pending={pending}
 					onClick={stockAction.run}
 				>
 					{stockFace}
-				</button>
+				</ActionButton>
 			) : (
 				<div
 					className="pile pile-stock"
@@ -290,17 +296,17 @@ export function Piles({
 				</div>
 			)}
 			{discardAction ? (
-				<button
-					type="button"
+				<ActionButton
 					className="pile"
 					{...zoneAttr("discard")}
 					data-landing={landing}
 					data-pulse={discardAction.pulse}
 					aria-label={discardAction.label}
+					pending={pending}
 					onClick={discardAction.run}
 				>
 					{discardFace}
-				</button>
+				</ActionButton>
 			) : (
 				<section
 					className="pile"
@@ -335,13 +341,13 @@ function AutopilotBack({
 }) {
 	const cards = useMessages().games.cards;
 	return (
-		<button
-			type="button"
+		<ActionButton
 			className="btn-gold"
+			pending={controls.pending}
 			onClick={() => controls.setAutopilot(seat, false)}
 		>
 			{cards.table.autopilotBack}
-		</button>
+		</ActionButton>
 	);
 }
 
@@ -433,6 +439,29 @@ export function Hand({
 		list.scrollBy({ left: past });
 	}, [fresh]);
 
+	// The card that has focus. Playing it unmounts it, which would drop focus to
+	// the page, so the card that takes its place (or the hand) gets focus instead.
+	const focused = useRef<{
+		card: CardId;
+		index: number;
+		element: Element;
+	} | null>(null);
+	useLayoutEffect(() => {
+		const list = scroller.current;
+		const last = focused.current;
+		if (!list || !last || hand.includes(last.card)) {
+			return;
+		}
+		focused.current = null;
+		const active = document.activeElement;
+		if (active && active !== document.body) {
+			return;
+		}
+		const slot = list.children[Math.min(last.index, hand.length - 1)];
+		const next = slot?.querySelector<HTMLElement>("button, [tabindex]");
+		(next ?? list).focus();
+	}, [hand]);
+
 	const total = hand.length;
 	// Wide enough to hit with a thumb: past this the hand scrolls instead of squeezing.
 	const minStep = Math.max(30, metrics.card * 0.3);
@@ -450,7 +479,30 @@ export function Hand({
 				className="hand"
 				data-scrolls={total > 1 && !fanned}
 				aria-label={label}
+				tabIndex={-1}
 				style={{ "--overlap": `${overlap}px` } as CSSProperties}
+				onFocus={(event) => {
+					const slot = (event.target as HTMLElement).closest("li");
+					const index = slot
+						? Array.prototype.indexOf.call(event.currentTarget.children, slot)
+						: -1;
+					focused.current =
+						index >= 0 && hand[index]
+							? { card: hand[index], index, element: event.target }
+							: null;
+				}}
+				onBlur={(event) => {
+					// Leaving a card that is still there forgets it; losing focus to its unmount does not.
+					const from = event.target;
+					window.setTimeout(() => {
+						if (from.isConnected && from === document.activeElement) {
+							return;
+						}
+						if (from.isConnected && focused.current?.element === from) {
+							focused.current = null;
+						}
+					});
+				}}
 			>
 				{hand.map((card, index) => {
 					const middle = (total - 1) / 2;
@@ -473,22 +525,6 @@ export function Hand({
 				})}
 			</ul>
 		</div>
-	);
-}
-
-/** The latest thing that happened. A polite live region narrates play for screen readers. */
-function EventTicker({
-	events,
-	table,
-}: {
-	events: readonly CardEvent[];
-	table: CardTableBundle;
-}) {
-	const words = useCardWords();
-	return (
-		<p className="ticker" aria-live="polite">
-			{latestEventText(events, words, table)}
-		</p>
 	);
 }
 
@@ -517,20 +553,75 @@ export function TurnStatus({
 	children?: ReactNode;
 }) {
 	const cards = useMessages().games.cards;
+	const words = useCardWords();
 	const you = table.you;
+	const turnText = !live
+		? null
+		: mine
+			? cards.table.yourTurn
+			: fmt(cards.table.theirTurn, { name: seatName(cards, table, turn) });
+	const eventText = latestEventText(events, words, table);
+	// Where focus goes when a status action disappears: the first line that says something.
+	const home = turnText ? "turn" : hint ? "hint" : "news";
+	const homeRef = useRef<HTMLParagraphElement | null>(null);
+	// Whether focus last went to that line. If the status changes under it (the
+	// hint goes once someone has the turn), focus follows to the new line.
+	const holding = useRef(false);
+	useEffect(() => {
+		const onFocusIn = (event: FocusEvent) => {
+			holding.current = event.target === homeRef.current;
+		};
+		// Clicking the page leaves the line without focusing anything else.
+		const onFocusOut = (event: FocusEvent) => {
+			const from = event.target;
+			if (from !== homeRef.current || !(from instanceof Element)) {
+				return;
+			}
+			window.setTimeout(() => {
+				if (from.isConnected && document.activeElement === document.body) {
+					holding.current = false;
+				}
+			});
+		};
+		document.addEventListener("focusin", onFocusIn);
+		document.addEventListener("focusout", onFocusOut);
+		return () => {
+			document.removeEventListener("focusin", onFocusIn);
+			document.removeEventListener("focusout", onFocusOut);
+		};
+	}, []);
+	useLayoutEffect(() => {
+		const line = homeRef.current;
+		if (holding.current && line && document.activeElement !== line) {
+			line.focus();
+		}
+	});
+	const homeIf = (on: boolean) =>
+		on ? { ref: homeRef, tabIndex: -1, ...FOCUS_HOME } : {};
+	const latestSeq = events.at(-1)?.seq ?? null;
+	// Everything since the last news, so a move's side effects are all said.
+	const heardSeq = useRef(latestSeq);
+	useEffect(() => {
+		heardSeq.current = latestSeq;
+	}, [latestSeq]);
 	return (
 		<>
-			<p className="status-line" data-mine={mine} aria-live="polite">
-				{!live
-					? null
-					: mine
-						? cards.table.yourTurn
-						: fmt(cards.table.theirTurn, {
-								name: seatName(cards, table, turn),
-							})}
+			<p className="status-line" data-mine={mine} {...homeIf(home === "turn")}>
+				{turnText}
 			</p>
-			{hint ? <p className="status-hint">{hint}</p> : null}
-			<EventTicker events={events} table={table} />
+			{hint ? (
+				<p className="status-hint" {...homeIf(home === "hint")}>
+					{hint}
+				</p>
+			) : null}
+			{/* The latest thing that happened; the announcer reads it out. */}
+			<p className="ticker" {...homeIf(home === "news")}>
+				{eventText}
+			</p>
+			<TableAnnouncer
+				news={cardNewsSince(events, heardSeq.current, words, table)}
+				turn={turnText}
+			/>
 			<div className="table-actions">
 				{onAutopilot(table) ? null : children}
 				{you !== null && onAutopilot(table) ? (

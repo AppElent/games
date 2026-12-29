@@ -12,7 +12,8 @@ import {
 	resolvedRules,
 } from "../cards/engine";
 import type { GinState } from "../cards/gin";
-import type { RummyState } from "../cards/rummy";
+import { buildMeld } from "../cards/melds";
+import type { RummyRules, RummyState } from "../cards/rummy";
 import type { SheddingRules, SheddingState } from "../cards/shedding";
 import {
 	houseRuleLabel,
@@ -66,6 +67,8 @@ function dealt<S extends CardGameState>(
 	) as S;
 	return { ...state, events: [], ...overrides };
 }
+
+const jokerenRules = getCardGame("jokeren").rules as RummyRules;
 
 function codeOf(run: () => unknown) {
 	try {
@@ -428,6 +431,97 @@ describe("hartenjagen switches", () => {
 		expect(scored(["noMoon"]).scores.at(-1)).toEqual([0, 26, 0]);
 		expect(scored(["noMoon"]).moon).toBeNull();
 	});
+
+	describe("no points on the first trick", () => {
+		const on = ["cleanFirstTrick"];
+		// Seat 1 has no clubs after the two of clubs is led.
+		const firstTrick = (options: string[], hand: string[], taken = 0) =>
+			midDeal(options, {
+				hands: [["C5#0"], hand, ["C9#0", "D9#0"]],
+				trick: [{ seat: 0, card: "C2#0" }],
+				turn: 1,
+				tricksTaken: [taken, 0, 0],
+				broken: false,
+			});
+		const legal = (state: TricksState) =>
+			state.hands[1].filter((card) => {
+				try {
+					act("hartenjagen", on, state, 1, { type: "play", card });
+					return true;
+				} catch {
+					return false;
+				}
+			});
+		const mixed = ["H4#0", "SQ#0", "D5#0", "S3#0"];
+
+		it("holds back hearts and the queen of spades for a void seat on trick one", () => {
+			expect(legal(firstTrick(on, mixed))).toEqual(["D5#0", "S3#0"]);
+			expect(
+				codeOf(() =>
+					act("hartenjagen", on, firstTrick(on, mixed), 1, {
+						type: "play",
+						card: "SQ#0",
+					}),
+				),
+			).toBe("cardsNoPointsFirstTrick");
+		});
+
+		it("lets a hand of only point cards play one", () => {
+			const points = ["H4#0", "SQ#0", "HK#0"];
+			expect(legal(firstTrick(on, points))).toEqual(points);
+		});
+
+		it("lets the jack of diamonds through, as it is worth less than nothing", () => {
+			const options = [...on, "jackOfDiamonds"];
+			const state = firstTrick(options, ["H4#0", "DJ#0"]);
+			const played = act("hartenjagen", options, state, 1, {
+				type: "play",
+				card: "DJ#0",
+			});
+			expect(played.trick.at(-1)).toEqual({ seat: 1, card: "DJ#0" });
+			expect(
+				codeOf(() =>
+					act("hartenjagen", options, state, 1, { type: "play", card: "H4#0" }),
+				),
+			).toBe("cardsNoPointsFirstTrick");
+		});
+
+		it("is gone from the second trick on", () => {
+			expect(legal(firstTrick(on, mixed, 1))).toEqual(mixed);
+		});
+
+		it("changes nothing without the switch", () => {
+			const played = act("hartenjagen", [], firstTrick([], mixed), 1, {
+				type: "play",
+				card: "SQ#0",
+			});
+			expect(played.trick.at(-1)).toEqual({ seat: 1, card: "SQ#0" });
+		});
+
+		it("keeps the computer to it", () => {
+			const game = getCardGame("hartenjagen");
+			for (let seed = 1; seed <= 20; seed += 1) {
+				const move = botMove(
+					game,
+					on,
+					firstTrick(on, mixed),
+					[1],
+					mulberry32(seed),
+				);
+				const action = move?.action;
+				if (action?.type !== "play") throw new Error("the bot should play");
+				expect(["D5#0", "S3#0"]).toContain(action.card);
+			}
+		});
+
+		it("is offered as an off-by-default switch", () => {
+			const game = getCardGame("hartenjagen");
+			expect(initialHouseRules(game.options)).not.toContain("cleanFirstTrick");
+			expect(
+				houseRuleSwitches(words, game, 3).map((option) => option.id),
+			).toContain("cleanFirstTrick");
+		});
+	});
 });
 
 describe("klaverjassen: no roem", () => {
@@ -519,5 +613,433 @@ describe("gin rummy: straight gin", () => {
 				?.action.type;
 		expect(move([])).toBe("knock");
 		expect(move(["straightGin"])).toBe("discard");
+	});
+});
+
+describe("jokeren: out in one go counts double", () => {
+	// Seat 0 holds three melds worth 30+ and one card to discard.
+	const hand = [
+		"SJ#0",
+		"SQ#0",
+		"SK#0",
+		"H7#0",
+		"D7#0",
+		"C7#0",
+		"D2#0",
+		"D3#0",
+		"D4#0",
+		"C9#0",
+	];
+	const state = (options: string[], over: Partial<RummyState> = {}) =>
+		dealt<RummyState>("jokeren", options, 2, {
+			hands: [hand, ["H2#0", "H5#0"]],
+			phase: "play",
+			turn: 0,
+			turnsPlayed: 4,
+			...over,
+		});
+	const goOut = (options: string[], start: RummyState) => {
+		const laid = act("jokeren", options, start, 0, {
+			type: "layDown",
+			melds: [
+				["SJ#0", "SQ#0", "SK#0"],
+				["H7#0", "D7#0", "C7#0"],
+				["D2#0", "D3#0", "D4#0"],
+			],
+		});
+		return act("jokeren", options, laid, 0, { type: "discard", card: "C9#0" });
+	};
+
+	it("doubles the others' penalty points", () => {
+		const doubled = goOut(["outInOne"], state(["outInOne"]));
+		expect(doubled.scores).toEqual([[0, 14]]);
+		expect(doubled.roundMultiplier).toBe(2);
+		expect(doubled.events.at(-1)).toMatchObject({
+			type: "roundEnd",
+			winner: 0,
+			inOne: true,
+		});
+	});
+
+	it("plays as before without the switch", () => {
+		const plain = goOut([], state([]));
+		expect(plain.scores).toEqual([[0, 7]]);
+		expect(plain.roundMultiplier).toBe(1);
+		expect(plain.events.at(-1)).not.toHaveProperty("inOne");
+	});
+
+	it("does not double for a player who opened on an earlier turn", () => {
+		const earlier = state(["outInOne"], {
+			opened: [true, false],
+			openedThisTurn: false,
+		});
+		expect(goOut(["outInOne"], earlier).scores).toEqual([[0, 7]]);
+	});
+});
+
+describe("jokeren: the discard must be used", () => {
+	const options = ["discardMustBeUsed"];
+	const state = (hands: string[][], over: Partial<RummyState> = {}) =>
+		dealt<RummyState>("jokeren", options, 2, {
+			hands,
+			discard: ["SK#0"],
+			phase: "draw",
+			turn: 0,
+			turnsPlayed: 4,
+			...over,
+		});
+
+	it("refuses the discard when it can't go into a meld this turn", () => {
+		const start = state([["H2#0", "C5#0", "D9#0", "S4#0"], ["D2#0"]]);
+		expect(
+			codeOf(() => act("jokeren", options, start, 0, { type: "takeDiscard" })),
+		).toBe("cardsDiscardMustBeUsed");
+		// Without the switch the same take is fine.
+		const plain = dealt<RummyState>("jokeren", [], 2, {
+			...start,
+			events: [],
+		});
+		expect(act("jokeren", [], plain, 0, { type: "takeDiscard" }).phase).toBe(
+			"play",
+		);
+	});
+
+	it("refuses a take that can't reach the opening points", () => {
+		// S2-S3-S4 is a run, but only 9 points towards the 30 to open.
+		const start = state([["S2#0", "S3#0", "H2#0", "C5#0"], ["D2#0"]], {
+			discard: ["S4#0"],
+		});
+		expect(
+			codeOf(() => act("jokeren", options, start, 0, { type: "takeDiscard" })),
+		).toBe("cardsDiscardMustBeUsed");
+		const enough = state(
+			[["S2#0", "S3#0", "H9#0", "C9#0", "D9#0", "C5#0"], ["D2#0"]],
+			{ discard: ["S4#0"] },
+		);
+		expect(
+			act("jokeren", options, enough, 0, { type: "takeDiscard" }).phase,
+		).toBe("play");
+	});
+
+	it("blocks discarding until the card is laid", () => {
+		const start = state([
+			["SQ#0", "SJ#0", "H9#0", "C9#0", "D9#0", "C5#0"],
+			["D2#0"],
+		]);
+		const took = act("jokeren", options, start, 0, { type: "takeDiscard" });
+		expect(
+			codeOf(() =>
+				act("jokeren", options, took, 0, { type: "discard", card: "C5#0" }),
+			),
+		).toBe("cardsUseDiscardFirst");
+		const laid = act("jokeren", options, took, 0, {
+			type: "layDown",
+			melds: [["SJ#0", "SQ#0", "SK#0"]],
+		});
+		expect(laid.opened[0]).toBe(true);
+		expect(
+			act("jokeren", options, laid, 0, { type: "discard", card: "C5#0" }).turn,
+		).toBe(1);
+	});
+
+	it("allows other melds first, but not ones that strand the card", () => {
+		const start = state(
+			[
+				["SQ#0", "HQ#0", "DQ#0", "SJ#0", "H9#0", "C9#0", "D9#0", "C5#0"],
+				["D2#0"],
+			],
+			{ opened: [true, false] },
+		);
+		const took = act("jokeren", options, start, 0, { type: "takeDiscard" });
+		const nines = act("jokeren", options, took, 0, {
+			type: "layDown",
+			melds: [["H9#0", "C9#0", "D9#0"]],
+		});
+		expect(nines.melds).toHaveLength(1);
+		expect(
+			codeOf(() =>
+				act("jokeren", options, nines, 0, {
+					type: "layDown",
+					melds: [["SQ#0", "HQ#0", "DQ#0"]],
+				}),
+			),
+		).toBe("cardsKeepDiscardUsable");
+	});
+
+	it("lets the card be laid after opening from the hand", () => {
+		const run = buildMeld(["S10#0", "SJ#0", "SQ#0"], jokerenRules);
+		if (!run) throw new Error("run");
+		const start = state([["HQ#0", "DQ#0", "CQ#0", "C5#0", "H2#0"], ["D2#0"]], {
+			melds: [{ ...run, id: 1 }],
+		});
+		const took = act("jokeren", options, start, 0, { type: "takeDiscard" });
+		const opened = act("jokeren", options, took, 0, {
+			type: "layDown",
+			melds: [["HQ#0", "DQ#0", "CQ#0"]],
+		});
+		const laid = act("jokeren", options, opened, 0, {
+			type: "layDown",
+			additions: [{ meldId: 1, cards: ["SK#0"] }],
+		});
+		expect(
+			act("jokeren", options, laid, 0, { type: "discard", card: "C5#0" }).turn,
+		).toBe(1);
+	});
+
+	it("takes a three of a four, and a run built on with two cards", () => {
+		const opened = { opened: [true, false] };
+		const sevens = state([["S7#0", "D7#0", "C7#0"], ["D2#0"]], {
+			...opened,
+			discard: ["H7#0"],
+		});
+		const took = act("jokeren", options, sevens, 0, { type: "takeDiscard" });
+		const laid = act("jokeren", options, took, 0, {
+			type: "layDown",
+			melds: [["H7#0", "S7#0", "D7#0"]],
+		});
+		expect(
+			act("jokeren", options, laid, 0, { type: "discard", card: "C7#0" })
+				.roundWinner,
+		).toBe(0);
+		const run = buildMeld(["S9#0", "S10#0", "SJ#0"], jokerenRules);
+		if (!run) throw new Error("run");
+		const gap = state([["SQ#0", "C5#0", "H2#0"], ["D2#0"]], {
+			...opened,
+			melds: [{ ...run, id: 1 }],
+		});
+		expect(act("jokeren", options, gap, 0, { type: "takeDiscard" }).phase).toBe(
+			"play",
+		);
+	});
+
+	it("lets a joker that was taken come back and go out", () => {
+		const start = state([["SJ#0", "SQ#0", "SK#0"], ["D2#0"]], {
+			opened: [true, false],
+			discard: ["JK#0"],
+		});
+		const took = act("jokeren", options, start, 0, { type: "takeDiscard" });
+		const laid = act("jokeren", options, took, 0, {
+			type: "layDown",
+			melds: [["SJ#0", "SQ#0", "JK#0"]],
+		});
+		const swapped = act("jokeren", options, laid, 0, {
+			type: "layDown",
+			swaps: [{ meldId: laid.melds[0].id, card: "SK#0" }],
+		});
+		expect(swapped.hands[0]).toEqual(["JK#0"]);
+		expect(
+			act("jokeren", options, swapped, 0, { type: "discard", card: "JK#0" })
+				.roundWinner,
+		).toBe(0);
+	});
+
+	it("refuses an unopened player a card only the table could take", () => {
+		const run = buildMeld(["S10#0", "SJ#0", "SQ#0"], jokerenRules);
+		if (!run) throw new Error("run");
+		const anyMeld = ["discardMustBeUsed", "openAnyMeld"];
+		const start = dealt<RummyState>("jokeren", anyMeld, 2, {
+			hands: [["H2#0", "C5#0", "D9#0"], ["D2#0"]],
+			discard: ["SK#0"],
+			melds: [{ ...run, id: 1 }],
+			phase: "draw",
+			turn: 0,
+			turnsPlayed: 4,
+		});
+		expect(
+			codeOf(() => act("jokeren", anyMeld, start, 0, { type: "takeDiscard" })),
+		).toBe("cardsDiscardMustBeUsed");
+	});
+
+	it("lets an opened player take a card that extends a meld on the table", () => {
+		const run = buildMeld(["S10#0", "SJ#0", "SQ#0"], jokerenRules);
+		if (!run) throw new Error("run");
+		const over = { opened: [true, false], melds: [{ ...run, id: 1 }] };
+		const fits = state([["H2#0", "C5#0", "D9#0"], ["D2#0"]], over);
+		const took = act("jokeren", options, fits, 0, { type: "takeDiscard" });
+		const laid = act("jokeren", options, took, 0, {
+			type: "layDown",
+			additions: [{ meldId: 1, cards: ["SK#0"] }],
+		});
+		expect(laid.melds[0].cards).toContain("SK#0");
+		const misfit = state([["H2#0", "C5#0", "D9#0"], ["D2#0"]], {
+			...over,
+			discard: ["H8#0"],
+		});
+		expect(
+			codeOf(() => act("jokeren", options, misfit, 0, { type: "takeDiscard" })),
+		).toBe("cardsDiscardMustBeUsed");
+	});
+
+	it("takes a card any legal meld can use, jokers and high aces too", () => {
+		const ace = state([["SQ#0", "SK#0", "S5#0", "H2#0", "C3#0"], ["D2#0"]], {
+			discard: ["SA#0"],
+		});
+		const took = act("jokeren", options, ace, 0, { type: "takeDiscard" });
+		expect(
+			act("jokeren", options, took, 0, {
+				type: "layDown",
+				melds: [["SQ#0", "SK#0", "SA#0"]],
+			}).opened[0],
+		).toBe(true);
+		const joker = state([["SK#0", "HK#0", "DK#0", "H2#0", "C5#0"], ["D2#0"]], {
+			discard: ["JK#0"],
+		});
+		expect(
+			act("jokeren", options, joker, 0, { type: "takeDiscard" }).phase,
+		).toBe("play");
+	});
+
+	it("keeps back the queen a table run needs when opening", () => {
+		const run = buildMeld(["S9#0", "S10#0", "SJ#0"], jokerenRules);
+		if (!run) throw new Error("run");
+		const start = state(
+			[["SQ#0", "HQ#0", "DQ#0", "CQ#0", "H2#0", "C5#0"], ["D2#0"]],
+			{ melds: [{ ...run, id: 1 }], nextMeldId: 2 },
+		);
+		const took = act("jokeren", options, start, 0, { type: "takeDiscard" });
+		const laid = act("jokeren", options, took, 0, {
+			type: "layDown",
+			melds: [["HQ#0", "DQ#0", "CQ#0"]],
+			additions: [{ meldId: 1, cards: ["SQ#0", "SK#0"] }],
+		});
+		expect(laid.hands[0]).toEqual(["H2#0", "C5#0"]);
+	});
+
+	it("opens with both copies of a run to lay the card on the table", () => {
+		const run = buildMeld(["D10#0", "DJ#0", "DQ#0"], jokerenRules);
+		if (!run) throw new Error("run");
+		const start = state(
+			[["S7#0", "S8#0", "S9#0", "S7#1", "S8#1", "S9#1", "C2#0"], ["D2#0"]],
+			{ melds: [{ ...run, id: 1 }], nextMeldId: 2, discard: ["DK#0"] },
+		);
+		expect(
+			act("jokeren", options, start, 0, { type: "takeDiscard" }).phase,
+		).toBe("play");
+	});
+
+	it("autopilot finishes a turn the player left with the card in hand", () => {
+		const run = buildMeld(["S10#0", "SJ#0", "SQ#0"], jokerenRules);
+		if (!run) throw new Error("run");
+		const game = getCardGame("jokeren");
+		const start = state([["HQ#0", "DQ#0", "CQ#0", "C5#0", "H2#0"], ["D2#0"]], {
+			melds: [{ ...run, id: 1 }],
+			nextMeldId: 2,
+		});
+		const took = act("jokeren", options, start, 0, { type: "takeDiscard" });
+		let table = act("jokeren", options, took, 0, {
+			type: "layDown",
+			melds: [["HQ#0", "DQ#0", "CQ#0"]],
+		});
+		for (let step = 0; step < 3 && table.turn === 0; step += 1) {
+			const move = botMove(game, options, table, [0]);
+			if (!move) throw new Error("bot stalled");
+			table = act("jokeren", options, table, 0, move.action);
+		}
+		expect(table.turn).toBe(1);
+		expect(table.melds[0].cards).toContain("SK#0");
+	});
+
+	it("bots go out in one go with the taken card on the table", () => {
+		const both = ["discardMustBeUsed", "outInOne"];
+		const game = getCardGame("jokeren");
+		const run = buildMeld(["S10#0", "SJ#0", "SQ#0"], jokerenRules);
+		if (!run) throw new Error("run");
+		let table = dealt<RummyState>("jokeren", both, 2, {
+			hands: [
+				[
+					"H2#0",
+					"H3#0",
+					"H4#0",
+					"D8#0",
+					"S8#0",
+					"H8#0",
+					"C5#0",
+					"C6#0",
+					"C7#0",
+					"D10#0",
+					"DJ#0",
+					"DQ#0",
+					"C2#0",
+				],
+				["H5#0", "H6#0"],
+			],
+			melds: [{ ...run, id: 1 }],
+			nextMeldId: 2,
+			opened: [false, true],
+			discard: ["SK#0"],
+			phase: "draw",
+			turn: 0,
+			turnsPlayed: 2,
+		});
+		for (let step = 0; step < 4 && table.phase !== "roundOver"; step += 1) {
+			const move = botMove(game, both, table, [0], mulberry32(5));
+			if (!move) throw new Error("bot stalled");
+			table = act("jokeren", both, table, 0, move.action);
+		}
+		expect(table.phase).toBe("roundOver");
+		expect(table.roundMultiplier).toBe(2);
+	});
+
+	it("cannot be on with stock only", () => {
+		const game = getCardGame("jokeren");
+		expect(
+			toggleHouseRule(game.options, ["stockOnly"], "discardMustBeUsed"),
+		).toEqual(["discardMustBeUsed"]);
+		expect(
+			codeOf(() =>
+				normalizeHouseRules(game.options, ["stockOnly", "discardMustBeUsed"]),
+			),
+		).toBe("cardsOptionsClash");
+	});
+
+	it("bots on autopilot lay the card they took", () => {
+		const start = state([
+			["SQ#0", "SJ#0", "H9#0", "C9#0", "D9#0", "C5#0"],
+			["D2#0"],
+		]);
+		const draw = botMove(getCardGame("jokeren"), options, start, [0]);
+		expect(draw?.action).toEqual({ type: "takeDiscard" });
+		const took = act("jokeren", options, start, 0, { type: "takeDiscard" });
+		const lay = botMove(getCardGame("jokeren"), options, took, [0]);
+		expect(lay?.action.type).toBe("layDown");
+		const laid = act("jokeren", options, took, 0, lay?.action as CardAction);
+		expect(laid.hands[0]).not.toContain("SK#0");
+	});
+
+	it("bots still go out in one go for the double", () => {
+		const both = ["discardMustBeUsed", "outInOne"];
+		const game = getCardGame("jokeren");
+		let table = dealt<RummyState>("jokeren", both, 2, {
+			hands: [
+				[
+					"SJ#0",
+					"SQ#0",
+					"S7#0",
+					"D7#0",
+					"C7#0",
+					"D2#0",
+					"D3#0",
+					"D4#0",
+					"C9#0",
+					"C10#0",
+					"CJ#0",
+					"CQ#0",
+					"H2#0",
+				],
+				["H5#0", "H6#0"],
+			],
+			discard: ["SK#0"],
+			phase: "draw",
+			turn: 0,
+			turnsPlayed: 2,
+		});
+		for (let step = 0; step < 4 && table.phase !== "roundOver"; step += 1) {
+			const move = botMove(game, both, table, [0], mulberry32(5));
+			if (!move) throw new Error("bot stalled");
+			table = act("jokeren", both, table, 0, move.action);
+		}
+		expect(table.phase).toBe("roundOver");
+		expect(table.roundMultiplier).toBe(2);
+		expect(table.scores).toEqual([[0, 22]]);
 	});
 });

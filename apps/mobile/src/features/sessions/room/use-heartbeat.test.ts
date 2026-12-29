@@ -39,6 +39,23 @@ afterEach(() => {
 	jest.restoreAllMocks();
 });
 
+it("skips a beat whose timer fires while the app is in the background", async () => {
+	const { unmount } = await renderHook(() => useHeartbeat(SEAT));
+	expect(mockBeat).toHaveBeenCalledTimes(1);
+	const appState = AppState as { currentState: unknown };
+	const before = appState.currentState;
+	appState.currentState = "background";
+	try {
+		await act(async () => jest.advanceTimersByTime(HEARTBEAT_MS * 2));
+		expect(mockBeat).toHaveBeenCalledTimes(1);
+	} finally {
+		appState.currentState = before;
+	}
+	await act(async () => toState("active"));
+	expect(mockBeat).toHaveBeenCalledTimes(2);
+	await unmount();
+});
+
 it("beats at once, on the interval, and when the app is back in front", async () => {
 	const { unmount } = await renderHook(() => useHeartbeat(SEAT));
 	expect(mockBeat).toHaveBeenCalledTimes(1);
@@ -78,11 +95,12 @@ it("sets the server clock from the reply, whatever this phone's clock says", asy
 	expect(serverClock.now() - Date.now()).toBe(SKEW);
 });
 
-it("learns nothing from a beat sent offline, whose reply waited in a queue", async () => {
-	serverClock.sample(Date.now(), Date.now(), Date.now());
+it("sends nothing offline, where a beat would land late, and beats again on reconnecting", async () => {
 	mockOnline = false;
-	await renderHook(() => useHeartbeat(SEAT));
-	await act(async () => {});
+	const { rerender } = await renderHook(() => useHeartbeat(SEAT));
+	await act(async () => jest.advanceTimersByTime(HEARTBEAT_MS * 2));
+	expect(mockBeat).not.toHaveBeenCalled();
+	mockOnline = true;
+	await rerender({});
 	expect(mockBeat).toHaveBeenCalledTimes(1);
-	expect(serverClock.now() - Date.now()).toBe(0);
 });

@@ -128,6 +128,14 @@ export const profile = {
 			allow: "Turn on",
 			notNow: "Not now",
 		},
+		reminder: {
+			label: "Daily puzzle reminder",
+			hint: "One notification a day, at the time you choose",
+			time: "Time",
+			title: "Daily puzzle",
+			body: "Today's Sudoku is ready.",
+			blocked: "The daily puzzle reminder is off in Android's settings.",
+		},
 		push: {
 			turnTitle: "Your turn",
 			turnBody: "{game} is waiting on you.",
@@ -215,6 +223,16 @@ export const profile = {
 			from: "{name} invites you to {game}",
 			join: "Open join screen",
 			dismiss: "Dismiss",
+		},
+		blocked: {
+			show: "Show blocked players",
+			more: "Show more",
+			hide: "Hide blocked players",
+			title: "Blocked players",
+			unblock: "Unblock",
+			unblockLabel: "Unblock {name}",
+			empty: "You haven't blocked anyone.",
+			note: "Unblocking doesn't bring back a friendship. They can send you a request again.",
 		},
 		invite: {
 			action: "Invite a friend",

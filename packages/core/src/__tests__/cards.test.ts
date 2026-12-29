@@ -25,6 +25,7 @@ import {
 	type GinAction,
 	type GinRules,
 	type GinState,
+	knockArrangements,
 	viewGin,
 } from "../cards/gin";
 import {
@@ -1127,6 +1128,23 @@ describe("full games between computer players", () => {
 		}
 	}, 60_000);
 
+	it.each([2, 3, 4])(
+		"jokeren bots never stall with the discard and out-in-one rules, %i seats",
+		(seats) => {
+			for (let seed = 1; seed <= 150; seed += 1) {
+				expect(
+					playOut(
+						getCardGame("jokeren"),
+						["discardMustBeUsed", "outInOne"],
+						seats,
+						seed,
+					).phase,
+				).toBe("finished");
+			}
+		},
+		60_000,
+	);
+
 	// A throwing bot move freezes a live table for good, so play plenty of matches.
 	it.each([2, 3, 4])(
 		"jokeren bots never make an illegal move with %i seats",
@@ -1169,9 +1187,11 @@ describe("full games between computer players", () => {
 			],
 		],
 		["jokeren", ["fullMatch", "stockOnly", "openAt40"]],
+		["jokeren", ["discardMustBeUsed", "outInOne", "openAnyMeld"]],
 		["klaverjassen", ["forcedTrump", "amsterdams", "shortMatch"]],
 		["eenentwintigen", ["doubleDown", "bankHitsSoft17", "longMatch"]],
 		["gin-rummy", ["shortMatch"]],
+		["gin-rummy", ["upcardPass", "matchBonuses", "shortMatch"]],
 	] as const)("%s finishes with every house rule on", (id, options) => {
 		for (let seed = 1; seed <= 12; seed += 1) {
 			const game = getCardGame(id);
@@ -1820,6 +1840,293 @@ describe("gin rummy", () => {
 			);
 			expect(scored.result?.laidOff).toEqual([]);
 		});
+	});
+
+	describe("first upcard", () => {
+		const upRules = resolvedRules(getCardGame("gin-rummy"), ["upcardPass"], 2)
+			.rules as GinRules;
+		const dealt = () => createGin(upRules, 2, seeded(3), 1);
+
+		it("stays off unless the table chose it", () => {
+			expect(createGin(rules, 2, seeded(3), 1).phase).toBe("draw");
+			expect(dealt()).toMatchObject({ phase: "upcard", turn: 0 });
+		});
+
+		it("keeps the stock closed until the upcard is taken or both passed", () => {
+			const state = dealt();
+			expectRule(
+				() => act(state, 0, { type: "drawStock" }, upRules),
+				"cardsUpcardFirst",
+			);
+			const passed = act(state, 0, { type: "passUpcard" }, upRules);
+			expect(passed).toMatchObject({ phase: "upcard", turn: 1 });
+			expectRule(
+				() => act(passed, 1, { type: "drawStock" }, upRules),
+				"cardsUpcardFirst",
+			);
+			const both = act(passed, 1, { type: "passUpcard" }, upRules);
+			expect(both).toMatchObject({ phase: "draw", turn: 0 });
+			expect(both.upcardPassed).toEqual([0, 1]);
+			expectRule(
+				() => act(both, 0, { type: "takeDiscard" }, upRules),
+				"cardsUpcardPassed",
+			);
+			expectRule(
+				() => act(both, 0, { type: "passUpcard" }, upRules),
+				"cardsNoUpcard",
+			);
+			const drew = act(both, 0, { type: "drawStock" }, upRules);
+			expect(drew).toMatchObject({ phase: "play", turn: 0 });
+			expect(drew.upcardPassed).toBeUndefined();
+			expect(drew.hands[0]).toHaveLength(11);
+		});
+
+		it("lets the non-dealer take it and play on", () => {
+			const state = dealt();
+			const top = state.discard.at(-1);
+			const took = act(state, 0, { type: "takeDiscard" }, upRules);
+			expect(took).toMatchObject({ phase: "play", takenDiscard: top });
+			expect(took.upcardPassed).toBeUndefined();
+		});
+
+		it("lets the dealer take it after the non-dealer passed", () => {
+			const passed = act(dealt(), 0, { type: "passUpcard" }, upRules);
+			expectRule(
+				() => act(passed, 0, { type: "takeDiscard" }, upRules),
+				"notYourTurn",
+			);
+			const took = act(passed, 1, { type: "takeDiscard" }, upRules);
+			expect(took).toMatchObject({ phase: "play", turn: 1 });
+			const card = took.hands[1].find((held) => held !== took.takenDiscard);
+			const next = act(took, 1, { type: "discard", card: card ?? "" }, upRules);
+			expect(next).toMatchObject({ phase: "draw", turn: 0 });
+		});
+
+		it("shows who passed, and the bot passes an upcard it can't use", () => {
+			const passed = act(dealt(), 0, { type: "passUpcard" }, upRules);
+			expect(viewGin(upRules, passed, 1).upcardPassed).toEqual([0]);
+			const state = ginState(
+				["S2 S3 H9 C9 D8 HK CQ DJ S7 H4", "S5 H8 DQ C3 C4 D5 SK DK C7 H2"],
+				{ phase: "upcard", discard: ["S4#0"], upcardPassed: [] },
+			);
+			expect(botGinMove(upRules, state, [0])?.action).toEqual({
+				type: "takeDiscard",
+			});
+			const useless = { ...state, discard: ["CK#0"] };
+			expect(botGinMove(upRules, useless, [0])?.action).toEqual({
+				type: "passUpcard",
+			});
+			const both = { ...useless, phase: "draw" as const, upcardPassed: [0, 1] };
+			expect(botGinMove(upRules, both, [0])?.action).toEqual({
+				type: "drawStock",
+			});
+		});
+	});
+
+	describe("match bonuses", () => {
+		const bonusRules = resolvedRules(
+			getCardGame("gin-rummy"),
+			["matchBonuses"],
+			2,
+		).rules as GinRules;
+		/** Seat 0 knocks with 2 deadwood on 99; the defender keeps 16. */
+		const finishing = (scores: number[][]) =>
+			act(
+				act(
+					ginState([`${KNOCKER} C2 CK`, DEFENDER_HAND], { scores }),
+					0,
+					{
+						type: "knock",
+						card: "CK#0",
+					},
+					bonusRules,
+				),
+				1,
+				{ type: "finishLayoff" },
+				bonusRules,
+			);
+		const DEFENDER_HAND = "S5 H8 DQ C3 C4 HK SK DK C7 H2";
+
+		it("adds a game bonus, a box per hand won, and doubles a shutout", () => {
+			const over = finishing([
+				[50, 0],
+				[49, 0],
+			]);
+			expect(over.phase).toBe("finished");
+			// This hand scores 37: the defender keeps 39 deadwood, the knocker 2.
+			const hands = over.scores.reduce((sum, row) => sum + row[0], 0);
+			expect(over.bonuses).toEqual({
+				game: [100, 0],
+				box: [75, 0],
+				handsWon: [3, 0],
+				shutout: [hands + 175, 0],
+				total: [(hands + 175) * 2, 0],
+			});
+			expect(viewGin(bonusRules, over, 1).bonuses).toEqual(over.bonuses);
+		});
+
+		it("gives the loser a box per hand won and no shutout", () => {
+			const over = finishing([
+				[90, 0],
+				[0, 30],
+			]);
+			const hands = over.scores.reduce((sum, row) => sum + row[0], 0);
+			expect(over.bonuses).toEqual({
+				game: [100, 0],
+				box: [50, 25],
+				handsWon: [2, 1],
+				shutout: [0, 0],
+				total: [hands + 150, 55],
+			});
+		});
+
+		it("adds nothing on a table without the switch", () => {
+			const over = act(
+				act(
+					ginState([`${KNOCKER} C2 CK`, DEFENDER_HAND], {
+						scores: [[99, 0]],
+					}),
+					0,
+					{ type: "knock", card: "CK#0" },
+				),
+				1,
+				{ type: "finishLayoff" },
+			);
+			expect(over.phase).toBe("finished");
+			expect(over.bonuses).toBeNull();
+			expect(viewGin(rules, over, 0).bonuses).toBeNull();
+		});
+	});
+
+	describe("choosing melds to knock with", () => {
+		// 6-7-8-9 of hearts and three more nines: the nine of hearts fits either.
+		const HAND = "H6 H7 H8 H9 C9 D9 S9 SA S2 CK DK";
+
+		it("offers the least deadwood first, then the other ways", () => {
+			const hand = ids("H6 H7 H8 H9 C9 D9 S9 SA S2 CK");
+			const options = knockArrangements(hand, { ...rules, knockLimit: 13 });
+			expect(options[0].points).toBe(13);
+			const shapes = options.map((option) =>
+				option.melds.map((meld) => [...meld.cards].sort().join()).sort(),
+			);
+			expect(shapes).toContainEqual(
+				[
+					ids("C9 D9 H9 S9").sort().join(),
+					ids("H6 H7 H8").sort().join(),
+				].sort(),
+			);
+			expect(shapes).toContainEqual(
+				[
+					ids("C9 D9 S9").sort().join(),
+					ids("H6 H7 H8 H9").sort().join(),
+				].sort(),
+			);
+			// Never one that leaves out a nine its set could take.
+			for (const option of options) {
+				expect(option.deadwood).not.toContain("H9#0");
+			}
+		});
+
+		it("offers a run cut short at the real knock limit", () => {
+			// H5 left out costs 5 points but keeps H6 and H7 off the hearts run.
+			const hand = ids("H2 H3 H4 H5 S7 S8 S9 S10 SJ DA");
+			const options = knockArrangements(hand, rules);
+			expect(options[0].points).toBe(1);
+			expect(options.map((option) => option.deadwood.sort())).toContainEqual(
+				ids("DA H5").sort(),
+			);
+			for (const option of options) {
+				expect(option.points).toBeLessThanOrEqual(rules.knockLimit);
+			}
+		});
+
+		it("offers keeping a whole run back so the defender can't lay off", () => {
+			// Ace to three of hearts kept back is 7 points of deadwood, but the
+			// defender's four and five of hearts then have nowhere to go.
+			const hand = ids("HA H2 H3 S7 S8 S9 C7 C8 C9 DA");
+			const options = knockArrangements(hand, rules);
+			expect(options[0].points).toBe(1);
+			expect(options.map((option) => option.deadwood.sort())).toContainEqual(
+				ids("HA H2 H3 DA").sort(),
+			);
+		});
+
+		it("offers one way to lay a long run, however it splits", () => {
+			const options = knockArrangements(
+				ids("HA H2 H3 H4 H5 H6 H7 H8 H9 CA"),
+				rules,
+			);
+			const keys = options.map((option) => option.deadwood.sort().join());
+			expect(new Set(keys).size).toBe(keys.length);
+		});
+
+		it("lays open the chosen melds so the ten of hearts can't go on", () => {
+			const state = ginState([HAND, "H10 HJ C3 C4 C6 D2 D3 D4 SQ SJ"]);
+			const knocked = act(
+				state,
+				0,
+				{
+					type: "knock",
+					card: "DK#0",
+					melds: [ids("H6 H7 H8"), ids("C9 D9 H9 S9")],
+				},
+				{ ...rules, knockLimit: 13 },
+			);
+			expect(knocked.phase).toBe("layoff");
+			expect(knocked.hands[0]).toEqual(ids("SA S2 CK"));
+			const run = knocked.melds.find((meld) => meld.kind === "run");
+			expect(run?.cards).toEqual(ids("H6 H7 H8"));
+			expectRule(
+				() =>
+					act(
+						knocked,
+						1,
+						{ type: "layOff", meldId: run?.id ?? 0, cards: ids("H10") },
+						{ ...rules, knockLimit: 13 },
+					),
+				"cardsDoesNotExtend",
+			);
+		});
+
+		it("refuses melds that aren't in the hand, overlap, or don't form", () => {
+			const state = ginState([HAND, DEFENDER_FOR_MELDS]);
+			const knock = (melds: string[][]) => () =>
+				act(
+					state,
+					0,
+					{
+						type: "knock",
+						card: "DK#0",
+						melds: melds.map((m) => ids(m.join(" "))),
+					},
+					{ ...rules, knockLimit: 13 },
+				);
+			expectRule(
+				knock([
+					["H6", "H7", "H8"],
+					["H8", "C9", "D9"],
+				]),
+				"cardsKnockMeldsInvalid",
+			);
+			expectRule(knock([["H6", "H7", "DK"]]), "cardsKnockMeldsInvalid");
+			expectRule(knock([["H5", "H6", "H7"]]), "cardsKnockMeldsInvalid");
+			expectRule(knock([["H6", "H7", "SA"]]), "cardsKnockMeldsInvalid");
+		});
+
+		it("refuses a chosen arrangement over the knock limit", () => {
+			const state = ginState([HAND, DEFENDER_FOR_MELDS]);
+			expectRule(
+				() =>
+					act(state, 0, {
+						type: "knock",
+						card: "DK#0",
+						melds: [ids("H6 H7 H8 H9"), ids("C9 D9 S9")],
+					}),
+				"cardsKnockTooHigh",
+			);
+		});
+
+		const DEFENDER_FOR_MELDS = "H10 HJ C3 C4 C6 D2 D3 D4 SQ SJ";
 	});
 
 	describe("computer player", () => {

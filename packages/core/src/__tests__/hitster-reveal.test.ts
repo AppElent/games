@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { getHitsterStealResult } from "../hitster";
 import { getPlayableHitsterCards } from "../hitster-packs";
 import { resolveHitsterReveal as resolve } from "../hitster-reveal";
 
@@ -99,6 +100,52 @@ describe("resolveHitsterReveal", () => {
 		expect(after.timelines[1].cardIds).toEqual([oldest.id]);
 		expect(after.lastRecap.stealResults).toEqual([
 			{ participantId: "b", correct: true, wonCard: false },
+		]);
+		const recap = after.lastRecap;
+		expect(
+			getHitsterStealResult(
+				recap.stealResults[0],
+				recap.cardWonByParticipantId === recap.activeParticipantId,
+			),
+		).toBe("activeRight");
+	});
+
+	it("tells a later correct steal that an earlier one took the card", () => {
+		const after = resolveHitsterReveal(
+			originalGame({
+				turnOrder: ["a", "b", "c"],
+				timelines: [
+					{ participantId: "a", cardIds: [oldest.id] },
+					{ participantId: "b", cardIds: [oldest.id] },
+					{ participantId: "c", cardIds: [oldest.id] },
+				],
+				tokens: [
+					{ participantId: "a", tokens: 2 },
+					{ participantId: "b", tokens: 1 },
+					{ participantId: "c", tokens: 1 },
+				],
+				pendingGuess: { participantId: "a", ...wrongDrop },
+				stealClaims: [
+					{ participantId: "c", dropIndex: 1, submittedAt: 9 },
+					{ participantId: "b", dropIndex: 1, submittedAt: 5 },
+				],
+			}),
+			newest.id,
+			["a", "b", "c"],
+		);
+		const recap = after.lastRecap;
+		expect(recap.cardWonByParticipantId).toBe("b");
+		expect(
+			recap.stealResults.map((steal) => [
+				steal.participantId,
+				getHitsterStealResult(
+					steal,
+					recap.cardWonByParticipantId === recap.activeParticipantId,
+				),
+			]),
+		).toEqual([
+			["b", "won"],
+			["c", "beaten"],
 		]);
 	});
 

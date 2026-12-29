@@ -19,6 +19,7 @@ import {
 	RANKS,
 	type Rank,
 	removeCard,
+	SUITS,
 } from "./deck";
 import { type CardEvent, pushEvent } from "./events";
 import {
@@ -41,6 +42,17 @@ export type RummyRules = MeldRules & {
 	openingPoints: number;
 	/** The top of the discard pile may be drawn instead of the stock. */
 	takeFromDiscard: boolean;
+	/**
+	 * The taken discard must go into a meld on the same turn: it may only be
+	 * taken when it can, no lay-down may leave it without a way in, and the
+	 * turn cannot end on a discard until it has gone in.
+	 */
+	discardMustBeUsed: boolean;
+	/**
+	 * Multiplies the others' penalty points when a player who had not opened
+	 * lays down their whole hand in one turn (in één keer uit). 1 is no bonus.
+	 */
+	outInOneMultiplier: number;
 	/** Rounds in a match; lowest penalty total wins. */
 	rounds: number;
 	/** Turns before a stalled round is called off and scored as it stands. */
@@ -63,6 +75,12 @@ export type RummyState = {
 	scores: number[][];
 	/** Taken from the discard pile this turn: may not go straight back. */
 	takenDiscard: CardId | null;
+	/** The seat to play opened on this turn. Optional: older tables lack it. */
+	openedThisTurn?: boolean;
+	/** The card taken from the discard pile this turn has gone into a meld. */
+	discardUsed?: boolean;
+	/** What the last round's penalty points were multiplied by; absent is 1. */
+	roundMultiplier?: number;
 	turnsPlayed: number;
 	roundWinner: number | null;
 	winners: number[];
@@ -106,9 +124,13 @@ export type RummyView = {
 	handCounts: number[];
 	hand: CardId[];
 	takenDiscard: CardId | null;
+	/** Under `discardMustBeUsed`: the taken card, until it goes into a meld. */
+	discardToUse: CardId | null;
 	scores: number[][];
 	totals: number[];
 	roundWinner: number | null;
+	/** 2 when the round's winner went out in one turn under that house rule. */
+	roundMultiplier: number;
 	/** Everyone's hand, only once the round is over. */
 	revealed: CardId[][] | null;
 	winners: number[];
@@ -138,6 +160,8 @@ export function createRummy(
 		round: carried?.round ?? 1,
 		scores: carried?.scores ?? [],
 		takenDiscard: null,
+		openedThisTurn: false,
+		discardUsed: false,
 		turnsPlayed: 0,
 		roundWinner: null,
 		winners: [],
@@ -170,10 +194,21 @@ function totalsOf(scores: readonly number[][], seats: number) {
 }
 
 function endRound(rules: RummyRules, state: RummyState, winner: number | null) {
-	const round = state.hands.map((hand) => handPoints(hand, rules));
+	const inOne =
+		winner !== null &&
+		state.openedThisTurn === true &&
+		rules.outInOneMultiplier > 1;
+	const multiplier = inOne ? rules.outInOneMultiplier : 1;
+	const round = state.hands.map((hand) => handPoints(hand, rules) * multiplier);
 	state.scores.push(round);
 	state.roundWinner = winner;
-	pushEvent(state, { type: "roundEnd", winner, round: state.round });
+	state.roundMultiplier = multiplier;
+	pushEvent(state, {
+		type: "roundEnd",
+		winner,
+		round: state.round,
+		...(inOne ? { inOne: true } : {}),
+	});
 	if (state.round >= rules.rounds) {
 		state.phase = "finished";
 		const totals = totalsOf(state.scores, state.hands.length);
@@ -214,6 +249,17 @@ function applyLayDown(
 	if (newMelds.length + additions.length + swaps.length === 0) {
 		throw new GameRuleError("cardsNothingToLay");
 	}
+	const taken = state.takenDiscard;
+	if (
+		taken !== null &&
+		[
+			...newMelds.flat(),
+			...additions.flatMap((addition) => addition.cards),
+			...swaps.map((swap) => swap.card),
+		].includes(taken)
+	) {
+		state.discardUsed = true;
+	}
 	const take = (card: CardId) => {
 		if (!removeCard(hand, card)) {
 			throw new GameRuleError("cardsNotInHand");
@@ -251,6 +297,9 @@ function applyLayDown(
 		meldIds.push(id);
 	}
 	if (built.length > 0) {
+		if (!state.opened[seat]) {
+			state.openedThisTurn = true;
+		}
 		pushEvent(state, {
 			type: "meld",
 			seat,
@@ -308,6 +357,19 @@ function applyLayDown(
 	if (hand.length === 1 && state.turnsPlayed < state.hands.length - 1) {
 		throw new GameRuleError("cardsEveryoneGetsATurn");
 	}
+	const unused = discardToUse(rules, state);
+	if (unused && !discardPlan(rules, state, seat, hand, unused)) {
+		throw new GameRuleError("cardsKeepDiscardUsable");
+	}
+}
+
+/** The card taken this turn that must still go into a meld, if any. */
+function discardToUse(rules: RummyRules, state: RummyState) {
+	return rules.discardMustBeUsed &&
+		state.takenDiscard !== null &&
+		!state.discardUsed
+		? state.takenDiscard
+		: null;
 }
 
 export function applyRummy(
@@ -353,12 +415,20 @@ export function applyRummy(
 			if (!rules.takeFromDiscard) {
 				throw new GameRuleError("cardsStockOnly");
 			}
-			const card = state.discard.pop();
+			const card = state.discard.at(-1);
 			if (!card) {
 				throw new GameRuleError("cardsDiscardEmpty");
 			}
+			if (
+				rules.discardMustBeUsed &&
+				!discardPlan(rules, state, seat, [...state.hands[seat], card], card)
+			) {
+				throw new GameRuleError("cardsDiscardMustBeUsed");
+			}
+			state.discard.pop();
 			state.hands[seat].push(card);
 			state.takenDiscard = card;
+			state.discardUsed = false;
 			state.phase = "play";
 			pushEvent(state, { type: "draw", seat, count: 1, source: "discard" });
 			return state;
@@ -377,9 +447,13 @@ export function applyRummy(
 			if (action.card === state.takenDiscard && hand.length > 1) {
 				throw new GameRuleError("cardsCannotReturnDiscard");
 			}
+			if (discardToUse(rules, state)) {
+				throw new GameRuleError("cardsUseDiscardFirst");
+			}
 			removeCard(hand, action.card);
 			state.discard.push(action.card);
 			state.takenDiscard = null;
+			state.discardUsed = false;
 			pushEvent(state, { type: "discard", seat, card: action.card });
 			if (hand.length === 0) {
 				endRound(rules, state, seat);
@@ -392,6 +466,7 @@ export function applyRummy(
 			}
 			state.turn = (state.turn + 1) % state.hands.length;
 			state.phase = "draw";
+			state.openedThisTurn = false;
 			return state;
 		}
 	}
@@ -416,9 +491,11 @@ export function viewRummy(
 		opened: state.opened,
 		hand: seat === null ? [] : state.hands[seat],
 		takenDiscard: isTurn ? state.takenDiscard : null,
+		discardToUse: isTurn ? discardToUse(rules, state) : null,
 		scores: state.scores,
 		totals: totalsOf(state.scores, state.hands.length),
 		roundWinner: state.roundWinner,
+		roundMultiplier: state.roundMultiplier ?? 1,
 		revealed: ended ? state.hands : null,
 		winners: state.winners,
 		events: state.events,
@@ -508,6 +585,290 @@ export function findMelds(hand: readonly CardId[], rules: RummyRules) {
 	return chosen;
 }
 
+/** Whether laying down may leave `held` cards: one only once everyone has had a turn. */
+function leavesEnough(state: RummyState, held: number) {
+	return (
+		held >= 2 || (held === 1 && state.turnsPlayed >= state.hands.length - 1)
+	);
+}
+
+/** Every way to pick `size` cards from `pool`, in order. */
+function combinations<T>(pool: readonly T[], size: number): T[][] {
+	if (size === 0) {
+		return [[]];
+	}
+	return pool.flatMap((first, index) =>
+		combinations(pool.slice(index + 1), size - 1).map((rest) => [
+			first,
+			...rest,
+		]),
+	);
+}
+
+/** Every legal meld with `card` in it, from `card` plus `others`. */
+function meldsWith(card: CardId, others: readonly CardId[], rules: MeldRules) {
+	const found: MeldShape[] = [];
+	const keep = (cards: CardId[]) => {
+		const shape = buildMeld(cards, rules);
+		if (shape?.cards.includes(card)) {
+			found.push(shape);
+		}
+	};
+	const parsed = parseCard(card);
+	const jokers = others.filter(isJoker);
+	const faces = new Set<string>();
+	const naturals = others.filter((held) => {
+		const face = cardFace(held);
+		if (isJoker(held) || faces.has(face)) {
+			return false;
+		}
+		faces.add(face);
+		return true;
+	});
+	// Sets: the card with others of its rank, jokers filling in.
+	for (const rank of parsed.joker ? RANKS : [parsed.rank]) {
+		const pool = [
+			...naturals.filter((held) => parseCard(held).rank === rank),
+			...jokers,
+		];
+		for (let size = rules.minMeldSize - 1; size < SUITS.length; size += 1) {
+			for (const picked of combinations(pool, size)) {
+				// A set's first card has to be a real one.
+				keep(parsed.joker ? [...picked, card] : [card, ...picked]);
+			}
+		}
+	}
+	// Runs: every window of positions with the card in it, jokers in the gaps.
+	for (const suit of parsed.joker ? SUITS : [parsed.suit]) {
+		const byPosition = new Map<number, CardId>();
+		for (const held of naturals) {
+			const other = parseCard(held);
+			if (!other.joker && other.suit === suit) {
+				const position = RANKS.indexOf(other.rank) + 1;
+				byPosition.set(position, held);
+				if (position === 1) {
+					byPosition.set(14, held);
+				}
+			}
+		}
+		if (!parsed.joker) {
+			const position = RANKS.indexOf(parsed.rank) + 1;
+			byPosition.set(position, card);
+			if (position === 1) {
+				byPosition.set(14, card);
+			}
+		}
+		for (let low = 1; low <= 14; low += 1) {
+			for (
+				let high = low + rules.minMeldSize - 1;
+				high <= Math.min(14, low + 12);
+				high += 1
+			) {
+				const spare = [...jokers];
+				if (parsed.joker) {
+					spare.unshift(card);
+				}
+				const cards: CardId[] = [];
+				let fits = true;
+				for (let position = low; position <= high && fits; position += 1) {
+					const natural = byPosition.get(position);
+					if (natural && !cards.includes(natural)) {
+						cards.push(natural);
+					} else if (spare.length > 0) {
+						cards.push(spare.shift() as CardId);
+					} else {
+						fits = false;
+					}
+				}
+				if (fits) {
+					keep(cards);
+				}
+			}
+		}
+	}
+	return found.sort((a, b) => meldPoints(b, rules) - meldPoints(a, rules));
+}
+
+/**
+ * Melds from `hand` for an opening: the usual ones, plus three of each four.
+ * Searched from both ends too, so the second copy of a card in a two-deck
+ * game can make its own meld.
+ */
+function openingCandidates(hand: readonly CardId[], rules: RummyRules) {
+	const shapes = [
+		...candidateMelds(hand, rules),
+		...candidateMelds([...hand].reverse(), rules),
+	];
+	const smaller = shapes.flatMap((shape) =>
+		shape.kind === "set" && shape.cards.length > rules.minMeldSize
+			? shape.cards
+					.map((left) =>
+						buildMeld(
+							shape.cards.filter((kept) => kept !== left),
+							rules,
+						),
+					)
+					.filter((built): built is MeldShape => built !== null)
+			: [],
+	);
+	return [...shapes, ...smaller];
+}
+
+/** Search budget for one opening, so a bot's move stays quick. */
+const OPENING_SEARCH_LIMIT = 4000;
+
+/**
+ * The first answer `accept` gives for an opening from `hand`: melds added to
+ * `melds` (worth `points`) until there is at least one and the opening points
+ * are reached. Each combination is tried, not just the greedy one, so a card
+ * a later step needs can stay in hand.
+ */
+function searchOpening<T>(
+	rules: RummyRules,
+	hand: readonly CardId[],
+	melds: readonly CardId[][],
+	points: number,
+	accept: (melds: CardId[][], rest: CardId[]) => T | null,
+): T | null {
+	const candidates = openingCandidates(hand, rules);
+	let budget = OPENING_SEARCH_LIMIT;
+	const visit = (
+		from: number,
+		chosen: CardId[][],
+		rest: CardId[],
+		total: number,
+	): T | null => {
+		budget -= 1;
+		if (chosen.length > 0 && total >= rules.openingPoints) {
+			return accept(chosen, rest);
+		}
+		for (
+			let index = from;
+			index < candidates.length && budget > 0;
+			index += 1
+		) {
+			const shape = candidates[index];
+			if (!shape.cards.every((card) => rest.includes(card))) {
+				continue;
+			}
+			const left = [...rest];
+			for (const card of shape.cards) {
+				removeCard(left, card);
+			}
+			const found = visit(
+				index + 1,
+				[...chosen, shape.cards],
+				left,
+				total + meldPoints(shape, rules),
+			);
+			if (found) {
+				return found;
+			}
+		}
+		return null;
+	};
+	return visit(0, [...melds], [...hand], points);
+}
+
+/** Cards from `hand` laid on a table meld in order, `card` among them, at most three. */
+function tableUse(
+	state: RummyState,
+	hand: readonly CardId[],
+	card: CardId,
+): RummyLayDown | null {
+	const others = [...hand];
+	removeCard(others, card);
+	for (const meld of state.melds) {
+		if (swapJoker(meld, card) && leavesEnough(state, hand.length)) {
+			return { swaps: [{ meldId: meld.id, card }] };
+		}
+	}
+	const chains = (
+		meld: Meld,
+		order: CardId[],
+		depth: number,
+	): CardId[] | null => {
+		if (
+			order.includes(card) &&
+			leavesEnough(state, hand.length - order.length)
+		) {
+			return order;
+		}
+		if (depth === 0) {
+			return null;
+		}
+		for (const next of [card, ...others]) {
+			if (order.includes(next)) {
+				continue;
+			}
+			const extended = extendMeld(meld, next);
+			const found = extended && chains(extended, [...order, next], depth - 1);
+			if (found) {
+				return found;
+			}
+		}
+		return null;
+	};
+	for (let depth = 1; depth <= 3; depth += 1) {
+		for (const meld of state.melds) {
+			const order = chains(meld, [], depth);
+			if (order) {
+				return { additions: [{ meldId: meld.id, cards: order }] };
+			}
+		}
+	}
+	return null;
+}
+
+/**
+ * A lay-down that puts `card` into a meld this turn, from `hand` (which holds
+ * it), or null when none is found: a new meld with it, or, once open, a place
+ * on the table. A player who has not opened needs the opening points in the
+ * same lay-down. Under `discardMustBeUsed` the discard may be taken only when
+ * this finds one, and no lay-down may leave it without one, so the taker can
+ * always finish the turn.
+ */
+export function discardPlan(
+	rules: RummyRules,
+	state: RummyState,
+	seat: number,
+	hand: readonly CardId[],
+	card: CardId,
+): RummyLayDown | null {
+	const opened = state.opened[seat];
+	const others = [...hand];
+	removeCard(others, card);
+	for (const shape of meldsWith(card, others, rules)) {
+		const rest = [...hand];
+		for (const used of shape.cards) {
+			removeCard(rest, used);
+		}
+		const plan = opened
+			? leavesEnough(state, rest.length)
+				? { melds: [shape.cards] }
+				: null
+			: searchOpening(
+					rules,
+					rest,
+					[shape.cards],
+					meldPoints(shape, rules),
+					(melds, left) =>
+						leavesEnough(state, left.length) ? { melds } : null,
+				);
+		if (plan) {
+			return plan;
+		}
+	}
+	if (opened) {
+		return tableUse(state, hand, card);
+	}
+	// Open from the rest of the hand, then lay the card on the table.
+	return searchOpening(rules, others, [], 0, (melds, rest) => {
+		const onTable = tableUse(state, [...rest, card], card);
+		return onTable ? { melds, ...onTable } : null;
+	});
+}
+
 /** Bots keep their cards for this many rounds of turns, so nobody is rushed out. */
 const BOT_PATIENCE_ROUNDS = 3;
 
@@ -544,6 +905,18 @@ function meldsToLay(rules: RummyRules, state: RummyState, seat: number) {
 		(sum, shape) => sum + meldPoints(shape, rules),
 		0,
 	);
+	// Going out in one turn pays extra: no point waiting for it.
+	const left =
+		state.hands[seat].length -
+		melds.reduce((sum, shape) => sum + shape.cards.length, 0);
+	if (
+		rules.outInOneMultiplier > 1 &&
+		left === 1 &&
+		points >= rules.openingPoints &&
+		leavesEnough(state, left)
+	) {
+		return melds;
+	}
 	const patient = state.turnsPlayed < state.hands.length * BOT_PATIENCE_ROUNDS;
 	if (patient || points < rules.openingPoints) {
 		return [];
@@ -560,17 +933,67 @@ function meldsToLay(rules: RummyRules, state: RummyState, seat: number) {
 	return opening;
 }
 
+/**
+ * Every meld in hand plus the taken card on the table, when that leaves one
+ * card to discard: going out in one go pays extra, so a bot takes it.
+ */
+function outWithTakenCard(
+	rules: RummyRules,
+	state: RummyState,
+	seat: number,
+	taken: CardId,
+): RummyLayDown | null {
+	if (rules.outInOneMultiplier <= 1 || state.opened[seat]) {
+		return null;
+	}
+	const rest = [...state.hands[seat]];
+	removeCard(rest, taken);
+	const melds = findMelds(rest, rules);
+	const points = melds.reduce(
+		(sum, shape) => sum + meldPoints(shape, rules),
+		0,
+	);
+	for (const shape of melds) {
+		for (const card of shape.cards) {
+			removeCard(rest, card);
+		}
+	}
+	if (melds.length === 0 || points < rules.openingPoints) {
+		return null;
+	}
+	const onTable = tableUse(state, [...rest, taken], taken);
+	// A swap takes a joker back into hand, so only additions shrink it.
+	const laid =
+		onTable?.additions?.reduce((sum, add) => sum + add.cards.length, 0) ?? 0;
+	return onTable && rest.length + 1 - laid === 1
+		? { melds: melds.map((shape) => shape.cards), ...onTable }
+		: null;
+}
+
 /** At most one lay-down a turn: new melds, joker swaps and one added card. */
 function botLayDown(
 	rules: RummyRules,
 	state: RummyState,
 	seat: number,
 ): RummyLayDown | null {
+	const taken = discardToUse(rules, state);
+	const hand = state.hands[seat];
+	// Autopilot may take over after a lay-down that left the taken card in hand.
+	if (taken && hasLaidThisTurn(state, seat)) {
+		return discardPlan(rules, state, seat, hand, taken);
+	}
 	if (hasLaidThisTurn(state, seat)) {
 		return null;
 	}
-	const opened = state.opened[seat];
 	const laying = meldsToLay(rules, state, seat);
+	// The taken card goes in now, unless the usual lay-down already uses it.
+	if (taken && !laying.some((shape) => shape.cards.includes(taken))) {
+		return (
+			outWithTakenCard(rules, state, seat, taken) ??
+			discardPlan(rules, state, seat, hand, taken)
+		);
+	}
+	const opened = state.opened[seat];
 	const remaining = [...state.hands[seat]];
 	for (const shape of laying) {
 		for (const card of shape.cards) {
@@ -654,6 +1077,9 @@ function discardHelps(rules: RummyRules, state: RummyState, seat: number) {
 		return false;
 	}
 	const hand = state.hands[seat];
+	if (rules.discardMustBeUsed) {
+		return discardPlan(rules, state, seat, [...hand, top], top) !== null;
+	}
 	const before = findMelds(hand, rules);
 	const after = findMelds([...hand, top], rules);
 	const score = (melds: MeldShape[]) =>

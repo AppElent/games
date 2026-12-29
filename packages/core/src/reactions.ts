@@ -43,11 +43,21 @@ export function reactionCoolingDown(
 	return lastSentAt !== undefined && now - lastSentAt < REACTION_COOLDOWN_MS;
 }
 
-/** The address the TV opens, as the Show on TV sheet prints it. */
-export const TV_ADDRESS = "arcade-club.appelent.nl/tv";
+/**
+ * A page of the site as people type it: the origin's host and the path, no
+ * scheme. `/tv` is where the TV opens (the Show on TV sheet); `/join` is where
+ * a friend without the app types a room code (the TV lobby). The origin is the
+ * environment's own (the page's, or the phone build's web origin), so staging,
+ * previews and local dev point at themselves. Without one it is the bare path.
+ */
+export function siteAddress(origin: string, path: "/tv" | "/join") {
+	return `${siteHost(origin)}${path}`;
+}
 
-/** Where a friend without the app types a room code, as the TV lobby prints it. */
-export const JOIN_ADDRESS = "arcade-club.appelent.nl/join";
+/** The site itself as people type it: the origin without its scheme. */
+export function siteHost(origin: string) {
+	return origin.replace(/^[a-z][a-z\d+.-]*:\/\//i, "").replace(/\/+$/, "");
+}
 
 /**
  * How long a newly seen reaction stays on screen: what is left of its

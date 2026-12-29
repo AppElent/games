@@ -4,6 +4,7 @@ import { type CardGame, familyRules } from "@arcadeclub/core/cards/engine";
 import {
 	bidTotal,
 	cardTilt,
+	hiddenHand,
 	isTeamGame,
 	onAutopilot,
 	openTrickSlots,
@@ -12,6 +13,7 @@ import {
 	teamName,
 	tricksChoices,
 	tricksDealSummary,
+	tricksDealWinnerLine,
 	tricksHint,
 	tricksMatchTitle,
 	tricksRoundLabel,
@@ -24,6 +26,7 @@ import {
 import type { TricksView } from "@arcadeclub/core/cards/tricks";
 import { ListOrdered, Minus, Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { ActionButton } from "#/components/table/ActionButton";
 import { fmt, plural, useI18n, useMessages } from "#/lib/i18n";
 import { Sheet } from "./Chrome";
 import { EndOverlay } from "./EndOverlay";
@@ -38,6 +41,8 @@ import { cardAttr, zoneAttr } from "./zones";
 const SHAKE_MS = 300;
 
 const NO_MELD = () => null;
+/** No card is new in a hand dealt face down. */
+const NO_CARDS: ReadonlySet<CardId> = new Set();
 
 /** The trump suit for this deal, with the card turned up for it. */
 function TrumpFlag({ view }: { view: TricksView }) {
@@ -106,14 +111,14 @@ function BidPicker({
 					<Plus className="h-4 w-4" aria-hidden="true" />
 				</button>
 			</fieldset>
-			<button
-				type="button"
+			<ActionButton
 				className="btn-gold"
-				disabled={pending || !view.legalBids.includes(draft)}
+				pending={pending}
+				disabled={!view.legalBids.includes(draft)}
 				onClick={() => onBid(draft)}
 			>
 				{fmt(t.bidButton, { count: draft })}
-			</button>
+			</ActionButton>
 		</div>
 	);
 }
@@ -313,6 +318,7 @@ export function TricksTable({
 	const bids = bidTotal(view);
 	const dealSummary = tricksDealSummary(view, table, words);
 	const lastRound = view.scores.at(-1);
+	const dealWinnerLine = tricksDealWinnerLine(view, table, words);
 	// The roem of the trick on show, until the next card goes down.
 	const roem = view.trick.length === 0 ? (view.lastTrick?.roem ?? null) : null;
 
@@ -440,37 +446,34 @@ export function TricksTable({
 				>
 					{callingMine && view.offered ? (
 						<>
-							<button
-								type="button"
+							<ActionButton
 								className="btn-gold whitespace-nowrap"
-								disabled={controls.pending}
+								pending={controls.pending}
 								onClick={() => view.offered && callTrump(view.offered)}
 							>
 								<SuitIcon suit={view.offered} className="size-4 shrink-0" />
 								{fmt(t.playTrump, { suit: cards.suits[view.offered] })}
-							</button>
-							<button
-								type="button"
+							</ActionButton>
+							<ActionButton
 								className="btn-ghost whitespace-nowrap"
-								disabled={controls.pending}
+								pending={controls.pending}
 								onClick={() => controls.act({ type: "passTrump" })}
 							>
 								{t.passTrump}
-							</button>
+							</ActionButton>
 						</>
 					) : null}
 					{callingMine && !view.offered
 						? SUITS.map((suit) => (
-								<button
+								<ActionButton
 									key={suit}
-									type="button"
 									className="btn-gold whitespace-nowrap"
-									disabled={controls.pending}
+									pending={controls.pending}
 									onClick={() => callTrump(suit)}
 								>
 									<SuitIcon suit={suit} className="size-4 shrink-0" />
 									{fmt(t.playTrump, { suit: cards.suits[suit] })}
-								</button>
+								</ActionButton>
 							))
 						: null}
 					{myBid ? (
@@ -482,90 +485,128 @@ export function TricksTable({
 						/>
 					) : null}
 					{choosing ? (
-						<button
-							type="button"
+						<ActionButton
 							className="btn-gold"
-							disabled={controls.pending || selected.length !== view.passCount}
+							pending={controls.pending}
+							disabled={selected.length !== view.passCount}
 							onClick={pass}
 						>
 							{t.passButton}
-						</button>
+						</ActionButton>
 					) : null}
 					{choices.answer ? (
 						<>
-							<button
-								type="button"
+							<ActionButton
 								className="btn-gold"
-								disabled={controls.pending}
+								pending={controls.pending}
 								onClick={() => controls.act({ type: "stay" })}
 							>
 								{t.stayButton}
-							</button>
-							<button
-								type="button"
+							</ActionButton>
+							<ActionButton
 								className="btn-ghost"
-								disabled={controls.pending}
+								pending={controls.pending}
 								onClick={() => controls.act({ type: "fold" })}
 							>
 								{t.foldButton}
-							</button>
+							</ActionButton>
 						</>
 					) : null}
 					{choices.knock ? (
-						<button
-							type="button"
+						<ActionButton
 							className="btn-gold"
-							disabled={controls.pending}
+							pending={controls.pending}
 							onClick={() => controls.act({ type: "knock" })}
 						>
 							{t.knockButton}
-						</button>
+						</ActionButton>
 					) : null}
 					{choices.swap ? (
-						<button
-							type="button"
+						<ActionButton
 							className="btn-ghost"
-							disabled={controls.pending}
+							pending={controls.pending}
 							onClick={() => controls.act({ type: "swapHand" })}
 						>
 							{t.swapButton}
-						</button>
+						</ActionButton>
+					) : null}
+					{choices.look ? (
+						<ActionButton
+							className="btn-gold"
+							pending={controls.pending}
+							onClick={() => controls.act({ type: "look" })}
+						>
+							{t.lookButton}
+						</ActionButton>
+					) : null}
+					{choices.four ? (
+						<ActionButton
+							className="btn-gold"
+							pending={controls.pending}
+							onClick={() => controls.act({ type: "showFour" })}
+						>
+							{t.showFourButton}
+						</ActionButton>
+					) : null}
+					{choices.witteWas ? (
+						<ActionButton
+							className="btn-ghost"
+							pending={controls.pending}
+							onClick={() =>
+								controls.act({ type: "showWitteWas", hand: view.hand })
+							}
+						>
+							{t.witteWasButton}
+						</ActionButton>
 					) : null}
 				</TurnStatus>
 			}
 			hand={
-				<Hand
-					cards={sortTricksHand(view.hand, rules, view.trump)}
-					label={cards.table.handLabel}
-					fresh={fresh}
-					render={(card, style) => {
-						const canPlay = mine && legal.has(card);
-						const passedIn = firstTrick && view.received.includes(card);
-						return (
-							<button
-								type="button"
-								className="hand-card"
-								style={style}
-								{...cardAttr(card)}
-								aria-label={
-									passedIn
-										? `${cardName(card)}, ${t.receivedLabel}`
-										: cardName(card)
-								}
-								aria-pressed={choosing ? selected.includes(card) : undefined}
-								aria-disabled={!choosing && !canPlay}
-								data-legal={canPlay}
-								data-dim={(mine && !canPlay) || sittingOut}
-								data-selected={selected.includes(card)}
-								data-new={fresh.has(card) || passedIn}
-								data-shake={shake === card}
-								onClick={(event) => tap(card, event.currentTarget)}
-							>
-								<PlayingCard card={card} />
-							</button>
-						);
-					}}
-				/>
+				choices.look && you !== null ? (
+					<Hand
+						cards={hiddenHand(view.handCounts[you])}
+						label={cards.table.handLabel}
+						fresh={NO_CARDS}
+						render={(card, style) => (
+							<span key={card} className="hand-card" style={style}>
+								<PlayingCard card={null} label={t.hiddenCard} />
+							</span>
+						)}
+					/>
+				) : (
+					<Hand
+						cards={sortTricksHand(view.hand, rules, view.trump)}
+						label={cards.table.handLabel}
+						fresh={fresh}
+						render={(card, style) => {
+							const canPlay = mine && legal.has(card);
+							const passedIn = firstTrick && view.received.includes(card);
+							return (
+								<button
+									type="button"
+									className="hand-card"
+									style={style}
+									{...cardAttr(card)}
+									aria-label={
+										passedIn
+											? `${cardName(card)}, ${t.receivedLabel}`
+											: cardName(card)
+									}
+									aria-pressed={choosing ? selected.includes(card) : undefined}
+									aria-disabled={!choosing && !canPlay}
+									data-legal={canPlay}
+									data-dim={(mine && !canPlay) || sittingOut}
+									data-selected={selected.includes(card)}
+									data-new={fresh.has(card) || passedIn}
+									data-shake={shake === card}
+									onClick={(event) => tap(card, event.currentTarget)}
+								>
+									<PlayingCard card={card} />
+								</button>
+							);
+						}}
+					/>
+				)
 			}
 			overlays={
 				<>
@@ -595,14 +636,8 @@ export function TricksTable({
 									: fmt(t.moon, { name: seatName(cards, table, view.moon) })}
 							</p>
 						) : null}
-						{view.dealWinner !== null ? (
-							<p className="mb-3 text-base font-bold">
-								{view.dealWinner === you
-									? t.youDealWinner
-									: fmt(t.dealWinner, {
-											name: seatName(cards, table, view.dealWinner),
-										})}
-							</p>
+						{dealWinnerLine ? (
+							<p className="mb-3 text-base font-bold">{dealWinnerLine}</p>
 						) : null}
 						{dealSummary?.headlines.map((line) => (
 							<p key={line} className="mb-3 text-base font-bold">
@@ -666,10 +701,9 @@ export function TricksTable({
 							<p className="status-hint sheet-foot">{t.waitingNextRound}</p>
 						) : (
 							<div className="sheet-foot">
-								<button
-									type="button"
+								<ActionButton
 									className="btn-gold w-full"
-									disabled={controls.pending}
+									pending={controls.pending}
 									onClick={() =>
 										finished
 											? setResultShown(true)
@@ -679,7 +713,7 @@ export function TricksTable({
 									{finished
 										? t.seeResult
 										: fmt(t.nextRound, { round: view.round + 1 })}
-								</button>
+								</ActionButton>
 							</div>
 						)}
 					</Sheet>

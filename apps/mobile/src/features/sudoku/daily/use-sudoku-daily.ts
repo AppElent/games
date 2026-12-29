@@ -111,9 +111,13 @@ function useAccountHistory(owner: string | null, today: string) {
 	const known = answer ?? readAccountHistory(owner);
 	const playing = (date: string) =>
 		answer?.days.find((day) => day.date === date)?.playing;
-	if (known) return { history: known, playing };
+	// Live: the server answered, or stopped being waited for.
+	const live = answer !== undefined || waited;
+	if (known) return { history: known, playing, live };
 	// Null is an answer: no history the server can give for this date.
-	return answer === null || waited ? { history: EMPTY_HISTORY, playing } : null;
+	return answer === null || waited
+		? { history: EMPTY_HISTORY, playing, live }
+		: null;
 }
 
 /** Null while a signed-in player's history is still on its way. */
@@ -173,6 +177,11 @@ export function useSudokuDaily() {
 		boardOf,
 		play,
 		signedIn: owner !== null,
+		/**
+		 * The history is the server's, or as good as it gets offline; false
+		 * while a signed-in player's last saved copy stands in for it.
+		 */
+		live: account?.live ?? true,
 		/** Guest days moved to this account, and the player has not read so yet. */
 		moved: owner !== null && moved,
 	};

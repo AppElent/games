@@ -142,3 +142,41 @@ describe("Music Timeline gap preview (APP-2235)", () => {
 		expect(screen.queryByTestId("watched-gap")).toBeNull();
 	});
 });
+
+describe("Music Timeline steal form (APP-2302)", () => {
+	it("cancels a steal without claiming, brings back the watched timeline and can reopen", () => {
+		renderStage(
+			turn({
+				tokens: [{ participantId: "Cy", tokens: 1 }],
+				previewGap: { participantId: "Bob", turnStartedAt: 300, dropIndex: 0 },
+			}),
+			"Cy",
+		);
+		const steal = () =>
+			screen.getByRole("button", { name: /Steal for 1 token/ });
+		fireEvent.click(steal());
+		expect(screen.queryByTestId("active-timeline")).toBeNull();
+
+		fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+		expect(mutate).not.toHaveBeenCalled();
+		expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+		expect(screen.getByTestId("watched-gap").textContent).toBe(
+			"Bob is looking here",
+		);
+		expect(document.activeElement).toBe(steal());
+
+		fireEvent.click(steal());
+		expect(
+			screen.getByText("Steal: place it on your own timeline"),
+		).toBeTruthy();
+	});
+
+	it("says only that the placement is locked once the active player locks in", () => {
+		renderStage(
+			turn({ pendingGuess: { participantId: "Bob", dropIndex: 1 } }),
+			"Cy",
+		);
+		expect(screen.getByText("Bob locked in their placement.")).toBeTruthy();
+		expect(screen.queryByText(/is placing the song/)).toBeNull();
+	});
+});

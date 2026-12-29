@@ -21,6 +21,12 @@ export const serverErrors = {
 	cardsEveryoneGetsATurn: "Everyone gets a turn first: keep two cards back.",
 	cardsCannotReturnDiscard: "You can't discard the card you just took.",
 	cardsStockOnly: "In this game you only draw from the stock.",
+	cardsDiscardMustBeUsed:
+		"You can only take the discard if you lay it in a set or run this turn.",
+	cardsUseDiscardFirst:
+		"Lay the card you took from the discard pile in a set or run before you discard.",
+	cardsKeepDiscardUsable:
+		"That would leave no set or run for the card you took from the discard pile.",
 	cardsDiscardEmpty: "The discard pile is empty.",
 	cardsUnknownOption: "That house rule doesn't exist.",
 	cardsOptionsClash: "Pick only one of those house rules.",
@@ -37,6 +43,8 @@ export const serverErrors = {
 	cardsMustFollow: "Follow suit: you hold a card of the suit that was led.",
 	cardsMustOpenWith: "The round has to open with its starting card.",
 	cardsLeadNotBroken: "That suit can't be led until it's been broken.",
+	cardsNoPointsFirstTrick:
+		"No penalty cards on the first trick: play another card.",
 	cardsNotPassing: "There are no cards to pass right now.",
 	cardsAlreadyPassed: "You've already passed your cards.",
 	cardsPassCount: "Pick exactly {count} cards to pass.",
@@ -53,6 +61,12 @@ export const serverErrors = {
 	cardsSwapTooLate: "Too late: the first card has been played.",
 	cardsHandNotSwappable: "This hand can't be swapped.",
 	cardsStockEmpty: "There are no cards left for a new hand.",
+	cardsLookFirst: "Look at your cards first.",
+	cardsAlreadyLooked: "You've already looked at your cards.",
+	cardsNotFourOfAKind: "That's not four of a kind.",
+	cardsWitteWasTooLate: "Too late for witte was: the round is under way.",
+	cardsAlreadyShown: "A hand was already shown this round.",
+	cardsHandChanged: "The cards changed before your claim landed; look again.",
 	cardsNotCallingTrump: "Trump has already been called.",
 	cardsCallTrumpFirst: "Trump has to be called first.",
 	cardsMustChooseTrump: "You have to choose a trump.",
@@ -80,6 +94,10 @@ export const serverErrors = {
 		"You can knock with {limit} or less; this leaves {deadwood}.",
 	cardsAfterKnock: "Someone knocked: only laying off is left.",
 	cardsNoKnock: "Nobody has knocked yet.",
+	cardsNoUpcard: "The upcard is no longer on offer.",
+	cardsUpcardFirst: "Take the upcard or pass first.",
+	cardsUpcardPassed: "You both passed the upcard: draw from the stock.",
+	cardsKnockMeldsInvalid: "Those melds don't fit your hand.",
 	signInRequired: "Sign in required.",
 	accountChanged:
 		"You switched accounts. Sign in to the account you started with and try again.",

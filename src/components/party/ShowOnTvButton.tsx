@@ -1,9 +1,10 @@
 import { fmt } from "@arcadeclub/core/i18n/format";
-import { TV_ADDRESS } from "@arcadeclub/core/reactions";
+import { siteAddress } from "@arcadeclub/core/reactions";
 import { formatJoinCode } from "@arcadeclub/core/sessions";
 import { Tv } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useMessages } from "#/lib/i18n";
+import { useSiteOrigin } from "#/lib/site-origin";
 
 /**
  * "TV" beside a party room's Share and QR: a dialog with the /tv address and
@@ -56,6 +57,7 @@ function ShowOnTvDialog({
 	onClose: () => void;
 }) {
 	const copy = useMessages().party.showOnTv;
+	const tvAddress = siteAddress(useSiteOrigin(), "/tv");
 	const id = useId();
 	const done = useRef<HTMLButtonElement>(null);
 	useEffect(() => {
@@ -87,12 +89,12 @@ function ShowOnTvDialog({
 					{copy.body}
 				</p>
 				<p className="mt-4 font-semibold">
-					{fmt(copy.instruction, { address: TV_ADDRESS, code })}
+					{fmt(copy.instruction, { address: tvAddress, code })}
 				</p>
 				<dl className="mt-4 grid gap-3 rounded-2xl bg-[var(--club-panel-strong)] p-4">
 					<div>
 						<dt className="club-field-label">{copy.address}</dt>
-						<dd className="mt-1 text-lg font-bold">{TV_ADDRESS}</dd>
+						<dd className="mt-1 text-lg font-bold">{tvAddress}</dd>
 					</div>
 					<div>
 						<dt className="club-field-label">{copy.code}</dt>
