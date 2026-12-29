@@ -35,6 +35,7 @@ describe("seat", () => {
 			sessionId: "session_a",
 			participantId: alice,
 			guestId: expect.any(String),
+			supportsDoublingCube: true,
 		});
 	});
 

@@ -81,6 +81,7 @@ export function LobbyExitActions({
 		sessionId: seat.sessionId,
 		participantId: seat.participantId,
 		guestId: seat.guestId,
+		supportsDoublingCube: true,
 	});
 	if (sessionStatus !== "lobby" || own !== seat.participantId) return null;
 

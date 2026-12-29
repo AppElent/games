@@ -15,6 +15,7 @@ import {
 	getDoc,
 	guestIdOf,
 	HOST_USER,
+	HOSTED,
 	hostSession,
 	impostor,
 	impostors,
@@ -25,6 +26,7 @@ import {
 	type SessionId,
 	setup,
 	shareTokenOf,
+	signedInHost,
 	type T,
 	T0,
 } from "./test.helpers";
@@ -953,6 +955,114 @@ describe("ownSeat", () => {
 		expect(await ownSeat(t, HOST_USER, sessionId, other.hostId)).toBe(hostId);
 		expect(await ownSeat(t, HOST_USER, sessionId, "not-an-id")).toBe(hostId);
 		expect(await ownSeat(t, undefined, sessionId, "not-an-id")).toBeNull();
+	});
+});
+
+describe("a phone that predates the doubling cube", () => {
+	const CUBE = { supportsDoublingCube: true };
+
+	/** A backgammon game the host's account made on web, with or without the cube. */
+	async function backgammon(t: T, doublingCube: boolean) {
+		const { sessionId, participantId: hostId } = await signedInHost(t).mutation(
+			api.backgammon.create,
+			{ ...HOSTED, doublingCube },
+		);
+		return { sessionId, hostId, token: await shareTokenOf(t, sessionId) };
+	}
+
+	function joinAsAccount(
+		t: T,
+		shareToken: string,
+		options: { asSpectator?: boolean; supportsDoublingCube?: boolean } = {},
+		subject = "user_joiner",
+	) {
+		return asUser(t, subject).mutation(api.sessions.joinByToken, {
+			shareToken,
+			displayName: JOINER_NAME,
+			guestId: guestIdOf("device"),
+			...options,
+		});
+	}
+
+	function ownSeat(
+		t: T,
+		subject: string,
+		sessionId: SessionId,
+		options: { participantId?: string; supportsDoublingCube?: boolean } = {},
+	) {
+		return asUser(t, subject).query(api.sessions.ownSeat, {
+			sessionId,
+			guestId: guestIdOf("device"),
+			...options,
+		});
+	}
+
+	it("gives a player's account seat in a cube game only to a client that can play it", async () => {
+		const t = setup();
+		const { sessionId, hostId, token } = await backgammon(t, true);
+		const { participantId: joiner } = await joinAsAccount(t, token, CUBE);
+		for (const [subject, seat] of [
+			[HOST_USER, hostId],
+			["user_joiner", joiner],
+		] as const) {
+			expect(await ownSeat(t, subject, sessionId)).toBeNull();
+			expect(
+				await ownSeat(t, subject, sessionId, { participantId: seat }),
+			).toBeNull();
+			expect(await ownSeat(t, subject, sessionId, CUBE)).toBe(seat);
+			expect(
+				await ownSeat(t, subject, sessionId, { ...CUBE, participantId: seat }),
+			).toBe(seat);
+		}
+	});
+
+	it("still gives a watcher of a cube game their row", async () => {
+		const t = setup();
+		const { sessionId, token } = await backgammon(t, true);
+		const { participantId: watcher } = await joinAsAccount(t, token, {
+			asSpectator: true,
+		});
+		expect(await ownSeat(t, "user_joiner", sessionId)).toBe(watcher);
+	});
+
+	it("gives the seat back with or without the flag in backgammon without the cube and in other games", async () => {
+		const t = setup();
+		const plain = await backgammon(t, false);
+		const quiz = await room(t);
+		for (const { sessionId, hostId } of [plain, quiz]) {
+			expect(await ownSeat(t, HOST_USER, sessionId)).toBe(hostId);
+			expect(await ownSeat(t, HOST_USER, sessionId, CUBE)).toBe(hostId);
+		}
+	});
+
+	it("refuses a rejoin to a seat the account holds in a cube game without the flag", async () => {
+		const t = setup();
+		const { sessionId, hostId, token } = await backgammon(t, true);
+		const { participantId: joiner } = await joinAsAccount(t, token, CUBE);
+		await expectCode(joinAsAccount(t, token), "updateToPlayCube");
+		await expectCode(
+			joinAsAccount(t, token, {}, HOST_USER),
+			"updateToPlayCube",
+		);
+		expect((await joinAsAccount(t, token, CUBE)).participantId).toBe(joiner);
+		expect((await joinAsAccount(t, token, CUBE, HOST_USER)).participantId).toBe(
+			hostId,
+		);
+		const { state } = (await t.query(api.backgammon.getBundle, {
+			sessionId,
+		}))!;
+		expect(state?.whiteParticipantId).toBe(hostId);
+		expect(state?.blackParticipantId).toBe(joiner);
+	});
+
+	it("rejoins a seat without the flag in backgammon without the cube", async () => {
+		const t = setup();
+		const { hostId, token } = await backgammon(t, false);
+		const { participantId: joiner } = await joinAsAccount(t, token);
+		expect((await joinAsAccount(t, token)).participantId).toBe(joiner);
+		expect((await joinAsAccount(t, token, {}, HOST_USER)).participantId).toBe(
+			hostId,
+		);
 	});
 });
 
