@@ -132,6 +132,8 @@ export const cards = {
 	rummy: {
 		drawHint: "Draw from the stock or take the top discard.",
 		drawStockHint: "Draw from the stock.",
+		drawUseHint:
+			"Draw from the stock, or take the top discard to lay it in a meld this turn.",
 		selectHint: "Tap cards to select, then lay them down or discard one.",
 		discardHint: "Finish your turn by discarding a card.",
 		stagedHint: "Lay these down together, or take them back to discard.",
@@ -164,6 +166,7 @@ export const cards = {
 		roundWinner: "{name} went out",
 		roundYouOut: "You went out",
 		roundNoWinner: "Nobody went out",
+		roundInOne: "Out in one go: everyone else's points count double.",
 		nextRound: "Deal round {round}",
 		waitingNextRound: "Waiting for a player to deal the next round.",
 		seeResult: "See the final result",
@@ -486,6 +489,8 @@ export const cards = {
 		youGin: "You go gin!",
 		roundEnd: "{name} goes out. Round over!",
 		youRoundEnd: "You go out. Round over!",
+		roundEndInOne: "{name} goes out in one go. Double points!",
+		youRoundEndInOne: "You go out in one go. Double points!",
 		roundEndNobody: "The round is called off.",
 		win: "{name} wins!",
 		passReady: "{name} has picked cards to pass.",
@@ -629,11 +634,15 @@ export const cards = {
 			goal: "Get rid of your cards by laying down sets and runs. Everyone else scores what's left in their hand; the lowest total after {rounds} rounds wins.",
 			turnDraw: "Draw from the stock or take the top discard.",
 			turnDrawStock: "Draw from the stock.",
+			turnDrawUse:
+				"Draw from the stock, or take the top discard only if you lay it in a meld that same turn.",
 			turnLay:
 				"Lay down sets and runs, add to any on the table, or swap a joker for the card it stands for.",
 			turnDiscard:
 				"End by discarding one card. Discarding your last card ends the round.",
 			noEarlyOut: "Nobody goes out before everyone has had a turn.",
+			outInOne:
+				"Lay down your whole hand in one turn without having opened before, and everyone else's penalty points count double.",
 			opening:
 				"Your first lay-down must total at least {points} points in one turn. Until then you can't touch the table.",
 			set: "Set: {min} or 4 cards of the same rank, all different suits.",
@@ -899,6 +908,14 @@ export const cards = {
 				openAnyMeld: {
 					label: "Open with any meld",
 					hint: "The first lay-down needs no minimum points.",
+				},
+				discardMustBeUsed: {
+					label: "Use the discard",
+					hint: "Take the top discard only to lay it in a meld that turn.",
+				},
+				outInOne: {
+					label: "Out in one go counts double",
+					hint: "Lay your whole hand in one turn without having opened, and the others score double.",
 				},
 			},
 		},

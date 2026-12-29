@@ -132,6 +132,8 @@ export const cards = {
 	rummy: {
 		drawHint: "Pak van de trekstapel of neem de bovenste aflegkaart.",
 		drawStockHint: "Pak van de trekstapel.",
+		drawUseHint:
+			"Pak van de trekstapel, of neem de aflegkaart om hem deze beurt in een groep of rij te leggen.",
 		selectHint: "Tik kaarten aan en leg ze neer, of leg er één af.",
 		discardHint: "Sluit je beurt af door een kaart af te leggen.",
 		stagedHint: "Leg deze samen neer, of neem ze terug om af te leggen.",
@@ -166,6 +168,7 @@ export const cards = {
 		roundWinner: "{name} is uit",
 		roundYouOut: "Jij bent uit",
 		roundNoWinner: "Niemand is uit",
+		roundInOne: "In één keer uit: de punten van de anderen tellen dubbel.",
 		nextRound: "Ronde {round} delen",
 		waitingNextRound: "Wachten tot een speler de volgende ronde deelt.",
 		seeResult: "Bekijk de eindstand",
@@ -488,6 +491,8 @@ export const cards = {
 		youGin: "Jij gaat gin!",
 		roundEnd: "{name} is uit. De ronde is voorbij!",
 		youRoundEnd: "Jij bent uit. De ronde is voorbij!",
+		roundEndInOne: "{name} is in één keer uit. Dubbele punten!",
+		youRoundEndInOne: "Jij bent in één keer uit. Dubbele punten!",
 		roundEndNobody: "De ronde wordt afgebroken.",
 		win: "{name} wint!",
 		passReady: "{name} heeft kaarten gekozen om door te geven.",
@@ -638,11 +643,15 @@ export const cards = {
 			goal: "Raak je kaarten kwijt door groepen en rijen neer te leggen. De anderen krijgen strafpunten voor wat ze overhouden; het laagste totaal na {rounds} rondes wint.",
 			turnDraw: "Pak van de trekstapel of neem de bovenste aflegkaart.",
 			turnDrawStock: "Pak van de trekstapel.",
+			turnDrawUse:
+				"Pak van de trekstapel, of neem de bovenste aflegkaart alleen als je hem dezelfde beurt in een groep of rij legt.",
 			turnLay:
 				"Leg groepen en rijen neer, leg aan bij wat op tafel ligt of ruil een joker voor de kaart die hij voorstelt.",
 			turnDiscard:
 				"Sluit af door één kaart af te leggen. Leg je je laatste kaart af, dan is de ronde voorbij.",
 			noEarlyOut: "Niemand gaat uit voordat iedereen aan de beurt is geweest.",
+			outInOne:
+				"Leg je je hele hand in één beurt neer zonder eerder uitgekomen te zijn, dan tellen de strafpunten van de anderen dubbel.",
 			opening:
 				"De eerste keer dat je neerlegt moet in één beurt minstens {points} punten zijn. Tot die tijd blijf je van de tafel af.",
 			set: "Groep: {min} of 4 kaarten van dezelfde waarde, allemaal een andere kleur.",
@@ -911,6 +920,14 @@ export const cards = {
 				openAnyMeld: {
 					label: "Uitkomen zonder minimum",
 					hint: "De eerste keer uitleggen hoeft geen minimum aan punten te halen.",
+				},
+				discardMustBeUsed: {
+					label: "Aflegkaart meteen gebruiken",
+					hint: "Neem de bovenste aflegkaart alleen als je hem die beurt in een groep of rij legt.",
+				},
+				outInOne: {
+					label: "In één keer uit telt dubbel",
+					hint: "Leg je hele hand in één beurt neer zonder eerder uit te komen, en de anderen krijgen dubbele strafpunten.",
 				},
 			},
 		},

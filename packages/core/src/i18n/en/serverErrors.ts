@@ -21,6 +21,12 @@ export const serverErrors = {
 	cardsEveryoneGetsATurn: "Everyone gets a turn first: keep two cards back.",
 	cardsCannotReturnDiscard: "You can't discard the card you just took.",
 	cardsStockOnly: "In this game you only draw from the stock.",
+	cardsDiscardMustBeUsed:
+		"You can only take the discard if you lay it in a set or run this turn.",
+	cardsUseDiscardFirst:
+		"Lay the card you took from the discard pile in a set or run before you discard.",
+	cardsKeepDiscardUsable:
+		"That would leave no set or run for the card you took from the discard pile.",
 	cardsDiscardEmpty: "The discard pile is empty.",
 	cardsUnknownOption: "That house rule doesn't exist.",
 	cardsOptionsClash: "Pick only one of those house rules.",

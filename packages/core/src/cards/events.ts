@@ -32,7 +32,8 @@ export type CardEvent = { seq: number } & (
 	| { type: "swap"; seat: number; meldId: number; card: CardId }
 	| { type: "discard"; seat: number; card: CardId }
 	| { type: "knock"; seat: number; gin: boolean }
-	| { type: "roundEnd"; winner: number | null; round: number }
+	/** `inOne`: the winner went out in one turn, for a multiplied score. */
+	| { type: "roundEnd"; winner: number | null; round: number; inOne?: boolean }
 	| { type: "passReady"; seat: number }
 	| { type: "exchange"; shift: number; count: number }
 	| { type: "bid"; seat: number; count: number }
