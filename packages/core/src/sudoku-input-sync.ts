@@ -188,9 +188,10 @@ export function createSudokuInputSettingsStore(
 		}
 		if (claimed) return;
 		const account = await cloud.claim(settings, userId);
-		// The player switched account during the claim: the answer is stale.
+		// The player signed out or switched account during the claim: the
+		// answer is stale, and the next sign-in claims again.
 		if (latest?.userId !== userId) {
-			again = true;
+			again = latest !== null;
 			return;
 		}
 		if (mark?.account === userId && mark.pending) {
@@ -249,6 +250,14 @@ export function createSudokuInputSettingsStore(
 			if (mark?.account !== userId || mark.pending) return;
 			setMark({ account: userId, known: account.revision });
 			put(normalizeSudokuInputSettings(account.settings));
+		},
+		/**
+		 * The player signed out: an answer still on its way no longer touches
+		 * the device's settings, which are now a guest's, and nothing more is
+		 * sent until the next `sync`. A pending change stays in the mark.
+		 */
+		signOut() {
+			latest = null;
 		},
 		/**
 		 * Claims at sign-in, or sends a pending change. One run at a time; a

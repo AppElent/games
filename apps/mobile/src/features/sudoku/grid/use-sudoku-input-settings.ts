@@ -104,6 +104,10 @@ export function useSudokuInputSettingsSync() {
 	);
 
 	useEffect(() => {
+		if (!userId) sudokuInputSettings.signOut();
+	}, [userId]);
+
+	useEffect(() => {
 		if (!ready || !userId) return;
 		syncNow(userId, cloud);
 		const foreground = AppState.addEventListener("change", (state) => {

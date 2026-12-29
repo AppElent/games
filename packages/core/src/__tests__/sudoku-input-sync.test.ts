@@ -342,6 +342,45 @@ describe("switching account or signing out", () => {
 		expect(disk.mark).toEqual({ account: OTHER, known: 2 });
 	});
 
+	it("leaves a guest's edits alone when a claim answers after sign-out", async () => {
+		const { disk, storage } = memory();
+		const { cloud } = server(CYCLE_OFF);
+		const store = createSudokuInputSettingsStore(storage);
+		let answer: (account: SudokuInputAccount) => void = () => {};
+		cloud.claim.mockImplementationOnce(
+			() => new Promise<SudokuInputAccount>((done) => (answer = done)),
+		);
+		const first = store.sync(ERIC, cloud);
+		store.signOut();
+		store.change(TOP_RIGHT, null);
+		answer({ settings: CYCLE_OFF, revision: 1 });
+		await first;
+		expect(store.get()).toEqual(TOP_RIGHT);
+		expect(disk.mark).toBeUndefined();
+		expect(cloud.claim).toHaveBeenCalledOnce();
+	});
+
+	it("leaves a guest's edits alone when a save answers after sign-out", async () => {
+		const device = memory();
+		const { state, cloud, saveElsewhere } = server();
+		const store = createSudokuInputSettingsStore(device.storage);
+		await store.sync(ERIC, cloud);
+		let answer: () => void = () => {};
+		cloud.set.mockImplementationOnce(async (settings) => {
+			await new Promise<void>((done) => (answer = done));
+			return { applied: true, ...saveElsewhere(settings) };
+		});
+		store.change(CYCLE_OFF, ERIC);
+		const sending = store.sync(ERIC, cloud);
+		store.signOut();
+		store.change(BEGINNER, null);
+		answer();
+		await sending;
+		expect(store.get()).toEqual(BEGINNER);
+		expect(state.row).toEqual({ settings: CYCLE_OFF, revision: 2 });
+		expect(device.disk.mark).toEqual({ account: ERIC, known: 2 });
+	});
+
 	it("still runs a sync asked for during one that fails", async () => {
 		const { storage } = memory(TOP_RIGHT);
 		const eric = server();

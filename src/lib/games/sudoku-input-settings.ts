@@ -99,12 +99,17 @@ function syncNow(userId: string, cloud: SudokuInputCloud) {
  * browser is back online, and a change on another device taken as it arrives.
  */
 export function SudokuInputSettingsSync() {
+	const { userId } = useAuth();
 	const account = useAccount();
 	const cloud = useCloud();
 	const accountSettings = useQuery(
 		api.sudokuSettings.inputSettings,
 		account ? {} : "skip",
 	);
+
+	useEffect(() => {
+		if (!userId) sudokuInputSettingsStore().signOut();
+	}, [userId]);
 
 	useEffect(() => {
 		if (!account) return;
