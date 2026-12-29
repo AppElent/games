@@ -3,6 +3,10 @@
  * invite QR code, or an invite link (`https://arcade-club.appelent.nl/join?token=…`
  * or its `arcadeclub://` form, routed here by `app/+native-intent.tsx`).
  * A game the app cannot play yet points to the web instead.
+ *
+ * `autoJoin` (a tapped invite push, APP-2326) joins as soon as sign-in has
+ * settled, under the player's name; a code no longer valid stays on the form
+ * with the reason.
  */
 import { gameErrorMessage } from "@arcadeclub/core/errors";
 import type { GameType } from "@arcadeclub/core/games";
@@ -13,9 +17,10 @@ import {
 	MAX_PLAYER_NAME_LENGTH,
 	normalizeJoinCode,
 } from "@arcadeclub/core/sessions";
+import { useAuth } from "@clerk/expo";
 import { useConvex } from "convex/react";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { api } from "../../../convex/api";
 import { fmt, useI18n } from "../../../i18n";
 import { useTokens } from "../../../theme";
@@ -32,9 +37,14 @@ import { usePlayerIdentity } from "../../players/identity/use-player-identity";
 import { openWebPage, webJoinUrl } from "../session-links";
 import { useJoinSession } from "../use-join-session";
 
-type Props = { shareToken?: string; initialCode?: string };
+type Props = {
+	shareToken?: string;
+	initialCode?: string;
+	/** Join once on opening, without a press. */
+	autoJoin?: boolean;
+};
 
-export function JoinScreen({ shareToken, initialCode }: Props) {
+export function JoinScreen({ shareToken, initialCode, autoJoin }: Props) {
 	const router = useRouter();
 	const convex = useConvex();
 	const { t } = useI18n();
@@ -54,7 +64,7 @@ export function JoinScreen({ shareToken, initialCode }: Props) {
 
 	const ready = shareToken ? true : isJoinCodeLike(code);
 
-	async function submit() {
+	async function submit(joinName = name) {
 		if (!ready || busy) return;
 		setUnsupported(null);
 		const invite = shareToken
@@ -76,7 +86,7 @@ export function JoinScreen({ shareToken, initialCode }: Props) {
 			showUnsupported(gameType);
 			return;
 		}
-		const result = await join(invite, name, watchOnly);
+		const result = await join(invite, joinName, watchOnly);
 		if (!result) return;
 		if (!isOnlineAppGame(result.gameType)) {
 			showUnsupported(result.gameType);
@@ -85,6 +95,18 @@ export function JoinScreen({ shareToken, initialCode }: Props) {
 		setCode("");
 		router.push(onlineSessionHref(result.gameType, result.sessionId));
 	}
+
+	// Clerk first, so an account joins as itself; `busy` covers Convex's token.
+	const { isLoaded: authLoaded } = useAuth();
+	const autoJoined = useRef(false);
+	// The name is read when it joins: Clerk's first name may load after mount.
+	const joinNow = useEffectEvent(() => submit(identity.displayName));
+	useEffect(() => {
+		if (!autoJoin || autoJoined.current || !authLoaded || busy || !ready)
+			return;
+		autoJoined.current = true;
+		void joinNow();
+	}, [autoJoin, authLoaded, busy, ready]);
 
 	const gameName = unsupported ? t.catalog[unsupported.gameType].title : "";
 
@@ -112,7 +134,7 @@ export function JoinScreen({ shareToken, initialCode }: Props) {
 					autoCorrect={false}
 					autoComplete="off"
 					returnKeyType="join"
-					onSubmitEditing={submit}
+					onSubmitEditing={() => submit()}
 					style={{ letterSpacing: 4 }}
 					testID="join-code"
 				/>
@@ -139,7 +161,7 @@ export function JoinScreen({ shareToken, initialCode }: Props) {
 				maxLength={MAX_PLAYER_NAME_LENGTH}
 				autoComplete="nickname"
 				returnKeyType="join"
-				onSubmitEditing={submit}
+				onSubmitEditing={() => submit()}
 				testID="join-name"
 			/>
 			<SwitchRow
@@ -171,7 +193,7 @@ export function JoinScreen({ shareToken, initialCode }: Props) {
 				label={copy.submit}
 				busy={busy}
 				disabled={!ready}
-				onPress={submit}
+				onPress={() => submit()}
 				testID="join-submit"
 			/>
 		</Screen>

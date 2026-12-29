@@ -1,5 +1,9 @@
 import { collectAccountExport } from "@arcadeclub/core/account-export";
-import { PUSH_AWAY_MS, PUSH_REPEAT_MS } from "@arcadeclub/core/push";
+import {
+	PUSH_AWAY_MS,
+	PUSH_REPEAT_MS,
+	PUSH_ROOM_AWAY_MS,
+} from "@arcadeclub/core/push";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
@@ -100,7 +104,7 @@ async function deliver(
 
 const COMMIT_DRIFT_MS = 50;
 
-/** The turn checks already run by `wait`, per test. */
+/** The turn and join checks already run by `wait`, per test. */
 let ran = new Set<string>();
 
 beforeEach(() => {
@@ -133,19 +137,25 @@ async function tokensOf(t: T, subject: string) {
 	);
 }
 
-/** Lets `ms` pass, running the turn checks that fall due on the way, as the scheduler would. */
+/** Lets `ms` pass, running the turn and join checks that fall due on the way, as the scheduler would. */
 async function wait(t: T, ms: number) {
 	advance(ms);
 	// convex-test stamps each commit a few milliseconds past the frozen clock.
 	const until = Date.now() + COMMIT_DRIFT_MS;
 	for (;;) {
-		const due = (await jobs(t, "checkTurn")).filter(
-			(job) => !ran.has(job._id) && job.scheduledTime <= until,
-		);
+		const due = [
+			...(await jobs(t, "checkTurn")),
+			...(await jobs(t, "checkRoomJoin")),
+		].filter((job) => !ran.has(job._id) && job.scheduledTime <= until);
 		if (due.length === 0) return;
 		for (const job of due) {
 			ran.add(job._id);
-			await t.mutation(internal.push.checkTurn, job.args[0] as never);
+			await t.mutation(
+				job.name.includes("checkTurn")
+					? internal.push.checkTurn
+					: internal.push.checkRoomJoin,
+				job.args[0] as never,
+			);
 		}
 	}
 }
@@ -541,10 +551,36 @@ describe("room join pushes", () => {
 		]);
 	});
 
-	it("tells a host who is in the room nothing", async () => {
+	it("tells a host who just switched apps once they count as gone", async () => {
 		const t = setup();
 		await register(t, HOST_USER, HOST_TOKEN);
 		const { sessionId } = await signedInHost(t).mutation(
+			api.backgammon.create,
+			HOSTED,
+		);
+		// The host shared the link and left the app a few seconds ago.
+		advance(5_000);
+		await as(t, BOB).mutation(api.sessions.joinByToken, {
+			shareToken: await shareTokenOf(t, sessionId),
+			displayName: "Bob",
+		});
+		expect(await sentPushes(t)).toEqual([]);
+		await wait(t, PUSH_ROOM_AWAY_MS - 5_000 + 1_000);
+		expect(await sentPushes(t)).toEqual([
+			expect.objectContaining({
+				to: HOST_TOKEN,
+				title: "Bob joined your room",
+				data: { target: { kind: "game", gameType: "backgammon", sessionId } },
+			}),
+		]);
+		// Well within the push window that `PUSH_AWAY_MS` would have waited for.
+		expect(PUSH_ROOM_AWAY_MS).toBeLessThan(PUSH_AWAY_MS);
+	});
+
+	it("tells a host who stayed in the room nothing, even once they leave", async () => {
+		const t = setup();
+		await register(t, HOST_USER, HOST_TOKEN);
+		const { sessionId, participantId: host } = await signedInHost(t).mutation(
 			api.backgammon.create,
 			HOSTED,
 		);
@@ -552,6 +588,29 @@ describe("room join pushes", () => {
 			shareToken: await shareTokenOf(t, sessionId),
 			displayName: "Bob",
 		});
+		await wait(t, 10_000);
+		// The host's room screen is still open after Bob came: they saw him.
+		await heartbeat(t, HOST_USER, host);
+		await wait(t, PUSH_AWAY_MS * 3);
+		expect(await sentPushes(t)).toEqual([]);
+	});
+
+	it("tells the host nothing of a newcomer removed before the host was gone", async () => {
+		const t = setup();
+		await register(t, HOST_USER, HOST_TOKEN);
+		const { sessionId } = await signedInHost(t).mutation(
+			api.backgammon.create,
+			HOSTED,
+		);
+		const { participantId: bob } = await as(t, BOB).mutation(
+			api.sessions.joinByToken,
+			{
+				shareToken: await shareTokenOf(t, sessionId),
+				displayName: "Bob",
+			},
+		);
+		await t.run(async (ctx) => ctx.db.patch(bob, { kickedAt: Date.now() }));
+		await wait(t, PUSH_ROOM_AWAY_MS + 2_000);
 		expect(await sentPushes(t)).toEqual([]);
 	});
 });

@@ -5,7 +5,7 @@
  */
 import { PHONE_TURN_GAME_TYPES, type TurnGameType } from "./friends";
 import type { GameType } from "./games";
-import { SEAT_SILENT_AFTER_MS } from "./presence";
+import { HEARTBEAT_MS, SEAT_SILENT_AFTER_MS } from "./presence";
 
 /** The events a player can get a push for, each with its own switch. */
 export const PUSH_EVENTS = [
@@ -39,6 +39,14 @@ export function resolvePushSettings(
  * player looking at the game never gets one.
  */
 export const PUSH_AWAY_MS = SEAT_SILENT_AFTER_MS;
+
+/**
+ * A join push goes once the host has been gone from the room this long: one
+ * heartbeat missed, with room for a slow one. Shorter than `PUSH_AWAY_MS`, so a
+ * host who shared the code and switched apps hears of a new player quickly; a
+ * push that comes while the room is on the phone's screen stays hidden there.
+ */
+export const PUSH_ROOM_AWAY_MS = HEARTBEAT_MS + 10_000;
 
 /** At most one turn push per game, and one join push per room, per player in this window. */
 export const PUSH_REPEAT_MS = 10 * 60_000;

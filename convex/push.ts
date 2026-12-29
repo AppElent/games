@@ -37,7 +37,12 @@ import {
 	requireUserId,
 } from "./lib/auth";
 import { gameError } from "./lib/errors";
-import { runTurnCheck, settingsOf, stillDeliverable } from "./lib/push";
+import {
+	runRoomJoinCheck,
+	runTurnCheck,
+	settingsOf,
+	stillDeliverable,
+} from "./lib/push";
 import { literals } from "./lib/validators";
 import { gameTypeValidator } from "./schema";
 
@@ -227,6 +232,31 @@ export const checkTurn = internalMutation({
 				since,
 			});
 		}
+		return null;
+	},
+});
+
+// ---------------------------------------------------------------------------
+// Room joins
+
+/** `lib/push.ts` `notifyRoomJoin`'s job for a host who was still in the room. */
+export const checkRoomJoin = internalMutation({
+	args: {
+		sessionId: v.id("gameSessions"),
+		joinerId: v.id("sessionParticipants"),
+		joinedAt: v.number(),
+	},
+	returns: v.null(),
+	handler: async (ctx, args) => {
+		const lookAgain = await runRoomJoinCheck(
+			ctx,
+			args.sessionId,
+			args.joinerId,
+			args.joinedAt,
+			Date.now(),
+		);
+		if (lookAgain !== null)
+			await ctx.scheduler.runAt(lookAgain, internal.push.checkRoomJoin, args);
 		return null;
 	},
 });

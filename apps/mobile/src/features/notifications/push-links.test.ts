@@ -21,10 +21,10 @@ describe("pushHref", () => {
 		});
 	});
 
-	it("opens the join screen with an invite's code, and Profile for a friend request", () => {
+	it("joins an invite's room straight away, and opens Profile for a friend request", () => {
 		expect(pushHref({ kind: "invite", code: "ABC234" })).toEqual({
 			pathname: "/join",
-			params: { code: "ABC234" },
+			params: { code: "ABC234", autoJoin: "1" },
 		});
 		expect(pushHref({ kind: "friends" })).toBe("/profile");
 	});

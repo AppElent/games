@@ -9,7 +9,7 @@ change later (three owned tables, no migration of existing rows).
 | Event | Who | When | Limit |
 | --- | --- | --- | --- |
 | `turn` | each account a card table, dice table or backgammon match waits on | 61 s after the move that made it their turn, if their seat has sent no heartbeat for a minute | once per game per 10 min |
-| `roomJoin` | the host account of a lobby | someone takes a seat (not a watcher), host away a minute | once per room per 10 min |
+| `roomJoin` | the host account of a lobby | someone takes a seat (not a watcher), once the host has been gone from the room 30 s (APP-2326) | once per room per 10 min |
 | `invite` | the invited account | `friends.invite` | the invite's own limits |
 | `friendRequest` | the asked account | a new request (not a repeat while one is outgoing) | — |
 
@@ -51,7 +51,11 @@ and a phone, in a game with another person seated (never against bots alone),
 is checked; one still present is checked again when their heartbeat would
 lapse, for up to 6 hours. A room-join push goes when someone starts to play
 (a table seat, a duel's other side, a lobby player, a watcher sitting down),
-never for a watcher.
+never for a watcher. A host already gone 30 s (one heartbeat missed,
+`PUSH_ROOM_AWAY_MS`) hears now. For a host still there, `checkRoomJoin` runs at
+the moment they would count as gone and pushes then, unless their screen sent a
+heartbeat after the join (they saw who came), the room finished or the
+newcomer was removed (APP-2326).
 
 ## Delivery
 
