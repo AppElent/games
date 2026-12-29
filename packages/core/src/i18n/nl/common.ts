@@ -218,6 +218,19 @@ export const common = {
 		makeHostBody: "{name} krijgt de kamerbediening en jij niet meer.",
 		makeHostConfirm: "Host maken",
 	},
+	/** A host's way out of a room nobody has started yet (APP-2243). */
+	lobbyExit: {
+		close: "Kamer sluiten",
+		closeHint: "Niemand kan dan nog meedoen.",
+		closeTitle: "Deze kamer sluiten?",
+		closeBody:
+			"Niemand kan nog meedoen en de kamer verdwijnt bij iedereen uit Verder spelen.",
+		closeConfirm: "Kamer sluiten",
+		keep: "Laten staan",
+		closing: "Sluiten…",
+		signIn: "Inloggen",
+		signInHint: "Deze kamer blijft open en gaat over naar je account.",
+	},
 	joinPanel: {
 		subtitle:
 			"Vul de kamercode van het scherm of de uitnodiging van de host in.",

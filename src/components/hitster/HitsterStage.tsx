@@ -4,6 +4,7 @@ import {
 	hitsterAsksArtistTitle,
 	hitsterSecondsLeft,
 	hitsterTimelineFor,
+	hitsterWatchedGap,
 } from "@arcadeclub/core/hitster";
 import { useMutation } from "convex/react";
 import { useState } from "react";
@@ -123,6 +124,7 @@ function PlacementForm({
 	const state = bundle.state as HitsterState;
 	const submitGuess = useMutation(api.hitster.submitGuess);
 	const submitSteal = useMutation(api.hitster.submitSteal);
+	const previewGap = useMutation(api.hitster.previewGap);
 	const [dropIndex, setDropIndex] = useState<number | undefined>(undefined);
 	const [artist, setArtist] = useState("");
 	const [title, setTitle] = useState("");
@@ -142,7 +144,20 @@ function PlacementForm({
 			<TimelineRow
 				cards={cards}
 				selectedDrop={dropIndex}
-				onSelectDrop={setDropIndex}
+				onSelectDrop={(index) => {
+					setDropIndex(index);
+					// Spectators follow the active player's gap. Best effort: a lost
+					// preview only delays what they see, so it reports nothing.
+					if (!forSteal && state.roundStartedAt !== undefined) {
+						previewGap({
+							sessionId: bundle.session._id,
+							participantId,
+							guestId,
+							turnStartedAt: state.roundStartedAt,
+							dropIndex: index,
+						}).catch(() => {});
+					}
+				}}
 			/>
 			<AnswerInputs
 				mode={state.mode}
@@ -197,6 +212,13 @@ export function HitsterStage({
 	const stage = messages.games.hitster.stage;
 	const state = bundle.state;
 	const [stealOpen, setStealOpen] = useState(false);
+	// A steal form belongs to one turn. Round numbers restart with Play Again,
+	// so the turn is known by when it started.
+	const [stealTurn, setStealTurn] = useState(state?.roundStartedAt);
+	if (state && state.roundStartedAt !== stealTurn) {
+		setStealTurn(state.roundStartedAt);
+		setStealOpen(false);
+	}
 	const remaining = useCountdown((state ?? { phase: "lobby" }) as HitsterState);
 	if (!state) {
 		return (
@@ -220,6 +242,24 @@ export function HitsterStage({
 		(claim) => claim.participantId === participantId,
 	);
 	const isPlaying = state.turnOrder.includes(participantId);
+	const watched = isActive ? undefined : hitsterWatchedGap(state);
+	const watchedMarker = watched && {
+		dropIndex: watched.dropIndex,
+		label: fmt(
+			watched.locked
+				? messages.games.hitster.bits.timeline.lockedHere
+				: messages.games.hitster.bits.timeline.lookingHere,
+			{ name: activeName },
+		),
+		locked: watched.locked,
+	};
+	// Spoken as it moves: the marker itself remounts, so it cannot announce.
+	const watchedAnnouncement =
+		watchedMarker &&
+		`${watchedMarker.label}, ${fmt(messages.games.hitster.bits.timeline.gapPosition, { position: watchedMarker.dropIndex + 1 })}`;
+	const activeTimeline = config.shared
+		? undefined
+		: hitsterTimelineFor(state, activeParticipantId);
 
 	const status =
 		state.phase === "lobby"
@@ -302,6 +342,17 @@ export function HitsterStage({
 								{ name: activeName },
 							)}
 						</p>
+						<p className="sr-only" aria-live="polite">
+							{watchedAnnouncement ?? ""}
+						</p>
+						{activeTimeline && !(stealOpen && !myClaim) ? (
+							<div className="mt-5 text-left" data-testid="active-timeline">
+								<TimelineRow
+									cards={resolveTimelineCards(state, activeTimeline.cardIds)}
+									marker={watchedMarker}
+								/>
+							</div>
+						) : null}
 						{config.stealsEnabled && isPlaying ? (
 							myClaim ? (
 								<p className="mt-4 text-sm font-semibold text-blue-700 dark:text-blue-200">
@@ -388,6 +439,8 @@ export function HitsterStage({
 								? state.lastRecap?.cardId
 								: undefined
 						}
+						// Co-op: the team's timeline is the one being placed on.
+						marker={config.shared ? watchedMarker : undefined}
 					/>
 				</section>
 			) : null}

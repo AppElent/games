@@ -8,6 +8,7 @@ import {
 	RoomPlayAgain,
 	RoomStartButton,
 } from "#/components/games/RoomFrame";
+import { useRoomPresence } from "#/lib/games/use-room-presence";
 import { useSeatAction } from "#/lib/games/use-seat-action";
 import { fmt, plural, useI18n } from "#/lib/i18n";
 import { api } from "../../../convex/_generated/api";
@@ -33,6 +34,7 @@ export function BluffDiceRoom({
 	const { participantId, seat, seatAction, error } = useSeatAction(
 		bundle.session._id,
 	);
+	useRoomPresence(bundle.participants, participantId);
 	const [quantity, setQuantity] = useState(2);
 	const [face, setFace] = useState(3);
 

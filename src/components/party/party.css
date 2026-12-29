@@ -193,10 +193,15 @@
 	justify-content: center;
 	width: calc(var(--yc-size) * 0.6);
 	height: calc(var(--yc-size) * 1.25);
-	border: 4px dashed var(--tv-hue);
+	border: 4px solid var(--tv-hue);
 	border-radius: calc(var(--tv-u) * 0.75);
 	background: color-mix(in srgb, var(--tv-hue) 16%, transparent);
 	color: var(--tv-hue);
+}
+/* Still looking: an outline only, so the room can tell it from a lock-in. */
+.tv-gap[data-tentative] {
+	border-style: dashed;
+	background: transparent;
 }
 .tv-flip {
 	animation: tv-flip 400ms linear both;

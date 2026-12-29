@@ -29,6 +29,8 @@ type FullscreenGameShellProps = {
 	 * menu button and no pause overlay: the game owns its menu.
 	 */
 	menu?: ReactNode;
+	/** Extra choices in the default menu, between Resume and Return to Games. */
+	menuActions?: ReactNode;
 };
 
 /**
@@ -43,6 +45,7 @@ export function FullscreenGameShell({
 	onRestart,
 	onPauseChange,
 	menu,
+	menuActions,
 }: FullscreenGameShellProps) {
 	const messages = useMessages();
 	const [menuOpen, setMenuOpen] = useState(false);
@@ -114,6 +117,7 @@ export function FullscreenGameShell({
 										{messages.common.gameShell.restart}
 									</button>
 								) : null}
+								{menuActions}
 								<Link
 									to="/"
 									className="min-h-11 rounded-xl club-btn-outline bg-white/10 px-4 py-2 text-center font-bold text-white"

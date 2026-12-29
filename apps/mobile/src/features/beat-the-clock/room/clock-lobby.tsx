@@ -13,6 +13,7 @@ import { AppText } from "../../../ui/text";
 import { useRoomIdentity } from "../../party/components/room-identity";
 import { RoomInvite } from "../../party/components/room-invite";
 import { Avatar } from "../../profile/avatar/avatar";
+import { LobbyExitActions } from "../../sessions/host/lobby-exit-actions";
 import { useAwayIds } from "../../sessions/room/away-line";
 import { type ClockScreenProps, TeamChip, useClockCopy } from "./clock-bits";
 
@@ -25,7 +26,12 @@ export function ClockLobby(props: ClockScreenProps) {
 		{ ...state, deck: [], used: [], turn: undefined },
 		view.players.map((p) => p._id),
 	);
+	// A host alone has nobody to sort into teams yet: no team cards, no
+	// "No team yet" line about themselves and no Shuffle until someone joins.
 	const alone = view.players.length <= 1 && view.isHost;
+	const host = bundle.participants.find(
+		(p) => p._id === session.hostParticipantId,
+	);
 	const myTeam = view.myTeam;
 	const code = session.joinCode;
 	const identity = useRoomIdentity(
@@ -66,16 +72,33 @@ export function ClockLobby(props: ClockScreenProps) {
 						<AppText variant="secondary" style={styles.centerText}>
 							{copy.lobby.emptyBody}
 						</AppText>
+						<View style={styles.player}>
+							<Avatar
+								name={hostName}
+								avatar={host?.avatar}
+								hue={host?.hue}
+								size={28}
+							/>
+							<AppText variant="control" style={styles.shrink}>
+								{copy.lobby.aloneHost}
+							</AppText>
+						</View>
 					</View>
 				</Card>
 			) : (
 				<TeamCards {...props} onChangeAvatar={identity.change} />
 			)}
 
-			{view.unassigned.length > 0 ? (
+			{!alone && view.unassigned.length > 0 ? (
 				<AppText variant="secondary">
 					{fmt(copy.lobby.noTeam, {
-						names: teams.names(view.unassigned.map((p) => p.displayName)),
+						names: teams.names(
+							view.unassigned.map((p) =>
+								p._id === bundle.viewerId
+									? fmt(copy.lobby.you, { name: p.displayName })
+									: p.displayName,
+							),
+						),
 					})}
 				</AppText>
 			) : null}
@@ -103,6 +126,13 @@ export function ClockLobby(props: ClockScreenProps) {
 						onPress={() => void room.start()}
 						testID="clock-start"
 					/>
+					{room.seat ? (
+						<LobbyExitActions
+							game="beat-the-clock"
+							sessionStatus={session.status}
+							seat={room.seat}
+						/>
+					) : null}
 				</>
 			) : (
 				<AppText
@@ -251,6 +281,7 @@ const styles = StyleSheet.create({
 	actions: { flexDirection: "row", gap: spacing.sm, alignSelf: "stretch" },
 	player: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
 	grow: { flex: 1 },
+	shrink: { flexShrink: 1 },
 	stretch: { alignSelf: "stretch" },
 });
 

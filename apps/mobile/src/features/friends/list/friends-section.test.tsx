@@ -197,6 +197,30 @@ describe("FriendsSection", () => {
 		});
 	});
 
+	it("joins a friend's two-seat game through its share link", async () => {
+		answer({
+			...EMPTY,
+			friends: [
+				{
+					...person("p_noor", "Noor"),
+					room: {
+						gameType: "backgammon",
+						variant: null,
+						joinCode: null,
+						shareToken: "tok",
+						lastSeen: Date.now(),
+					},
+				},
+			],
+		});
+		await renderScreen(<FriendsSection />);
+		await fireEvent.press(screen.getByText(copy.join));
+		expect(mockRouter.push).toHaveBeenCalledWith({
+			pathname: "/join",
+			params: { token: "tok" },
+		});
+	});
+
 	it("hides a room whose player went silent", async () => {
 		answer({
 			...EMPTY,

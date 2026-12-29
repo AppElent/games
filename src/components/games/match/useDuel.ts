@@ -4,6 +4,7 @@ import {
 	type SeatColumns,
 	seatOf,
 } from "@arcadeclub/core/duel";
+import { useRoomPresence } from "#/lib/games/use-room-presence";
 import { type SeatArgs, useSeatAction } from "#/lib/games/use-seat-action";
 import type { Id } from "../../../../convex/_generated/dataModel";
 
@@ -25,15 +26,17 @@ type DuelBundle<Seat extends string, Participant> = {
  * This tab's place in a two-seat match (backgammon, chess, connect four): its
  * seat, whether both seats are taken, whether it is to move (the server's
  * `duelTurn` rule), who sits where, and the error slot its actions share.
+ * While open it sends this tab's heartbeat, so friends see the match.
  */
 export function useDuel<
 	Seat extends string,
-	Participant extends { _id: ParticipantId },
+	Participant extends { _id: ParticipantId; kickedAt?: number },
 >(bundle: DuelBundle<Seat, Participant>, seats: readonly [Seat, Seat]) {
 	const { state, participants } = bundle;
 	const { participantId, seat, seatAction, error, run } = useSeatAction(
 		bundle.session._id,
 	);
+	useRoomPresence(participants, participantId);
 	const localColor = state ? seatOf(seats, state, participantId) : undefined;
 	const opponentJoined = Boolean(
 		state && seats.every((seat) => occupant(state, seat)),

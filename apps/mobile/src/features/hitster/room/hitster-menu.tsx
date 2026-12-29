@@ -6,6 +6,7 @@ import { HeaderButton } from "../../../ui/button";
 import { Sheet } from "../../../ui/sheet";
 import { useResetOnChange } from "../../../ui/use-reset-on-change";
 import { HostRoomControls } from "../../sessions/host/host-room-controls";
+import { LobbyExitActions } from "../../sessions/host/lobby-exit-actions";
 import type { SeatArgs } from "../../sessions/use-seated-session";
 import type { HitsterBundle } from "./room-view";
 
@@ -49,6 +50,12 @@ export function HitsterMenu({
 					seat={seat}
 					session={bundle.session}
 					participants={bundle.participants}
+				/>
+				<LobbyExitActions
+					game="hitster"
+					sessionStatus={bundle.session.status}
+					seat={seat}
+					onLeave={() => setOpen(false)}
 				/>
 			</Sheet>
 		</>

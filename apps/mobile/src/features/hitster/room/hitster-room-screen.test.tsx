@@ -73,7 +73,13 @@ const row = (_id: string, extra: Partial<Row> = {}): Row => ({
 	...extra,
 });
 
-function openRoom({
+function openRoom(options: Parameters<typeof serveRoom>[0]) {
+	serveRoom(options);
+	return renderScreen(<HitsterRoomScreen sessionId="session-1" />);
+}
+
+/** Serves the room's queries as `viewer` would see them. */
+function serveRoom({
 	viewer,
 	host = "Ann",
 	phase = "lobby",
@@ -92,6 +98,7 @@ function openRoom({
 			title: "Friday songs",
 			joinCode: "ABCDEF",
 			hostParticipantId: host,
+			status: phase === "lobby" ? "lobby" : "active",
 		},
 		participants,
 		state: {
@@ -122,7 +129,6 @@ function openRoom({
 		participantId: viewer as never,
 		gameType: "hitster",
 	});
-	return renderScreen(<HitsterRoomScreen sessionId="session-1" />);
 }
 
 /** Discs are hidden from the screen reader; the name beside them is read. */
@@ -337,6 +343,9 @@ describe("HitsterRoomScreen", () => {
 			expect(screen.getAllByTestId(/^player-avatar-/, HIDDEN)).toHaveLength(3);
 			expect(screen.queryByTestId("hitster-timeline")).toBeNull();
 			expect(screen.queryByTestId("reaction-tray")).toBeNull();
+			// A signed-out host can keep the room by signing in, or close it.
+			expect(screen.getAllByTestId("lobby-sign-in").length).toBeGreaterThan(0);
+			expect(screen.getAllByTestId("lobby-close").length).toBeGreaterThan(0);
 		});
 
 		it("drags the mystery song to the last gap without a tap first", async () => {
@@ -402,6 +411,131 @@ describe("HitsterRoomScreen", () => {
 					stage.activePlacingSongListen.replace("{name}", "Bob"),
 				),
 			).toBeTruthy();
+		});
+
+		it("shares the gap being considered, and spectators follow it until lock-in", async () => {
+			const turn = {
+				phase: "nowPlaying",
+				participants: players,
+				state: {
+					packId: pack.id,
+					activeIndex: 1,
+					roundStartedAt: 300,
+					timelines,
+				},
+			};
+			const view = await openRoom({ viewer: "Bob", ...turn });
+			mockMutate.mockClear();
+			await fireEvent.press(screen.getByTestId("hitster-slot-1"));
+			expect(mockMutate).toHaveBeenCalledWith(
+				"hitster:previewGap",
+				expect.objectContaining({
+					participantId: "Bob",
+					turnStartedAt: 300,
+					dropIndex: 1,
+				}),
+			);
+			// A preview is no guess.
+			expect(mockMutate).not.toHaveBeenCalledWith(
+				"hitster:submitGuess",
+				expect.anything(),
+			);
+			await view.unmount();
+
+			const watching = await openRoom({
+				viewer: "Cy",
+				...turn,
+				state: {
+					...turn.state,
+					previewGap: {
+						participantId: "Bob",
+						turnStartedAt: 300,
+						dropIndex: 1,
+					},
+				},
+			});
+			const timeline = messages.en.games.hitster.bits.timeline;
+			expect(screen.getByTestId("watched-gap")).toHaveTextContent(
+				timeline.lookingHere.replace("{name}", "Bob"),
+			);
+			await watching.unmount();
+
+			await openRoom({
+				viewer: "Cy",
+				...turn,
+				state: {
+					...turn.state,
+					// A stale preview from an earlier turn shows nothing.
+					previewGap: {
+						participantId: "Bob",
+						turnStartedAt: 200,
+						dropIndex: 1,
+					},
+				},
+			});
+			expect(screen.queryByTestId("watched-gap")).toBeNull();
+		});
+
+		it("never previews a steal, and the watched timeline returns once it is in", async () => {
+			const turn = {
+				phase: "nowPlaying",
+				participants: players,
+				state: {
+					packId: pack.id,
+					activeIndex: 1,
+					roundStartedAt: 300,
+					timelines,
+					previewGap: {
+						participantId: "Bob",
+						turnStartedAt: 300,
+						dropIndex: 1,
+					},
+				},
+			};
+			const view = await openRoom({
+				viewer: "Cy",
+				...turn,
+				state: { ...turn.state, tokens: [{ participantId: "Cy", tokens: 1 }] },
+			});
+			mockMutate.mockClear();
+			await fireEvent.press(screen.getByTestId("hitster-steal"));
+			expect(screen.queryByTestId("active-timeline")).toBeNull();
+			await fireEvent.press(screen.getByTestId("hitster-slot-0"));
+			expect(mockMutate).not.toHaveBeenCalledWith(
+				"hitster:previewGap",
+				expect.anything(),
+			);
+			// The same screen, once the steal is in: the form is gone.
+			serveRoom({
+				viewer: "Cy",
+				...turn,
+				state: {
+					...turn.state,
+					stealClaims: [{ participantId: "Cy", submittedAt: 1 }],
+				},
+			});
+			await view.rerender(<HitsterRoomScreen sessionId="session-1" />);
+			expect(screen.getByTestId("watched-gap")).toBeTruthy();
+		});
+
+		it("shows spectators the locked-in gap in place of the preview", async () => {
+			await openRoom({
+				viewer: "Cy",
+				phase: "nowPlaying",
+				participants: players,
+				state: {
+					packId: pack.id,
+					activeIndex: 1,
+					timelines,
+					pendingGuess: { participantId: "Bob", dropIndex: 0 },
+				},
+			});
+			expect(screen.getByTestId("watched-gap")).toHaveTextContent(
+				messages.en.games.hitster.bits.timeline.lockedHere.replace(
+					"{name}",
+					"Bob",
+				),
+			);
 		});
 
 		it("marks the submitted gap beside the corrected timeline", async () => {

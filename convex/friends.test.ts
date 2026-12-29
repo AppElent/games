@@ -323,10 +323,45 @@ describe("friend requests", () => {
 		expect((await roomOf(t, ANN, BOB))?.joinCode).toBeNull();
 	});
 
-	it("leaves out a room in a game whose screens send no heartbeat", async () => {
+	it("shows a room in every game played with others, a quiz or a match too", async () => {
 		const t = setup();
 		await befriend(t, ANN, BOB);
 		await room(t, BOB, { gameType: "live-quiz" });
+		expect(await roomOf(t, ANN, BOB)).toMatchObject({
+			gameType: "live-quiz",
+			joinCode: expect.any(String),
+		});
+	});
+
+	it("offers a two-seat game's share link only while its second seat is free", async () => {
+		const t = setup();
+		await befriend(t, ANN, BOB);
+		const { shareToken } = await as(t, BOB).mutation(api.chess.create, {
+			title: "Chess",
+			displayName: "Bob",
+			timeControl: "untimed",
+			hostColor: "white",
+		});
+		expect(await roomOf(t, ANN, BOB)).toMatchObject({
+			gameType: "chess",
+			joinCode: null,
+			shareToken,
+		});
+		// Cat takes the second seat; the game waits for its first move.
+		await as(t, CAT).mutation(api.sessions.joinByToken, {
+			shareToken: shareToken ?? "",
+			displayName: "Cat",
+		});
+		expect(await roomOf(t, ANN, BOB)).toMatchObject({
+			gameType: "chess",
+			shareToken: null,
+		});
+	});
+
+	it("leaves out a solo game: nobody can join it", async () => {
+		const t = setup();
+		await befriend(t, ANN, BOB);
+		await room(t, BOB, { gameType: "sudoku" });
 		expect(await roomOf(t, ANN, BOB)).toBeNull();
 	});
 });

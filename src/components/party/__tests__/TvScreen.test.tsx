@@ -227,6 +227,34 @@ describe("TV screen (APP-1234)", () => {
 		expectReadOnly();
 	});
 
+	it("follows the gap the active player is considering, outlined until lock-in (APP-2235)", () => {
+		backend.answers["hitster:getBundle"] = hitster({
+			phase: "nowPlaying",
+			roundStartedAt: 300,
+			previewGap: { participantId: "noor", turnStartedAt: 300, dropIndex: 0 },
+		});
+		renderTv();
+		const name = LONG.slice(0, 20);
+		expect(screen.getByTestId("tv-gap").hasAttribute("data-tentative")).toBe(
+			true,
+		);
+		expect(screen.getByText(`${name} is choosing…`)).toBeTruthy();
+		expectReadOnly();
+		cleanup();
+
+		backend.answers["hitster:getBundle"] = hitster({
+			phase: "nowPlaying",
+			roundStartedAt: 300,
+			previewGap: { participantId: "noor", turnStartedAt: 300, dropIndex: 0 },
+			pendingGuess: { dropIndex: 1 },
+		});
+		renderTv();
+		expect(screen.getByTestId("tv-gap").hasAttribute("data-tentative")).toBe(
+			false,
+		);
+		expect(screen.getByText(`${name} locked in`)).toBeTruthy();
+	});
+
 	it("says a wrong placement in words at the reveal", () => {
 		backend.answers["hitster:getBundle"] = hitster({
 			phase: "reveal",
