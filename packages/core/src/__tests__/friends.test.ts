@@ -159,4 +159,25 @@ describe("editFriendCode", () => {
 		expect(editFriendCode("WX2YZ3", "WX2 YZ")).toBe("WX2YZ");
 		expect(editFriendCode("WX2YZ", "AWX2YZ")).toBe("AWX2YZ");
 	});
+
+	it("takes the code from a pasted friend link", () => {
+		expect(
+			editFriendCode(
+				"",
+				" https://arcade-club.appelent.nl/friend?code=k7qm2x ",
+			),
+		).toBe("K7QM2X");
+		expect(editFriendCode("WX2", "arcadeclub://friend?code=K7QM2X")).toBe(
+			"K7QM2X",
+		);
+	});
+
+	it("refuses a join link or other long text as before", () => {
+		expect(
+			editFriendCode("WX2", "https://arcade-club.appelent.nl/join?code=K7QM2X"),
+		).toBe("WX2");
+		expect(
+			editFriendCode("WX2", "https://arcade-club.appelent.nl/friend?code=K7Q"),
+		).toBe("WX2");
+	});
 });

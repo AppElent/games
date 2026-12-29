@@ -107,6 +107,23 @@ function FriendQr({ url }: { url: string }) {
 	);
 }
 
+/**
+ * Puts a refused edit back: the field's value as it was, with the caret or
+ * selection where it was before the edit. React would restore the value
+ * itself, but that moves the caret to the end, so a following Backspace
+ * deletes the last character. The edit replaced `[start, end)` of the old
+ * value; what follows the caret now is what followed `end`.
+ */
+function keepRefusedEdit(input: HTMLInputElement, old: string) {
+	const edited = input.value;
+	const caret = input.selectionEnd ?? edited.length;
+	const end = Math.max(0, old.length - (edited.length - caret));
+	let start = 0;
+	while (start < end && old[start] === edited[start]) start += 1;
+	input.value = old;
+	input.setSelectionRange(start, end);
+}
+
 export function AddFriendDialog({
 	code: known,
 	onClose,
@@ -231,9 +248,15 @@ export function AddFriendDialog({
 				<input
 					id={`${id}-code`}
 					value={formatFriendCode(theirs)}
-					onChange={(event) =>
-						setTheirs((current) => editFriendCode(current, event.target.value))
-					}
+					onChange={(event) => {
+						const shown = formatFriendCode(theirs);
+						const next = editFriendCode(theirs, event.target.value);
+						// Only a refused addition: a deletion that keeps the code, such
+						// as its space, re-renders as before.
+						if (next === theirs && event.target.value.length > shown.length)
+							keepRefusedEdit(event.currentTarget, shown);
+						else setTheirs(next);
+					}}
 					placeholder={copy.sheet.codePlaceholder}
 					autoComplete="off"
 					autoCapitalize="characters"
