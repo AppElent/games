@@ -44,12 +44,20 @@ const SEND_KEPT_MS = 24 * 60 * 60_000;
 /** Old `pushSends` rows one send prunes; the rest go with later sends. */
 const SENDS_PRUNED = 20;
 
-export type PushMessage = {
-	to: string;
+/**
+ * One push waiting to go out, by reference: `push.sendPush` turns it into a
+ * message only after `deliverable` has checked again that the phone is still
+ * this account's, the switch still on and, for a turn, the turn still the
+ * same one with the player still away. The token itself never waits in a job.
+ */
+export type PushDelivery = {
+	tokenId: Id<"pushTokens">;
+	userId: string;
+	event: PushEvent;
 	title: string;
 	body: string;
-	data: { target: PushTarget };
-	sound: "default";
+	target: PushTarget;
+	turn?: { sessionId: SessionId; stamp: number; participantId: ParticipantId };
 };
 
 type Text = (locale: Locale) => { title: string; body: string };
@@ -72,31 +80,74 @@ function pushCopy(locale: Locale) {
 	return messages[locale].profile.notifications.push;
 }
 
-/**
- * Queues `text` for every phone of `userId` when their `event` switch is on.
- * Resolves to whether anything was queued.
- */
-async function send(
-	ctx: MutationCtx,
-	userId: string,
-	event: PushEvent,
-	target: PushTarget,
-	text: Text,
-) {
-	if (!(await settingsOf(ctx, userId))[event]) return false;
-	const phones = await ctx.db
+/** The phones `userId` gets `event` pushes on: none when the switch is off. */
+async function phonesFor(ctx: ReadCtx, userId: string, event: PushEvent) {
+	if (!(await settingsOf(ctx, userId))[event]) return [];
+	return await ctx.db
 		.query("pushTokens")
 		.withIndex("by_user", (q) => q.eq("userId", userId))
 		.collect();
-	if (phones.length === 0) return false;
-	const pushes: PushMessage[] = phones.map((phone) => ({
-		to: phone.token,
+}
+
+/** Queues `text` for each of `phones`, in its language. */
+async function send(
+	ctx: MutationCtx,
+	phones: readonly Doc<"pushTokens">[],
+	event: PushEvent,
+	target: PushTarget,
+	text: Text,
+	turn?: PushDelivery["turn"],
+) {
+	if (phones.length === 0) return;
+	const deliveries: PushDelivery[] = phones.map((phone) => ({
+		tokenId: phone._id,
+		userId: phone.userId,
+		event,
 		...text(phone.locale),
-		data: { target },
-		sound: "default",
+		target,
+		...(turn ? { turn } : {}),
 	}));
-	await ctx.scheduler.runAfter(0, internal.push.sendPush, { messages: pushes });
-	return true;
+	await ctx.scheduler.runAfter(0, internal.push.sendPush, { deliveries });
+}
+
+/**
+ * The deliveries that may still go out now, each with its phone's token: the
+ * check `push.sendPush` makes before every try, so a sign-out, an account
+ * deletion, a phone that changed hands, a switch turned off or a turn already
+ * played stops a push still waiting to go.
+ */
+export async function stillDeliverable(
+	ctx: ReadCtx,
+	deliveries: readonly PushDelivery[],
+	now: number,
+) {
+	const out: { delivery: PushDelivery; to: string }[] = [];
+	for (const delivery of deliveries) {
+		const phone = await ctx.db.get(delivery.tokenId);
+		if (phone?.userId !== delivery.userId) continue;
+		if (!(await settingsOf(ctx, delivery.userId))[delivery.event]) continue;
+		if (delivery.turn && !(await turnStillWaits(ctx, delivery.turn, now)))
+			continue;
+		out.push({ delivery, to: phone.token });
+	}
+	return out;
+}
+
+/** Whether this turn is still the one pushed for, waiting on a player still away. */
+async function turnStillWaits(
+	ctx: ReadCtx,
+	turn: NonNullable<PushDelivery["turn"]>,
+	now: number,
+) {
+	const session = await ctx.db.get(turn.sessionId);
+	if (session?.status !== "active" || !isTurnGame(session.gameType))
+		return false;
+	if ((await turnStamp(ctx, session.gameType, session._id)) !== turn.stamp)
+		return false;
+	const { waiting } = await turnSeats(ctx, session);
+	if (!waiting.includes(turn.participantId)) return false;
+	const seat = await ctx.db.get(turn.participantId);
+	return !!seat && !seat.kickedAt && isAway(seat, now);
 }
 
 /**
@@ -180,16 +231,21 @@ export async function scheduleTurnCheck(
 	);
 }
 
-/** The seats the game waits on now: a table's (not on autopilot) or the board's. */
-export async function waitingSeats(
+/**
+ * A turn game's people now: the seats it waits on (a table's not on
+ * autopilot, or the board's) and every seat a person holds, bots left out.
+ * The web's tab count (`friends.attention`) reads the same.
+ */
+export async function turnSeats(
 	ctx: ReadCtx,
 	session: Doc<"gameSessions">,
-): Promise<ParticipantId[]> {
+): Promise<{ waiting: ParticipantId[]; seated: ParticipantId[] }> {
+	const none = { waiting: [], seated: [] };
 	const { gameType } = session;
 	if (gameType === "card-games" || gameType === "dice-games") {
 		const table = await findGameState(ctx, gameType, session._id);
-		if (table?.status !== "playing" || !table.game) return [];
-		return TABLE_ENGINES[gameType]
+		if (table?.status !== "playing" || !table.game) return none;
+		const waiting = TABLE_ENGINES[gameType]
 			.waitingOn(table.game as never)
 			.flatMap((index) => {
 				const seat = table.seats[index];
@@ -197,15 +253,23 @@ export async function waitingSeats(
 					? [seat.participantId]
 					: [];
 			});
+		const seated = table.seats.flatMap((seat) =>
+			seat.participantId ? [seat.participantId] : [],
+		);
+		return { waiting, seated };
 	}
-	if (gameType !== "backgammon") return [];
+	if (gameType !== "backgammon") return none;
 	const board = await findGameState(ctx, gameType, session._id);
-	if (!board) return [];
+	if (!board) return none;
 	const seats: readonly [string, string] = BACKGAMMON_DUEL.seats;
 	const row = board as unknown as SeatColumns<string, ParticipantId> & {
 		phase: string;
 		activeColor: string;
 	};
+	const seated = seats.flatMap((color) => {
+		const id = occupant<string, ParticipantId>(row, color);
+		return id ? [id] : [];
+	});
 	// A double waits on the other player's answer, not the player to move.
 	const offeredBy = board.cube?.offeredBy;
 	if (offeredBy && board.phase !== "finished") {
@@ -213,10 +277,13 @@ export async function waitingSeats(
 		const id = answering
 			? occupant<string, ParticipantId>(row, answering)
 			: null;
-		return id ? [id] : [];
+		return { waiting: id ? [id] : [], seated };
 	}
 	const mover = occupant<string, ParticipantId>(row, board.activeColor);
-	return mover && duelTurn(seats, row, mover).ok ? [mover] : [];
+	return {
+		waiting: mover && duelTurn(seats, row, mover).ok ? [mover] : [],
+		seated,
+	};
 }
 
 /**
@@ -236,21 +303,25 @@ export async function runTurnCheck(
 	if ((await turnStamp(ctx, session.gameType, sessionId)) !== stamp)
 		return null;
 	const gameType = session.gameType;
+	const { waiting, seated } = await turnSeats(ctx, session);
 	let lookAgain: number | null = null;
-	for (const id of await waitingSeats(ctx, session)) {
+	for (const id of waiting) {
+		// Against bots alone nobody is waited for: a solo game pushes nothing.
+		if (!seated.some((other) => other !== id)) continue;
 		const seat = await ctx.db.get(id);
 		if (!seat?.userId || seat.kickedAt) continue;
+		const { userId } = seat;
+		const phones = await phonesFor(ctx, userId, "turn");
+		if (phones.length === 0) continue;
 		if (!isAway(seat, now)) {
 			const goesAway = seat.lastSeen + PUSH_AWAY_MS + CHECK_SLACK_MS;
 			lookAgain = lookAgain === null ? goesAway : Math.min(lookAgain, goesAway);
 			continue;
 		}
-		const { userId } = seat;
-		if (!(await settingsOf(ctx, userId)).turn) continue;
 		if (!(await takeRepeatSlot(ctx, userId, sessionId, "turn", now))) continue;
 		await send(
 			ctx,
-			userId,
+			phones,
 			"turn",
 			{ kind: "game", gameType, sessionId },
 			(locale) => ({
@@ -259,6 +330,7 @@ export async function runTurnCheck(
 					game: gameName(locale, gameType),
 				}),
 			}),
+			{ sessionId, stamp, participantId: id },
 		);
 	}
 	return lookAgain;
@@ -268,7 +340,8 @@ export async function runTurnCheck(
 // Rooms, invites and friends
 
 /**
- * Someone new joined `session`: its host hears of it when the host is an
+ * Someone new took a place to play in `session` (call it after the game
+ * seated them, never for a watcher): its host hears of it when the host is an
  * account, away from the room, and has not heard of a join here in the last
  * `PUSH_REPEAT_MS`.
  */
@@ -285,13 +358,14 @@ export async function notifyRoomJoin(
 	const now = Date.now();
 	if (!isAway(host, now)) return;
 	const { userId } = host;
-	if (!(await settingsOf(ctx, userId)).roomJoin) return;
+	const phones = await phonesFor(ctx, userId, "roomJoin");
+	if (phones.length === 0) return;
 	if (!(await takeRepeatSlot(ctx, userId, session._id, "roomJoin", now)))
 		return;
 	const { gameType } = session;
 	await send(
 		ctx,
-		userId,
+		phones,
 		"roomJoin",
 		{ kind: "game", gameType, sessionId: session._id },
 		(locale) => ({
@@ -314,7 +388,7 @@ export async function notifyInvite(
 	const { gameType } = session;
 	await send(
 		ctx,
-		toUserId,
+		await phonesFor(ctx, toUserId, "invite"),
 		"invite",
 		{ kind: "invite", code: joinCode },
 		(locale) => ({
@@ -332,8 +406,14 @@ export async function notifyFriendRequest(
 	toUserId: string,
 	fromName: string,
 ) {
-	await send(ctx, toUserId, "friendRequest", { kind: "friends" }, (locale) => ({
-		title: pushCopy(locale).friendRequestTitle,
-		body: fmt(pushCopy(locale).friendRequestBody, { name: fromName }),
-	}));
+	await send(
+		ctx,
+		await phonesFor(ctx, toUserId, "friendRequest"),
+		"friendRequest",
+		{ kind: "friends" },
+		(locale) => ({
+			title: pushCopy(locale).friendRequestTitle,
+			body: fmt(pushCopy(locale).friendRequestBody, { name: fromName }),
+		}),
+	);
 }

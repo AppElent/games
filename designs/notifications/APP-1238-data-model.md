@@ -20,12 +20,15 @@ through for the open room.
 
 ## Tables
 
-- `pushTokens` `{ userId, token, platform, locale, sessionId, updatedAt }`:
+- `pushTokens` `{ userId, token, platform, locale, releaseKey, updatedAt }`:
   one row per Expo push token (`by_token`), moved to whoever registers it last,
   newest 10 per account (`by_user`). `locale` is the phone's app language, so
-  pushes are written per phone. `sessionId` is the Clerk session it was
-  registered under: `releaseDevice` needs only the token and that session, so
-  a phone that has already signed out can still take its token back.
+  pushes are written per phone. `registerDevice` takes the account the phone
+  means (`requireExpectedUserId`, so a call held through a reconnect fails
+  instead of landing on another account) and hands back a fresh `releaseKey`:
+  `releaseDevice` needs only the token and that key, so a phone that has
+  already signed out can still take its token back, and a registration made
+  since keeps its own.
 - `pushSettings` `{ userId, turn?, roomJoin?, invite?, friendRequest?, updatedAt }`:
   absent means on. Read when an event happens, so a switch turned off stops the
   next push.
@@ -41,17 +44,27 @@ token, and sends (`lib/accountExport`).
 
 A move schedules `push.checkTurn` with a stamp of the game state (a table's
 `version`, a board's `updatedAt`). A check whose stamp no longer matches does
-nothing: a later move scheduled its own. A waited-on player still present is
-checked again when their heartbeat would lapse, for up to 6 hours.
+nothing: a later move scheduled its own. Only a player with the turn switch on
+and a phone, in a game with another person seated (never against bots alone),
+is checked; one still present is checked again when their heartbeat would
+lapse, for up to 6 hours. A room-join push goes only once the game has given
+the joiner a place to play, never to a watcher.
 
 ## Delivery
 
-`push.sendPush` posts to Expo's push API in chunks of 100, retries a failed
-batch after 30 s, 2 min and 8 min, forgets a token Expo calls
-`DeviceNotRegistered`, and reads receipts after 15 minutes.
+A queued push holds the token's row id, the account, the switch and, for a turn,
+the turn's stamp and seat, never the token. Before every try `push.sendPush`
+checks again (`stillDeliverable`): the row is still this account's, the switch
+still on, the turn still the same one with the player still away. So a
+sign-out, an account deletion, a phone that changed hands or a turn already
+played stops a push still waiting. It posts to Expo's push API in chunks of
+100, retries a failed batch after 30 s, 2 min and 5 min (inside the 10-minute
+limit), forgets a token Expo calls `DeviceNotRegistered`, and reads receipts
+after 15 minutes.
 
 ## Web
 
-`friends.attention` counts turns, joined lobbies the player hosts, open
+`friends.attention` counts turns (the same waiting seats as the turn push, so a
+double counts for the player who must answer it), joined lobbies the player hosts, open
 invites and incoming requests; `AttentionBadge` puts the total on the tab title
 and favicon. No web push.

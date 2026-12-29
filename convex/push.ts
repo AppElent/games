@@ -5,10 +5,13 @@
  * designs/notifications/APP-1238-data-model.md.
  *
  * The public functions are the phone's: register this install's Expo push
- * token, release it on sign-out, and read and set the switches. None takes a
- * user id: the caller is whoever their token says.
+ * token, release it on sign-out, and read and set the switches. Registering
+ * names the account the phone means (`requireExpectedUserId`), so a call held
+ * through a reconnect never lands on whoever signed in since; it hands back a
+ * release key, which alone lets the signed-out phone forget the token.
  *
- * Delivery: `sendPush` posts to Expo and reads the tickets; `checkReceipts`
+ * Delivery: `sendPush` checks every push again (`stillDeliverable`), then posts
+ * to Expo and reads the tickets; `checkReceipts`
  * reads the receipts a quarter of an hour later. An install Expo says is gone
  * (`DeviceNotRegistered`) is forgotten from either.
  */
@@ -23,13 +26,19 @@ import { internal } from "./_generated/api";
 import {
 	internalAction,
 	internalMutation,
+	internalQuery,
 	mutation,
 	query,
 } from "./_generated/server";
-import { getOptionalUserId, requireUserId } from "./lib/auth";
+import {
+	getOptionalUserId,
+	requireExpectedUserId,
+	requireUserId,
+} from "./lib/auth";
 import { gameError } from "./lib/errors";
-import { runTurnCheck, settingsOf } from "./lib/push";
+import { runTurnCheck, settingsOf, stillDeliverable } from "./lib/push";
 import { literals } from "./lib/validators";
+import { gameTypeValidator } from "./schema";
 
 const EXPO_SEND = "https://exp.host/--/api/v2/push/send";
 const EXPO_RECEIPTS = "https://exp.host/--/api/v2/push/getReceipts";
@@ -43,13 +52,13 @@ const RECEIPT_DELAY_MS = 15 * 60_000;
 
 /**
  * The waits before posting a batch Expo did not take again: no answer, too
- * many requests, or Expo's own error. Three more tries over about ten
- * minutes; a turn push later than that is no use.
+ * many requests, or Expo's own error. Three more tries, all inside the ten
+ * minutes before a game may push its player again (`PUSH_REPEAT_MS`).
  */
-export const SEND_RETRY_DELAYS_MS = [30_000, 120_000, 480_000] as const;
+export const SEND_RETRY_DELAYS_MS = [30_000, 120_000, 300_000] as const;
 
-/** A Clerk session id (`sess_…`), as the phone sends it. */
-const SESSION_ID = /^sess_[A-Za-z0-9]{1,64}$/;
+/** A release key as `registerDevice` makes it. */
+const RELEASE_KEY = /^rel_[0-9a-f]{32}$/;
 
 const eventValidator = literals(PUSH_EVENTS);
 
@@ -63,19 +72,27 @@ const settingsValidator = v.object({
 const targetValidator = v.union(
 	v.object({
 		kind: v.literal("game"),
-		gameType: v.string(),
+		gameType: gameTypeValidator,
 		sessionId: v.string(),
 	}),
 	v.object({ kind: v.literal("invite"), code: v.string() }),
 	v.object({ kind: v.literal("friends") }),
 );
 
-const pushMessageValidator = v.object({
-	to: v.string(),
+const deliveryValidator = v.object({
+	tokenId: v.id("pushTokens"),
+	userId: v.string(),
+	event: eventValidator,
 	title: v.string(),
 	body: v.string(),
-	data: v.object({ target: targetValidator }),
-	sound: v.literal("default"),
+	target: targetValidator,
+	turn: v.optional(
+		v.object({
+			sessionId: v.id("gameSessions"),
+			stamp: v.number(),
+			participantId: v.id("sessionParticipants"),
+		}),
+	),
 });
 
 // ---------------------------------------------------------------------------
@@ -83,24 +100,24 @@ const pushMessageValidator = v.object({
 
 /**
  * Remembers this install's token for the caller, in the language its pushes
- * are written in and under the Clerk session it is signed in with. A token is
- * one install, so a token another account held moves here: the phone changed
- * hands, and the other account must stop getting pushes on it. An account
- * keeps its newest `MAX_PUSH_DEVICES` phones.
+ * are written in, and hands back a new release key for it. A token is one
+ * install, so a token another account held moves here: the phone changed
+ * hands, and the other account must stop getting pushes on it (its release
+ * key stops working with it). An account keeps its newest `MAX_PUSH_DEVICES`
+ * phones.
  */
 export const registerDevice = mutation({
 	args: {
 		token: v.string(),
 		platform: v.union(v.literal("ios"), v.literal("android")),
 		locale: v.union(v.literal("en"), v.literal("nl")),
-		sessionId: v.string(),
+		expectedUserId: v.string(),
 	},
-	returns: v.null(),
-	handler: async (ctx, { token, platform, locale, sessionId }) => {
-		const userId = await requireUserId(ctx);
-		if (!isExpoPushToken(token) || !SESSION_ID.test(sessionId)) {
-			throw gameError("pushTokenInvalid");
-		}
+	returns: v.object({ releaseKey: v.string() }),
+	handler: async (ctx, { token, platform, locale, expectedUserId }) => {
+		const userId = await requireExpectedUserId(ctx, expectedUserId);
+		if (!isExpoPushToken(token)) throw gameError("pushTokenInvalid");
+		const releaseKey = `rel_${crypto.randomUUID().replace(/-/g, "")}`;
 		const now = Date.now();
 		const held = await ctx.db
 			.query("pushTokens")
@@ -108,7 +125,7 @@ export const registerDevice = mutation({
 			.collect();
 		const [mine, ...rest] = held;
 		for (const row of rest) await ctx.db.delete(row._id);
-		const fields = { userId, platform, locale, sessionId, updatedAt: now };
+		const fields = { userId, platform, locale, releaseKey, updatedAt: now };
 		if (mine) await ctx.db.patch(mine._id, fields);
 		else await ctx.db.insert("pushTokens", { token, ...fields });
 
@@ -120,26 +137,28 @@ export const registerDevice = mutation({
 		for (const row of oldestFirst.slice(0, -MAX_PUSH_DEVICES)) {
 			await ctx.db.delete(row._id);
 		}
-		return null;
+		return { releaseKey };
 	},
 });
 
 /**
  * Forgets this install's token on sign-out. Needs no sign-in, since the phone
- * may have signed out by the time this arrives: holding both the token and
- * the session it registered under is the proof, which only that phone has.
- * A token registered since under another session stays.
+ * may have signed out by the time this arrives: the release key the server
+ * handed out for this registration is the proof, which only that phone holds.
+ * A registration made since (by another account, or again) has a new key and
+ * stays.
  */
 export const releaseDevice = mutation({
-	args: { token: v.string(), sessionId: v.string() },
+	args: { token: v.string(), releaseKey: v.string() },
 	returns: v.null(),
-	handler: async (ctx, { token, sessionId }) => {
+	handler: async (ctx, { token, releaseKey }) => {
+		if (!isExpoPushToken(token) || !RELEASE_KEY.test(releaseKey)) return null;
 		const rows = await ctx.db
 			.query("pushTokens")
 			.withIndex("by_token", (q) => q.eq("token", token))
 			.collect();
 		for (const row of rows) {
-			if (row.sessionId === sessionId) await ctx.db.delete(row._id);
+			if (row.releaseKey === releaseKey) await ctx.db.delete(row._id);
 		}
 		return null;
 	},
@@ -241,26 +260,45 @@ async function postJson(url: string, body: unknown): Promise<unknown> {
 	return await response.json();
 }
 
+/** `sendPush`'s check before each try: the deliveries that may still go, with their tokens. */
+export const deliverable = internalQuery({
+	args: { deliveries: v.array(deliveryValidator) },
+	returns: v.array(v.object({ delivery: deliveryValidator, to: v.string() })),
+	handler: async (ctx, { deliveries }) =>
+		await stillDeliverable(ctx, deliveries, Date.now()),
+});
+
 /**
- * Posts the pushes to Expo. A ticket that says the install is gone forgets
- * its token; the others are checked again by receipt. A batch Expo did not
- * take for a passing reason is posted again later, a bounded number of times
- * (`attempt` counts the tries made).
+ * Posts the pushes that may still go (`deliverable`) to Expo. A ticket that
+ * says the install is gone forgets its token; the others are checked again by
+ * receipt. A batch Expo did not take for a passing reason is checked and
+ * posted again later, a bounded number of times (`attempt` counts the tries
+ * made).
  */
 export const sendPush = internalAction({
 	args: {
-		messages: v.array(pushMessageValidator),
+		deliveries: v.array(deliveryValidator),
 		attempt: v.optional(v.number()),
 	},
 	returns: v.null(),
-	handler: async (ctx, { messages, attempt = 0 }) => {
+	handler: async (ctx, { deliveries, attempt = 0 }) => {
+		const ready = await ctx.runQuery(internal.push.deliverable, {
+			deliveries,
+		});
 		const gone: string[] = [];
 		const pending: { id: string; token: string }[] = [];
-		const again: typeof messages = [];
-		for (const batch of chunks(messages, SEND_CHUNK)) {
+		const again: typeof deliveries = [];
+		for (const batch of chunks(ready, SEND_CHUNK)) {
+			const messages = batch.map(({ delivery, to }) => ({
+				to,
+				title: delivery.title,
+				body: delivery.body,
+				data: { target: delivery.target },
+				sound: "default" as const,
+			}));
 			let tickets: Ticket[];
 			try {
-				const answer = (await postJson(EXPO_SEND, batch)) as {
+				const answer = (await postJson(EXPO_SEND, messages)) as {
 					data?: Ticket[];
 					errors?: { code?: string }[];
 				};
@@ -280,11 +318,11 @@ export const sendPush = internalAction({
 					retry,
 					error: String(error),
 				});
-				if (retry) again.push(...batch);
+				if (retry) again.push(...batch.map(({ delivery }) => delivery));
 				continue;
 			}
 			tickets.forEach((ticket, index) => {
-				const token = batch[index]?.to;
+				const token = messages[index]?.to;
 				if (!token) return;
 				if (ticket.status === "ok" && ticket.id)
 					pending.push({ id: ticket.id, token });
@@ -301,7 +339,7 @@ export const sendPush = internalAction({
 			await ctx.scheduler.runAfter(
 				SEND_RETRY_DELAYS_MS[attempt] as number,
 				internal.push.sendPush,
-				{ messages: again, attempt: attempt + 1 },
+				{ deliveries: again, attempt: attempt + 1 },
 			);
 		}
 		if (pending.length) {

@@ -18,6 +18,7 @@ import {
 	type TurnGameType,
 } from "@arcadeclub/core/friends";
 import { GAMES_WITH_HEARTBEAT } from "@arcadeclub/core/presence";
+import { PUSH_TURN_GAME_TYPES } from "@arcadeclub/core/push";
 import {
 	MAX_PLAYER_NAME_LENGTH,
 	trimToLength,
@@ -37,7 +38,7 @@ import { DUELS } from "./lib/duel";
 import { gameError } from "./lib/errors";
 import { findGameState } from "./lib/gameSession";
 import { findProfile } from "./lib/profiles";
-import { notifyFriendRequest, notifyInvite } from "./lib/push";
+import { notifyFriendRequest, notifyInvite, turnSeats } from "./lib/push";
 import { dailyRow } from "./lib/sudokuDaily";
 import { occupiedSeatIndex, TABLE_ENGINES } from "./lib/tableSeats";
 import { literals } from "./lib/validators";
@@ -777,13 +778,38 @@ export const attention = query({
 		for (const link of await linksOf(ctx, userId, "incoming"))
 			if (await profileOfUser(ctx, link.otherUserId)) requests++;
 		return {
-			turns: (await gamesWaitingOn(ctx, userId)).length,
+			turns: await turnsWaitingOn(ctx, userId),
 			joins: await hostedLobbiesJoined(ctx, userId),
 			invites: (await openInvites(ctx, userId)).length,
 			requests,
 		};
 	},
 });
+
+/**
+ * The games among the caller's latest seats that wait on them. The games a
+ * turn push covers read the push's own waiting seats (`turnSeats`), so a
+ * double counts for the player who must answer it; the others read
+ * `waitingOnSeat`.
+ */
+async function turnsWaitingOn(ctx: ReadCtx, userId: string) {
+	const seats = await ctx.db
+		.query("sessionParticipants")
+		.withIndex("by_user", (q) => q.eq("userId", userId))
+		.order("desc")
+		.take(TURN_SEATS);
+	let count = 0;
+	for (const seat of seats) {
+		if (seat.kickedAt) continue;
+		const session = await ctx.db.get(seat.sessionId);
+		if (session?.status !== "active") continue;
+		const waits = PUSH_TURN_GAME_TYPES.has(session.gameType as never)
+			? (await turnSeats(ctx, session)).waiting.includes(seat._id)
+			: (await waitingOnSeat(ctx, session, seat._id)) !== null;
+		if (waits) count++;
+	}
+	return count;
+}
 
 /** Lobbies among the caller's latest seats that they host and someone else joined. */
 async function hostedLobbiesJoined(ctx: ReadCtx, userId: string) {

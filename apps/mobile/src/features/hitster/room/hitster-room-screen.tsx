@@ -111,7 +111,9 @@ function HitsterRoomLoaded({
 	const tokens = useTokens();
 	const [stealOpen, setStealOpen] = useState(false);
 	const { config, state: live } = view;
-	useAskForPushOnStart(live.phase !== "lobby");
+	useAskForPushOnStart(
+		live.phase !== "lobby" && bundle.participants.length > 1,
+	);
 	const remaining = useCountdown(
 		live.turnTimerSeconds,
 		live.roundStartedAt,

@@ -31,7 +31,14 @@ function DiceTable({ sessionId }: { sessionId: string }) {
 	const dice = t.games.dice;
 	const controls = useDiceTable(sessionId);
 	const { table, loading } = controls;
-	useAskForPushOnStart(table?.status === "playing");
+	// Only a seat at a table with another person: bots never wait on anyone.
+	useAskForPushOnStart(
+		table?.status === "playing" &&
+			table.you !== null &&
+			table.seats.some(
+				(seat, index) => index !== table.you && seat.botIndex === null,
+			),
+	);
 
 	if (controls.closed) {
 		return (

@@ -74,7 +74,9 @@ function ClockRoomLoaded({
 	const s = useThemedStyles(createStyles);
 	const { t, copy, teams } = useClockCopy();
 	const { state, session } = bundle;
-	useAskForPushOnStart(state.phase !== "lobby");
+	useAskForPushOnStart(
+		state.phase !== "lobby" && bundle.participants.length > 1,
+	);
 	const timed =
 		state.phase === "describing" ||
 		state.phase === "timeUp" ||

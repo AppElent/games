@@ -439,14 +439,15 @@ export default defineSchema({
 
 	// Push notifications (APP-1238, designs/notifications/APP-1238-data-model.md).
 	// One row per phone install an account allowed notifications on: its
-	// Expo push token, and the language and Clerk session it registered
-	// with. The session proves a sign-out's release (`push.releaseDevice`).
+	// Expo push token, its language, and the release key the server handed
+	// the phone for this registration, which alone proves a signed-out
+	// phone's release (`push.releaseDevice`).
 	pushTokens: defineTable({
 		userId: v.string(),
 		token: v.string(),
 		platform: v.union(v.literal("ios"), v.literal("android")),
 		locale: v.union(v.literal("en"), v.literal("nl")),
-		sessionId: v.string(),
+		releaseKey: v.string(),
 		updatedAt: v.number(),
 	})
 		.index("by_user", ["userId"])

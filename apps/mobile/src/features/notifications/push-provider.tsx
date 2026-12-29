@@ -12,9 +12,13 @@
  * only Profile asks again.
  *
  * The token is registered again when the app's language changes, because the
- * server writes each phone's pushes in its language, and under the Clerk
- * session it is signed in with, which is what lets a signed-out phone
- * release it.
+ * server writes each phone's pushes in its language. It is registered for the
+ * signed-in account by name, and the server hands back a release key, which
+ * is what lets a signed-out phone release it. Leaving an account any way
+ * (sign-out here, a sign-out elsewhere in the app, a session Clerk ended)
+ * releases it: this provider remounts with the account, and finds the old
+ * account's registration on mount. A registration still on its way when the
+ * account changes is released as soon as it lands.
  *
  * Also keeps the screen on display for the notification handler
  * (`push-device`), which stays quiet about the game already open.
@@ -29,7 +33,6 @@ import {
 	useCallback,
 	useEffect,
 	useMemo,
-	useRef,
 	useState,
 } from "react";
 import { Alert, AppState } from "react-native";
@@ -46,10 +49,17 @@ import {
 } from "./push-device";
 import {
 	confirmPushRelease,
+	isPushAccount,
 	moveRegistrationToRelease,
+	type PushRelease,
 	queuePushRelease,
+	registeredPush,
 	rememberRegisteredPush,
+	setPushAccount,
 } from "./push-registration";
+
+/** The longest sign-out waits for the release; `PushReleaseRetry` sends it later. */
+export const RELEASE_WAIT_MS = 3_000;
 
 export type PushValue = {
 	/** What iOS says now; `null` until it has been read. */
@@ -77,13 +87,31 @@ export function PushProvider({ children }: { children: ReactNode }) {
 	const { t, locale } = useI18n();
 	const register = useMutation(api.push.registerDevice);
 	const release = useMutation(api.push.releaseDevice);
-	const { sessionId, signOut: clerkSignOut } = useAuth();
+	const { userId, signOut: clerkSignOut } = useAuth();
 	const backend = useBackendAuthReady();
 	const pathname = usePathname();
 	const [permission, setPermission] = useState<PushPermission | null>(null);
-	// The session now, for a registration that lands after a sign-out.
-	const sessionRef = useRef(sessionId);
-	sessionRef.current = sessionId;
+
+	// Best effort: a release that does not land stays queued for
+	// `PushReleaseRetry`.
+	const sendRelease = useCallback(
+		(pending: PushRelease) =>
+			release(pending)
+				.then(() => confirmPushRelease(pending))
+				.catch(() => {}),
+		[release],
+	);
+
+	// The account pushes belong to now. A registration left by another
+	// account (signed out some other way) is released.
+	useEffect(() => {
+		setPushAccount(userId ?? null);
+		const stored = registeredPush();
+		if (stored && stored.userId !== userId) {
+			const pending = moveRegistrationToRelease();
+			if (pending) void sendRelease(pending);
+		}
+	}, [userId, sendRelease]);
 
 	useEffect(() => {
 		setOpenPath(pathname);
@@ -106,31 +134,36 @@ export function PushProvider({ children }: { children: ReactNode }) {
 	}, [refresh]);
 
 	useEffect(() => {
-		if (permission !== "granted" || !sessionId || !backend.ready) return;
+		if (permission !== "granted" || !userId || !backend.ready) return;
 		let cancelled = false;
 		void (async () => {
 			try {
 				const token = await readPushToken();
-				if (cancelled) return;
-				await register({ token, platform: "ios", locale, sessionId });
-				const registration = { token, sessionId };
-				if (sessionRef.current !== sessionId) {
-					// Signed out while this was on its way: take it back.
-					queuePushRelease(registration);
-					await release(registration);
-					confirmPushRelease(registration);
+				if (cancelled || !isPushAccount(userId)) return;
+				const { releaseKey } = await register({
+					token,
+					platform: "ios",
+					locale,
+					expectedUserId: userId,
+				});
+				if (!isPushAccount(userId)) {
+					// The account left while this was on its way: take it back.
+					const pending = { token, releaseKey };
+					queuePushRelease(pending);
+					await sendRelease(pending);
 					return;
 				}
-				rememberRegisteredPush(registration);
+				rememberRegisteredPush({ token, releaseKey, userId });
 			} catch {
-				// No network, or no push entitlement (a simulator without one):
-				// the next launch tries again, and nothing on screen depends on it.
+				// No network, no push entitlement (a simulator without one), or the
+				// account changed before it reached the server: the next launch
+				// tries again, and nothing on screen depends on it.
 			}
 		})();
 		return () => {
 			cancelled = true;
 		};
-	}, [permission, sessionId, backend.ready, register, release, locale]);
+	}, [permission, userId, backend.ready, register, sendRelease, locale]);
 
 	const ask = useCallback(
 		async (reason: "game" | "settings") => {
@@ -168,15 +201,19 @@ export function PushProvider({ children }: { children: ReactNode }) {
 	);
 
 	const signOut = useCallback(async () => {
-		const registration = moveRegistrationToRelease();
-		if (registration) {
-			// Best effort: `PushReleaseRetry` sends it again until it lands.
-			await release(registration)
-				.then(() => confirmPushRelease(registration))
-				.catch(() => {});
+		// Queued on the phone first, so nothing is lost if this never lands.
+		setPushAccount(null);
+		const pending = moveRegistrationToRelease();
+		if (pending) {
+			// Offline, Convex holds the call until it reconnects: wait a few
+			// seconds at most, then sign out anyway.
+			await Promise.race([
+				sendRelease(pending),
+				new Promise((resolve) => setTimeout(resolve, RELEASE_WAIT_MS)),
+			]);
 		}
 		await clerkSignOut();
-	}, [release, clerkSignOut]);
+	}, [sendRelease, clerkSignOut]);
 
 	const value = useMemo(
 		() => ({ permission, ask, signOut }),

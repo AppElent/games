@@ -4,16 +4,28 @@ import type { ReactNode } from "react";
 import { Alert } from "react-native";
 import { LocaleProvider } from "../../i18n";
 import { readText, STORAGE_KEYS, writeText } from "../../storage/local-store";
-import { PushProvider, useAskForPushOnStart, usePush } from "./push-provider";
-import { pendingPushRelease, registeredPush } from "./push-registration";
+import {
+	PushProvider,
+	RELEASE_WAIT_MS,
+	useAskForPushOnStart,
+	usePush,
+} from "./push-provider";
+import {
+	pendingPushRelease,
+	registeredPush,
+	rememberRegisteredPush,
+} from "./push-registration";
 
 jest.unmock("./push-provider");
 
 const mockMutations: Record<string, jest.Mock> = {
-	"push:registerDevice": jest.fn(() => Promise.resolve(null)),
+	"push:registerDevice": jest.fn(() =>
+		Promise.resolve({ releaseKey: "rel_key1" }),
+	),
 	"push:releaseDevice": jest.fn(() => Promise.resolve(null)),
 };
 const mockSignOut = jest.fn(() => Promise.resolve());
+let mockUserId: string | null = "user_phone";
 
 jest.mock("convex/react", () => ({
 	useConvexAuth: () => ({ isLoading: false, isAuthenticated: true }),
@@ -23,8 +35,8 @@ jest.mock("convex/react", () => ({
 jest.mock("@clerk/expo", () => ({
 	useAuth: () => ({
 		isLoaded: true,
-		isSignedIn: true,
-		sessionId: "sess_phone1",
+		isSignedIn: mockUserId !== null,
+		userId: mockUserId,
 		signOut: mockSignOut,
 	}),
 }));
@@ -50,6 +62,8 @@ function answerAlert(index: number) {
 
 beforeEach(() => {
 	jest.clearAllMocks();
+	jest.useRealTimers();
+	mockUserId = "user_phone";
 	writeText(STORAGE_KEYS.pushExplained, "");
 	writeText(STORAGE_KEYS.pushRegistration, "");
 	writeText(STORAGE_KEYS.pushRelease, "");
@@ -94,11 +108,12 @@ describe("PushProvider", () => {
 			token: "ExponentPushToken[test]",
 			platform: "ios",
 			locale: "en",
-			sessionId: "sess_phone1",
+			expectedUserId: "user_phone",
 		});
 		expect(registeredPush()).toEqual({
 			token: "ExponentPushToken[test]",
-			sessionId: "sess_phone1",
+			releaseKey: "rel_key1",
+			userId: "user_phone",
 		});
 	});
 
@@ -110,7 +125,7 @@ describe("PushProvider", () => {
 		await act(() => result.current.signOut());
 		expect(mockMutations["push:releaseDevice"]).toHaveBeenCalledWith({
 			token: "ExponentPushToken[test]",
-			sessionId: "sess_phone1",
+			releaseKey: "rel_key1",
 		});
 		expect(mockSignOut).toHaveBeenCalled();
 		expect(
@@ -131,7 +146,70 @@ describe("PushProvider", () => {
 		expect(mockSignOut).toHaveBeenCalled();
 		expect(pendingPushRelease()).toEqual({
 			token: "ExponentPushToken[test]",
-			sessionId: "sess_phone1",
+			releaseKey: "rel_key1",
 		});
+	});
+
+	it("signs out offline after a few seconds, keeping the release for later", async () => {
+		permissions.mockResolvedValue({ granted: true } as never);
+		const { result } = await renderHook(() => usePush(), { wrapper });
+		await act(async () => {});
+		jest.useFakeTimers();
+		// Offline: Convex holds the call and never answers.
+		mockMutations["push:releaseDevice"].mockReturnValueOnce(
+			new Promise(() => {}),
+		);
+		let done = false;
+		await act(async () => {
+			void result.current.signOut().then(() => {
+				done = true;
+			});
+		});
+		expect(mockSignOut).not.toHaveBeenCalled();
+		await act(async () => {
+			jest.advanceTimersByTime(RELEASE_WAIT_MS);
+		});
+		expect(mockSignOut).toHaveBeenCalled();
+		expect(done).toBe(true);
+		expect(pendingPushRelease()).toEqual({
+			token: "ExponentPushToken[test]",
+			releaseKey: "rel_key1",
+		});
+	});
+
+	it("releases a registration the last account left behind", async () => {
+		// Signed out some other way: the phone still holds the old registration.
+		rememberRegisteredPush({
+			token: "ExponentPushToken[old]",
+			releaseKey: "rel_old",
+			userId: "user_before",
+		});
+		mockUserId = null;
+		await renderHook(() => usePush(), { wrapper });
+		await act(async () => {});
+		expect(mockMutations["push:releaseDevice"]).toHaveBeenCalledWith({
+			token: "ExponentPushToken[old]",
+			releaseKey: "rel_old",
+		});
+		expect(registeredPush()).toBeNull();
+	});
+
+	it("takes back a registration that lands after the account left", async () => {
+		permissions.mockResolvedValue({ granted: true } as never);
+		let land: (value: { releaseKey: string }) => void = () => {};
+		mockMutations["push:registerDevice"].mockReturnValueOnce(
+			new Promise((resolve) => {
+				land = resolve;
+			}),
+		);
+		const { result } = await renderHook(() => usePush(), { wrapper });
+		await act(async () => {});
+		await act(() => result.current.signOut());
+		await act(async () => land({ releaseKey: "rel_late" }));
+		expect(mockMutations["push:releaseDevice"]).toHaveBeenCalledWith({
+			token: "ExponentPushToken[test]",
+			releaseKey: "rel_late",
+		});
+		expect(registeredPush()).toBeNull();
 	});
 });

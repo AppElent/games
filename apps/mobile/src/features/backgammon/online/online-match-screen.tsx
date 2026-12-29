@@ -85,7 +85,8 @@ function OnlineMatchLoaded({
 	const [rulesOpen, setRulesOpen] = useState(false);
 	const { turn, state } = live;
 	const { session } = live.bundle;
-	useAskForPushOnStart(session.status === "active");
+	// A watcher has no turn to be told of.
+	useAskForPushOnStart(session.status === "active" && !!match.myColor);
 	const { cube } = state;
 	const outcome = backgammonOutcome(turn, cube);
 	const winner = outcome?.winner ?? null;
