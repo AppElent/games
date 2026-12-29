@@ -14,6 +14,7 @@ import { Bot, Flag, MoreHorizontal } from "lucide-react";
 import { useState } from "react";
 import { Toast } from "#/components/games/Toast";
 import { Avatar } from "#/components/profile/Avatar";
+import { ActionButton, FOCUS_HOME } from "#/components/table/ActionButton";
 import { TableAnnouncer } from "#/components/table/TableAnnouncer";
 import { usePresenceNow } from "#/lib/games/use-presence-now";
 import { fmt, plural, useI18n, useMessages } from "#/lib/i18n";
@@ -152,7 +153,7 @@ function PushTray({
 			className="cards-panel dice-tray"
 			aria-label={dice.table.diceLabel}
 		>
-			<p className="dice-status" data-mine={mine}>
+			<p className="dice-status" data-mine={mine} tabIndex={-1} {...FOCUS_HOME}>
 				{turnText}
 			</p>
 			<TableAnnouncer news={news} turn={turnText} />
@@ -267,21 +268,20 @@ function PushTray({
 			{mine ? (
 				<div className="dice-actions">
 					{step === "start" ? (
-						<button
-							type="button"
+						<ActionButton
 							className="btn-gold min-h-12 text-lg"
-							disabled={controls.pending}
+							pending={controls.pending}
 							onClick={() => controls.act({ type: "roll", keep: [] })}
 						>
 							{words.roll}
-						</button>
+						</ActionButton>
 					) : (
 						<>
 							<div className="push-buttons">
-								<button
-									type="button"
+								<ActionButton
 									className="btn-gold min-h-12 text-lg"
-									disabled={!pick.canRoll || controls.pending}
+									pending={controls.pending}
+									disabled={!pick.canRoll}
 									onClick={() =>
 										controls.act({ type: "roll", keep: pick.keep })
 									}
@@ -289,17 +289,17 @@ function PushTray({
 									{pick.hotDice
 										? fmt(words.hotDice, { count: pick.rollCount })
 										: plural(locale, pick.rollCount, words.rollRest)}
-								</button>
-								<button
-									type="button"
+								</ActionButton>
+								<ActionButton
 									className="btn-ghost min-h-12 text-lg"
-									disabled={!pick.canBank || controls.pending}
+									pending={controls.pending}
+									disabled={!pick.canBank}
 									onClick={() =>
 										controls.act({ type: "bank", keep: pick.keep })
 									}
 								>
 									{fmt(words.bank, { points: num(pick.total) })}
-								</button>
+								</ActionButton>
 							</div>
 							<p className="push-problem" aria-live="polite">
 								{problem}

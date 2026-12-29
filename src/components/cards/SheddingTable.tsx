@@ -12,6 +12,7 @@ import { pestenSituations } from "@arcadeclub/core/coach";
 import { RotateCcw, RotateCw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { CoachTip } from "#/components/games/CoachTip";
+import { ActionButton } from "#/components/table/ActionButton";
 import { useCoach } from "#/lib/games/coach";
 import { fmt, plural, useI18n, useMessages } from "#/lib/i18n";
 import { Sheet } from "./Chrome";
@@ -275,28 +276,26 @@ export function SheddingTable({
 						</button>
 					) : null}
 					{canDraw ? (
-						<button
-							type="button"
+						<ActionButton
 							className={
 								view.legal.length === 0 || view.pendingDraw > 0
 									? "btn-gold"
 									: "btn-ghost"
 							}
-							disabled={controls.pending}
+							pending={controls.pending}
 							onClick={() => controls.act({ type: "draw" })}
 						>
 							{drawLabel()}
-						</button>
+						</ActionButton>
 					) : null}
 					{mine && view.canPass ? (
-						<button
-							type="button"
+						<ActionButton
 							className="btn-ghost"
-							disabled={controls.pending}
+							pending={controls.pending}
 							onClick={() => controls.act({ type: "pass" })}
 						>
 							{cards.shedding.pass}
-						</button>
+						</ActionButton>
 					) : null}
 				</TurnStatus>
 			}

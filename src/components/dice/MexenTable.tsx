@@ -15,6 +15,7 @@ import { Bot, Heart, MoreHorizontal, ScrollText } from "lucide-react";
 import { useState } from "react";
 import { Toast } from "#/components/games/Toast";
 import { Avatar } from "#/components/profile/Avatar";
+import { ActionButton, FOCUS_HOME } from "#/components/table/ActionButton";
 import { Sheet } from "#/components/table/Chrome";
 import { TableAnnouncer } from "#/components/table/TableAnnouncer";
 import { useBotStrengthLabel } from "#/lib/games/bot-strength-label";
@@ -175,7 +176,7 @@ function MexenTray({
 			className="cards-panel dice-tray"
 			aria-label={dice.table.diceLabel}
 		>
-			<p className="dice-status" data-mine={mine}>
+			<p className="dice-status" data-mine={mine} tabIndex={-1} {...FOCUS_HOME}>
 				{turnText}
 			</p>
 			<TableAnnouncer news={news} turn={turnText} />
@@ -220,23 +221,22 @@ function MexenTray({
 			) : null}
 			{mine ? (
 				<div className="dice-actions">
-					<button
-						type="button"
+					<ActionButton
 						className="btn-gold min-h-12 text-lg"
-						disabled={controls.pending || view.rollsUsed >= view.throwCap}
+						pending={controls.pending}
+						disabled={view.rollsUsed >= view.throwCap}
 						onClick={() => controls.act({ type: "roll", keep: [] })}
 					>
 						{view.rollsUsed === 0 ? words.throw : words.throwAgain}
-					</button>
+					</ActionButton>
 					{step === "decide" && current ? (
-						<button
-							type="button"
+						<ActionButton
 							className="btn-ghost min-h-12 w-full max-w-[16rem]"
-							disabled={controls.pending}
+							pending={controls.pending}
 							onClick={() => controls.act({ type: "stand" })}
 						>
 							{fmt(words.keep, { throw: current })}
-						</button>
+						</ActionButton>
 					) : null}
 				</div>
 			) : null}

@@ -12,6 +12,7 @@ import {
 } from "@arcadeclub/core/cards/table-view";
 import { ArrowDownUp, ListOrdered } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ActionButton } from "#/components/table/ActionButton";
 import { fmt, plural, useI18n, useMessages } from "#/lib/i18n";
 import { Sheet } from "./Chrome";
 import { EndOverlay } from "./EndOverlay";
@@ -392,16 +393,15 @@ export function RummyTable({
 						hint={hint}
 					>
 						{canOpenNow ? (
-							<button
-								type="button"
+							<ActionButton
 								className="btn-gold"
-								disabled={controls.pending}
+								pending={controls.pending}
 								onClick={openWithSelection}
 							>
 								{fmt(cards.rummy.openingConfirm, {
 									points: openingWithShape,
 								})}
-							</button>
+							</ActionButton>
 						) : null}
 						{playing && !opened && shape ? (
 							<button
@@ -413,24 +413,22 @@ export function RummyTable({
 							</button>
 						) : null}
 						{playing && opened && shape && keepsOne ? (
-							<button
-								type="button"
+							<ActionButton
 								className="btn-gold"
-								disabled={controls.pending}
+								pending={controls.pending}
 								onClick={layNow}
 							>
 								{fmt(cards.rummy.layMeld, { points: shapePoints })}
-							</button>
+							</ActionButton>
 						) : null}
 						{canOpen ? (
-							<button
-								type="button"
+							<ActionButton
 								className="btn-gold"
-								disabled={controls.pending}
+								pending={controls.pending}
 								onClick={openWithStaged}
 							>
 								{fmt(cards.rummy.openingConfirm, { points: stagedPoints })}
-							</button>
+							</ActionButton>
 						) : null}
 						{staged.length > 0 ? (
 							<button
@@ -442,14 +440,13 @@ export function RummyTable({
 							</button>
 						) : null}
 						{canDiscard ? (
-							<button
-								type="button"
+							<ActionButton
 								className="btn-gold"
-								disabled={controls.pending}
+								pending={controls.pending}
 								onClick={discard}
 							>
 								{cards.rummy.discardCard}
-							</button>
+							</ActionButton>
 						) : null}
 						{playing && liveSelection.length > 1 ? (
 							<button
@@ -580,10 +577,9 @@ export function RummyTable({
 						) : null}
 						{finished || you !== null ? (
 							<div className="sheet-foot">
-								<button
-									type="button"
+								<ActionButton
 									className="btn-gold w-full"
-									disabled={controls.pending}
+									pending={controls.pending}
 									onClick={() =>
 										finished
 											? setResultShown(true)
@@ -593,7 +589,7 @@ export function RummyTable({
 									{finished
 										? cards.rummy.seeResult
 										: fmt(cards.rummy.nextRound, { round: view.round + 1 })}
-								</button>
+								</ActionButton>
 							</div>
 						) : null}
 					</Sheet>

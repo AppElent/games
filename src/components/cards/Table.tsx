@@ -29,6 +29,7 @@ import {
 import { FullscreenGameShell } from "#/components/games/FullscreenGameShell";
 import { Toast } from "#/components/games/Toast";
 import { Avatar } from "#/components/profile/Avatar";
+import { FOCUS_HOME } from "#/components/table/ActionButton";
 import { TableAnnouncer } from "#/components/table/TableAnnouncer";
 import { useBotStrengthLabel } from "#/lib/games/bot-strength-label";
 import { usePresenceNow } from "#/lib/games/use-presence-now";
@@ -565,7 +566,8 @@ export function TurnStatus({
 	}, [latestSeq]);
 	return (
 		<>
-			<p className="status-line" data-mine={mine}>
+			{/* Where focus goes when a status action disappears with it. */}
+			<p className="status-line" data-mine={mine} tabIndex={-1} {...FOCUS_HOME}>
 				{turnText}
 			</p>
 			{hint ? <p className="status-hint">{hint}</p> : null}

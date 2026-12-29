@@ -13,6 +13,7 @@ import { type RefObject, useRef, useState } from "react";
 import { CoachTip } from "#/components/games/CoachTip";
 import { Toast } from "#/components/games/Toast";
 import { Avatar } from "#/components/profile/Avatar";
+import { FOCUS_HOME } from "#/components/table/ActionButton";
 import { TableAnnouncer } from "#/components/table/TableAnnouncer";
 import { useCoach } from "#/lib/games/coach";
 import { usePresenceNow } from "#/lib/games/use-presence-now";
@@ -193,7 +194,13 @@ function DiceTray({
 			className="cards-panel dice-tray"
 			aria-label={dice.table.diceLabel}
 		>
-			<p ref={statusRef} className="dice-status" data-mine={mine} tabIndex={-1}>
+			<p
+				ref={statusRef}
+				className="dice-status"
+				data-mine={mine}
+				tabIndex={-1}
+				{...FOCUS_HOME}
+			>
 				{turnText}
 			</p>
 			<TableAnnouncer news={news} turn={turnText} />

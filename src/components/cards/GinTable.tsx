@@ -21,6 +21,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { ActionButton } from "#/components/table/ActionButton";
 import { fmt, plural, useI18n, useMessages } from "#/lib/i18n";
 import { Sheet } from "./Chrome";
 import { EndOverlay } from "./EndOverlay";
@@ -382,36 +383,33 @@ export function GinTable({
 						</span>
 					) : null}
 					{turn.canKnock ? (
-						<button
-							type="button"
+						<ActionButton
 							className="btn-gold"
-							disabled={controls.pending}
+							pending={controls.pending}
 							onClick={() => finishTurn("knock")}
 						>
 							{turn.gin
 								? cards.gin.goGin
 								: fmt(cards.gin.knock, { deadwood: turn.knockDeadwood ?? 0 })}
-						</button>
+						</ActionButton>
 					) : null}
 					{turn.canDiscard ? (
-						<button
-							type="button"
+						<ActionButton
 							className={turn.canKnock ? "btn-ghost" : "btn-gold"}
-							disabled={controls.pending}
+							pending={controls.pending}
 							onClick={() => finishTurn("discard")}
 						>
 							{cards.gin.discardCard}
-						</button>
+						</ActionButton>
 					) : null}
 					{layingOff ? (
-						<button
-							type="button"
+						<ActionButton
 							className="btn-gold"
-							disabled={controls.pending}
+							pending={controls.pending}
 							onClick={() => controls.act({ type: "finishLayoff" })}
 						>
 							{cards.gin.finishLayoff}
-						</button>
+						</ActionButton>
 					) : null}
 					{selection.length > 1 ? (
 						<button
@@ -535,10 +533,9 @@ export function GinTable({
 							</p>
 						) : (
 							<div className="sheet-foot">
-								<button
-									type="button"
+								<ActionButton
 									className="btn-gold w-full"
-									disabled={controls.pending}
+									pending={controls.pending}
 									onClick={() =>
 										finished
 											? setResultShown(true)
@@ -548,7 +545,7 @@ export function GinTable({
 									{finished
 										? cards.rummy.seeResult
 										: fmt(cards.gin.nextHand, { round: view.round + 1 })}
-								</button>
+								</ActionButton>
 							</div>
 						)}
 					</Sheet>
