@@ -14,6 +14,7 @@ import { FriendsSection } from "../FriendsSection";
 import { InvitesBadge } from "../InvitesBadge";
 
 const results = new Map<string, unknown>();
+const loadMore = vi.fn();
 const mutations = new Map<string, ReturnType<typeof vi.fn>>();
 const mutation = (name: string) => {
 	if (!mutations.has(name))
@@ -23,6 +24,16 @@ const mutation = (name: string) => {
 vi.mock("convex/react", () => ({
 	useConvexAuth: () => ({ isAuthenticated: true }),
 	useQuery: (ref: never) => results.get(getFunctionName(ref)),
+	usePaginatedQuery: (ref: never) => {
+		const name = getFunctionName(ref);
+		return results.has(name)
+			? {
+					results: results.get(name),
+					status: results.get(`${name}:status`) ?? "Exhausted",
+					loadMore,
+				}
+			: { results: [], status: "LoadingFirstPage", loadMore };
+	},
 	useMutation: (ref: never) => mutation(getFunctionName(ref)),
 	useConvexConnectionState: () => ({ isWebSocketConnected: true }),
 }));
@@ -293,7 +304,9 @@ describe("FriendsSection", () => {
 		];
 		results.set("friends:blocked", blocked);
 		const { rerender } = show({ ...none, friends: [] });
-		fireEvent.click(screen.getByRole("button", { name: "Blocked players: 2" }));
+		fireEvent.click(
+			screen.getByRole("button", { name: "Show blocked players" }),
+		);
 		const rows = screen.getAllByRole("listitem");
 		expect(rows.map((row) => row.textContent)).toEqual([
 			expect.stringContaining("Cat"),
@@ -318,13 +331,28 @@ describe("FriendsSection", () => {
 		).toBeNull();
 	});
 
+	it("loads the next page on Show more", () => {
+		results.set("friends:blocked", [
+			{ blockId: "b1", name: "Cat", avatar: null, hue: null },
+		]);
+		results.set("friends:blocked:status", "CanLoadMore");
+		show({ ...none, friends: [] });
+		fireEvent.click(
+			screen.getByRole("button", { name: "Show blocked players" }),
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+		expect(loadMore).toHaveBeenCalledWith(50);
+	});
+
 	it("shows why an unblock failed", async () => {
 		results.set("friends:blocked", [
 			{ blockId: "b1", name: "Cat", avatar: null, hue: null },
 		]);
 		mutation("friends:unblock").mockRejectedValueOnce(new Error("offline"));
 		show({ ...none, friends: [] });
-		fireEvent.click(screen.getByRole("button", { name: "Blocked players: 1" }));
+		fireEvent.click(
+			screen.getByRole("button", { name: "Show blocked players" }),
+		);
 		fireEvent.click(screen.getByRole("button", { name: "Unblock Cat" }));
 		expect(
 			await screen.findByText(

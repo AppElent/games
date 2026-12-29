@@ -4,13 +4,14 @@
  */
 import {
 	ConvexQueryCacheProvider,
+	usePaginatedQuery,
 	useQueries,
 	useQuery,
 } from "convex-helpers/react/cache";
 import { type ReactNode, useEffect, useState } from "react";
 import { AppState } from "react-native";
 
-export { useQueries, useQuery };
+export { usePaginatedQuery, useQueries, useQuery };
 
 const EXPIRATION_MS = 5 * 60_000;
 const MAX_IDLE_ENTRIES = 20;

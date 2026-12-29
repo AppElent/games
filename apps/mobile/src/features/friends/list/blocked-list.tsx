@@ -8,7 +8,7 @@ import { useMutation } from "convex/react";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { api } from "../../../convex/api";
-import { useQuery } from "../../../convex/query-cache";
+import { usePaginatedQuery } from "../../../convex/query-cache";
 import { fmt, useI18n } from "../../../i18n";
 import { spacing } from "../../../theme";
 import { Button } from "../../../ui/button";
@@ -20,22 +20,32 @@ import { useSessionAction } from "../../sessions/use-session-action";
 import { PeopleList } from "../components/people-list";
 import { PersonRow } from "../components/person-row";
 
+/** Blocked players fetched per page (the server allows up to 50). */
+const BLOCKS_PAGE = 50;
+
 export function BlockedList() {
 	const { t } = useI18n();
 	const copy = t.profile.friends.blocked;
 	const { ready } = useBackendAuthReady();
-	const blocked = useQuery(api.friends.blocked, ready ? {} : "skip");
+	const {
+		results: blocked,
+		status,
+		loadMore,
+	} = usePaginatedQuery(api.friends.blocked, ready ? {} : "skip", {
+		initialNumItems: BLOCKS_PAGE,
+	});
 	const unblock = useMutation(api.friends.unblock);
 	const action = useSessionAction();
 	const [open, setOpen] = useState(false);
-	if (!blocked || (blocked.length === 0 && !open)) return null;
+	if (status === "LoadingFirstPage" || (blocked.length === 0 && !open))
+		return null;
 	return (
 		<View style={styles.section}>
 			<View style={styles.toggle}>
 				<Button
 					variant="plain"
 					compact
-					label={open ? copy.hide : fmt(copy.show, { count: blocked.length })}
+					label={open ? copy.hide : copy.show}
 					onPress={() => setOpen((value) => !value)}
 					testID="friends-blocked-toggle"
 				/>
@@ -73,6 +83,17 @@ export function BlockedList() {
 								</PersonRow>
 							))}
 						</PeopleList>
+						{status === "CanLoadMore" ? (
+							<View style={styles.toggle}>
+								<Button
+									variant="plain"
+									compact
+									label={copy.more}
+									onPress={() => loadMore(BLOCKS_PAGE)}
+									testID="friends-blocked-more"
+								/>
+							</View>
+						) : null}
 						<AppText variant="caption">{copy.note}</AppText>
 					</>
 				)

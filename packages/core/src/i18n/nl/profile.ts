@@ -191,7 +191,8 @@ export const profile = {
 			dismiss: "Negeren",
 		},
 		blocked: {
-			show: "Geblokkeerde spelers: {count}",
+			show: "Geblokkeerde spelers tonen",
+			more: "Meer tonen",
 			hide: "Geblokkeerde spelers verbergen",
 			title: "Geblokkeerde spelers",
 			unblock: "Deblokkeren",

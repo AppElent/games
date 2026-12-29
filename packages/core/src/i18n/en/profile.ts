@@ -186,7 +186,8 @@ export const profile = {
 			dismiss: "Dismiss",
 		},
 		blocked: {
-			show: "Blocked players: {count}",
+			show: "Show blocked players",
+			more: "Show more",
 			hide: "Hide blocked players",
 			title: "Blocked players",
 			unblock: "Unblock",

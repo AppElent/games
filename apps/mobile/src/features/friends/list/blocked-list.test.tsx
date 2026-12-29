@@ -2,7 +2,7 @@ import { messages } from "@arcadeclub/core/messages";
 import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { getFunctionName } from "convex/server";
 import { renderScreen } from "../../../../test/render-screen";
-import { useQuery } from "../../../convex/query-cache";
+import { usePaginatedQuery } from "../../../convex/query-cache";
 import { BlockedList } from "./blocked-list";
 
 const copy = messages.en.profile.friends;
@@ -27,6 +27,8 @@ jest.mock("convex/react", () => {
 });
 
 let blocked: unknown[] = [];
+let status = "Exhausted";
+const loadMore = jest.fn();
 const row = (blockId: string, name: string) => ({
 	blockId,
 	name,
@@ -36,10 +38,14 @@ const row = (blockId: string, name: string) => ({
 
 beforeEach(() => {
 	for (const key of Object.keys(mockMutations)) delete mockMutations[key];
-	jest.mocked(useQuery).mockImplementation(((fn: never, args: unknown) => {
-		if (args === "skip") return undefined;
-		return getFunctionName(fn) === "friends:blocked" ? blocked : undefined;
-	}) as never);
+	status = "Exhausted";
+	loadMore.mockClear();
+	jest
+		.mocked(usePaginatedQuery)
+		.mockImplementation(((fn: never, args: unknown) =>
+			args === "skip" || getFunctionName(fn) !== "friends:blocked"
+				? { results: [], status: "LoadingFirstPage", loadMore }
+				: { results: blocked, status, loadMore }) as never);
 });
 
 describe("BlockedList", () => {
@@ -52,9 +58,7 @@ describe("BlockedList", () => {
 	it("lists blocked players and unblocks one, ending on the empty state", async () => {
 		blocked = [row("b1", "Cat"), row("b2", "Bob")];
 		const view = await renderScreen(<BlockedList />);
-		await fireEvent.press(
-			screen.getByText(copy.blocked.show.replace("{count}", "2")),
-		);
+		await fireEvent.press(screen.getByText(copy.blocked.show));
 		expect(screen.getByText(copy.blocked.title.toUpperCase())).toBeTruthy();
 		expect(screen.getByTestId("friends-blocked-0")).toHaveTextContent(/Cat/);
 		expect(screen.getByTestId("friends-blocked-1")).toHaveTextContent(/Bob/);
@@ -71,6 +75,15 @@ describe("BlockedList", () => {
 		expect(screen.getByText(copy.blocked.empty)).toBeTruthy();
 		await fireEvent.press(screen.getByText(copy.blocked.hide));
 		expect(screen.queryByTestId("friends-blocked-toggle")).toBeNull();
+	});
+
+	it("loads the next page on Show more", async () => {
+		blocked = [row("b1", "Cat")];
+		status = "CanLoadMore";
+		await renderScreen(<BlockedList />);
+		await fireEvent.press(screen.getByTestId("friends-blocked-toggle"));
+		await fireEvent.press(screen.getByText(copy.blocked.more));
+		expect(loadMore).toHaveBeenCalledWith(50);
 	});
 
 	it("shows why an unblock failed", async () => {

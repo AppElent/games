@@ -13,7 +13,7 @@ import {
 } from "@arcadeclub/core/friends";
 import { recentGameName } from "@arcadeclub/core/profile-text";
 import { buildInviteUrl } from "@arcadeclub/core/sessions";
-import { useMutation, useQuery } from "convex/react";
+import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { Ellipsis, UserPlus } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
@@ -30,6 +30,8 @@ import { Avatar } from "./Avatar";
 type Friends = NonNullable<FunctionReturnType<typeof api.friends.overview>>;
 type Invites = FunctionReturnType<typeof api.friends.invites>;
 
+/** Blocked players fetched per page (the server allows up to 50). */
+const BLOCKS_PAGE = 50;
 const ROW = "club-panel flex flex-wrap items-center gap-3 rounded-xl px-4 py-3";
 const PRIMARY =
 	"min-h-11 shrink-0 rounded-full bg-[var(--club-cyan)] px-4 text-sm font-extrabold text-[var(--club-on-accent)] no-underline disabled:opacity-45 inline-flex items-center";
@@ -435,12 +437,21 @@ function ShareTimes({
  */
 function BlockedPlayers({ onError }: { onError: (message: string) => void }) {
 	const copy = useMessages().profile.friends.blocked;
-	const blocked = useQuery(api.friends.blocked, {});
+	const {
+		results: blocked,
+		status,
+		loadMore,
+	} = usePaginatedQuery(
+		api.friends.blocked,
+		{},
+		{ initialNumItems: BLOCKS_PAGE },
+	);
 	const unblock = useMutation(api.friends.unblock);
 	const { busy, run } = useAction(onError);
 	const [open, setOpen] = useState(false);
 	const id = useId();
-	if (!blocked || (blocked.length === 0 && !open)) return null;
+	if (status === "LoadingFirstPage" || (blocked.length === 0 && !open))
+		return null;
 	return (
 		<div className="space-y-2">
 			<button
@@ -450,7 +461,7 @@ function BlockedPlayers({ onError }: { onError: (message: string) => void }) {
 				onClick={() => setOpen((value) => !value)}
 				className="min-h-11 text-sm font-bold text-[var(--club-muted)] hover:text-[var(--club-text)]"
 			>
-				{open ? copy.hide : fmt(copy.show, { count: blocked.length })}
+				{open ? copy.hide : copy.show}
 			</button>
 			{open ? (
 				<div id={id} className="space-y-2">
@@ -490,6 +501,15 @@ function BlockedPlayers({ onError }: { onError: (message: string) => void }) {
 									</li>
 								))}
 							</ul>
+							{status === "CanLoadMore" ? (
+								<button
+									type="button"
+									onClick={() => loadMore(BLOCKS_PAGE)}
+									className={SECONDARY}
+								>
+									{copy.more}
+								</button>
+							) : null}
 						</>
 					)}
 				</div>

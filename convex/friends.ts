@@ -22,7 +22,12 @@ import {
 	MAX_PLAYER_NAME_LENGTH,
 	trimToLength,
 } from "@arcadeclub/core/sessions";
+import {
+	paginationOptsValidator,
+	paginationResultValidator,
+} from "convex/server";
 import { v } from "convex/values";
+import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import {
 	internalMutation,
@@ -73,11 +78,8 @@ const RECENT_SEATS = 300;
 /** Open invites shown to their recipient, from at most `INVITES_READ` of theirs. */
 const INVITES_SHOWN = 20;
 const INVITES_READ = 200;
-/**
- * More blocks than anyone places; bounds the blocked list, which shows them
- * all, so a block that would pass it is refused (`blockListFull`).
- */
-const MAX_BLOCKS = 200;
+/** Blocked players on one page of the blocked list. */
+const MAX_BLOCKS_PAGE = 50;
 /** Invites between two players a block deletes in one go. */
 const MAX_INVITES_DROPPED = 100;
 /** Bounds what a caller may send. */
@@ -506,17 +508,38 @@ async function dropInvites(
 	fromUserId: string,
 	toUserId: string,
 ) {
-	// Bounded, newest first: only recent invites can still be to an open
-	// room. A block hides any left over (`invites` checks blocks), and an
-	// unblock drops the next batch.
+	// Bounded: a block hides any left over (`invites` checks blocks), and an
+	// unblock lifts the block only once none are left (`liftBlock`).
 	const invites = await ctx.db
 		.query("roomInvites")
 		.withIndex("by_pair", (q) =>
 			q.eq("fromUserId", fromUserId).eq("toUserId", toUserId),
 		)
-		.order("desc")
 		.take(MAX_INVITES_DROPPED);
 	for (const invite of invites) await ctx.db.delete(invite._id);
+	/** Whether some may be left. */
+	return invites.length === MAX_INVITES_DROPPED;
+}
+
+/**
+ * Deletes a block once no invite from before it is left either way, so none
+ * comes back with the player. Past one batch it marks the block as lifting,
+ * which the blocked list hides, and goes on in a scheduled run.
+ */
+async function liftBlock(ctx: MutationCtx, row: Doc<"blocks">) {
+	const more =
+		(await dropInvites(ctx, row.userId, row.blockedUserId)) ||
+		(await dropInvites(ctx, row.blockedUserId, row.userId));
+	if (!more) {
+		await ctx.db.delete(row._id);
+		return;
+	}
+	if (row.liftingAt === undefined) {
+		await ctx.db.patch(row._id, { liftingAt: Date.now() });
+	}
+	await ctx.scheduler.runAfter(0, internal.friends.continueUnblock, {
+		blockId: row._id,
+	});
 }
 
 // ---------------------------------------------------------------------------
@@ -934,12 +957,11 @@ export const block = mutation({
 				q.eq("userId", userId).eq("blockedUserId", otherUserId),
 			)
 			.first();
+		if (existing?.liftingAt !== undefined) {
+			// Blocked again while an unblock was still clearing invites.
+			await ctx.db.patch(existing._id, { liftingAt: undefined });
+		}
 		if (!existing) {
-			const placed = await ctx.db
-				.query("blocks")
-				.withIndex("by_pair", (q) => q.eq("userId", userId))
-				.take(MAX_BLOCKS);
-			if (placed.length >= MAX_BLOCKS) throw gameError("blockListFull");
 			await ctx.db.insert("blocks", {
 				userId,
 				blockedUserId: otherUserId,
@@ -954,31 +976,38 @@ export const block = mutation({
 });
 
 /**
- * The players the caller blocked, newest first. Never blocks others placed,
- * on the caller or anyone else. Empty for a guest.
+ * The players the caller blocked, newest first, a page at a time. Never
+ * blocks others placed, on the caller or anyone else, and not one being
+ * unblocked. Empty for a guest.
  */
 export const blocked = query({
-	args: {},
-	returns: v.array(v.object({ blockId: v.id("blocks"), ...person })),
-	handler: async (ctx) => {
+	args: { paginationOpts: paginationOptsValidator },
+	returns: paginationResultValidator(
+		v.object({ blockId: v.id("blocks"), ...person }),
+	),
+	handler: async (ctx, { paginationOpts }) => {
 		const userId = await getOptionalUserId(ctx);
-		if (!userId) return [];
-		const rows = await ctx.db
+		if (!userId) return { page: [], isDone: true, continueCursor: "" };
+		const result = await ctx.db
 			.query("blocks")
-			.withIndex("by_pair", (q) => q.eq("userId", userId))
-			.take(MAX_BLOCKS);
-		rows.sort((a, b) => b.createdAt - a.createdAt);
-		const people = [];
-		for (const row of rows) {
+			.withIndex("by_user_time", (q) => q.eq("userId", userId))
+			.order("desc")
+			.paginate({
+				...paginationOpts,
+				numItems: Math.min(paginationOpts.numItems, MAX_BLOCKS_PAGE),
+			});
+		const page = [];
+		for (const row of result.page) {
+			if (row.liftingAt !== undefined) continue;
 			const other = await personOf(ctx, row.blockedUserId);
-			people.push({
+			page.push({
 				blockId: row._id,
 				name: other.name,
 				avatar: other.avatar,
 				hue: other.hue,
 			});
 		}
-		return people;
+		return { ...result, page };
 	},
 });
 
@@ -993,11 +1022,19 @@ export const unblock = mutation({
 	handler: async (ctx, { blockId }) => {
 		const userId = await requireUserId(ctx);
 		const row = await ctx.db.get(blockId);
-		if (row?.userId !== userId) return null;
-		await ctx.db.delete(blockId);
-		// Invites a block left over must not come back with the player.
-		await dropInvites(ctx, userId, row.blockedUserId);
-		await dropInvites(ctx, row.blockedUserId, userId);
+		if (row?.userId === userId) await liftBlock(ctx, row);
+		return null;
+	},
+});
+
+/** The next batch of an unblock past `MAX_INVITES_DROPPED` invites. */
+export const continueUnblock = internalMutation({
+	args: { blockId: v.id("blocks") },
+	returns: v.null(),
+	handler: async (ctx, { blockId }) => {
+		const row = await ctx.db.get(blockId);
+		// Gone, or blocked again since: nothing to lift.
+		if (row?.liftingAt !== undefined) await liftBlock(ctx, row);
 		return null;
 	},
 });

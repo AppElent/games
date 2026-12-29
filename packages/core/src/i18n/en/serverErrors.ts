@@ -110,8 +110,6 @@ export const serverErrors = {
 	guestIdInvalid:
 		"Your guest profile on this device is invalid. Reload and try again.",
 	friendCodeTooMany: "Too many friend codes tried. Try again in an hour.",
-	blockListFull:
-		"You blocked 200 players, the most a list holds. Unblock someone first.",
 	friendListFull:
 		"Your list or theirs is full: a list holds up to 200 friends and 200 requests.",
 	friendNotFound: "That player isn't on your friends list any more.",
