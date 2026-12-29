@@ -11,6 +11,7 @@ import {
 	type Duel,
 	type DuelGame,
 	type JoinClient,
+	needsCubeUpdate,
 	seatChallenger,
 } from "./duel";
 import { gameError } from "./errors";
@@ -180,6 +181,16 @@ export async function joinSession(
 		);
 	}
 	const participantId = await admitParticipant(ctx, session, args);
+	// Watching skips the game's seating, but would still hand back a seat the
+	// account already plays in: a client that cannot play the game gets none.
+	if (
+		args.asSpectator &&
+		route.via === "shareToken" &&
+		(await ctx.db.get(participantId))?.role !== "watcher" &&
+		(await needsCubeUpdate(ctx, session._id, route.client))
+	) {
+		throw gameError("updateToPlayCube");
+	}
 	const seatClaimed =
 		!args.asSpectator &&
 		((await ON_JOIN[session.gameType]?.(ctx, session, participantId, route)) ??

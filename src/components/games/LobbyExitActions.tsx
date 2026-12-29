@@ -46,6 +46,7 @@ export function LobbyExitActions({
 		sessionId,
 		participantId: hostParticipantId,
 		guestId,
+		supportsDoublingCube: true,
 	});
 	if (sessionStatus !== "lobby" || own !== hostParticipantId) return null;
 

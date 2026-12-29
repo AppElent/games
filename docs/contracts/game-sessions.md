@@ -82,6 +82,15 @@ skill.
   and another account's seat left in the tab never stands in for it. A guest's seat
   is only ever the one its client holds. Web (`useSeat`) and mobile
   (`useSeatedSession`) both use it.
+- Every current client sends `supportsDoublingCube: true` to `sessions.ownSeat` and
+  `sessions.joinByToken`. A client that leaves it out (an installed phone build from
+  before the cube) gets no player's seat back from either in a backgammon game with
+  the cube: `ownSeat` answers null and a join or rejoin raises `updateToPlayCube`, so
+  it never sits at a board where it cannot answer a double. Asking to watch does not
+  get round this: a spectator join that would hand back the account's player seat
+  raises `updateToPlayCube` too. Watchers, other games and
+  backgammon without the cube ignore the flag (`needsCubeUpdate` in
+  `convex/lib/duel.ts`).
 - A seat carries the player's avatar and hue (`playerProfiles`, through
   `profile.save`), copied in by `insertParticipant`. Saving a new avatar patches
   the player's open seats; a finished game keeps the avatar it was played with.

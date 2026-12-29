@@ -83,6 +83,7 @@ export function useSeat(
 					sessionId: sessionId as Id<"gameSessions">,
 					participantId: held,
 					guestId,
+					supportsDoublingCube: true,
 				}
 			: "skip",
 	);
