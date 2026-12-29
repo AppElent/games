@@ -294,7 +294,7 @@ export type TricksAction =
 	| { type: "swapHand" }
 	| { type: "look" }
 	| { type: "showFour" }
-	| { type: "showWitteWas" }
+	| { type: "showWitteWas"; hand: CardId[] }
 	| { type: "passTrump" }
 	| { type: "chooseTrump"; suit: Suit };
 
@@ -1112,6 +1112,15 @@ function endByElimination(rules: TricksRules, state: TricksState) {
 	const dropped = totals.flatMap((total, seat) =>
 		!out[seat] && total >= limitOf(rules) ? [seat] : [],
 	);
+	// Only a penalty (a false witte was) can take the deal's winner over the
+	// limit too. When that would leave nobody, the deal's winner stays in.
+	const winner = state.dealWinner ?? -1;
+	if (
+		dropped.includes(winner) &&
+		out.every((gone, seat) => gone || dropped.includes(seat))
+	) {
+		dropped.splice(dropped.indexOf(winner), 1);
+	}
 	for (const seat of dropped) {
 		out[seat] = true;
 		pushEvent(state, { type: "out", seat });
@@ -1123,7 +1132,6 @@ function endByElimination(rules: TricksRules, state: TricksState) {
 		return;
 	}
 	state.phase = "finished";
-	// The deal's winner never loses points, so someone is always left.
 	state.winners = live;
 	pushEvent(state, { type: "win", seats: live });
 }
@@ -1613,12 +1621,14 @@ function witteWasRefusal(rules: TricksRules, state: TricksState, seat: number) {
 	}
 	if (
 		state.phase !== "playing" ||
+		(state.stake ?? 1) !== 1 ||
 		(state.lastKnocker ?? null) !== null ||
 		state.folded?.some(Boolean) === true
 	) {
 		return "cardsWitteWasTooLate";
 	}
-	if (state.shown?.seat === seat) {
+	// One claim per deal: after a false one, the deal is played out.
+	if (state.shown) {
 		return "cardsAlreadyShown";
 	}
 	return null;
@@ -1626,17 +1636,27 @@ function witteWasRefusal(rules: TricksRules, state: TricksState, seat: number) {
 
 /**
  * Claim witte was: the hand goes face up. A true claim deals every seat again;
- * a false one costs a point and the deal goes on.
+ * a false one costs a point and the deal goes on. `hand` is the hand the
+ * claimant saw: a claim sent just as someone else's redeal landed is refused
+ * rather than shown against cards it was never meant for.
  */
 function showWitteWas(
 	rules: TricksRules,
 	state: TricksState,
 	seat: number,
+	hand: readonly CardId[],
 	random: Rng,
 ): TricksState {
 	const why = witteWasRefusal(rules, state, seat);
 	if (why) {
 		throw new GameRuleError(why);
+	}
+	const held = state.hands[seat];
+	if (
+		hand.length !== held.length ||
+		!hand.every((card) => held.includes(card))
+	) {
+		throw new GameRuleError("cardsHandChanged");
 	}
 	const cards = [...state.hands[seat]];
 	const valid = isWitteWas(rules, cards);
@@ -1648,6 +1668,8 @@ function showWitteWas(
 		...(valid ? {} : { cost: WITTE_WAS_PENALTY }),
 	});
 	if (valid) {
+		// Nobody has lost points this deal yet: a fold or a false claim ends
+		// witte was, so a fresh deal drops nothing.
 		return dealTricks(rules, state.hands.length, random, state.dealer, {
 			round: state.round,
 			scores: state.scores,
@@ -1720,7 +1742,7 @@ export function applyTricks(
 			showFour(rules, state, seat);
 			return state;
 		case "showWitteWas":
-			return showWitteWas(rules, state, seat, random);
+			return showWitteWas(rules, state, seat, action.hand, random);
 		case "passTrump":
 			passTrump(state, seat);
 			return state;
@@ -1974,7 +1996,9 @@ export function wantsToStay(
 	seat: number,
 ) {
 	const stake = state.stake ?? 1;
-	const total = totalsOf(state.scores, state.hands.length)[seat];
+	const total =
+		totalsOf(state.scores, state.hands.length)[seat] +
+		(state.paid?.[seat] ?? 0);
 	const elimination = rules.matchEnd === "lastStanding";
 	// Out either way: losing more changes nothing.
 	if (elimination && total + stake - 1 >= limitOf(rules)) {
@@ -2031,7 +2055,11 @@ function openingBotMove(
 			isWitteWas(rules, state.hands[bot]),
 	);
 	if (witte !== undefined) {
-		return { seat: witte, action: { type: "showWitteWas" }, pace: "turn" };
+		return {
+			seat: witte,
+			action: { type: "showWitteWas", hand: [...state.hands[witte]] },
+			pace: "turn",
+		};
 	}
 	return null;
 }
@@ -2303,6 +2331,11 @@ export function botTricksMove(
 			: null;
 	}
 	if (state.phase === "knocking") {
+		// Pick up the cards and show four of a kind before answering the knock.
+		const opening = openingBotMove(rules, state, bots, random);
+		if (opening) {
+			return opening;
+		}
 		const pending = state.knock;
 		const seat = bots.find(
 			(bot) => pending?.asked.includes(bot) && pending.answers[bot] === null,

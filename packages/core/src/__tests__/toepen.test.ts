@@ -546,7 +546,7 @@ describe("blind knock (blind toepen)", () => {
 			"cardsLookFirst",
 		);
 		expectRule(
-			() => act(state, 0, { type: "showWitteWas" }, all),
+			() => act(state, 0, { type: "showWitteWas", hand: state.hands[0] }, all),
 			"cardsLookFirst",
 		);
 		// Hidden cards leak nothing: no swap or claim is offered.
@@ -576,7 +576,12 @@ describe("witte was", () => {
 	it("deals everyone again on a true claim, at the same round and dealer", () => {
 		const state = dealt([WHITE, ...HANDS.slice(1)], {}, opts);
 		expect(view(state, 0, opts).canShowWitteWas).toBe(true);
-		const redealt = act(state, 0, { type: "showWitteWas" }, opts);
+		const redealt = act(
+			state,
+			0,
+			{ type: "showWitteWas", hand: state.hands[0] },
+			opts,
+		);
 		expect(redealt.round).toBe(state.round);
 		expect(redealt.dealer).toBe(state.dealer);
 		expect(redealt.phase).toBe("playing");
@@ -589,7 +594,12 @@ describe("witte was", () => {
 
 	it("shows a false claim and costs a point at the end of the round", () => {
 		const state = dealt(HANDS, {}, opts);
-		const claimed = act(state, 0, { type: "showWitteWas" }, opts);
+		const claimed = act(
+			state,
+			0,
+			{ type: "showWitteWas", hand: state.hands[0] },
+			opts,
+		);
 		expect(claimed.hands).toEqual(HANDS);
 		expect(claimed.paid).toEqual([1, 0, 0]);
 		expect(claimed.shown).toMatchObject({ seat: 0, valid: false });
@@ -599,7 +609,8 @@ describe("witte was", () => {
 			cost: 1,
 		});
 		expectRule(
-			() => act(claimed, 0, { type: "showWitteWas" }, opts),
+			() =>
+				act(claimed, 0, { type: "showWitteWas", hand: claimed.hands[0] }, opts),
 			"cardsAlreadyShown",
 		);
 		// Seat 2 takes the last trick; seat 0 loses the stake plus the false claim.
@@ -616,18 +627,97 @@ describe("witte was", () => {
 		const state = dealt([WHITE, ...HANDS.slice(1)], {}, opts);
 		const knocked = act(state, 1, { type: "knock" }, opts);
 		expectRule(
-			() => act(knocked, 0, { type: "showWitteWas" }, opts),
+			() => act(knocked, 0, { type: "showWitteWas", hand: WHITE }, opts),
 			"cardsWitteWasTooLate",
 		);
 		const played = act(state, 0, { type: "play", card: "SJ#0" }, opts);
 		expectRule(
-			() => act(played, 1, { type: "showWitteWas" }, opts),
+			() =>
+				act(played, 1, { type: "showWitteWas", hand: played.hands[1] }, opts),
 			"cardsSwapTooLate",
 		);
 		expectRule(
-			() => act(dealt([WHITE, ...HANDS.slice(1)]), 0, { type: "showWitteWas" }),
+			() =>
+				act(dealt([WHITE, ...HANDS.slice(1)]), 0, {
+					type: "showWitteWas",
+					hand: WHITE,
+				}),
 			"cardsWrongAction",
 		);
+	});
+});
+
+describe("hand rules together", () => {
+	const SEVENS = ["S7#0", "H7#0", "D7#0", "C7#0"];
+	const WHITE = ["SJ#0", "HQ#0", "DK#0", "CA#0"];
+	const all = ["fourOfAKind", "witteWas"];
+
+	it("refuses a claim made against a hand that has since been redealt", () => {
+		const state = dealt([WHITE, ...HANDS.slice(1)], {}, all);
+		expectRule(
+			() => act(state, 0, { type: "showWitteWas", hand: HANDS[0] }, all),
+			"cardsHandChanged",
+		);
+	});
+
+	it("allows one witte was claim a deal: after a false one, no more", () => {
+		const state = dealt([HANDS[0], WHITE, HANDS[2]], {}, all);
+		const claimed = act(
+			state,
+			0,
+			{ type: "showWitteWas", hand: HANDS[0] },
+			all,
+		);
+		expectRule(
+			() => act(claimed, 1, { type: "showWitteWas", hand: WHITE }, all),
+			"cardsAlreadyShown",
+		);
+		expect(view(claimed, 1, all).canShowWitteWas).toBe(false);
+	});
+
+	it("refuses witte was once the stake has gone up, even by a last-life raise", () => {
+		const state = dealt([WHITE, ...HANDS.slice(1)], { stake: 2 }, all);
+		expectRule(
+			() => act(state, 0, { type: "showWitteWas", hand: WHITE }, all),
+			"cardsWitteWasTooLate",
+		);
+	});
+
+	it("keeps the deal's winner in when a penalty would put everyone out", () => {
+		const state = dealt(
+			[SEVENS, ["S8#0", "H9#0", "DQ#0", "CK#0"]],
+			{ scores: [[9, 9]], stake: 1 },
+			all,
+		);
+		const falseClaim = act(
+			state,
+			0,
+			{ type: "showWitteWas", hand: SEVENS },
+			all,
+		);
+		expect(falseClaim.paid).toEqual([1, 0]);
+		const done = act(falseClaim, 0, { type: "showFour" }, all);
+		expect(done.phase).toBe("finished");
+		expect(done.out).toEqual([false, true]);
+		expect(done.winners).toEqual([0]);
+	});
+
+	it("bots show four of a kind and look at their cards before answering a knock", () => {
+		const options = ["fourOfAKind", "blindKnock"];
+		const rules = rulesWith(options);
+		const nines = ["S9#0", "H9#0", "D9#0", "C9#0"];
+		const state = dealt([HANDS[0], nines, HANDS[2]], {}, options);
+		const looked = { ...state, looked: [true, true, true] };
+		const knocked = act(looked, 0, { type: "knock" }, options);
+		expect(botTricksMove(rules, knocked, [1], () => 0.5)).toMatchObject({
+			seat: 1,
+			action: { type: "showFour" },
+		});
+		const blind = { ...knocked, looked: [true, true, false] };
+		expect(botTricksMove(rules, blind, [2], () => 0.5)).toMatchObject({
+			seat: 2,
+			action: { type: "look" },
+		});
 	});
 });
 
@@ -772,7 +862,7 @@ describe("the computer player", () => {
 		);
 		expect(botTricksMove(rules, white, [1], () => 0.5)).toMatchObject({
 			seat: 1,
-			action: { type: "showWitteWas" },
+			action: { type: "showWitteWas", hand: white.hands[1] },
 		});
 		expect(
 			botTricksMove(rules, dealt(HANDS, {}, options), [0, 1, 2], () => 0.5)

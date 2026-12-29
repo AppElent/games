@@ -588,7 +588,9 @@ export function TricksTable({
 										label={tt.witteWasButton}
 										ghost
 										disabled={controls.pending}
-										onPress={() => choose({ type: "showWitteWas" })}
+										onPress={() =>
+											choose({ type: "showWitteWas", hand: view.hand })
+										}
 										testID="cards-witte-was"
 									/>
 								) : null}

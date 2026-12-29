@@ -561,7 +561,9 @@ export function TricksTable({
 							type="button"
 							className="btn-ghost"
 							disabled={controls.pending}
-							onClick={() => controls.act({ type: "showWitteWas" })}
+							onClick={() =>
+								controls.act({ type: "showWitteWas", hand: view.hand })
+							}
 						>
 							{t.witteWasButton}
 						</button>

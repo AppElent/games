@@ -46,7 +46,7 @@ const cardActionValidator = v.union(
 	v.object({ type: v.literal("swapHand") }),
 	v.object({ type: v.literal("look") }),
 	v.object({ type: v.literal("showFour") }),
-	v.object({ type: v.literal("showWitteWas") }),
+	v.object({ type: v.literal("showWitteWas"), hand: v.array(v.string()) }),
 	v.object({ type: v.literal("passTrump") }),
 	v.object({ type: v.literal("chooseTrump"), suit: literals(SUITS) }),
 	v.object({ type: v.literal("bid"), count: v.number() }),

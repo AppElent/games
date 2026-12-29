@@ -261,7 +261,7 @@ export const cards = {
 		lookHint: "Your cards are face down. Look at them, or knock blind first.",
 		fourHint: "Four of a kind: show them to win this round.",
 		blindNote: "Blind",
-		witteWasFalseNote: "False witte was",
+		witteWasFalseNote: "False witte was ({cards})",
 		fourWon: "{name} wins with four of a kind",
 		youFourWon: "You win with four of a kind",
 		foldedHint: "You folded. Wait for the next round.",

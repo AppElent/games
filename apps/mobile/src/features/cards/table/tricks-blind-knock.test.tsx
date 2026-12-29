@@ -4,6 +4,7 @@ import {
 	viewCardGame,
 } from "@arcadeclub/core/cards/engine";
 import type { TricksState, TricksView } from "@arcadeclub/core/cards/tricks";
+import { messages } from "@arcadeclub/core/messages";
 import { fireEvent, screen } from "@testing-library/react-native";
 import { renderScreen } from "../../../../test/render-screen";
 import { TricksTable } from "./tricks-table";
@@ -20,6 +21,8 @@ jest.mock(
 );
 
 const OPTIONS = ["blindKnock", "fourOfAKind", "witteWas"];
+const copy = messages.en.games.cards.tricks;
+const button = (name: string) => screen.getByRole("button", { name });
 
 function tableFor(view: TricksView) {
 	const seat = (index: number) => ({
@@ -64,10 +67,10 @@ describe("TricksTable with Toepen's hand rules", () => {
 		for (const card of state.hands[0]) {
 			expect(screen.queryByTestId(`hand-${card}`)).toBeNull();
 		}
-		expect(screen.getAllByLabelText("Face-down card")).toHaveLength(4);
-		await fireEvent.press(screen.getByTestId("cards-look"));
+		expect(screen.getAllByLabelText(copy.hiddenCard)).toHaveLength(4);
+		await fireEvent.press(button(copy.lookButton));
 		expect(act).toHaveBeenCalledWith({ type: "look" });
-		expect(screen.getByTestId("cards-knock")).toBeTruthy();
+		expect(button(copy.knockButton)).toBeTruthy();
 	});
 
 	it("offers four of a kind and witte was once the cards are seen", async () => {
@@ -82,9 +85,12 @@ describe("TricksTable with Toepen's hand rules", () => {
 		await renderScreen(
 			<TricksTable game={game} table={table} view={view} controls={controls} />,
 		);
-		await fireEvent.press(screen.getByTestId("cards-show-four"));
+		await fireEvent.press(button(copy.showFourButton));
 		expect(act).toHaveBeenCalledWith({ type: "showFour" });
-		await fireEvent.press(screen.getByTestId("cards-witte-was"));
-		expect(act).toHaveBeenCalledWith({ type: "showWitteWas" });
+		await fireEvent.press(button(copy.witteWasButton));
+		expect(act).toHaveBeenCalledWith({
+			type: "showWitteWas",
+			hand: state.hands[0],
+		});
 	});
 });

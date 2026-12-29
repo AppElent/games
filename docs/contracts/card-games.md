@@ -183,18 +183,24 @@ House rules are shallow patches on these fields, as in the other families.
   holds a seat's hand back until it `look`s, and offers no swap or claim before then,
   so nothing leaks. A knock before looking is a normal knock, marked `blind` on its
   `raise` event. Playing, swapping and claiming need a look first (`cardsLookFirst`).
-- Witte was (`witteWas`, action `showWitteWas`): before any knock, fold or card, any
-  seat may claim; the hand goes face up. A true claim deals every seat again at the
-  same round and dealer. A false one stays shown (`shown`), adds
-  `WITTE_WAS_PENALTY` (1) to the seat's `paid`, and the deal plays on; the same seat
-  can't claim again (`cardsAlreadyShown`). After a knock it is `cardsWitteWasTooLate`.
+- Witte was (`witteWas`, action `showWitteWas { hand }`): before any knock, fold or
+  card, while the stake is still 1, any seat may claim; the hand goes face up. A true
+  claim deals every seat again at the same round and dealer. A false one stays shown
+  (`shown`), adds `WITTE_WAS_PENALTY` (1) to the seat's `paid`, and the deal plays on;
+  after it nobody may claim this deal (`cardsAlreadyShown`). After a knock or a
+  last-life raise it is `cardsWitteWasTooLate`. `hand` is the hand the claimant saw:
+  a claim that no longer matches it (someone else's redeal landed first) is refused
+  (`cardsHandChanged`), unshown and free.
+- When a false witte was's point takes the deal's winner over the limit along with
+  everyone else, the deal's winner stays in and wins the match.
 - `lastTrick` scoring: the winner of the last trick, the seat that showed four of a
   kind, or the last seat in, wins; every other seat still in loses the stake.
 - The bot knocks with cards no unseen card of their suit can beat (now and then
   without, so a knock is not a tell), stays in with such a card or a strong rank,
   stays when folding would put it out anyway, and swaps a hand of only weak cards.
   It looks at a face-down hand at once, now and then knocking blind first on its own
-  turn, always shows four of a kind, and claims witte was only when it is true.
+  turn, always shows four of a kind (before answering a knock too), and claims witte
+  was only when it is true.
 - Privacy: `stock` and `mucked` never reach a view, nor a hand not looked at yet.
 - Older tables: the new state fields are optional, so Hartenjagen tables dealt before
   them still read.

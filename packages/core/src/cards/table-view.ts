@@ -619,6 +619,35 @@ const FOLLOWS_A_PLAY: ReadonlySet<CardEvent["type"]> = new Set([
 	"trickWon",
 ]);
 
+/** What a shown hand sets off at once: a fresh deal, or the deal's end. */
+const FOLLOWS_A_SHOWN_HAND: ReadonlySet<CardEvent["type"]> = new Set([
+	"deal",
+	"dealWon",
+	"out",
+	"win",
+]);
+
+/**
+ * The shown hand (four of a kind, or a true witte was) that set off the
+ * latest events, so its cards stay on the table's line after the redeal or
+ * the deal's end lands.
+ */
+function shownHandBefore(events: readonly CardEvent[]) {
+	for (let index = events.length - 2; index >= 0; index -= 1) {
+		const event = events[index];
+		if (event.type === "fourOfAKind") {
+			return event;
+		}
+		if (event.type === "witteWas") {
+			return event.valid ? event : null;
+		}
+		if (!FOLLOWS_A_SHOWN_HAND.has(event.type)) {
+			return null;
+		}
+	}
+	return null;
+}
+
 /** The latest thing that happened, as the table's one line of narration. */
 export function latestEventText(
 	events: readonly CardEvent[],
@@ -631,7 +660,9 @@ export function latestEventText(
 	}
 	const before = FOLLOWS_A_PLAY.has(latest.type)
 		? events.slice(-3, -1).find((event) => event.type === "play")
-		: null;
+		: FOLLOWS_A_SHOWN_HAND.has(latest.type)
+			? shownHandBefore(events)
+			: null;
 	return [before, latest]
 		.filter((event) => event != null)
 		.map((event) => describeEvent(event, words, table))
@@ -1037,7 +1068,9 @@ export function tricksSeatNote(
 						: view.shown?.seat === seat &&
 								view.shown.claim === "witteWas" &&
 								!view.shown.valid
-							? t.witteWasFalseNote
+							? fmt(t.witteWasFalseNote, {
+									cards: faceUpCards(cards, view.shown.cards).text,
+								})
 							: !view.looked[seat] && view.phase === "playing"
 								? t.blindNote
 								: null;

@@ -259,7 +259,7 @@ export const cards = {
 		lookHint: "Je kaarten liggen dicht. Bekijk ze, of toep eerst blind.",
 		fourHint: "Vier gelijke: laat ze zien en je wint deze ronde.",
 		blindNote: "Blind",
-		witteWasFalseNote: "Valse witte was",
+		witteWasFalseNote: "Valse witte was ({cards})",
 		fourWon: "{name} wint met vier gelijke",
 		youFourWon: "Jij wint met vier gelijke",
 		foldedHint: "Je hebt gepast. Wacht op de volgende ronde.",

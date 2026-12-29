@@ -344,6 +344,48 @@ describe("narration", () => {
 		).toBe(words.fmt(cards.events.settle, { round: 3 }));
 	});
 
+	it("keeps a shown hand's cards on the line after the redeal or the deal's end", () => {
+		const shown = ["SJ#0", "HQ#0", "DK#0", "CA#0"];
+		const redeal = latestEventText(
+			[
+				{ seq: 1, type: "witteWas", seat: 1, cards: shown, valid: true },
+				{ seq: 2, type: "deal", round: 1 },
+			],
+			words,
+			table,
+		);
+		expect(redeal).toContain("J♠");
+		const four = ["S9#0", "H9#0", "D9#0", "C9#0"];
+		const won = latestEventText(
+			[
+				{ seq: 1, type: "fourOfAKind", seat: 1, cards: four },
+				{ seq: 2, type: "dealWon", seat: 1 },
+				{ seq: 3, type: "out", seat: 0 },
+				{ seq: 4, type: "win", seats: [1] },
+			],
+			words,
+			table,
+		);
+		expect(won).toContain("9♠");
+		// A false claim sets nothing off: a later deal stands alone.
+		const later = latestEventText(
+			[
+				{
+					seq: 1,
+					type: "witteWas",
+					seat: 1,
+					cards: shown,
+					valid: false,
+					cost: 1,
+				},
+				{ seq: 2, type: "deal", round: 2 },
+			],
+			words,
+			table,
+		);
+		expect(later).not.toContain("J♠");
+	});
+
 	it("has nothing to say about an empty log", () => {
 		expect(latestEventText([], words, table)).toBe("");
 	});
@@ -1281,9 +1323,16 @@ describe("toepen at the table", () => {
 			witteWas: true,
 		});
 		const claimed = stakesView({
-			shown: { seat: 1, cards: [], claim: "witteWas", valid: false },
+			shown: {
+				seat: 1,
+				cards: ["S7#0", "H8#0"],
+				claim: "witteWas",
+				valid: false,
+			},
 		});
-		expect(tricksSeatNote(claimed, 1, words)).toBe("0 of 10 · False witte was");
+		expect(tricksSeatNote(claimed, 1, words)).toBe(
+			"0 of 10 · False witte was (7♠ 8♥)",
+		);
 	});
 
 	it("notes each seat's penalty points and what it did", () => {
