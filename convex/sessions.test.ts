@@ -1,4 +1,5 @@
 import { awayPlayers, SEAT_SILENT_AFTER_MS } from "@arcadeclub/core/presence";
+import { MAX_ROOM_PARTICIPANTS } from "@arcadeclub/core/sessions";
 import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
 import { startSession } from "./lib/gameSession";
@@ -61,6 +62,27 @@ async function challenge(
 
 function asUser(t: T, subject = "user_joiner") {
 	return t.withIdentity({ subject });
+}
+
+/** Adds guest rows until one slot is left below `MAX_ROOM_PARTICIPANTS`, the first one kicked. */
+async function fillRoom(t: T, sessionId: SessionId) {
+	await t.run(async (ctx) => {
+		const rows = await ctx.db
+			.query("sessionParticipants")
+			.withIndex("by_session", (q) => q.eq("sessionId", sessionId))
+			.collect();
+		for (let i = rows.length; i < MAX_ROOM_PARTICIPANTS - 1; i++) {
+			await ctx.db.insert("sessionParticipants", {
+				sessionId,
+				guestId: guestIdOf(`filler-${i}`),
+				displayName: `Filler ${i}`,
+				role: "player",
+				connected: true,
+				lastSeen: T0,
+				...(i === rows.length ? { kickedAt: T0 } : {}),
+			});
+		}
+	});
 }
 
 async function allParticipants(t: T, sessionId: SessionId) {
@@ -451,6 +473,31 @@ describe("joinByCode", () => {
 		expect(again.participantId).toBe(known.participantId);
 	});
 
+	it("answers roomFull to a newcomer at the cap, but lets a known row back in", async () => {
+		const t = setup();
+		const { sessionId, joinCode } = await room(t);
+		const known = await joinWithCode(t, joinCode, guestIdOf("known"));
+		await fillRoom(t, sessionId);
+		await joinWithCode(t, joinCode, guestIdOf("last"), { asSpectator: true });
+		await expectCode(joinWithCode(t, joinCode, guestIdOf("new")), "roomFull");
+		await expectCode(
+			asUser(t).mutation(api.sessions.joinByCode, {
+				joinCode,
+				displayName: JOINER_NAME,
+			}),
+			"roomFull",
+		);
+		await expectCode(
+			joinWithCode(t, joinCode, guestIdOf("watcher"), { asSpectator: true }),
+			"roomFull",
+		);
+		expect(await allParticipants(t, sessionId)).toHaveLength(
+			MAX_ROOM_PARTICIPANTS,
+		);
+		const again = await joinWithCode(t, joinCode, guestIdOf("known"));
+		expect(again.participantId).toBe(known.participantId);
+	});
+
 	it("answers removedByHost to a kicked row, even with the lock open", async () => {
 		const t = setup();
 		const { host, sessionId, hostId, joinCode } = await room(t);
@@ -570,6 +617,24 @@ describe("joinByToken", () => {
 			joinWithToken(t, membersOnly.shareToken, guestIdOf("one")),
 			"signInToJoin",
 		);
+	});
+	it("answers roomFull at the cap like the code route", async () => {
+		const t = setup();
+		const { sessionId, shareToken } = await challenge(t);
+		const known = await joinWithToken(t, shareToken, guestIdOf("known"));
+		await fillRoom(t, sessionId);
+		await joinWithToken(t, shareToken, guestIdOf("last"), {
+			asSpectator: true,
+		});
+		await expectCode(
+			joinWithToken(t, shareToken, guestIdOf("new")),
+			"roomFull",
+		);
+		expect(await allParticipants(t, sessionId)).toHaveLength(
+			MAX_ROOM_PARTICIPANTS,
+		);
+		const again = await joinWithToken(t, shareToken, guestIdOf("known"));
+		expect(again.participantId).toBe(known.participantId);
 	});
 });
 

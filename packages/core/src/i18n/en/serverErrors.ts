@@ -123,6 +123,7 @@ export const serverErrors = {
 	gameUnavailable: "This game is no longer available.",
 	roomNotFound: "Room not found. Check the code.",
 	roomLocked: "This room is locked by the host.",
+	roomFull: "This room is full.",
 	joinCodeFailed: "Could not create a join code.",
 	removedByHost: "You were removed from this game by the host.",
 	participantNotFound: "Player not found in this game.",

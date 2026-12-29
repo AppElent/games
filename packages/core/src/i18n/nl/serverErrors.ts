@@ -129,6 +129,7 @@ export const serverErrors = {
 	gameUnavailable: "Dit spel is niet meer beschikbaar.",
 	roomNotFound: "Kamer niet gevonden. Controleer de code.",
 	roomLocked: "Deze kamer is vergrendeld door de host.",
+	roomFull: "Deze kamer is vol.",
 	joinCodeFailed: "Kon geen deelnamecode maken.",
 	removedByHost: "De host heeft je uit dit spel verwijderd.",
 	participantNotFound: "Speler niet gevonden in dit spel.",
