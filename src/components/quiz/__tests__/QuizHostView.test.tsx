@@ -10,7 +10,9 @@ vi.mock("convex/react", () => ({
 	useMutation: () => vi.fn(),
 	useConvexAuth: () => ({ isLoading: false, isAuthenticated: false }),
 }));
-vi.mock("#/lib/games/seat", () => ({ useSeat: () => "wim" }));
+vi.mock("#/lib/games/seat", () => ({
+	useSeat: () => ({ participantId: "wim", refused: false }),
+}));
 vi.mock("#/lib/games/use-heartbeat", () => ({ useHeartbeat: vi.fn() }));
 vi.mock("#/lib/games/sessions", () => ({ useGuestId: () => "guest" }));
 vi.mock("@tanstack/react-router", () => ({

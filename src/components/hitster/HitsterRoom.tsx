@@ -19,13 +19,18 @@ import { HitsterStage } from "./HitsterStage";
 export function HitsterRoom({
 	bundle,
 	participantId,
+	refused,
 }: {
 	bundle: HitsterBundle;
 	participantId: Id<"sessionParticipants">;
+	/** The server says the seat is not this caller's (`useSeat`). */
+	refused: boolean;
 }) {
 	const messages = useMessages();
 	const title = messages.catalog.hitster.title;
-	const { removed } = useRoomPresence(bundle.participants, participantId);
+	const { removed } = useRoomPresence(bundle.participants, participantId, {
+		refused,
+	});
 	const away = useAwayPlayers(bundle.participants, participantId);
 	const guestId = useGuestId();
 	if (removed) {
