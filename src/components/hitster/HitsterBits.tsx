@@ -76,14 +76,23 @@ export function TimelineRow({
 	highlightCardId?: string;
 }) {
 	const messages = useMessages();
-	// A long timeline scrolls sideways: keep the watched gap in view as it moves.
+	// A long timeline scrolls sideways: keep the watched gap in view as it
+	// moves, scrolling only the row so a reader elsewhere on the page stays put.
+	const rowRef = useRef<HTMLDivElement>(null);
 	const markerRef = useRef<HTMLDivElement>(null);
 	const markerAt = onSelectDrop ? undefined : marker?.dropIndex;
 	useEffect(() => {
-		if (markerAt === undefined) return;
-		markerRef.current?.scrollIntoView?.({
-			block: "nearest",
-			inline: "nearest",
+		const row = rowRef.current;
+		const gap = markerRef.current;
+		if (markerAt === undefined || !row || !gap) return;
+		const left = gap.offsetLeft;
+		const right = left + gap.offsetWidth;
+		if (left >= row.scrollLeft && right <= row.scrollLeft + row.clientWidth) {
+			return;
+		}
+		row.scrollTo?.({
+			left: left - (row.clientWidth - gap.offsetWidth) / 2,
+			behavior: "smooth",
 		});
 	}, [markerAt]);
 	const slots: React.ReactNode[] = [];
@@ -151,7 +160,12 @@ export function TimelineRow({
 		}
 	}
 	return (
-		<div className="flex items-stretch gap-2 overflow-x-auto pb-2">{slots}</div>
+		<div
+			ref={rowRef}
+			className="relative flex items-stretch gap-2 overflow-x-auto pb-2"
+		>
+			{slots}
+		</div>
 	);
 }
 
