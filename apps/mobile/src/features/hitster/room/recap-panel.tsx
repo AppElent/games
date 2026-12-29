@@ -1,5 +1,8 @@
 /** What happened in the round just revealed: the card, who got what. */
-import { hitsterTimelineFor } from "@arcadeclub/core/hitster";
+import {
+	getHitsterStealResult,
+	hitsterTimelineFor,
+} from "@arcadeclub/core/hitster";
 import { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, {
@@ -88,6 +91,14 @@ export function RecapPanel({
 		participantName(bundle, id, t.games.hitster.bits.participantFallbackPlayer);
 	const result = (correct: boolean) =>
 		correct ? copy.correctWord : copy.wrongWord;
+	const stealResultText = {
+		won: copy.stealWonCard,
+		missed: copy.stealMissed,
+		activeRight: fmt(copy.stealCorrectActiveRight, {
+			name: name(recap.activeParticipantId),
+		}),
+		beaten: copy.stealCorrectBeaten,
+	};
 	const lines = [
 		recap.activeRemoved
 			? fmt(copy.activeRemovedLine, { name: name(recap.activeParticipantId) })
@@ -114,11 +125,13 @@ export function RecapPanel({
 		...recap.stealResults.map((steal) =>
 			fmt(copy.stealByLine, {
 				name: name(steal.participantId),
-				result: steal.wonCard
-					? copy.stealWonCard
-					: steal.correct
-						? copy.stealCorrectTooLate
-						: copy.stealMissed,
+				result:
+					stealResultText[
+						getHitsterStealResult(
+							steal,
+							recap.cardWonByParticipantId === recap.activeParticipantId,
+						)
+					],
 			}),
 		),
 	].filter((line): line is string => Boolean(line));

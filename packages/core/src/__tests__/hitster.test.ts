@@ -3,6 +3,7 @@ import {
 	applyHitsterTokenDelta,
 	evaluateHitsterRound,
 	getHitsterCoopOutcome,
+	getHitsterStealResult,
 	HITSTER_MODES,
 	type HitsterMode,
 	hitsterWatchedGap,
@@ -145,9 +146,13 @@ describe("steal claims", () => {
 			[{ participantId: "p2", submittedAt: 1, flags: allCorrect }],
 			(claim) => claim.flags,
 		);
-		expect(judged.map(({ correct, wonCard }) => [correct, wonCard])).toEqual([
-			[true, false],
-		]);
+		expect(
+			judged.map((steal) => [
+				steal.correct,
+				steal.wonCard,
+				getHitsterStealResult(steal, true),
+			]),
+		).toEqual([[true, false, "activeRight"]]);
 	});
 
 	it("earliest qualifying claim wins", () => {
@@ -170,16 +175,29 @@ describe("steal claims", () => {
 			(claim) => claim.flags,
 		);
 		expect(
-			judged.map(({ claim, correct, wonCard }) => [
-				claim.participantId,
-				correct,
-				wonCard,
+			judged.map((steal) => [
+				steal.claim.participantId,
+				steal.correct,
+				steal.wonCard,
+				getHitsterStealResult(steal, false),
 			]),
 		).toEqual([
-			["wrong", false, false],
-			["early", true, true],
-			["late", true, false],
+			["wrong", false, false, "missed"],
+			["early", true, true, "won"],
+			["late", true, false, "beaten"],
 		]);
+	});
+
+	it("names why a correct steal lost: the active player, or an earlier steal", () => {
+		const correctLoss = { correct: true, wonCard: false };
+		expect(getHitsterStealResult(correctLoss, true)).toBe("activeRight");
+		expect(getHitsterStealResult(correctLoss, false)).toBe("beaten");
+		expect(getHitsterStealResult({ correct: true, wonCard: true }, false)).toBe(
+			"won",
+		);
+		expect(
+			getHitsterStealResult({ correct: false, wonCard: false }, true),
+		).toBe("missed");
 	});
 
 	it("pro steals require artist and title, expert also the year", () => {
