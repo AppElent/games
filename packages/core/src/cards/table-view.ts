@@ -17,6 +17,7 @@ import {
 import {
 	addedCardOptions,
 	type CardGameDefinition,
+	familyRules,
 	generalOptions,
 	houseRuleApplies,
 	plainCardOption,
@@ -41,7 +42,13 @@ import {
 } from "./melds";
 import type { RummyRules, RummyView } from "./rummy";
 import type { CardPower, SheddingRules, SheddingView } from "./shedding";
-import { rankIndex, type TricksRules, type TricksView } from "./tricks";
+import {
+	dealsInMatch,
+	handSizeFor,
+	rankIndex,
+	type TricksRules,
+	type TricksView,
+} from "./tricks";
 
 export type CardMessages = Messages["games"]["cards"];
 
@@ -240,6 +247,64 @@ export function houseRuleLabel(
 		rule: label,
 		count: option.minPlayers ?? 0,
 	});
+}
+
+/** Schedules whose hand size follows the deck and the table. */
+const GROWING = new Set<TricksRules["schedule"]>(["up", "down", "upDown"]);
+
+/** Rounds and the biggest hand at this table size, for a game whose hands grow and shrink. */
+function scheduleLength(
+	game: CardGameDefinition,
+	options: readonly string[],
+	seats: number,
+) {
+	const rules = familyRules(game, options, seats, "tricks");
+	if (!rules || rules.deals !== undefined || !GROWING.has(rules.schedule)) {
+		return null;
+	}
+	const rounds = dealsInMatch(rules, seats) ?? 0;
+	const sizes = Array.from(
+		{ length: rounds },
+		(_, index) => handSizeFor(rules, seats, index + 1) ?? 0,
+	);
+	return { rounds, cards: Math.max(...sizes) };
+}
+
+/**
+ * How long a match runs where the hand size follows the table, such as
+ * Boerenbridge: "33 rounds, up to 17 cards each" at three players. While
+ * friends are still joining, the range from the most players to the fewest.
+ * Null for a game whose length does not depend on the table.
+ */
+export function matchLength(
+	{ cards, fmt }: Pick<CardWords, "cards" | "fmt">,
+	game: CardGameDefinition,
+	options: readonly string[],
+	seats: number | null,
+) {
+	if (seats !== null) {
+		const at = scheduleLength(game, options, seats);
+		return at && fmt(cards.setup.matchLength, at);
+	}
+	const fewest = scheduleLength(game, options, game.players.max);
+	const most = scheduleLength(game, options, game.players.min);
+	if (
+		fewest &&
+		most &&
+		fewest.rounds === most.rounds &&
+		fewest.cards === most.cards
+	) {
+		// A capped hand can make every table size play the same match.
+		return fmt(cards.setup.matchLength, most);
+	}
+	return fewest && most
+		? fmt(cards.setup.matchLengthRange, {
+				fewest: fewest.rounds,
+				most: most.rounds,
+				max: game.players.max,
+				min: game.players.min,
+			})
+		: null;
 }
 
 /** The other seats in the order play reaches them, so the table reads clockwise. */

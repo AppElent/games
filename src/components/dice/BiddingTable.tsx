@@ -20,6 +20,7 @@ import { Bot, Minus, MoreHorizontal, Plus } from "lucide-react";
 import { useState } from "react";
 import { Toast } from "#/components/games/Toast";
 import { Avatar } from "#/components/profile/Avatar";
+import { ActionButton, FOCUS_HOME } from "#/components/table/ActionButton";
 import { TableAnnouncer } from "#/components/table/TableAnnouncer";
 import { usePresenceNow } from "#/lib/games/use-presence-now";
 import { fmt, plural, useI18n, useMessages } from "#/lib/i18n";
@@ -133,7 +134,7 @@ function YourCup({
 
 	return (
 		<section className="cards-panel dice-tray" aria-label={bidding.yourDice}>
-			<p className="dice-status" data-mine={mine}>
+			<p className="dice-status" data-mine={mine} tabIndex={-1} {...FOCUS_HOME}>
 				{status}
 			</p>
 			<TableAnnouncer news={news} turn={status} />
@@ -196,7 +197,7 @@ function BidPicker({
 	const [chosen, setChosen] = useState(start?.quantity ?? least);
 	const quantity = Math.max(chosen, least);
 	const bid: Bid = { quantity, face };
-	const canBid = quantity <= view.totalDice && !controls.pending;
+	const canBid = quantity <= view.totalDice;
 
 	return (
 		<div className="bid-picker">
@@ -250,33 +251,31 @@ function BidPicker({
 				</div>
 			</div>
 			<div className="dice-actions">
-				<button
-					type="button"
+				<ActionButton
 					className="btn-gold min-h-12 text-lg"
+					pending={controls.pending}
 					disabled={!canBid}
 					onClick={() => controls.act({ type: "bid", quantity, face })}
 				>
 					{fmt(bidding.placeBid, { bid: bidText({ dice, locale }, bid) })}
-				</button>
+				</ActionButton>
 				{previous ? (
 					<div className="bid-calls">
-						<button
-							type="button"
+						<ActionButton
 							className="btn-ghost"
-							disabled={controls.pending}
+							pending={controls.pending}
 							onClick={() => controls.act({ type: "liar" })}
 						>
 							{bidding.liar}
-						</button>
+						</ActionButton>
 						{view.rules.spotOn ? (
-							<button
-								type="button"
+							<ActionButton
 								className="btn-ghost"
-								disabled={controls.pending}
+								pending={controls.pending}
 								onClick={() => controls.act({ type: "spotOn" })}
 							>
 								{bidding.spotOn}
-							</button>
+							</ActionButton>
 						) : null}
 					</div>
 				) : null}
