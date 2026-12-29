@@ -62,9 +62,9 @@ export function useHitsterRoom(sessionId: string) {
 		 * or late preview only means they see it a moment later, so it neither
 		 * blocks the form nor reports an error.
 		 */
-		preview: (roundNumber: number, dropIndex: number | undefined) => {
-			if (!seat) return;
-			previewMutation({ ...seat, roundNumber, dropIndex }).catch(() => {});
+		preview: (turnStartedAt: number | undefined, dropIndex: number) => {
+			if (!seat || turnStartedAt === undefined) return;
+			previewMutation({ ...seat, turnStartedAt, dropIndex }).catch(() => {});
 		},
 	};
 }

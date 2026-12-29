@@ -95,7 +95,7 @@ async function storedState(t: T, sessionId: SessionId) {
 	)) as Doc<"hitsterGameStates">;
 }
 
-/** Started, with the host's turn. Timelines and the mystery card are fixed. */
+/** Started at T0, with the host's turn. Timelines and the mystery card are fixed. */
 async function startedGame(
 	t: T,
 	options: { mode?: Mode; targetCards?: number; guests?: number } = {},
@@ -112,6 +112,7 @@ async function startedGame(
 	});
 	const stored = await storedState(t, room.sessionId);
 	await arrange(t, stored._id, {
+		roundStartedAt: T0,
 		currentCardId: BILLIE_JEAN.id,
 		timelines:
 			options.mode === "coop"
@@ -165,17 +166,18 @@ function submitSteal(
 	});
 }
 
+/** `turnStartedAt` defaults to the game's first turn (`startedGame` starts at T0). */
 function previewGap(
 	t: T,
 	sessionId: SessionId,
 	participantId: ParticipantId,
 	dropIndex: number | undefined,
-	roundNumber = 1,
+	turnStartedAt = T0,
 ) {
 	return t.mutation(api.hitster.previewGap, {
 		sessionId,
 		participantId,
-		roundNumber,
+		turnStartedAt,
 		dropIndex,
 	});
 }
@@ -585,7 +587,7 @@ describe("previewGap", () => {
 			await previewGap(t, sessionId, hostId, dropIndex);
 			expect(await watched(t, sessionId)).toEqual({
 				participantId: hostId,
-				roundNumber: 1,
+				turnStartedAt: T0,
 				dropIndex,
 			});
 		}
@@ -619,7 +621,7 @@ describe("previewGap", () => {
 		);
 		expect(await watched(t, sessionId)).toEqual({
 			participantId: hostId,
-			roundNumber: 1,
+			turnStartedAt: T0,
 			dropIndex: 0,
 		});
 	});
@@ -647,7 +649,7 @@ describe("previewGap", () => {
 		expect(state.pendingGuess?.dropIndex).toBe(1);
 	});
 
-	it("drops a write from an earlier round or after the reveal", async () => {
+	it("drops a write from an earlier turn or after the reveal", async () => {
 		const t = setup();
 		const { sessionId, hostId } = await startedGame(t, {
 			mode: "coop",
@@ -657,16 +659,36 @@ describe("previewGap", () => {
 		await reveal(t, sessionId, hostId);
 		await previewGap(t, sessionId, hostId, 1);
 		expect((await storedState(t, sessionId)).previewGap).toBeUndefined();
+		advance(1000);
 		await nextRound(t, sessionId, hostId);
-		// Coop alone: the same seat is active again, but round 1 has expired.
-		await previewGap(t, sessionId, hostId, 1, 1);
+		// Coop alone: the same seat is active again, but the first turn has ended.
+		await previewGap(t, sessionId, hostId, 1);
 		expect(await watched(t, sessionId)).toBeUndefined();
-		await previewGap(t, sessionId, hostId, 1, 2);
+		const turnStartedAt = (await storedState(t, sessionId)).roundStartedAt;
+		await previewGap(t, sessionId, hostId, 1, turnStartedAt);
 		expect(await watched(t, sessionId)).toEqual({
 			participantId: hostId,
-			roundNumber: 2,
+			turnStartedAt,
 			dropIndex: 1,
 		});
+	});
+
+	it("drops a late write from the last game in a rematch's first round", async () => {
+		const t = setup();
+		const { sessionId, hostId, stateId } = await startedGame(t);
+		await arrange(t, stateId, { phase: "finished" });
+		advance(1000);
+		await t.mutation(api.hitster.playAgain, {
+			sessionId,
+			participantId: hostId,
+		});
+		const rematch = await storedState(t, sessionId);
+		expect(rematch.roundNumber).toBe(1);
+		expect(rematch.turnOrder[rematch.activeIndex]).toBe(hostId);
+		// Round one of the last game, delivered late.
+		await previewGap(t, sessionId, hostId, 1, T0);
+		expect(await watched(t, sessionId)).toBeUndefined();
+		expect((await storedState(t, sessionId)).previewGap).toBeUndefined();
 	});
 
 	it("hides a stored preview that no longer belongs to the turn", async () => {
@@ -675,7 +697,7 @@ describe("previewGap", () => {
 		await arrange(t, stateId, {
 			previewGap: {
 				participantId: hostId,
-				roundNumber: 1,
+				turnStartedAt: T0,
 				dropIndex: 0,
 				updatedAt: T0,
 			},
@@ -685,7 +707,7 @@ describe("previewGap", () => {
 		await previewGap(t, sessionId, guest, 1);
 		expect(await watched(t, sessionId)).toEqual({
 			participantId: guest,
-			roundNumber: 1,
+			turnStartedAt: T0,
 			dropIndex: 1,
 		});
 		await host.mutation(api.sessions.kickParticipant, {
@@ -1407,15 +1429,21 @@ describe("getBundle", () => {
 			...guessAnswers,
 		});
 
+		// A steal is private down to its spot.
+		const stealMasked = (participantId: ParticipantId) => ({
+			participantId,
+			submittedAt: afterCommits(T0),
+		});
+
 		const byGuest = (await bundle(t, sessionId, guest)).state;
 		expect(byGuest.pendingGuess).toEqual(masked(hostId, 1));
 		expect(byGuest.stealClaims).toEqual([full(guest, 0)]);
 		const byHost = (await bundle(t, sessionId, hostId)).state;
 		expect(byHost.pendingGuess).toEqual(full(hostId, 1));
-		expect(byHost.stealClaims).toEqual([masked(guest, 0)]);
+		expect(byHost.stealClaims).toEqual([stealMasked(guest)]);
 		const byNobody = (await bundle(t, sessionId)).state;
 		expect(byNobody.pendingGuess).toEqual(masked(hostId, 1));
-		expect(byNobody.stealClaims).toEqual([masked(guest, 0)]);
+		expect(byNobody.stealClaims).toEqual([stealMasked(guest)]);
 
 		await reveal(t, sessionId, hostId);
 		const revealed = await bundle(t, sessionId);
@@ -1518,7 +1546,11 @@ describe("ownership", () => {
 		for (const caller of impostors(t, { userIds: [HOST_USER] })) {
 			await expectCode(submitSteal(caller, sessionId, guest, 0), "notInGame");
 		}
+		for (const caller of impostors(t, { guestIds: [guestIdOf("0")] })) {
+			await expectCode(previewGap(caller, sessionId, hostId, 0), "notInGame");
+		}
 		const { state } = await bundle(t, sessionId);
+		expect(state.previewGap).toBeUndefined();
 		expect(state.pendingGuess).toBeUndefined();
 		expect(state.stealClaims).toEqual([]);
 		expect(state.phase).toBe("nowPlaying");

@@ -247,11 +247,13 @@ const hitsterGuessValidator = v.object({
 
 /**
  * The gap the active player is considering before lock-in, for spectators.
- * It never scores: the bundle only shows it for its own round and seat.
+ * It never scores: the bundle only shows it for its own turn and seat.
+ * `turnStartedAt` is the turn's `roundStartedAt`: round numbers restart with
+ * Play Again, so they cannot tell a rematch's turn from the last game's.
  */
 const hitsterPreviewGapValidator = v.object({
 	participantId: v.id("sessionParticipants"),
-	roundNumber: v.number(),
+	turnStartedAt: v.number(),
 	dropIndex: v.number(),
 	updatedAt: v.number(),
 });

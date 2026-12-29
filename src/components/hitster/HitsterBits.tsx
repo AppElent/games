@@ -84,8 +84,8 @@ export function TimelineRow({
 					data-testid="watched-gap"
 					className={`flex h-24 w-28 shrink-0 items-center justify-center self-center rounded-xl border-2 px-2 text-center text-xs font-bold ${
 						marker.locked
-							? "border-blue-500 bg-blue-500/20 text-blue-700 dark:text-blue-200"
-							: "border-dashed border-blue-500 text-blue-700 dark:text-blue-200"
+							? "border-blue-500 bg-blue-500/20 text-[var(--club-text)]"
+							: "border-dashed border-blue-500 text-[var(--club-text)]"
 					}`}
 				>
 					{marker.label}

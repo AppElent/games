@@ -34,7 +34,7 @@ export function TimelineList({
 	cards: HitsterCard[];
 	selectedDrop?: number;
 	onSelectDrop?: (index: number) => void;
-	marker?: { label: string; locked: boolean };
+	marker?: { label: string; position?: string; locked: boolean };
 	testID?: string;
 }) {
 	const { t } = useI18n();
@@ -83,7 +83,9 @@ export function TimelineList({
 				<View
 					testID="watched-gap"
 					accessible
-					accessibilityLiveRegion="polite"
+					accessibilityLabel={
+						marker?.position ? `${marker.label}, ${marker.position}` : undefined
+					}
 					style={[styles.slot, filled && styles.slotSelected]}
 				>
 					<AppText

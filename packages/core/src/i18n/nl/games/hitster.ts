@@ -38,6 +38,7 @@ export const hitster = {
 			/** A spectator, before lock-in: the gap the active player is on. */
 			lookingHere: "{name} kijkt hier",
 			lockedHere: "{name} koos hier",
+			gapPosition: "positie {position}",
 			placeHere: "Hier plaatsen (positie {position})",
 		},
 		tokens: {

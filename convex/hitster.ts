@@ -248,13 +248,14 @@ export const submitGuess = mutation({
 /**
  * The active player, before lock-in: the gap they are considering, so
  * spectators can follow it. Never a guess: it scores nothing and opens no
- * steal. A write for another round, or after lock-in or the reveal, arrives
- * late and is dropped; `dropIndex` left out clears the preview.
+ * steal. `turnStartedAt` names the turn (its `roundStartedAt`); a write for
+ * another turn, or after lock-in or the reveal, arrives late and is dropped.
+ * `dropIndex` left out clears the preview.
  */
 export const previewGap = mutation({
 	args: {
 		...seatArgs,
-		roundNumber: v.number(),
+		turnStartedAt: v.number(),
 		dropIndex: v.optional(v.number()),
 	},
 	returns: v.null(),
@@ -263,7 +264,8 @@ export const previewGap = mutation({
 		await requireOwnParticipant(ctx, args);
 		if (
 			state?.phase !== "nowPlaying" ||
-			state.roundNumber !== args.roundNumber ||
+			state.roundStartedAt === undefined ||
+			state.roundStartedAt !== args.turnStartedAt ||
 			state.pendingGuess
 		) {
 			return null;
@@ -285,16 +287,15 @@ export const previewGap = mutation({
 		if (hitsterLivePreview(state)?.dropIndex === dropIndex) {
 			return null;
 		}
-		const now = Date.now();
 		await ctx.db.patch(state._id, {
 			previewGap:
 				dropIndex === undefined
 					? undefined
 					: {
 							participantId: args.participantId,
-							roundNumber: state.roundNumber,
+							turnStartedAt: state.roundStartedAt,
 							dropIndex,
-							updatedAt: now,
+							updatedAt: Date.now(),
 						},
 		});
 		return null;
@@ -462,7 +463,7 @@ export const getBundle = query({
 				preview && !isRemovedParticipant(participants, preview.participantId)
 					? {
 							participantId: preview.participantId,
-							roundNumber: preview.roundNumber,
+							turnStartedAt: preview.turnStartedAt,
 							dropIndex: preview.dropIndex,
 						}
 					: undefined,
@@ -476,12 +477,12 @@ export const getBundle = query({
 							submittedAt: state.pendingGuess.submittedAt,
 						}
 				: undefined,
+			// Others learn that someone stole, not where, until the reveal.
 			stealClaims: state.stealClaims.map((claim) =>
 				revealed || claim.participantId === participantId
 					? claim
 					: {
 							participantId: claim.participantId,
-							dropIndex: claim.dropIndex,
 							submittedAt: claim.submittedAt,
 						},
 			),

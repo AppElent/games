@@ -408,7 +408,12 @@ describe("HitsterRoomScreen", () => {
 			const turn = {
 				phase: "nowPlaying",
 				participants: players,
-				state: { packId: pack.id, activeIndex: 1, roundNumber: 3, timelines },
+				state: {
+					packId: pack.id,
+					activeIndex: 1,
+					roundStartedAt: 300,
+					timelines,
+				},
 			};
 			const view = await openRoom({ viewer: "Bob", ...turn });
 			mockMutate.mockClear();
@@ -417,7 +422,7 @@ describe("HitsterRoomScreen", () => {
 				"hitster:previewGap",
 				expect.objectContaining({
 					participantId: "Bob",
-					roundNumber: 3,
+					turnStartedAt: 300,
 					dropIndex: 1,
 				}),
 			);
@@ -433,7 +438,11 @@ describe("HitsterRoomScreen", () => {
 				...turn,
 				state: {
 					...turn.state,
-					previewGap: { participantId: "Bob", roundNumber: 3, dropIndex: 1 },
+					previewGap: {
+						participantId: "Bob",
+						turnStartedAt: 300,
+						dropIndex: 1,
+					},
 				},
 			});
 			const timeline = messages.en.games.hitster.bits.timeline;
@@ -447,11 +456,57 @@ describe("HitsterRoomScreen", () => {
 				...turn,
 				state: {
 					...turn.state,
-					// A stale preview from an earlier round shows nothing.
-					previewGap: { participantId: "Bob", roundNumber: 2, dropIndex: 1 },
+					// A stale preview from an earlier turn shows nothing.
+					previewGap: {
+						participantId: "Bob",
+						turnStartedAt: 200,
+						dropIndex: 1,
+					},
 				},
 			});
 			expect(screen.queryByTestId("watched-gap")).toBeNull();
+		});
+
+		it("never previews a steal, and the watched timeline returns once it is in", async () => {
+			const turn = {
+				phase: "nowPlaying",
+				participants: players,
+				state: {
+					packId: pack.id,
+					activeIndex: 1,
+					roundStartedAt: 300,
+					timelines,
+					previewGap: {
+						participantId: "Bob",
+						turnStartedAt: 300,
+						dropIndex: 1,
+					},
+				},
+			};
+			const view = await openRoom({
+				viewer: "Cy",
+				...turn,
+				state: { ...turn.state, tokens: [{ participantId: "Cy", tokens: 1 }] },
+			});
+			mockMutate.mockClear();
+			await fireEvent.press(screen.getByTestId("hitster-steal"));
+			expect(screen.queryByTestId("active-timeline")).toBeNull();
+			await fireEvent.press(screen.getByTestId("hitster-slot-0"));
+			expect(mockMutate).not.toHaveBeenCalledWith(
+				"hitster:previewGap",
+				expect.anything(),
+			);
+			await view.unmount();
+
+			await openRoom({
+				viewer: "Cy",
+				...turn,
+				state: {
+					...turn.state,
+					stealClaims: [{ participantId: "Cy", submittedAt: 1 }],
+				},
+			});
+			expect(screen.getByTestId("watched-gap")).toBeTruthy();
 		});
 
 		it("shows spectators the locked-in gap in place of the preview", async () => {

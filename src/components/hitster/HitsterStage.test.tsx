@@ -37,6 +37,7 @@ function turn(state: Record<string, unknown> = {}) {
 			turnOrder: ["Ann", "Bob", "Cy"],
 			activeIndex: 1,
 			roundNumber: 3,
+			roundStartedAt: 300,
 			timelines: [
 				{ participantId: "Ann", cardIds: ["normal-1"] },
 				{ participantId: "Bob", cardIds: ["normal-2"] },
@@ -65,14 +66,14 @@ describe("Music Timeline gap preview (APP-2235)", () => {
 			sessionId: "session-1",
 			participantId: "Bob",
 			guestId: "guest",
-			roundNumber: 3,
+			turnStartedAt: 300,
 			dropIndex: 1,
 		});
 		expect(mutate).toHaveBeenCalledTimes(1);
 	});
 
 	it("shows a spectator the gap the active player is looking at, then the lock-in", () => {
-		const preview = { participantId: "Bob", roundNumber: 3, dropIndex: 0 };
+		const preview = { participantId: "Bob", turnStartedAt: 300, dropIndex: 0 };
 		const view = renderStage(turn({ previewGap: preview }), "Cy");
 		expect(screen.getByTestId("active-timeline").textContent).toMatch(
 			/Rolling/,
@@ -91,6 +92,42 @@ describe("Music Timeline gap preview (APP-2235)", () => {
 		);
 		expect(screen.getByTestId("watched-gap").textContent).toBe(
 			"Bob locked in here",
+		);
+	});
+
+	it("never previews a steal, and the watched timeline returns once it is in", () => {
+		const view = renderStage(
+			turn({
+				tokens: [{ participantId: "Cy", tokens: 1 }],
+				previewGap: { participantId: "Bob", turnStartedAt: 300, dropIndex: 0 },
+			}),
+			"Cy",
+		);
+		fireEvent.click(screen.getByRole("button", { name: /Steal for 1 token/ }));
+		expect(screen.queryByTestId("active-timeline")).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: /position 1/ }));
+		expect(mutate).not.toHaveBeenCalledWith(
+			"hitster:previewGap",
+			expect.anything(),
+		);
+		view.rerender(
+			<LocaleProvider initialLocale="en">
+				<HitsterStage
+					bundle={turn({
+						tokens: [{ participantId: "Cy", tokens: 0 }],
+						stealClaims: [{ participantId: "Cy", submittedAt: 1 }],
+						previewGap: {
+							participantId: "Bob",
+							turnStartedAt: 300,
+							dropIndex: 0,
+						},
+					})}
+					participantId={"Cy" as never}
+				/>
+			</LocaleProvider>,
+		);
+		expect(screen.getByTestId("watched-gap").textContent).toBe(
+			"Bob is looking here",
 		);
 	});
 

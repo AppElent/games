@@ -376,11 +376,11 @@ describe("deck shuffle", () => {
 describe("hitsterWatchedGap", () => {
 	const turn = {
 		phase: "nowPlaying" as const,
-		roundNumber: 3,
+		roundStartedAt: 300,
 		turnOrder: ["a", "b"],
 		activeIndex: 1,
 	};
-	const preview = { participantId: "b", roundNumber: 3, dropIndex: 2 };
+	const preview = { participantId: "b", turnStartedAt: 300, dropIndex: 2 };
 
 	it("shows the live preview as tentative", () => {
 		expect(hitsterWatchedGap({ ...turn, previewGap: preview })).toEqual({
@@ -399,10 +399,10 @@ describe("hitsterWatchedGap", () => {
 		).toEqual({ dropIndex: 0, locked: true });
 	});
 
-	it("shows nothing for another seat, another round or outside the turn", () => {
+	it("shows nothing for another seat, another turn or outside the turn", () => {
 		for (const state of [
 			{ ...turn, previewGap: { ...preview, participantId: "a" } },
-			{ ...turn, previewGap: { ...preview, roundNumber: 2 } },
+			{ ...turn, previewGap: { ...preview, turnStartedAt: 200 } },
 			{ ...turn, phase: "reveal" as const, previewGap: preview },
 			turn,
 		]) {

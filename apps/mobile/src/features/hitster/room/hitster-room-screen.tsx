@@ -11,7 +11,7 @@ import {
 } from "@arcadeclub/core/hitster";
 import { useKeepAwake } from "expo-keep-awake";
 import { useEffect, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { AccessibilityInfo, StyleSheet, View } from "react-native";
 import { haptics } from "../../../feedback/haptics";
 import { fmt, plural, useI18n } from "../../../i18n";
 import { spacing, useTokens } from "../../../theme";
@@ -141,8 +141,12 @@ function HitsterRoomLoaded({
 				: copy.bits.timeline.lookingHere,
 			{ name: activeName },
 		),
+		position: fmt(copy.bits.timeline.gapPosition, {
+			position: watched.dropIndex + 1,
+		}),
 		locked: watched.locked,
 	};
+	useWatchedGapAnnouncement(watchedMarker);
 
 	const status =
 		live.phase === "lobby"
@@ -273,7 +277,7 @@ function HitsterRoomLoaded({
 											submitTestID="hitster-lock"
 											busy={room.busy}
 											onDropChange={(dropIndex) =>
-												room.preview(live.roundNumber, dropIndex)
+												room.preview(live.roundStartedAt, dropIndex)
 											}
 											onSubmit={(answer) => {
 												haptics.moveMade();
@@ -292,7 +296,7 @@ function HitsterRoomLoaded({
 											{ name: activeName },
 										)}
 									</AppText>
-									{!stealOpen && !config.shared ? (
+									{!(stealOpen && !view.hasClaimed) && !config.shared ? (
 										<TimelineList
 											testID="active-timeline"
 											selectedDrop={watched?.dropIndex}
@@ -427,6 +431,19 @@ function HitsterRoomLoaded({
 			</Screen>
 		</ReactionsFrame>
 	);
+}
+
+/**
+ * Says where the active player is looking as it moves: the marker remounts in
+ * each gap, so it cannot announce itself.
+ */
+function useWatchedGapAnnouncement(
+	marker: { label: string; position: string } | undefined,
+) {
+	const spoken = marker ? `${marker.label}, ${marker.position}` : undefined;
+	useEffect(() => {
+		if (spoken) AccessibilityInfo.announceForAccessibility(spoken);
+	}, [spoken]);
 }
 
 const styles = StyleSheet.create({

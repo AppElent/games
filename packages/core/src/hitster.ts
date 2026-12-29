@@ -167,21 +167,21 @@ export function hitsterPlayerView<
 
 type HitsterTurnState = {
 	phase: (typeof HITSTER_PHASES)[number];
-	roundNumber: number;
+	roundStartedAt?: number;
 	turnOrder: readonly string[];
 	activeIndex: number;
 	pendingGuess?: { dropIndex: number };
 	previewGap?: {
 		participantId: string;
-		roundNumber: number;
+		turnStartedAt: number;
 		dropIndex: number;
 	};
 };
 
 /**
- * The active player's tentative gap, while it still counts: this round, this
- * seat, before lock-in. Anything older (a reveal, a new turn, a late write)
- * shows nothing.
+ * The active player's tentative gap, while it still counts: this turn, this
+ * seat, before lock-in. Anything older (a reveal, a new turn or game, a late
+ * write) shows nothing.
  */
 export function hitsterLivePreview<S extends HitsterTurnState>(
 	state: S,
@@ -191,7 +191,7 @@ export function hitsterLivePreview<S extends HitsterTurnState>(
 		!preview ||
 		state.phase !== "nowPlaying" ||
 		state.pendingGuess ||
-		preview.roundNumber !== state.roundNumber ||
+		preview.turnStartedAt !== state.roundStartedAt ||
 		preview.participantId !== state.turnOrder[state.activeIndex]
 	) {
 		return undefined;

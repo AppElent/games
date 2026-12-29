@@ -230,7 +230,8 @@ describe("TV screen (APP-1234)", () => {
 	it("follows the gap the active player is considering, outlined until lock-in (APP-2235)", () => {
 		backend.answers["hitster:getBundle"] = hitster({
 			phase: "nowPlaying",
-			previewGap: { participantId: "noor", roundNumber: 3, dropIndex: 0 },
+			roundStartedAt: 300,
+			previewGap: { participantId: "noor", turnStartedAt: 300, dropIndex: 0 },
 		});
 		renderTv();
 		const name = LONG.slice(0, 20);
@@ -243,7 +244,8 @@ describe("TV screen (APP-1234)", () => {
 
 		backend.answers["hitster:getBundle"] = hitster({
 			phase: "nowPlaying",
-			previewGap: { participantId: "noor", roundNumber: 3, dropIndex: 0 },
+			roundStartedAt: 300,
+			previewGap: { participantId: "noor", turnStartedAt: 300, dropIndex: 0 },
 			pendingGuess: { dropIndex: 1 },
 		});
 		renderTv();

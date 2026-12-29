@@ -148,12 +148,12 @@ function PlacementForm({
 					setDropIndex(index);
 					// Spectators follow the active player's gap. Best effort: a lost
 					// preview only delays what they see, so it reports nothing.
-					if (!forSteal) {
+					if (!forSteal && state.roundStartedAt !== undefined) {
 						previewGap({
 							sessionId: bundle.session._id,
 							participantId,
 							guestId,
-							roundNumber: state.roundNumber,
+							turnStartedAt: state.roundStartedAt,
 							dropIndex: index,
 						}).catch(() => {});
 					}
@@ -212,6 +212,12 @@ export function HitsterStage({
 	const stage = messages.games.hitster.stage;
 	const state = bundle.state;
 	const [stealOpen, setStealOpen] = useState(false);
+	// A steal form belongs to one round.
+	const [stealRound, setStealRound] = useState(state?.roundNumber);
+	if (state && state.roundNumber !== stealRound) {
+		setStealRound(state.roundNumber);
+		setStealOpen(false);
+	}
 	const remaining = useCountdown((state ?? { phase: "lobby" }) as HitsterState);
 	if (!state) {
 		return (
@@ -246,6 +252,10 @@ export function HitsterStage({
 		),
 		locked: watched.locked,
 	};
+	// Spoken as it moves: the marker itself remounts, so it cannot announce.
+	const watchedAnnouncement =
+		watchedMarker &&
+		`${watchedMarker.label}, ${fmt(messages.games.hitster.bits.timeline.gapPosition, { position: watchedMarker.dropIndex + 1 })}`;
 	const activeTimeline = config.shared
 		? undefined
 		: hitsterTimelineFor(state, activeParticipantId);
@@ -331,7 +341,10 @@ export function HitsterStage({
 								{ name: activeName },
 							)}
 						</p>
-						{activeTimeline && !stealOpen ? (
+						<p className="sr-only" aria-live="polite">
+							{watchedAnnouncement ?? ""}
+						</p>
+						{activeTimeline && !(stealOpen && !myClaim) ? (
 							<div className="mt-5 text-left" data-testid="active-timeline">
 								<TimelineRow
 									cards={resolveTimelineCards(state, activeTimeline.cardIds)}
