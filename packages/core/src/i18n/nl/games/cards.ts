@@ -403,7 +403,7 @@ export const cards = {
 		upcardPassedNote: "Gepast",
 		chooseMelds: "Kies combinaties",
 		chooseMeldsHint:
-			"Leg je hand op een andere manier open, zodat je tegenstander minder kan aanleggen.",
+			"Leg je hand op een andere manier open. Houd je een kaart uit een rij, dan kan je tegenstander daar niet aanleggen, maar je houdt misschien meer losse punten over.",
 		arrangement: {
 			one: "Optie {n}: {count} los punt",
 			other: "Optie {n}: {count} losse punten",
@@ -412,12 +412,13 @@ export const cards = {
 		deadwoodLabel: "Losse kaarten",
 		bonusHeading: "Partijbonussen",
 		handPointsRow: "Rondepunten",
+		handPointsTotal: { one: "{count} rondepunt", other: "{count} rondepunten" },
 		gameBonusRow: "Partijbonus",
 		boxBonusRow: {
 			one: "Rondebonus ({count} ronde)",
 			other: "Rondebonus ({count} rondes)",
 		},
-		shutoutRow: "Nul gewonnen: verdubbeld",
+		shutoutRow: "Alle rondes gewonnen: verdubbeld",
 		finalTotalRow: "Eindscore",
 	},
 	suits: { S: "schoppen", H: "harten", D: "ruiten", C: "klaveren" },

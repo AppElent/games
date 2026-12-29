@@ -723,7 +723,13 @@ export function GinTable({
 											{seatName(cards, table, seat)}
 										</span>
 										<span>
-											{plural(locale, total, cards.rummy.totalPoints)}
+											{plural(
+												locale,
+												total,
+												view.bonuses
+													? cards.gin.handPointsTotal
+													: cards.rummy.totalPoints,
+											)}
 										</span>
 									</li>
 								))}

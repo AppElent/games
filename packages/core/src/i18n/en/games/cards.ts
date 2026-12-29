@@ -399,7 +399,7 @@ export const cards = {
 		upcardPassedNote: "Passed",
 		chooseMelds: "Choose melds",
 		chooseMeldsHint:
-			"Lay your hand open another way, so your opponent has fewer cards to lay off.",
+			"Lay your hand open another way. Keeping a card out of a run can stop your opponent laying off on it, though it may cost you deadwood.",
 		arrangement: {
 			one: "Option {n}: {count} deadwood point",
 			other: "Option {n}: {count} deadwood points",
@@ -408,6 +408,10 @@ export const cards = {
 		deadwoodLabel: "Deadwood",
 		bonusHeading: "Match bonuses",
 		handPointsRow: "Hand points",
+		handPointsTotal: {
+			one: "{count} hand point",
+			other: "{count} hand points",
+		},
 		gameBonusRow: "Game bonus",
 		boxBonusRow: {
 			one: "Box bonus ({count} hand)",

@@ -601,7 +601,13 @@ export function GinTable({
 										{seatName(cards, table, seat)}
 									</FeltText>
 									<FeltText variant="body">
-										{plural(locale, total, cards.rummy.totalPoints)}
+										{plural(
+											locale,
+											total,
+											bonuses
+												? cards.gin.handPointsTotal
+												: cards.rummy.totalPoints,
+										)}
 									</FeltText>
 								</View>
 							))}
