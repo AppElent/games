@@ -5,7 +5,7 @@
  */
 import { Show } from "@clerk/react";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
-import { useMutation } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
 import { authPageHref, returnTarget } from "#/lib/auth";
 import { authConfig } from "#/lib/auth-config";
@@ -19,9 +19,15 @@ import { ConfirmDialog } from "./ConfirmDialog";
 
 export function LobbyExitActions({
 	sessionId,
+	sessionStatus,
 	hostParticipantId,
 }: {
 	sessionId: Id<"gameSessions">;
+	/**
+	 * Only a session still in its lobby can be closed: a reopened room's game
+	 * may show its lobby again while the session itself stays active.
+	 */
+	sessionStatus: string;
 	/** The host's own seat. */
 	hostParticipantId: Id<"sessionParticipants">;
 }) {
@@ -34,6 +40,14 @@ export function LobbyExitActions({
 	const { error, setError, run } = useGameAction();
 	const [confirming, setConfirming] = useState(false);
 	const [busy, setBusy] = useState(false);
+	// A tab can still hold a seat that is no longer the caller's, such as an
+	// account's after signing out; offer nothing the server would refuse.
+	const own = useQuery(api.sessions.ownSeat, {
+		sessionId,
+		participantId: hostParticipantId,
+		guestId,
+	});
+	if (sessionStatus !== "lobby" || own !== hostParticipantId) return null;
 
 	async function close() {
 		setBusy(true);
@@ -77,6 +91,7 @@ export function LobbyExitActions({
 					error={error}
 					onConfirm={() => void close()}
 					onCancel={() => {
+						if (busy) return;
 						setConfirming(false);
 						setError("");
 					}}

@@ -51,13 +51,12 @@ export function HitsterMenu({
 					session={bundle.session}
 					participants={bundle.participants}
 				/>
-				{bundle.session.status === "lobby" ? (
-					<LobbyExitActions
-						game="hitster"
-						seat={seat}
-						onLeave={() => setOpen(false)}
-					/>
-				) : null}
+				<LobbyExitActions
+					game="hitster"
+					sessionStatus={bundle.session.status}
+					seat={seat}
+					onLeave={() => setOpen(false)}
+				/>
 			</Sheet>
 		</>
 	);

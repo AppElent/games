@@ -1,7 +1,7 @@
 /**
  * A party room with reactions: the room above, its bubbles floating over it,
  * and the tray pinned below. Off (`enabled` false, as in the lobby), it is
- * just the room.
+ * just the room; without the `tray`, bubbles still arrive but nobody sends.
  */
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
@@ -16,6 +16,7 @@ export function ReactionsFrame({
 	sessionId,
 	seat,
 	enabled,
+	tray = true,
 	secret,
 	participants,
 	children,
@@ -23,6 +24,8 @@ export function ReactionsFrame({
 	sessionId: string;
 	seat: SeatArgs | null;
 	enabled: boolean;
+	/** The send tray; off, this phone only sees the room's reactions. */
+	tray?: boolean;
 	/** This phone sees something the room may not yet, so it can't react. */
 	secret: boolean;
 	participants: readonly (RoomPlayer & { _id: string })[];
@@ -58,7 +61,7 @@ export function ReactionsFrame({
 					<ReactionBubbles bubbles={reactions.bubbles} senderOf={senderOf} />
 				) : null}
 			</View>
-			{enabled ? (
+			{enabled && tray ? (
 				<ReactionTray
 					secret={secret}
 					cooling={reactions.cooling}

@@ -13,18 +13,28 @@ vi.mock("@clerk/react", () => ({
 	Show: ({ when, children }: { when: string; children: React.ReactNode }) =>
 		(when === "signed-in") === auth.signedIn ? children : null,
 }));
-const cancel = vi.hoisted(() => vi.fn(() => Promise.resolve(null)));
-vi.mock("convex/react", () => ({ useMutation: () => cancel }));
+const cancel = vi.hoisted(() =>
+	vi.fn((_args: unknown) => Promise.resolve(null)),
+);
+/** What `sessions.ownSeat` answers for the held seat. */
+const own = vi.hoisted(() => ({ seat: "p1" as string | null }));
+vi.mock("convex/react", () => ({
+	useMutation: () => cancel,
+	useQuery: () => own.seat,
+}));
+const forgetSeat = vi.hoisted(() => vi.fn());
+vi.mock("#/lib/games/seat", () => ({ forgetSeat }));
 
 import { LocaleProvider } from "#/lib/i18n";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { LobbyExitActions } from "../LobbyExitActions";
 
-function renderActions() {
+function renderActions(status = "lobby") {
 	return render(
 		<LocaleProvider initialLocale="en">
 			<LobbyExitActions
 				sessionId={"s1" as Id<"gameSessions">}
+				sessionStatus={status}
 				hostParticipantId={"p1" as Id<"sessionParticipants">}
 			/>
 		</LocaleProvider>,
@@ -34,9 +44,23 @@ function renderActions() {
 describe("LobbyExitActions (APP-2243)", () => {
 	afterEach(() => {
 		cleanup();
-		cancel.mockClear();
+		cancel.mockReset();
+		cancel.mockImplementation(() => Promise.resolve(null));
 		navigate.mockClear();
+		forgetSeat.mockClear();
+		own.seat = "p1";
+		auth.signedIn = false;
 	});
+
+	function confirmClose() {
+		fireEvent.click(screen.getByRole("button", { name: "Close room" }));
+		const dialog = screen.getByRole("alertdialog");
+		const confirm = [...dialog.querySelectorAll("button")].find(
+			(button) => button.textContent === "Close room",
+		);
+		fireEvent.click(confirm as HTMLElement);
+		return dialog;
+	}
 
 	it("offers a guest host sign-in that comes back to the room", () => {
 		auth.signedIn = false;
@@ -58,16 +82,52 @@ describe("LobbyExitActions (APP-2243)", () => {
 
 	it("closes the room for everyone after asking, then goes home", async () => {
 		renderActions();
-		fireEvent.click(screen.getByRole("button", { name: "Close room" }));
-		expect(screen.getByText("Close this room?")).toBeTruthy();
-		const confirm = screen
-			.getAllByRole("button", { name: "Close room" })
-			.find((button) => button.closest("[role=dialog],[role=alertdialog]"));
-		fireEvent.click(confirm as HTMLElement);
+		confirmClose();
 		await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: "/" }));
 		expect(cancel).toHaveBeenCalledWith(
 			expect.objectContaining({ sessionId: "s1", hostParticipantId: "p1" }),
 		);
+		expect(forgetSeat).toHaveBeenCalledWith("s1");
+	});
+
+	it("keeps the seat and says so when closing fails", async () => {
+		cancel.mockImplementation(() => Promise.reject(new Error("offline")));
+		renderActions();
+		confirmClose();
+		await screen.findByText("Something went wrong. Please try again.");
+		expect(navigate).not.toHaveBeenCalled();
+		expect(forgetSeat).not.toHaveBeenCalled();
+		expect(screen.getByRole("alertdialog")).toBeTruthy();
+	});
+
+	it("can't be dismissed while the room is closing", async () => {
+		let finish = () => {};
+		cancel.mockImplementation(
+			() =>
+				new Promise((resolve) => {
+					finish = () => resolve(null);
+				}),
+		);
+		renderActions();
+		const dialog = confirmClose();
+		const keep = screen.getByRole("button", { name: "Keep it" });
+		expect((keep as HTMLButtonElement).disabled).toBe(true);
+		fireEvent.keyDown(dialog, { key: "Escape" });
+		expect(screen.getByRole("alertdialog")).toBeTruthy();
+		finish();
+		await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: "/" }));
+	});
+
+	it("offers nothing once the room has started", () => {
+		renderActions("active");
+		expect(screen.queryByRole("button", { name: "Close room" })).toBeNull();
+		expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull();
+	});
+
+	it("offers nothing for a seat that is no longer this caller's", () => {
+		own.seat = null;
+		renderActions();
+		expect(screen.queryByRole("button", { name: "Close room" })).toBeNull();
 	});
 
 	it("keeps the room when the host changes their mind", () => {

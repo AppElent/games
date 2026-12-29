@@ -158,6 +158,7 @@ export function ClockLobby(props: ClockScreenProps) {
 						{actions.seat ? (
 							<LobbyExitActions
 								sessionId={session._id}
+								sessionStatus={session.status}
 								hostParticipantId={actions.seat.participantId}
 							/>
 						) : null}

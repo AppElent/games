@@ -127,7 +127,11 @@ export function ClockLobby(props: ClockScreenProps) {
 						testID="clock-start"
 					/>
 					{room.seat ? (
-						<LobbyExitActions game="beat-the-clock" seat={room.seat} />
+						<LobbyExitActions
+							game="beat-the-clock"
+							sessionStatus={session.status}
+							seat={room.seat}
+						/>
 					) : null}
 				</>
 			) : (

@@ -59,7 +59,13 @@ export function LobbyPanel({
 						busy={busy}
 						testID="hitster-start"
 					/>
-					{seat ? <LobbyExitActions game="hitster" seat={seat} /> : null}
+					{seat ? (
+						<LobbyExitActions
+							game="hitster"
+							sessionStatus={bundle.session.status}
+							seat={seat}
+						/>
+					) : null}
 				</>
 			) : (
 				<AppText variant="secondary">

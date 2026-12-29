@@ -116,6 +116,7 @@ export function HitsterHostView({
 						<div className="mt-4 max-w-xs">
 							<LobbyExitActions
 								sessionId={bundle.session._id}
+								sessionStatus={bundle.session.status}
 								hostParticipantId={participantId}
 							/>
 						</div>

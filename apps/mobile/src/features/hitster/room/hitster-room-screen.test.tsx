@@ -98,6 +98,7 @@ function serveRoom({
 			title: "Friday songs",
 			joinCode: "ABCDEF",
 			hostParticipantId: host,
+			status: phase === "lobby" ? "lobby" : "active",
 		},
 		participants,
 		state: {

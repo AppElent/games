@@ -1,5 +1,6 @@
 import { AwayLine } from "#/components/games/AwayLine";
 import { FullscreenGamePage } from "#/components/games/FullscreenGamePage";
+import { LobbyExitActions } from "#/components/games/LobbyExitActions";
 import { ReconnectingBanner } from "#/components/games/ReconnectingBanner";
 import { RoomClosedPage } from "#/components/games/RoomClosedPage";
 import { RoomReactions } from "#/components/party/RoomReactions";
@@ -39,6 +40,15 @@ export function HitsterRoom({
 			title={title}
 			kicker={isHost ? undefined : messages.games.hitster.musicTimelineKicker}
 			maxWidthClassName="max-w-5xl"
+			menuActions={
+				isHost ? (
+					<LobbyExitActions
+						sessionId={bundle.session._id}
+						sessionStatus={bundle.session.status}
+						hostParticipantId={participantId}
+					/>
+				) : undefined
+			}
 		>
 			<ReconnectingBanner />
 			{isHost ? (

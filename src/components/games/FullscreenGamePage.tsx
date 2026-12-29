@@ -18,6 +18,8 @@ type FullscreenGamePageProps = {
 	className?: string;
 	/** The game's own header control; see `FullscreenGameShell`. */
 	menu?: ReactNode;
+	/** Extra choices in the default menu; see `FullscreenGameShell`. */
+	menuActions?: ReactNode;
 };
 
 /**
@@ -34,9 +36,10 @@ export function FullscreenGamePage({
 	maxWidthClassName = "max-w-3xl",
 	className,
 	menu,
+	menuActions,
 }: FullscreenGamePageProps) {
 	return (
-		<FullscreenGameShell title={title} menu={menu}>
+		<FullscreenGameShell title={title} menu={menu} menuActions={menuActions}>
 			<div
 				className={`touch-pan-y overflow-y-auto overscroll-contain ${
 					menu === undefined

@@ -43,7 +43,11 @@ export function ConfirmDialog({
 				aria-labelledby={`${id}-title`}
 				aria-describedby={`${id}-body`}
 				onKeyDown={(event) => {
-					if (event.key === "Escape" && !busy) onCancel();
+					if (event.key === "Escape") {
+						// Only this dialog answers Escape, not a menu it opened from.
+						event.stopPropagation();
+						if (!busy) onCancel();
+					}
 					if (event.key !== "Tab") return;
 					const buttons = [
 						...event.currentTarget.querySelectorAll<HTMLButtonElement>(
@@ -77,7 +81,9 @@ export function ConfirmDialog({
 					>
 						{confirm}
 					</button>
-					<SecondaryButton onClick={onCancel}>{cancel}</SecondaryButton>
+					<SecondaryButton disabled={busy} onClick={onCancel}>
+						{cancel}
+					</SecondaryButton>
 				</div>
 			</div>
 		</div>

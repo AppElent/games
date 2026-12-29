@@ -10,6 +10,7 @@ import { useRouter } from "expo-router";
 import { Alert, Pressable, StyleSheet, View } from "react-native";
 import { returnAfterSignIn } from "../../../auth/return-target";
 import { api } from "../../../convex/api";
+import { useQuery } from "../../../convex/query-cache";
 import { useI18n } from "../../../i18n";
 import { radius, spacing, type Tokens, useThemedStyles } from "../../../theme";
 import { Button } from "../../../ui/button";
@@ -23,10 +24,16 @@ import { useSessionAction } from "../use-session-action";
 
 export function LobbyExitActions({
 	game,
+	sessionStatus,
 	seat,
 	onLeave,
 }: {
 	game: OnlineGameType;
+	/**
+	 * Only a session still in its lobby can be closed: a reopened room's game
+	 * may show its lobby again while the session itself stays active.
+	 */
+	sessionStatus: string;
 	/** The host's own seat. */
 	seat: SeatArgs;
 	/** Before the app leaves the room, such as closing the sheet it sits in. */
@@ -39,6 +46,14 @@ export function LobbyExitActions({
 	const auth = useBackendAuthReady();
 	const cancel = useMutation(api.sessions.cancel);
 	const { run, busy, error } = useSessionAction();
+	// The phone can still hold a seat that is no longer the caller's, such as
+	// an account's after signing out; offer nothing the server would refuse.
+	const own = useQuery(api.sessions.ownSeat, {
+		sessionId: seat.sessionId,
+		participantId: seat.participantId,
+		guestId: seat.guestId,
+	});
+	if (sessionStatus !== "lobby" || own !== seat.participantId) return null;
 
 	const confirmClose = () =>
 		Alert.alert(copy.closeTitle, copy.closeBody, [
@@ -67,6 +82,7 @@ export function LobbyExitActions({
 					<Button
 						variant="secondary"
 						label={copy.signIn}
+						disabled={busy}
 						onPress={() => {
 							returnAfterSignIn(onlineSessionHref(game, seat.sessionId));
 							onLeave?.();

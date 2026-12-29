@@ -17,6 +17,7 @@ import { act, fireEvent, screen } from "@testing-library/react-native";
 import { getFunctionName } from "convex/server";
 import { Alert } from "react-native";
 import { renderScreen } from "../../../../test/render-screen";
+import { takeReturnTarget } from "../../../auth/return-target";
 import { useQuery } from "../../../convex/query-cache";
 import * as avatars from "../../profile/avatar/avatar";
 import { rememberSeat } from "../../sessions/session-seats";
@@ -128,6 +129,10 @@ function openRoom(
 	viewer: string,
 	describer = "",
 	people = participants,
+	{
+		status = state.phase === "lobby" ? "lobby" : "active",
+		ownSeat = viewer as string | null,
+	} = {},
 ) {
 	const { deck, used: _used, turn, ...shared } = state;
 	const bundle = {
@@ -136,7 +141,7 @@ function openRoom(
 			title: "Clock night",
 			joinCode: "ABCDEF",
 			hostParticipantId: "Ann",
-			status: state.phase === "lobby" ? "lobby" : "active",
+			status,
 		},
 		participants: people,
 		viewerId: viewer,
@@ -150,7 +155,7 @@ function openRoom(
 	};
 	jest.mocked(useQuery).mockImplementation(((reference: never) => {
 		const name = getFunctionName(reference);
-		if (name === "sessions:ownSeat") return viewer;
+		if (name === "sessions:ownSeat") return ownSeat;
 		if (name === "reactions:recent") return [];
 		return bundle;
 	}) as never);
@@ -237,6 +242,11 @@ describe("ClockRoomScreen", () => {
 		await openRoom(lobby(), "Ann");
 		await fireEvent.press(screen.getByTestId("lobby-sign-in"));
 		expect(mockRouter.push).toHaveBeenCalledWith("/sign-in");
+		// The rebuilt app comes back to this room once signed in.
+		expect(takeReturnTarget("user-1")).toEqual({
+			pathname: "/beat-the-clock/[sessionId]",
+			params: { sessionId: "session-1" },
+		});
 
 		const alert = jest.spyOn(Alert, "alert");
 		await fireEvent.press(screen.getByTestId("lobby-close"));
@@ -261,6 +271,38 @@ describe("ClockRoomScreen", () => {
 		alert.mockRestore();
 	});
 
+	it("lobby: a failed close keeps the room and says so", async () => {
+		await openRoom(lobby(), "Ann");
+		mockMutate.mockImplementationOnce(() =>
+			Promise.reject(new Error("offline")),
+		);
+		const alert = jest.spyOn(Alert, "alert");
+		await fireEvent.press(screen.getByTestId("lobby-close"));
+		const exit = messages.en.common.lobbyExit;
+		const buttons = alert.mock.calls[0]?.[2] ?? [];
+		await act(async () => {
+			await buttons.find((b) => b.text === exit.closeConfirm)?.onPress?.();
+		});
+		expect(
+			screen.getByText(messages.en.common.errors.somethingWentWrong),
+		).toBeTruthy();
+		expect(mockRouter.replace).not.toHaveBeenCalled();
+		expect(screen.getByTestId("lobby-close")).toBeTruthy();
+		alert.mockRestore();
+	});
+
+	it("lobby: a reopened room's lobby can't be closed", async () => {
+		await openRoom(lobby(), "Ann", "", participants, { status: "active" });
+		expect(screen.getByTestId("clock-start")).toBeTruthy();
+		expect(screen.queryByTestId("lobby-close")).toBeNull();
+		expect(screen.queryByTestId("lobby-sign-in")).toBeNull();
+	});
+
+	it("lobby: a seat that is no longer this phone's offers no way out", async () => {
+		await openRoom(lobby(), "Ann", "", participants, { ownSeat: null });
+		expect(screen.queryByTestId("lobby-close")).toBeNull();
+	});
+
 	it("turn: the describer readies up, then ticks the words with the tray off", async () => {
 		const turn = dealt();
 		const ready = await openRoom(turn.state, turn.describer, turn.describer);
@@ -276,8 +318,18 @@ describe("ClockRoomScreen", () => {
 				new RegExp(word),
 			);
 		expect(screen.getByTestId("clock-word-0")).toBeChecked();
-		// The tray steps aside so End turn early sits under the words (APP-2243).
+		// The tray steps aside so End turn early sits under the words (APP-2243),
+		// while the room's reactions still arrive.
 		expect(screen.queryByTestId("reaction-tray")).toBeNull();
+		expect(
+			jest
+				.mocked(useQuery)
+				.mock.calls.some(
+					([reference, args]) =>
+						getFunctionName(reference as never) === "reactions:recent" &&
+						args !== "skip",
+				),
+		).toBe(true);
 		expect(screen.getByTestId("clock-end-early")).toHaveTextContent(
 			copy.describer.endEarly,
 		);

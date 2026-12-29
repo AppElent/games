@@ -192,6 +192,7 @@ export function ClockMenu(
 			{view.isHost && room.seat && panel === "menu" && lobby ? (
 				<LobbyExitActions
 					game="beat-the-clock"
+					sessionStatus={session.status}
 					seat={room.seat}
 					onLeave={close}
 				/>

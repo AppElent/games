@@ -258,6 +258,7 @@ export function ClockMenu(props: ClockScreenProps & { onClose: () => void }) {
 								{actions.seat ? (
 									<LobbyExitActions
 										sessionId={session._id}
+										sessionStatus={session.status}
 										hostParticipantId={actions.seat.participantId}
 									/>
 								) : null}
