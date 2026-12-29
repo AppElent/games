@@ -116,6 +116,13 @@ describe("queueNews", () => {
 			queueNews(["Anna plays the two."], "Anna plays the two. You take two."),
 		).toEqual(["Anna plays the two. You take two."]);
 	});
+
+	it("keeps the same line twice: two identical rolls are two moves", () => {
+		expect(queueNews(["Anna rolled 6, 6"], "Anna rolled 6, 6")).toEqual([
+			"Anna rolled 6, 6",
+			"Anna rolled 6, 6",
+		]);
+	});
 });
 
 describe("TableAnnouncer", () => {

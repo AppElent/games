@@ -11,11 +11,16 @@ export const ANNOUNCE_SETTLE_MS = 600;
 
 /**
  * Adds a move to the lines waiting to be spoken. A line that repeats the one
- * before and adds to it (a play, then the play and what it caused) replaces it.
+ * before and adds to it (a play, then the play and what it caused) replaces it;
+ * the same line again is a new move (two identical rolls) and is kept.
  */
 export function queueNews(pending: readonly string[], text: string): string[] {
 	const last = pending.at(-1);
-	if (last !== undefined && text.startsWith(last)) {
+	if (
+		last !== undefined &&
+		text.length > last.length &&
+		text.startsWith(last)
+	) {
 		return [...pending.slice(0, -1), text];
 	}
 	return [...pending, text];
