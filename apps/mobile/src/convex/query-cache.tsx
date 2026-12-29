@@ -2,15 +2,17 @@
  * The app query module (`retention` flavor of the Convex query caching
  * standard). Screens import query hooks from here, never from `convex/react`.
  */
+import { usePaginatedQuery } from "convex/react";
 import {
 	ConvexQueryCacheProvider,
-	usePaginatedQuery,
 	useQueries,
 	useQuery,
 } from "convex-helpers/react/cache";
 import { type ReactNode, useEffect, useState } from "react";
 import { AppState } from "react-native";
 
+// `usePaginatedQuery` passes through unretained: page subscriptions end when
+// the screen unmounts.
 export { usePaginatedQuery, useQueries, useQuery };
 
 const EXPIRATION_MS = 5 * 60_000;

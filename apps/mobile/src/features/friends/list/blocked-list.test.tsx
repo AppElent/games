@@ -86,6 +86,24 @@ describe("BlockedList", () => {
 		expect(loadMore).toHaveBeenCalledWith(50);
 	});
 
+	it("says nobody is blocked only once paging is finished", async () => {
+		blocked = [];
+		status = "CanLoadMore";
+		const view = await renderScreen(<BlockedList />);
+		await fireEvent.press(screen.getByTestId("friends-blocked-toggle"));
+		expect(screen.queryByText(copy.blocked.empty)).toBeNull();
+		await fireEvent.press(screen.getByText(copy.blocked.more));
+		expect(loadMore).toHaveBeenCalledWith(50);
+
+		status = "LoadingMore";
+		await view.rerender(<BlockedList />);
+		expect(screen.queryByText(copy.blocked.empty)).toBeNull();
+
+		status = "Exhausted";
+		await view.rerender(<BlockedList />);
+		expect(screen.getByText(copy.blocked.empty)).toBeTruthy();
+	});
+
 	it("shows why an unblock failed", async () => {
 		blocked = [row("b1", "Cat")];
 		mockMutations["friends:unblock"] = jest.fn(() =>

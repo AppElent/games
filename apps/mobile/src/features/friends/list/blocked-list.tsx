@@ -1,7 +1,7 @@
 /**
  * The players this account blocked, behind a toggle that shows only while
  * someone is blocked, each with Unblock. Unblocking the last one leaves the
- * empty state until the list is hidden.
+ * empty state until the list is hidden; it shows only once every page is in.
  */
 import { gameErrorMessage } from "@arcadeclub/core/errors";
 import { useMutation } from "convex/react";
@@ -37,8 +37,10 @@ export function BlockedList() {
 	const unblock = useMutation(api.friends.unblock);
 	const action = useSessionAction();
 	const [open, setOpen] = useState(false);
-	if (status === "LoadingFirstPage" || (blocked.length === 0 && !open))
-		return null;
+	// Nobody blocked only once paging is done, not on an empty page with more
+	// to come.
+	const none = blocked.length === 0 && status === "Exhausted";
+	if (status === "LoadingFirstPage" || (none && !open)) return null;
 	return (
 		<View style={styles.section}>
 			<View style={styles.toggle}>
@@ -51,38 +53,40 @@ export function BlockedList() {
 				/>
 			</View>
 			{open ? (
-				blocked.length === 0 ? (
+				none ? (
 					<Card>
 						<AppText variant="secondary">{copy.empty}</AppText>
 					</Card>
 				) : (
 					<>
-						<PeopleList title={copy.title}>
-							{blocked.map((person, index) => (
-								<PersonRow
-									key={person.blockId}
-									person={person}
-									first={index === 0}
-									testID={`friends-blocked-${index}`}
-								>
-									<Button
-										compact
-										variant="secondary"
-										label={copy.unblock}
-										accessibilityLabel={fmt(copy.unblockLabel, {
-											name: person.name,
-										})}
-										disabled={action.busy}
-										onPress={() =>
-											void action.run(() =>
-												unblock({ blockId: person.blockId }),
-											)
-										}
-										testID={`friends-unblock-${index}`}
-									/>
-								</PersonRow>
-							))}
-						</PeopleList>
+						{blocked.length > 0 ? (
+							<PeopleList title={copy.title}>
+								{blocked.map((person, index) => (
+									<PersonRow
+										key={person.blockId}
+										person={person}
+										first={index === 0}
+										testID={`friends-blocked-${index}`}
+									>
+										<Button
+											compact
+											variant="secondary"
+											label={copy.unblock}
+											accessibilityLabel={fmt(copy.unblockLabel, {
+												name: person.name,
+											})}
+											disabled={action.busy}
+											onPress={() =>
+												void action.run(() =>
+													unblock({ blockId: person.blockId }),
+												)
+											}
+											testID={`friends-unblock-${index}`}
+										/>
+									</PersonRow>
+								))}
+							</PeopleList>
+						) : null}
 						{status === "CanLoadMore" ? (
 							<View style={styles.toggle}>
 								<Button

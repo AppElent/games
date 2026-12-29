@@ -344,6 +344,26 @@ describe("FriendsSection", () => {
 		expect(loadMore).toHaveBeenCalledWith(50);
 	});
 
+	it("says nobody is blocked only once paging is finished", () => {
+		results.set("friends:blocked", []);
+		results.set("friends:blocked:status", "CanLoadMore");
+		const { rerender } = show({ ...none, friends: [] });
+		fireEvent.click(
+			screen.getByRole("button", { name: "Show blocked players" }),
+		);
+		expect(screen.queryByText("You haven't blocked anyone.")).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+		expect(loadMore).toHaveBeenCalledWith(50);
+
+		results.set("friends:blocked:status", "LoadingMore");
+		rerender(section());
+		expect(screen.queryByText("You haven't blocked anyone.")).toBeNull();
+
+		results.set("friends:blocked:status", "Exhausted");
+		rerender(section());
+		expect(screen.getByText("You haven't blocked anyone.")).toBeTruthy();
+	});
+
 	it("shows why an unblock failed", async () => {
 		results.set("friends:blocked", [
 			{ blockId: "b1", name: "Cat", avatar: null, hue: null },

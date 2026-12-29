@@ -951,16 +951,16 @@ export const block = mutation({
 		if (!otherUserId || otherUserId === userId) {
 			throw gameError("friendNotFound");
 		}
+		// A row an unblock is still lifting doesn't count: blocking again
+		// meanwhile adds a fresh row, so a stale unblock of the old id, or the
+		// lift's own scheduled runs, never touch the new block.
 		const existing = await ctx.db
 			.query("blocks")
 			.withIndex("by_pair", (q) =>
 				q.eq("userId", userId).eq("blockedUserId", otherUserId),
 			)
+			.filter((q) => q.eq(q.field("liftingAt"), undefined))
 			.first();
-		if (existing?.liftingAt !== undefined) {
-			// Blocked again while an unblock was still clearing invites.
-			await ctx.db.patch(existing._id, { liftingAt: undefined });
-		}
 		if (!existing) {
 			await ctx.db.insert("blocks", {
 				userId,
@@ -990,7 +990,9 @@ export const blocked = query({
 		if (!userId) return { page: [], isDone: true, continueCursor: "" };
 		const result = await ctx.db
 			.query("blocks")
-			.withIndex("by_user_time", (q) => q.eq("userId", userId))
+			.withIndex("by_user_lifting", (q) =>
+				q.eq("userId", userId).eq("liftingAt", undefined),
+			)
 			.order("desc")
 			.paginate({
 				...paginationOpts,
@@ -998,7 +1000,6 @@ export const blocked = query({
 			});
 		const page = [];
 		for (const row of result.page) {
-			if (row.liftingAt !== undefined) continue;
 			const other = await personOf(ctx, row.blockedUserId);
 			page.push({
 				blockId: row._id,
@@ -1022,7 +1023,10 @@ export const unblock = mutation({
 	handler: async (ctx, { blockId }) => {
 		const userId = await requireUserId(ctx);
 		const row = await ctx.db.get(blockId);
-		if (row?.userId === userId) await liftBlock(ctx, row);
+		// Already lifting: its scheduled run finishes the job.
+		if (row?.userId === userId && row.liftingAt === undefined) {
+			await liftBlock(ctx, row);
+		}
 		return null;
 	},
 });
@@ -1033,7 +1037,7 @@ export const continueUnblock = internalMutation({
 	returns: v.null(),
 	handler: async (ctx, { blockId }) => {
 		const row = await ctx.db.get(blockId);
-		// Gone, or blocked again since: nothing to lift.
+		// Gone: nothing to lift. Blocking again since added its own row.
 		if (row?.liftingAt !== undefined) await liftBlock(ctx, row);
 		return null;
 	},

@@ -433,7 +433,8 @@ function ShareTimes({
 
 /**
  * The players the caller blocked, behind a toggle that shows only while
- * someone is blocked. Unblocking the last one leaves the empty state.
+ * someone is blocked. Unblocking the last one leaves the empty state, which
+ * shows only once every page is in.
  */
 function BlockedPlayers({ onError }: { onError: (message: string) => void }) {
 	const copy = useMessages().profile.friends.blocked;
@@ -450,8 +451,10 @@ function BlockedPlayers({ onError }: { onError: (message: string) => void }) {
 	const { busy, run } = useAction(onError);
 	const [open, setOpen] = useState(false);
 	const id = useId();
-	if (status === "LoadingFirstPage" || (blocked.length === 0 && !open))
-		return null;
+	// Nobody blocked only once paging is done, not on an empty page with more
+	// to come.
+	const none = blocked.length === 0 && status === "Exhausted";
+	if (status === "LoadingFirstPage" || (none && !open)) return null;
 	return (
 		<div className="space-y-2">
 			<button
@@ -468,11 +471,11 @@ function BlockedPlayers({ onError }: { onError: (message: string) => void }) {
 					<h3 className="text-sm font-bold text-[var(--club-muted)]">
 						{copy.title}
 					</h3>
-					{blocked.length === 0 ? (
+					{none ? (
 						<p className="club-panel rounded-xl px-4 py-6 text-center text-sm text-[var(--club-muted)]">
 							{copy.empty}
 						</p>
-					) : (
+					) : blocked.length === 0 ? null : (
 						<>
 							<p className="text-sm text-[var(--club-muted)]">{copy.note}</p>
 							<ul className="space-y-2">
@@ -501,17 +504,17 @@ function BlockedPlayers({ onError }: { onError: (message: string) => void }) {
 									</li>
 								))}
 							</ul>
-							{status === "CanLoadMore" ? (
-								<button
-									type="button"
-									onClick={() => loadMore(BLOCKS_PAGE)}
-									className={SECONDARY}
-								>
-									{copy.more}
-								</button>
-							) : null}
 						</>
 					)}
+					{status === "CanLoadMore" ? (
+						<button
+							type="button"
+							onClick={() => loadMore(BLOCKS_PAGE)}
+							className={SECONDARY}
+						>
+							{copy.more}
+						</button>
+					) : null}
 				</div>
 			) : null}
 		</div>
