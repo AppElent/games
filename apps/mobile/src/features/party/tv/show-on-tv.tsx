@@ -4,16 +4,28 @@
  * TV, laptop or tablet opens the address and types the code
  * (designs/party-night/phone-room_final.md).
  */
-import { TV_ADDRESS } from "@arcadeclub/core/reactions";
+import { siteAddress } from "@arcadeclub/core/reactions";
 import { formatJoinCode } from "@arcadeclub/core/sessions";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
+import { env } from "../../../env";
 import { fmt, useI18n } from "../../../i18n";
+import { APP_LINK_HOST } from "../../../lib/app-links";
 import { radius, spacing, useTokens } from "../../../theme";
 import { Button } from "../../../ui/button";
 import { Icon } from "../../../ui/icon";
 import { Sheet } from "../../../ui/sheet";
 import { AppText } from "../../../ui/text";
+
+/**
+ * The TV address on this build's web: staging and preview builds point at
+ * their own web (`EXPO_PUBLIC_WEB_ORIGIN`). A local build without one names
+ * the production site, the web the app's links belong to.
+ */
+export const TV_ADDRESS = siteAddress(
+	env.webOrigin ?? `https://${APP_LINK_HOST}`,
+	"/tv",
+);
 
 export function ShowOnTvButton({
 	code,
