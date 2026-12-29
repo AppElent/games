@@ -420,6 +420,23 @@ describe("narration", () => {
 			});
 		});
 
+		it("says only the latest move after a reconnect skipped events", () => {
+			const missed: CardEvent = { seq: 5, type: "play", seat: 1, card: "H9#0" };
+			const latest: CardEvent = { seq: 9, type: "play", seat: 0, card: "S8#0" };
+			expect(cardNewsSince([missed, latest], 3, words, table)).toEqual({
+				seq: 9,
+				text: latestEventText([missed, latest], words, table),
+			});
+		});
+
+		it("says the latest move of a rematch, whose count starts again", () => {
+			const play: CardEvent = { seq: 2, type: "play", seat: 1, card: "H9#0" };
+			expect(cardNewsSince([play], 40, words, table)).toEqual({
+				seq: 2,
+				text: latestEventText([play], words, table),
+			});
+		});
+
 		it("has no news when nothing happened since", () => {
 			const play: CardEvent = { seq: 1, type: "play", seat: 0, card: "H9#0" };
 			expect(cardNewsSince([play], 1, words, table)).toBeNull();

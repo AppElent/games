@@ -679,7 +679,9 @@ export function latestEventText(
 /**
  * The news for screen readers: everything after `heardSeq`, in order. One move
  * can set off several events (an ace played with a last-card call reverses and
- * goes again), and each is said; what was heard before is not said again.
+ * goes again), and each is said; what was heard before is not said again. When
+ * the run does not follow on from what was heard (a reconnect skipped events, or
+ * a rematch restarted the count), only the latest move is said, not a backlog.
  */
 export function cardNewsSince(
 	events: readonly CardEvent[],
@@ -688,12 +690,23 @@ export function cardNewsSince(
 	table: TableSeats,
 ): TableNews | null {
 	const latest = events.at(-1);
-	const text = events
-		.filter((event) => heardSeq === null || event.seq > heardSeq)
-		.map((event) => describeEvent(event, words, table))
-		.filter(Boolean)
-		.join(" ");
-	return latest && text ? { seq: latest.seq, text } : null;
+	if (!latest) {
+		return null;
+	}
+	const unheard =
+		heardSeq === null ? events : events.filter((event) => event.seq > heardSeq);
+	const followsOn =
+		heardSeq === null ||
+		(unheard.length > 0 && unheard[0].seq === heardSeq + 1);
+	const text = followsOn
+		? unheard
+				.map((event) => describeEvent(event, words, table))
+				.filter(Boolean)
+				.join(" ")
+		: latest.seq === heardSeq
+			? ""
+			: latestEventText(events, words, table);
+	return text ? { seq: latest.seq, text } : null;
 }
 
 /** What to do now on a shedding turn; null when it isn't this player's turn. */
