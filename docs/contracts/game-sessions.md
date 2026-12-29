@@ -41,6 +41,12 @@ skill.
   (share link). Both admit a `sessionParticipants` row via `convex/lib/join.ts`, whose
   `ON_JOIN` map holds each game's hook (seating a challenger, claiming a card seat), so
   `convex/sessions.ts` names no game.
+- A room admits at most `MAX_ROOM_PARTICIPANTS` (50, `@arcadeclub/core/sessions`)
+  participant rows, players and spectators together and kicked rows included;
+  `admitParticipant` answers a newcomer past it with `roomFull` on both routes
+  (APP-2292). An identity that already has a row reclaims it at the cap. Joins
+  per guest id are not rate limited: made-up guest ids would defeat that, while
+  the cap bounds what one room costs.
 - Participants are signed-in users (`userId`) or guests (`guestId`, generated
   client-side). Hosting or joining signed out needs the `guest_<uuid>` every client
   makes (`requireGuestProof`, else `guestIdInvalid`). Read identity with `getOptionalUserId`/`requireUserId` from

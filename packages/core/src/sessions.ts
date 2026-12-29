@@ -23,6 +23,13 @@ export const PARTICIPANT_ROLES = ["host", "player", "watcher"] as const;
 /** The longest session title the server stores. */
 export const MAX_TITLE_LENGTH = 80;
 
+/**
+ * The most participant rows (players and spectators together) a room admits.
+ * Far above any real party, so only made-up guest ids in a loop reach it
+ * (APP-2292). A seat already in the room always gets back in.
+ */
+export const MAX_ROOM_PARTICIPANTS = 50;
+
 /** The longest player name the server stores. */
 export const MAX_PLAYER_NAME_LENGTH = 32;
 

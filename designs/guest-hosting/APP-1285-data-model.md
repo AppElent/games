@@ -74,7 +74,9 @@ the Beat the Clock turn timer stops on it.
 | Idle time before a guest room closes | `GUEST_ROOM_IDLE_MS = 6 h` | `guestRooms.expire`, hourly cron |
 
 An account host is never counted or limited. The join rate limit the original
-text mentions does not exist; it stays out of scope.
+text mentions does not exist; instead every room, guest-hosted or not, admits at
+most `MAX_ROOM_PARTICIPANTS` (50) participant rows and answers `roomFull` past
+it (APP-2292, [sessions contract](../../docs/contracts/game-sessions.md)).
 
 ## Expiry
 

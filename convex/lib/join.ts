@@ -1,5 +1,8 @@
 import type { GameType } from "@arcadeclub/core/games";
-import { normalizeJoinCode } from "@arcadeclub/core/sessions";
+import {
+	MAX_ROOM_PARTICIPANTS,
+	normalizeJoinCode,
+} from "@arcadeclub/core/sessions";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { getOptionalUserId } from "./auth";
@@ -52,8 +55,9 @@ export async function findOpenSession(
 }
 
 /**
- * Lets a caller into a session past its auth policy, kicks and lock. This
- * identity's existing row is reclaimed (and with it, its seat), not duplicated.
+ * Lets a caller into a session past its auth policy, kicks, lock and
+ * participant cap. This identity's existing row is reclaimed (and with it, its
+ * seat), not duplicated, and never counts against the cap; kicked rows do.
  */
 async function admitParticipant(
 	ctx: MutationCtx,
@@ -80,6 +84,9 @@ async function admitParticipant(
 	}
 	if (session.locked) {
 		throw gameError("roomLocked");
+	}
+	if (participants.length >= MAX_ROOM_PARTICIPANTS) {
+		throw gameError("roomFull");
 	}
 	return await insertParticipant(ctx, {
 		sessionId: session._id,
