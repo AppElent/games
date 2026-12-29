@@ -5,6 +5,7 @@ import {
 } from "@arcadeclub/core/hitster-packs";
 import { isRemovedParticipant } from "@arcadeclub/core/sessions";
 import type { FunctionReturnType } from "convex/server";
+import { useEffect, useRef } from "react";
 import { fmt, plural, useI18n, useMessages } from "#/lib/i18n";
 import type { api } from "../../../convex/_generated/api";
 
@@ -75,12 +76,23 @@ export function TimelineRow({
 	highlightCardId?: string;
 }) {
 	const messages = useMessages();
+	// A long timeline scrolls sideways: keep the watched gap in view as it moves.
+	const markerRef = useRef<HTMLDivElement>(null);
+	const markerAt = onSelectDrop ? undefined : marker?.dropIndex;
+	useEffect(() => {
+		if (markerAt === undefined) return;
+		markerRef.current?.scrollIntoView?.({
+			block: "nearest",
+			inline: "nearest",
+		});
+	}, [markerAt]);
 	const slots: React.ReactNode[] = [];
 	for (let index = 0; index <= cards.length; index += 1) {
 		if (!onSelectDrop && marker?.dropIndex === index) {
 			slots.push(
 				<div
 					key="watched-gap"
+					ref={markerRef}
 					data-testid="watched-gap"
 					className={`flex h-24 w-28 shrink-0 items-center justify-center self-center rounded-xl border-2 px-2 text-center text-xs font-bold ${
 						marker.locked

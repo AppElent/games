@@ -73,7 +73,13 @@ const row = (_id: string, extra: Partial<Row> = {}): Row => ({
 	...extra,
 });
 
-function openRoom({
+function openRoom(options: Parameters<typeof serveRoom>[0]) {
+	serveRoom(options);
+	return renderScreen(<HitsterRoomScreen sessionId="session-1" />);
+}
+
+/** Serves the room's queries as `viewer` would see them. */
+function serveRoom({
 	viewer,
 	host = "Ann",
 	phase = "lobby",
@@ -122,7 +128,6 @@ function openRoom({
 		participantId: viewer as never,
 		gameType: "hitster",
 	});
-	return renderScreen(<HitsterRoomScreen sessionId="session-1" />);
 }
 
 /** Discs are hidden from the screen reader; the name beside them is read. */
@@ -496,9 +501,8 @@ describe("HitsterRoomScreen", () => {
 				"hitster:previewGap",
 				expect.anything(),
 			);
-			await view.unmount();
-
-			await openRoom({
+			// The same screen, once the steal is in: the form is gone.
+			serveRoom({
 				viewer: "Cy",
 				...turn,
 				state: {
@@ -506,6 +510,7 @@ describe("HitsterRoomScreen", () => {
 					stealClaims: [{ participantId: "Cy", submittedAt: 1 }],
 				},
 			});
+			await view.rerender(<HitsterRoomScreen sessionId="session-1" />);
 			expect(screen.getByTestId("watched-gap")).toBeTruthy();
 		});
 

@@ -116,7 +116,8 @@ function HitsterRoomLoaded({
 		live.phase === "nowPlaying",
 	);
 
-	useResetOnChange(live.roundNumber, () => setStealOpen(false));
+	// A steal form belongs to one turn; round numbers restart with Play Again.
+	useResetOnChange(live.roundStartedAt, () => setStealOpen(false));
 
 	const phase = live.phase;
 	useEffect(() => {

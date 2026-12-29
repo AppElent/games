@@ -212,10 +212,11 @@ export function HitsterStage({
 	const stage = messages.games.hitster.stage;
 	const state = bundle.state;
 	const [stealOpen, setStealOpen] = useState(false);
-	// A steal form belongs to one round.
-	const [stealRound, setStealRound] = useState(state?.roundNumber);
-	if (state && state.roundNumber !== stealRound) {
-		setStealRound(state.roundNumber);
+	// A steal form belongs to one turn. Round numbers restart with Play Again,
+	// so the turn is known by when it started.
+	const [stealTurn, setStealTurn] = useState(state?.roundStartedAt);
+	if (state && state.roundStartedAt !== stealTurn) {
+		setStealTurn(state.roundStartedAt);
 		setStealOpen(false);
 	}
 	const remaining = useCountdown((state ?? { phase: "lobby" }) as HitsterState);
