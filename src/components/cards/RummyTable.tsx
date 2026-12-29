@@ -533,6 +533,11 @@ export function RummyTable({
 											name: seatName(cards, table, view.roundWinner),
 										})}
 						</p>
+						{view.roundMultiplier > 1 ? (
+							<p className="mb-3 text-sm font-semibold">
+								{cards.rummy.roundInOne}
+							</p>
+						) : null}
 						<div className="mb-4">
 							<ScoreBoard
 								table={table}

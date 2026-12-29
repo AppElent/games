@@ -202,13 +202,18 @@ export function RulesSheet({
 					<Section heading={r.turnHeading}>
 						<Lines
 							lines={[
-								resolved.rules.takeFromDiscard
-									? r.rummy.turnDraw
-									: r.rummy.turnDrawStock,
+								!resolved.rules.takeFromDiscard
+									? r.rummy.turnDrawStock
+									: resolved.rules.discardMustBeUsed
+										? r.rummy.turnDrawUse
+										: r.rummy.turnDraw,
 								r.rummy.turnLay,
 								r.rummy.turnDiscard,
 								r.rummy.noEarlyOut,
 								fmt(r.rummy.opening, { points: resolved.rules.openingPoints }),
+								...(resolved.rules.outInOneMultiplier > 1
+									? [r.rummy.outInOne]
+									: []),
 							]}
 						/>
 					</Section>

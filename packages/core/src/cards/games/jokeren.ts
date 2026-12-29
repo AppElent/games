@@ -19,6 +19,8 @@ export const jokeren = {
 		minNaturals: 2,
 		openingPoints: 30,
 		takeFromDiscard: true,
+		discardMustBeUsed: false,
+		outInOneMultiplier: 1,
 		rounds: 5,
 		maxTurnsPerRound: 240,
 		points: {
@@ -41,7 +43,13 @@ export const jokeren = {
 	},
 	options: [
 		{ id: "fullMatch", patch: { rounds: 10 } },
-		{ id: "stockOnly", patch: { takeFromDiscard: false } },
+		{ id: "stockOnly", patch: { takeFromDiscard: false }, group: "discard" },
+		{
+			id: "discardMustBeUsed",
+			patch: { discardMustBeUsed: true },
+			group: "discard",
+		},
+		{ id: "outInOne", patch: { outInOneMultiplier: 2 } },
 		{ id: "openAt40", patch: { openingPoints: 40 }, group: "opening" },
 		{ id: "openAnyMeld", patch: { openingPoints: 0 }, group: "opening" },
 	],

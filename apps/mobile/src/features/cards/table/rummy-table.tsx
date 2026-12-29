@@ -550,6 +550,15 @@ export function RummyTable({
 												name: seatName(cards, table, view.roundWinner),
 											})}
 							</FeltText>
+							{view.roundMultiplier > 1 ? (
+								<FeltText
+									variant="caption"
+									style={styles.center}
+									testID="cards-round-in-one"
+								>
+									{cards.rummy.roundInOne}
+								</FeltText>
+							) : null}
 							<ScoreBoard
 								table={table}
 								scores={view.scores}

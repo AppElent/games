@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing card games (Pesten, Mau-Mau, Jokeren, Eenentwintigen, Hartenjagen, Klaverjassen, Gin Rummy, Boerenbridge, Toepen), the card engine, its stored state, seat claims or card art.
-version: 1.7.0
+version: 1.8.0
 status: current
 ---
 
@@ -41,6 +41,14 @@ seat claims, read [the decision](../adr/0001-card-games-use-rule-families-and-co
   `group` exclude each other, such as match lengths or Boerenbridge's only up and
   only down;
   `toggleHouseRule` keeps the setup screens to one, and the server refuses two.
+- Jokeren (`rummy`) has two house rules with engine support. `outInOne`
+  (`outInOneMultiplier`) multiplies the others' penalty points when the winner
+  opened and went out on the same turn (`openedThisTurn`); the round summary and the
+  `roundEnd` caption (`inOne`) say so. `discardMustBeUsed` lets a seat take the top
+  discard only when `discardPlan` finds a lay-down for it this turn, refused with
+  `cardsDiscardMustBeUsed`; the turn's first lay-down must then use it and discarding
+  waits until it has (`cardsUseDiscardFirst`). It shares the `discard` group with
+  `stockOnly`. Bots follow the same plan. Both new state fields are optional.
 - A table's bot strength is stored among its options as `strength:<level>`; see
   [Dice games](dice-games.md), which owns the table machinery both share.
 - In the `bank` family every seat plays its own hand against a computer bank that is

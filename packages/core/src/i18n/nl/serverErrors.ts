@@ -23,6 +23,10 @@ export const serverErrors = {
 		"Eerst komt iedereen aan de beurt: houd twee kaarten over.",
 	cardsCannotReturnDiscard: "Je mag de kaart die je net pakte niet afleggen.",
 	cardsStockOnly: "In dit spel pak je alleen van de trekstapel.",
+	cardsDiscardMustBeUsed:
+		"Je mag de aflegkaart alleen pakken als je hem deze beurt in een groep of rij legt.",
+	cardsUseDiscardFirst:
+		"Leg eerst de kaart die je van de aflegstapel pakte in een groep of rij.",
 	cardsDiscardEmpty: "De aflegstapel is leeg.",
 	cardsUnknownOption: "Die huisregel bestaat niet.",
 	cardsOptionsClash: "Kies maar één van die huisregels.",

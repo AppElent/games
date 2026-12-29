@@ -449,11 +449,17 @@ export function describeEvent(
 		case "handEnd":
 			return ginResultText(event, words, table);
 		case "roundEnd":
-			return event.winner === null
-				? e.roundEndNobody
-				: mine(event.winner)
-					? e.youRoundEnd
-					: fmt(e.roundEnd, { name: name(event.winner) });
+			if (event.winner === null) {
+				return e.roundEndNobody;
+			}
+			if (event.inOne) {
+				return mine(event.winner)
+					? e.youRoundEndInOne
+					: fmt(e.roundEndInOne, { name: name(event.winner) });
+			}
+			return mine(event.winner)
+				? e.youRoundEnd
+				: fmt(e.roundEnd, { name: name(event.winner) });
 		case "passReady":
 			return mine(event.seat)
 				? e.youPassReady
@@ -1321,8 +1327,18 @@ export function rummyTurn({
 		singleCard !== null &&
 		singleCard === view.takenDiscard &&
 		view.hand.length > 1;
+	// Under `discardMustBeUsed` the taken card has to be laid before anything else.
+	const mustUseDiscard =
+		playing &&
+		rules.discardMustBeUsed &&
+		view.takenDiscard !== null &&
+		view.hand.includes(view.takenDiscard);
 	const canDiscard =
-		playing && singleCard !== null && staged.length === 0 && !cantReturn;
+		playing &&
+		singleCard !== null &&
+		staged.length === 0 &&
+		!cantReturn &&
+		!mustUseDiscard;
 	return {
 		live,
 		mine,
@@ -1340,6 +1356,7 @@ export function rummyTurn({
 		canOpenNow,
 		singleCard,
 		cantReturn,
+		mustUseDiscard,
 		canDiscard,
 		canTakeDiscard: drawing && rules.takeFromDiscard && view.top !== null,
 	};
@@ -1452,9 +1469,12 @@ export function rummyHint(
 ) {
 	const { cards, fmt } = messages.words;
 	if (turn.drawing) {
-		return rules.takeFromDiscard
-			? cards.rummy.drawHint
-			: cards.rummy.drawStockHint;
+		if (!rules.takeFromDiscard) {
+			return cards.rummy.drawStockHint;
+		}
+		return rules.discardMustBeUsed
+			? cards.rummy.drawUseHint
+			: cards.rummy.drawHint;
 	}
 	if (!turn.playing) {
 		return null;
@@ -1468,6 +1488,11 @@ export function rummyHint(
 	}
 	if (turn.cantReturn) {
 		return messages.serverErrors.cardsCannotReturnDiscard;
+	}
+	if (turn.mustUseDiscard && turn.selection.length === 0) {
+		return staged.length > 0
+			? stagedNote()
+			: messages.serverErrors.cardsUseDiscardFirst;
 	}
 	if (turn.selection.length === 0) {
 		return staged.length > 0 ? stagedNote() : cards.rummy.selectHint;
@@ -1484,7 +1509,12 @@ export function rummyHint(
 	if (!turn.opened && turn.shape !== null) {
 		return fmt(cards.rummy.openingNeeded, { needed: rules.openingPoints });
 	}
-	return staged.length > 0 ? stagedNote() : cards.rummy.discardHint;
+	if (staged.length > 0) {
+		return stagedNote();
+	}
+	return turn.mustUseDiscard
+		? messages.serverErrors.cardsUseDiscardFirst
+		: cards.rummy.discardHint;
 }
 
 /** Everything a gin turn allows, given what this player has selected. */

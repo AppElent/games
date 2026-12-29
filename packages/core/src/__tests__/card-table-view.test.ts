@@ -119,6 +119,7 @@ function rummyView(over: Partial<RummyView> = {}): RummyView {
 		scores: [],
 		totals: [0, 0],
 		roundWinner: null,
+		roundMultiplier: 1,
 		revealed: null,
 		winners: [],
 		events: [],
@@ -296,6 +297,8 @@ describe("narration", () => {
 		{ seq: 94, type: "out", seat: 0 },
 		{ seq: 95, type: "out", seat: 1 },
 		{ seq: 96, type: "deal", round: 2, skipped: [1] },
+		{ seq: 97, type: "roundEnd", winner: 0, round: 1, inOne: true },
+		{ seq: 98, type: "roundEnd", winner: 1, round: 1, inOne: true },
 	];
 
 	it.each([
@@ -342,6 +345,22 @@ describe("narration", () => {
 		expect(
 			describeEvent(settle([0, 3, 1]), words, { ...table, you: null }),
 		).toBe(words.fmt(cards.events.settle, { round: 3 }));
+	});
+
+	it("calls out going out in one go", () => {
+		const inOne = (winner: number): CardEvent => ({
+			seq: 1,
+			type: "roundEnd",
+			winner,
+			round: 1,
+			inOne: true,
+		});
+		expect(describeEvent(inOne(1), words, table)).toBe(
+			cards.events.youRoundEndInOne,
+		);
+		expect(describeEvent(inOne(0), words, table)).toBe(
+			words.fmt(cards.events.roundEndInOne, { name: "Hanna" }),
+		);
 	});
 
 	it("has nothing to say about an empty log", () => {
@@ -655,6 +674,50 @@ describe("rummyHint", () => {
 			cards.rummy.openNowHint,
 		);
 		expect(hint({ turn: 1, hand })).toBeNull();
+	});
+
+	it("asks for the taken discard to be laid first when the rule is on", () => {
+		const using = { ...rummyRules, discardMustBeUsed: true };
+		const full = rummyView({
+			hand: [...hand, "SK#0"],
+			takenDiscard: "SK#0",
+		});
+		const turnWith = (selected: CardId[]) =>
+			rummyTurn({ view: full, rules: using, you: 0, selected, staged: [] });
+		const say = (selected: CardId[]) =>
+			rummyHint(turnWith(selected), full, using, [], {
+				serverErrors: en.serverErrors,
+				words,
+			});
+		expect(say([])).toBe(en.serverErrors.cardsUseDiscardFirst);
+		expect(say(["H2#0"])).toBe(en.serverErrors.cardsUseDiscardFirst);
+		expect(turnWith(["H2#0"]).canDiscard).toBe(false);
+		const drawing = rummyView({ phase: "draw", hand });
+		expect(
+			rummyHint(
+				rummyTurn({
+					view: drawing,
+					rules: using,
+					you: 0,
+					selected: [],
+					staged: [],
+				}),
+				drawing,
+				using,
+				[],
+				{ serverErrors: en.serverErrors, words },
+			),
+		).toBe(cards.rummy.drawUseHint);
+		// Without the rule, the same hand may discard as before.
+		expect(
+			rummyTurn({
+				view: full,
+				rules: rummyRules,
+				you: 0,
+				selected: ["H2#0"],
+				staged: [],
+			}).canDiscard,
+		).toBe(true);
 	});
 
 	it("explains why the card just taken can't go back", () => {
