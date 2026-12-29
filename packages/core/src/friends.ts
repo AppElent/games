@@ -173,14 +173,19 @@ function linkValue(text: string, key: string): string | null {
 	const trimmed = text.trim().split("#", 1)[0];
 	const mark = trimmed.indexOf("?");
 	if (mark < 0 || !FRIEND_LINK.test(trimmed.slice(0, mark))) return null;
-	// Every character after `key=` up to the next pair counts.
-	const pair = trimmed
-		.slice(mark + 1)
-		.split("&")
-		.find((part) => part.startsWith(`${key}=`));
-	if (pair === undefined) return null;
+	// Keys are read decoded, as the routes read them (`fr%6Fm` is `from`); the
+	// first pair with the key wins, and every character after its `=` counts.
+	for (const part of trimmed.slice(mark + 1).split("&")) {
+		const at = part.indexOf("=");
+		if (at < 0 || decodePart(part.slice(0, at)) !== key) continue;
+		return decodePart(part.slice(at + 1));
+	}
+	return null;
+}
+
+function decodePart(raw: string): string | null {
 	try {
-		return decodeURIComponent(pair.slice(key.length + 1));
+		return decodeURIComponent(raw);
 	} catch {
 		return null;
 	}

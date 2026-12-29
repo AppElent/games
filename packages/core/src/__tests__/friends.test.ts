@@ -264,4 +264,11 @@ describe("namedFriendLinkOf", () => {
 		).toBeNull();
 		expect(namedFriendLinkOf("ABC234")).toBeNull();
 	});
+	it("reads encoded keys as the routes do, so they can't skip the preview", () => {
+		expect(
+			namedFriendLinkOf(
+				`https://arcade.test/friend?c%6Fde=ABC234&fr%6Fm=${from}`,
+			),
+		).toEqual({ code: "ABC234", from });
+	});
 });
