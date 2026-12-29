@@ -22,11 +22,14 @@ One opt-in daily reminder for the daily Sudoku, scheduled on the phone.
 - **Android.** Expo's repeating daily trigger is an absolute alarm that, once
   fired, schedules "the next HH:MM after now". After a trip west it fires at the
   old zone's time and then again at the new zone's the same day. So Android gets
-  one dated, non-repeating reminder per day for the next 14 days
-  (`<id>-YYYY-MM-DD`), topped up on every sync. After travel without opening the
-  app, a day's reminder comes at the old zone's time, once; the next foreground
-  rebuilds them in the new zone. A player who doesn't open the app for 14 days
-  stops being reminded, which is fine for a nudge.
+  one dated, non-repeating reminder per day for the next 60 days
+  (`<id>-YYYY-MM-DD`), topped up on every sync. The phone remembers when each
+  came due, and a day (as the current time zone counts it) that already had one
+  gets no other: after a trip west the day's reminder comes once, at the old
+  zone's time, and a new time picked after today's went off starts tomorrow.
+  A reminder whose alarm failed to set is cancelled, so the retry sets it. A
+  player who doesn't open the app for 60 days stops being reminded: a nudge, not
+  a nag, and no background task needed.
 - **Failures.** A choice the phone cannot store stays as it was, so a restart
   never brings back what was turned off, and the section says "Your choice
   wasn't saved." A sync the phone refuses is reported, shows the same notice and

@@ -105,7 +105,7 @@ jest.mock("expo-notifications", () => ({
 	setNotificationChannelAsync: jest.fn(() => Promise.resolve(null)),
 	getNotificationChannelAsync: jest.fn(() => Promise.resolve(null)),
 	SchedulableTriggerInputTypes: { DAILY: "daily", DATE: "date" },
-	AndroidImportance: { NONE: 0, DEFAULT: 3 },
+	AndroidImportance: { NONE: 2, DEFAULT: 5 },
 	IosAuthorizationStatus: { PROVISIONAL: 3, EPHEMERAL: 4 },
 	DEFAULT_ACTION_IDENTIFIER: "expo.modules.notifications.actions.DEFAULT",
 }));

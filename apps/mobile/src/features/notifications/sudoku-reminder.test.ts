@@ -67,6 +67,7 @@ beforeEach(() => {
 			return Promise.resolve();
 		});
 	remove(STORAGE_KEYS.sudokuReminder);
+	remove(STORAGE_KEYS.sudokuReminderDue);
 	resetSudokuReminderCache();
 });
 
@@ -173,7 +174,9 @@ describe("syncSudokuReminder", () => {
 	});
 
 	it("cancels it when turned off or not allowed, and nothing else", async () => {
-		const other = request("someone-elses", { target: { kind: "friends" } });
+		const other = request(`${SUDOKU_REMINDER_ID}-other`, {
+			target: { kind: "friends" },
+		});
 		scheduled = [other];
 		await syncSudokuReminder(at(8), true, TEXT);
 		await syncSudokuReminder({ ...at(8), on: false }, true, TEXT);
@@ -232,7 +235,10 @@ describe("syncSudokuReminder on Android", () => {
 		await syncSudokuReminder(at(8), true, TEXT);
 		expect(Notifications.setNotificationChannelAsync).toHaveBeenCalledWith(
 			"sudoku-reminder",
-			{ name: TEXT.channel, importance: 3 },
+			{
+				name: TEXT.channel,
+				importance: Notifications.AndroidImportance.DEFAULT,
+			},
 		);
 	});
 
@@ -268,17 +274,44 @@ describe("syncSudokuReminder on Android", () => {
 		).not.toHaveBeenCalled();
 		expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
 		expect(scheduled).toHaveLength(ANDROID_DAYS);
-		expect(dates().at(-1)).toEqual(new Date(2027, 2, 25, 8, 0));
+		expect(dates().at(-1)).toEqual(new Date(2027, 2, 11 + ANDROID_DAYS, 8, 0));
 	});
 
 	it("reads off, without touching the choice, when its channel is silenced", async () => {
 		jest
 			.mocked(Notifications.getNotificationChannelAsync)
-			.mockResolvedValueOnce({ importance: 0 } as never);
+			.mockResolvedValueOnce({
+				importance: Notifications.AndroidImportance.NONE,
+			} as never);
 		await syncSudokuReminder(at(8), true, TEXT);
 		expect(readSudokuReminderStatus().blocked).toBe(true);
 		await syncSudokuReminder(at(8), true, TEXT);
 		expect(readSudokuReminderStatus().blocked).toBe(false);
+	});
+
+	it("schedules none for a day that already had one, as after a trip west or a new time", async () => {
+		await syncSudokuReminder(at(21), true, TEXT);
+		// Today's went off at 21:00; at 21:30 the player picks 22:00.
+		jest.setSystemTime(new Date(2027, 2, 10, 21, 30));
+		scheduled = scheduled.slice(1);
+		await syncSudokuReminder(at(22), true, TEXT);
+		expect(dates()[0]).toEqual(new Date(2027, 2, 11, 22, 0));
+		expect(scheduled).toHaveLength(ANDROID_DAYS);
+		// And again on the next launch.
+		await syncSudokuReminder(at(22), true, TEXT);
+		expect(dates()[0]).toEqual(new Date(2027, 2, 11, 22, 0));
+	});
+
+	it("drops a reminder whose alarm failed, so the retry sets it again", async () => {
+		jest
+			.mocked(Notifications.scheduleNotificationAsync)
+			.mockRejectedValueOnce(new Error("alarm"));
+		await expect(syncSudokuReminder(at(8), true, TEXT)).resolves.toBe(false);
+		expect(Notifications.cancelScheduledNotificationAsync).toHaveBeenCalledWith(
+			`${SUDOKU_REMINDER_ID}-2027-03-11`,
+		);
+		await syncSudokuReminder(at(8), true, TEXT);
+		expect(scheduled).toHaveLength(ANDROID_DAYS);
 	});
 
 	it("cancels every dated one when turned off", async () => {

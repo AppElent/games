@@ -188,7 +188,9 @@ describe("the daily Sudoku reminder", () => {
 			pushState("unavailable", "granted");
 			jest
 				.mocked(Notifications.getNotificationChannelAsync)
-				.mockResolvedValueOnce({ importance: 0 } as never);
+				.mockResolvedValueOnce({
+					importance: Notifications.AndroidImportance.NONE,
+				} as never);
 			await renderScreen(<NotificationsSection />);
 			await act(async () => {
 				await syncSudokuReminder(readSudokuReminder(), true, {

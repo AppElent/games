@@ -15,7 +15,9 @@
  * absolute alarm that, after a trip west, fires at the old zone's time and
  * then again at the new one's the same day; so Android gets one dated
  * notification per day for the next `ANDROID_DAYS` days instead, topped up on
- * every sync. Each scheduled reminder records the time zone it was made in,
+ * every sync. It remembers when each came due (`STORAGE_KEYS.sudokuReminderDue`)
+ * and schedules none for a day that had one, so travel or a new time never
+ * brings a second the same day. Each scheduled reminder records the time zone it was made in,
  * and one made in another zone is made again.
  */
 import * as Notifications from "expo-notifications";
@@ -35,7 +37,9 @@ export const DEFAULT_SUDOKU_REMINDER: SudokuReminder = {
 export const SUDOKU_REMINDER_ID = "arcade-sudoku-daily-reminder";
 
 /** How many days ahead Android has its reminders scheduled. */
-export const ANDROID_DAYS = 14;
+export const ANDROID_DAYS = 60;
+
+const DATED_ID = new RegExp(`^${SUDOKU_REMINDER_ID}-\\d{4}-\\d{2}-\\d{2}$`);
 
 /** Android's channel for it, so the player can silence it alone. */
 export const SUDOKU_REMINDER_CHANNEL = "sudoku-reminder";
@@ -140,7 +144,8 @@ export function isSudokuReminder(data: unknown) {
 
 function isReminder(request: Notifications.NotificationRequest) {
 	return (
-		request.identifier.startsWith(SUDOKU_REMINDER_ID) ||
+		request.identifier === SUDOKU_REMINDER_ID ||
+		DATED_ID.test(request.identifier) ||
 		isSudokuReminder(request.content.data)
 	);
 }
@@ -174,10 +179,21 @@ function day(date: Date) {
 type Wanted = {
 	identifier: string;
 	trigger: Notifications.SchedulableNotificationTriggerInput;
+	/** Android's: when it is due. */
+	at?: number;
 };
 
-/** The notifications the choice asks for, from `now` on. */
-function wanted(stamp: Stamp, now: Date): Wanted[] {
+/** When Android's scheduled reminders are or were due, in ms. */
+function parseDue(value: unknown): number[] | null {
+	return Array.isArray(value) && value.every((item) => typeof item === "number")
+		? value
+		: null;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** The notifications the choice asks for, from `now` on, skipping `spent` days. */
+function wanted(stamp: Stamp, now: Date, spent: Set<string>): Wanted[] {
 	if (Platform.OS !== "android")
 		return [
 			{
@@ -198,8 +214,9 @@ function wanted(stamp: Stamp, now: Date): Wanted[] {
 			stamp.hour,
 			stamp.minute,
 		);
-		if (at <= now) continue;
+		if (at <= now || spent.has(day(at))) continue;
 		days.push({
+			at: at.getTime(),
 			identifier: `${SUDOKU_REMINDER_ID}-${day(at)}`,
 			trigger: {
 				type: Notifications.SchedulableTriggerInputTypes.DATE,
@@ -229,7 +246,14 @@ async function sync(
 					body: text.body,
 				}
 			: null;
-	const want = stamp ? wanted(stamp, new Date()) : [];
+	const now = new Date();
+	// Android's that came due since: they went off, so their day has had one,
+	// in the day as this time zone counts it.
+	const due = (readJson(STORAGE_KEYS.sudokuReminderDue, parseDue) ?? []).filter(
+		(at) => at <= now.getTime() && at > now.getTime() - 2 * DAY_MS,
+	);
+	const spent = new Set(due.map((at) => day(new Date(at))));
+	const want = stamp ? wanted(stamp, now, spent) : [];
 	const ids = new Set(want.map((item) => item.identifier));
 	const kept = new Set<string>();
 	for (const request of scheduled) {
@@ -243,19 +267,38 @@ async function sync(
 		else
 			await Notifications.cancelScheduledNotificationAsync(request.identifier);
 	}
+	const remember = (pending: Wanted[]) => {
+		if (Platform.OS !== "android") return;
+		writeJson(STORAGE_KEYS.sudokuReminderDue, [
+			...due,
+			...pending.flatMap((item) => item.at ?? []),
+		]);
+	};
+	remember(want.filter((item) => kept.has(item.identifier)));
 	if (!stamp) return { blocked: false };
 	await createSudokuReminderChannel(text.channel);
 	for (const item of want) {
 		if (kept.has(item.identifier)) continue;
-		await Notifications.scheduleNotificationAsync({
-			identifier: item.identifier,
-			content: {
-				title: stamp.title,
-				body: stamp.body,
-				data: { kind: "sudokuReminder", reminder: stamp },
-			},
-			trigger: item.trigger,
-		});
+		try {
+			await Notifications.scheduleNotificationAsync({
+				identifier: item.identifier,
+				content: {
+					title: stamp.title,
+					body: stamp.body,
+					data: { kind: "sudokuReminder", reminder: stamp },
+				},
+				trigger: item.trigger,
+			});
+		} catch (error) {
+			// Android stores a request before it sets its alarm: one whose alarm
+			// failed would look scheduled to the next sync.
+			await Notifications.cancelScheduledNotificationAsync(
+				item.identifier,
+			).catch(() => {});
+			throw error;
+		}
+		kept.add(item.identifier);
+		remember(want.filter((other) => kept.has(other.identifier)));
 	}
 	if (Platform.OS !== "android") return { blocked: false };
 	const channel = await Notifications.getNotificationChannelAsync(

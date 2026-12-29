@@ -42,6 +42,7 @@ export const STORAGE_KEYS = {
 	pushExplained: "arcade:push:explained",
 	/** The daily Sudoku reminder: on or off, and its local time (`sudoku-reminder`). */
 	sudokuReminder: "arcade:sudoku:reminder",
+	sudokuReminderDue: "arcade:sudoku:reminder:due",
 } as const;
 
 /** What was stored under this key, or `null` if nothing readable was. */
