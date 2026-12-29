@@ -20,6 +20,7 @@ import type { FunctionReturnType } from "convex/server";
 import { useCallback, useMemo } from "react";
 import { api, type Id } from "../../../convex/api";
 import { useQuery } from "../../../convex/query-cache";
+import { useHeartbeat } from "../../sessions/room/use-heartbeat";
 import { useRoomClosed } from "../../sessions/room/use-room-closed";
 import { useSeatedSession } from "../../sessions/use-seated-session";
 
@@ -41,6 +42,8 @@ export function useOnlineMatch(sessionId: string) {
 		bundle && { status: bundle.session.status },
 		seat?.participantId,
 	);
+	// A closed match is no seat to keep warm.
+	useHeartbeat(closed ? undefined : session.own);
 	const rollDice = useMutation(api.backgammon.rollDice);
 	const applyMove = useMutation(api.backgammon.applyMove);
 	const endTurnMutation = useMutation(api.backgammon.endTurn);

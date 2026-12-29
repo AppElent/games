@@ -6,7 +6,11 @@
  * times. With nobody yet, it asks to share the friend link.
  */
 import { gameErrorMessage } from "@arcadeclub/core/errors";
-import { liveFriendRoom, type TurnGameType } from "@arcadeclub/core/friends";
+import {
+	friendRoomInvite,
+	liveFriendRoom,
+	type TurnGameType,
+} from "@arcadeclub/core/friends";
 import { recentGameName } from "@arcadeclub/core/profile-text";
 import { useMutation } from "convex/react";
 import { type Href, useRouter } from "expo-router";
@@ -204,7 +208,7 @@ export function FriendsSection() {
 						const game = room
 							? recentGameName(t, room.gameType, room.variant ?? null)
 							: null;
-						const joinCode = room?.joinCode;
+						const invite = friendRoomInvite(room);
 						return (
 							<PersonRow
 								key={friend.playerId}
@@ -222,7 +226,7 @@ export function FriendsSection() {
 								first={incoming.length === 0 && index === 0}
 								testID={`friends-friend-${index}`}
 							>
-								{joinCode ? (
+								{invite ? (
 									<Button
 										compact
 										variant="secondary"
@@ -230,7 +234,7 @@ export function FriendsSection() {
 										onPress={() =>
 											router.push({
 												pathname: "/join",
-												params: { code: joinCode },
+												params: invite,
 											})
 										}
 										testID={`friends-join-${index}`}

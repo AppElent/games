@@ -4,6 +4,7 @@ import { CheckCircle2 } from "lucide-react";
 import { useState } from "react";
 import { useGuestId } from "#/lib/games/sessions";
 import { useGameAction } from "#/lib/games/use-game-action";
+import { useRoomPresence } from "#/lib/games/use-room-presence";
 import { fmt, useMessages } from "#/lib/i18n";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
@@ -22,6 +23,7 @@ export function QuizPlayerView({
 	const [pendingChoice, setPendingChoice] = useState("");
 	const { error, run } = useGameAction();
 	const guestId = useGuestId();
+	useRoomPresence(bundle.participants, participantId || undefined);
 	const state = bundle.quizState;
 	const question = state
 		? bundle.quizSet?.questions[state.currentQuestionIndex]

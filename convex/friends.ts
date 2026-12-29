@@ -88,8 +88,10 @@ const person = {
 const liveRoom = v.object({
 	gameType: gameTypeValidator,
 	variant: v.union(v.string(), v.null()),
-	// Only for a lobby that still takes players.
+	// Only for a lobby that still takes players: a room's code, or a
+	// two-seat game's share link while its second seat is open.
 	joinCode: v.union(v.string(), v.null()),
+	shareToken: v.union(v.string(), v.null()),
 	lastSeen: v.number(),
 });
 
@@ -235,6 +237,18 @@ async function tableVariant(ctx: ReadCtx, session: Doc<"gameSessions">) {
 	return table?.gameId ?? null;
 }
 
+/** Whether a two-seat game still has a seat for its share link to fill. */
+async function duelSeatFree(ctx: ReadCtx, session: Doc<"gameSessions">) {
+	const duel = DUELS.find(
+		(candidate) => candidate.gameType === session.gameType,
+	);
+	if (!duel) return false;
+	const state = await findGameState(ctx, duel.gameType, session._id);
+	if (!state) return false;
+	const row = state as unknown as SeatColumns<string, ParticipantId>;
+	return duel.seats.some((seat) => !occupant<string, ParticipantId>(row, seat));
+}
+
 /**
  * A friend's open room, from their latest seats: the lobby or game they
  * still sit in and were last seen at. The client decides from `lastSeen`
@@ -257,11 +271,13 @@ async function liveRoomOf(ctx: ReadCtx, userId: string) {
 			!GAMES_WITH_HEARTBEAT.has(session.gameType)
 		)
 			continue;
+		const open = session.status === "lobby" && !session.locked;
 		room = {
 			session,
-			joinCode:
-				session.status === "lobby" && !session.locked && session.joinCode
-					? session.joinCode
+			joinCode: open ? (session.joinCode ?? null) : null,
+			shareToken:
+				open && session.shareToken && (await duelSeatFree(ctx, session))
+					? session.shareToken
 					: null,
 			lastSeen: seat.lastSeen,
 		};

@@ -4,7 +4,7 @@
  * designs/profile/APP-1233-data-model.md.
  */
 import { isSilent } from "./presence";
-import { JOIN_CODE_ALPHABET } from "./sessions";
+import { type Invite, JOIN_CODE_ALPHABET } from "./sessions";
 
 /** The same alphabet as room codes: no 0/O or 1/I, which read alike. */
 export const FRIEND_CODE_ALPHABET = JOIN_CODE_ALPHABET;
@@ -144,6 +144,15 @@ export function liveFriendRoom<R extends { lastSeen: number }>(
 	now: number,
 ): R | null {
 	return room && !isSilent(room.lastSeen, now) ? room : null;
+}
+
+/** How to join a friend's open room: its code, or a two-seat game's share link. */
+export function friendRoomInvite(
+	room: { joinCode: string | null; shareToken?: string | null } | null,
+): Invite | null {
+	if (room?.joinCode) return { code: room.joinCode };
+	if (room?.shareToken) return { token: room.shareToken };
+	return null;
 }
 
 /**
