@@ -1,4 +1,7 @@
-import { getHitsterModeConfig } from "@arcadeclub/core/hitster";
+import {
+	getHitsterModeConfig,
+	getHitsterStealResult,
+} from "@arcadeclub/core/hitster";
 import {
 	getHitsterCard,
 	type HitsterCard,
@@ -359,6 +362,14 @@ export function RecapPanel({ bundle }: { bundle: HitsterBundle }) {
 				messages.games.hitster.bits,
 			)
 		: undefined;
+	const activeWonCard =
+		recap.cardWonByParticipantId === recap.activeParticipantId;
+	const stealResultText = {
+		won: recapText.stealWonCard,
+		missed: recapText.stealMissed,
+		activeRight: fmt(recapText.stealCorrectActiveRight, { name: activeName }),
+		beaten: recapText.stealCorrectBeaten,
+	};
 	return (
 		<div className="rounded-3xl border border-[var(--club-line)] bg-[var(--club-panel)] p-6">
 			<p className="text-xs font-bold uppercase tracking-wide text-[var(--club-soft)]">
@@ -435,11 +446,8 @@ export function RecapPanel({ bundle }: { bundle: HitsterBundle }) {
 									steal.participantId,
 									messages.games.hitster.bits,
 								),
-								result: steal.wonCard
-									? recapText.stealWonCard
-									: steal.correct
-										? recapText.stealCorrectTooLate
-										: recapText.stealMissed,
+								result:
+									stealResultText[getHitsterStealResult(steal, activeWonCard)],
 							})}
 						</li>
 					))}

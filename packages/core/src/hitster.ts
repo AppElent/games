@@ -348,6 +348,26 @@ function hitsterStealRequirementMet(
 }
 
 /**
+ * How a steal ended. A correct steal can lose two ways: the active player was
+ * right too (`activeRight`), or an earlier correct steal took the card first
+ * (`beaten`).
+ */
+export type HitsterStealResult = "won" | "missed" | "activeRight" | "beaten";
+
+export function getHitsterStealResult(
+	steal: { correct: boolean; wonCard: boolean },
+	activeWonCard: boolean,
+): HitsterStealResult {
+	if (steal.wonCard) {
+		return "won";
+	}
+	if (!steal.correct) {
+		return "missed";
+	}
+	return activeWonCard ? "activeRight" : "beaten";
+}
+
+/**
  * Judges claims in the order they came in. Steals only matter when the active
  * player failed to win the card: the earliest claim that meets the mode
  * requirement wins, the rest stay judged but win nothing.
