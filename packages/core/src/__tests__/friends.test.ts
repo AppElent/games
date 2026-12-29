@@ -11,6 +11,7 @@ import {
 	liveFriendRoom,
 	makeFriendCode,
 	normalizeFriendCode,
+	refusesFriendCodeEdit,
 	turnPath,
 } from "../friends";
 import { SEAT_SILENT_AFTER_MS } from "../presence";
@@ -158,5 +159,37 @@ describe("editFriendCode", () => {
 	it("follows edits that keep it a code or shorter", () => {
 		expect(editFriendCode("WX2YZ3", "WX2 YZ")).toBe("WX2YZ");
 		expect(editFriendCode("WX2YZ", "AWX2YZ")).toBe("AWX2YZ");
+	});
+
+	it("takes the code from a pasted friend link", () => {
+		expect(
+			editFriendCode(
+				"",
+				" https://arcade-club.appelent.nl/friend?code=k7qm2x ",
+			),
+		).toBe("K7QM2X");
+		expect(editFriendCode("WX2", "arcadeclub://friend?code=K7QM2X")).toBe(
+			"K7QM2X",
+		);
+	});
+
+	it("says which edits it refuses", () => {
+		expect(refusesFriendCodeEdit("WX2 YZ3A")).toBe(true);
+		expect(refusesFriendCodeEdit("https://arcade.test/join?code=WX2YZ3")).toBe(
+			true,
+		);
+		expect(
+			refusesFriendCodeEdit(" https://arcade.test/friend?code=wx2yz3 "),
+		).toBe(false);
+		expect(refusesFriendCodeEdit("WX2 YZ")).toBe(false);
+	});
+
+	it("refuses a join link or other long text as before", () => {
+		expect(
+			editFriendCode("WX2", "https://arcade-club.appelent.nl/join?code=K7QM2X"),
+		).toBe("WX2");
+		expect(
+			editFriendCode("WX2", "https://arcade-club.appelent.nl/friend?code=K7Q"),
+		).toBe("WX2");
 	});
 });
