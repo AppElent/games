@@ -123,6 +123,25 @@ describe("AddFriendSheet", () => {
 		});
 	});
 
+	it("opens the friend link screen for a pasted link that names its sharer, sending nothing", async () => {
+		const BO = "k57b2n8m4q6w1e3r5t7y9u0i2o4p6a8s";
+		const onClose = jest.fn();
+		mockRouter.push.mockClear();
+		await renderScreen(
+			<AddFriendSheet open code="K7QM2X" playerId={ME} onClose={onClose} />,
+		);
+		await fireEvent.changeText(
+			screen.getByTestId("add-friend-code"),
+			`arcadeclub://friend?code=wx2yz3&from=${BO}`,
+		);
+		expect(mockSend).not.toHaveBeenCalled();
+		expect(onClose).toHaveBeenCalled();
+		expect(mockRouter.push).toHaveBeenCalledWith({
+			pathname: "/friend",
+			params: { code: "WX2YZ3", from: BO },
+		});
+	});
+
 	it("sends the code a scanned friend QR carries, as if it were typed", async () => {
 		mockSend.mockResolvedValue("sent");
 		await renderScreen(

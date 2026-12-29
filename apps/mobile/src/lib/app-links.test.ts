@@ -31,6 +31,20 @@ describe("friend links", () => {
 		).toBe("/friend");
 	});
 
+	it("refuses a value with more after another equals sign, rather than cut it down", () => {
+		const from = "k57b2n8m4q6w1e3r5t7y9u0i2o4p6a8s";
+		expect(
+			appLinks.systemPath(
+				`https://${APP_LINK_HOST}/friend?code=ABC234=extra&from=${from}`,
+			),
+		).toBe("/friend");
+		expect(
+			appLinks.systemPath(
+				`https://${APP_LINK_HOST}/friend?code=ABC234&from=${from}=x`,
+			),
+		).toBe("/friend?code=ABC234");
+	});
+
 	it("opens the friend screen without a code it cannot read", () => {
 		expect(appLinks.systemPath(`https://${APP_LINK_HOST}/friend?code=0O`)).toBe(
 			"/friend",

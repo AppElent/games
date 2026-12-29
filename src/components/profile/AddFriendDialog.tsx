@@ -9,9 +9,11 @@ import {
 	formatFriendCode,
 	friendLinkPath,
 	isFriendCode,
+	namedFriendLinkOf,
 	normalizeFriendCode,
 	refusesFriendCodeEdit,
 } from "@arcadeclub/core/friends";
+import { useNavigate } from "@tanstack/react-router";
 import { useMutation } from "convex/react";
 import { Check, Copy, Share2 } from "lucide-react";
 import QRCode from "qrcode";
@@ -187,6 +189,7 @@ export function AddFriendDialog({
 	const [error, setError] = useState("");
 	const [copied, setCopied] = useState(false);
 	const selection = useSelectionBeforeInput();
+	const navigate = useNavigate();
 	const { code, url, getOwn } = link;
 
 	useEffect(() => {
@@ -295,6 +298,14 @@ export function AddFriendDialog({
 					value={formatFriendCode(theirs)}
 					onChange={(event) => {
 						const typed = event.target.value;
+						// A pasted link that names its sharer opens the page that
+						// shows who it is, and sends only once the player confirms.
+						const named = namedFriendLinkOf(typed);
+						if (named) {
+							onClose();
+							void navigate({ to: "/friend", search: named });
+							return;
+						}
 						const before = selection.before.current;
 						selection.before.current = null;
 						if (refusesFriendCodeEdit(typed))

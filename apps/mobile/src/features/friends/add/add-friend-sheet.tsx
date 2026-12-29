@@ -11,6 +11,7 @@ import {
 	editFriendCode,
 	formatFriendCode,
 	isFriendCode,
+	namedFriendLinkOf,
 	normalizeFriendCode,
 } from "@arcadeclub/core/friends";
 import { useMutation } from "convex/react";
@@ -88,6 +89,13 @@ export function AddFriendSheet({
 		setScanning(false);
 		sending.reset();
 		onClose();
+	};
+
+	// A link that names its sharer, scanned or pasted, opens its own screen,
+	// which shows who it is and sends only once the player confirms.
+	const openNamed = (link: { code: string; from: string }) => {
+		close();
+		router.push({ pathname: "/friend", params: link });
 	};
 
 	// One request at a time, whether typed or scanned: a second press before
@@ -173,14 +181,8 @@ export function AddFriendSheet({
 					<FriendScanner
 						onCode={(scanned, from) => {
 							setScanning(false);
-							// A link that names its sharer opens its own screen, which
-							// shows who it is and sends only once the player confirms.
 							if (from) {
-								close();
-								router.push({
-									pathname: "/friend",
-									params: { code: scanned, from },
-								});
+								openNamed({ code: scanned, from });
 								return;
 							}
 							// Kept in the field, so a failed request can be sent again.
@@ -214,6 +216,11 @@ export function AddFriendSheet({
 							value={theirs}
 							placeholder={sheet.codePlaceholder}
 							onChangeText={(text) => {
+								const named = namedFriendLinkOf(text);
+								if (named) {
+									openNamed(named);
+									return;
+								}
 								setTheirs((current) => editFriendCode(current, text));
 								setResult(null);
 							}}

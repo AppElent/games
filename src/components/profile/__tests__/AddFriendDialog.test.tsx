@@ -13,19 +13,21 @@ vi.mock("convex/react", () => ({
 			? calls.sendRequest
 			: calls.ensureFriendLink,
 }));
+const navigate = vi.fn();
+vi.mock("@tanstack/react-router", () => ({ useNavigate: () => navigate }));
 vi.mock("@clerk/react", () => ({
 	useUser: () => ({ user: { id: "user_ada", firstName: "Ada" } }),
 }));
 
 const ADA = "jd7a5k1m9x3c8v2b6n4q0w5e7r1t3y9u";
 
-function open(code: string | null = "K7QM2X") {
+function open(code: string | null = "K7QM2X", onClose = vi.fn()) {
 	render(
 		<LocaleProvider initialLocale="en">
 			<AddFriendDialog
 				code={code}
 				playerId={code ? ADA : null}
-				onClose={vi.fn()}
+				onClose={onClose}
 			/>
 		</LocaleProvider>,
 	);
@@ -43,6 +45,22 @@ describe("AddFriendDialog", () => {
 		cleanup();
 		calls.sendRequest.mockReset();
 		calls.ensureFriendLink.mockReset();
+		navigate.mockReset();
+	});
+
+	it("opens the friend page for a pasted link that names its sharer, sending nothing", () => {
+		const BO = "k57b2n8m4q6w1e3r5t7y9u0i2o4p6a8s";
+		const onClose = vi.fn();
+		open("K7QM2X", onClose);
+		fireEvent.change(screen.getByLabelText("Their code"), {
+			target: { value: ` https://arcade.test/friend?code=wx2yz3&from=${BO} ` },
+		});
+		expect(onClose).toHaveBeenCalled();
+		expect(navigate).toHaveBeenCalledWith({
+			to: "/friend",
+			search: { code: "WX2YZ3", from: BO },
+		});
+		expect(calls.sendRequest).not.toHaveBeenCalled();
 	});
 
 	it("shows the account's code spaced for reading aloud", () => {

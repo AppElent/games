@@ -75,7 +75,11 @@ function pickQuery(link: QueryLink, read: (key: string) => string | undefined) {
 function parseQuery(query: string): Map<string, string> {
 	const values = new Map<string, string>();
 	for (const pair of query.split("&")) {
-		const [rawKey = "", rawValue = ""] = pair.split("=", 2);
+		// Split at the first "=" only: a value with more in it stays whole, so
+		// its check refuses it rather than seeing a cut-down valid value.
+		const at = pair.indexOf("=");
+		const rawKey = at === -1 ? pair : pair.slice(0, at);
+		const rawValue = at === -1 ? "" : pair.slice(at + 1);
 		const key = decode(rawKey);
 		const value = decode(rawValue);
 		if (key && value !== null && !values.has(key)) values.set(key, value);

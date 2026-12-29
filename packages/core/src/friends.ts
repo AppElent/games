@@ -141,6 +141,19 @@ export function friendLinkFromOf(text: string): string | null {
 }
 
 /**
+ * A friend link that names its sharer, as its code and `from`: pasted or
+ * scanned, it opens the confirm that shows who sent it, never a straight
+ * send. Null for anything else, a code-only link included.
+ */
+export function namedFriendLinkOf(
+	text: string,
+): { code: string; from: string } | null {
+	const code = friendCodeFromLink(text);
+	const from = friendLinkFromOf(text);
+	return code !== null && from !== null ? { code, from } : null;
+}
+
+/**
  * A link's code as it must be written: exactly a code, any case, nothing
  * else in it. Unlike a typed code (`normalizeFriendCode`), a link's value
  * with more in it is refused, never cut down to a code. Null otherwise.

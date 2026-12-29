@@ -13,6 +13,7 @@ import {
 	isFriendLinkFrom,
 	liveFriendRoom,
 	makeFriendCode,
+	namedFriendLinkOf,
 	normalizeFriendCode,
 	refusesFriendCodeEdit,
 	turnPath,
@@ -242,5 +243,25 @@ describe("editFriendCode", () => {
 		expect(
 			editFriendCode("WX2", "https://arcade-club.appelent.nl/friend?code=K7Q"),
 		).toBe("WX2");
+	});
+});
+
+describe("namedFriendLinkOf", () => {
+	const from = "k57b2n8m4q6w1e3r5t7y9u0i2o4p6a8s";
+	it("reads a link that names its sharer", () => {
+		expect(
+			namedFriendLinkOf(
+				` https://arcade.test/friend?code=abc234&from=${from} `,
+			),
+		).toEqual({ code: "ABC234", from });
+	});
+	it("is null for a code-only link, a bad from, or a code", () => {
+		expect(
+			namedFriendLinkOf("https://arcade.test/friend?code=ABC234"),
+		).toBeNull();
+		expect(
+			namedFriendLinkOf("https://arcade.test/friend?code=ABC234&from=%2Fx"),
+		).toBeNull();
+		expect(namedFriendLinkOf("ABC234")).toBeNull();
 	});
 });
