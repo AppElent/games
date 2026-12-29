@@ -45,4 +45,12 @@ describe("Show on TV", () => {
 			expect(staging).toBe("arcade-club-stg.appelent.nl/tv");
 		});
 	});
+
+	it("names the production site when the web origin is empty", () => {
+		jest.isolateModules(() => {
+			jest.doMock("../../../env", () => ({ env: { webOrigin: "" } }));
+			const { TV_ADDRESS: local } = require("./show-on-tv");
+			expect(local).toBe("arcade-club.appelent.nl/tv");
+		});
+	});
 });

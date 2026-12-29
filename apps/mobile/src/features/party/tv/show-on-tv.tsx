@@ -19,11 +19,11 @@ import { AppText } from "../../../ui/text";
 
 /**
  * The TV address on this build's web: staging and preview builds point at
- * their own web (`EXPO_PUBLIC_WEB_ORIGIN`). A local build without one names
- * the production site, the web the app's links belong to.
+ * their own web (`EXPO_PUBLIC_WEB_ORIGIN`). A local build without one (unset
+ * or empty) names the production site, the web the app's links belong to.
  */
 export const TV_ADDRESS = siteAddress(
-	env.webOrigin ?? `https://${APP_LINK_HOST}`,
+	env.webOrigin || `https://${APP_LINK_HOST}`,
 	"/tv",
 );
 
