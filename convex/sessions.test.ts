@@ -64,14 +64,14 @@ function asUser(t: T, subject = "user_joiner") {
 	return t.withIdentity({ subject });
 }
 
-/** Adds guest rows until the room holds `MAX_ROOM_PARTICIPANTS`, the first one kicked. */
+/** Adds guest rows until one slot is left below `MAX_ROOM_PARTICIPANTS`, the first one kicked. */
 async function fillRoom(t: T, sessionId: SessionId) {
 	await t.run(async (ctx) => {
 		const rows = await ctx.db
 			.query("sessionParticipants")
 			.withIndex("by_session", (q) => q.eq("sessionId", sessionId))
 			.collect();
-		for (let i = rows.length; i < MAX_ROOM_PARTICIPANTS; i++) {
+		for (let i = rows.length; i < MAX_ROOM_PARTICIPANTS - 1; i++) {
 			await ctx.db.insert("sessionParticipants", {
 				sessionId,
 				guestId: guestIdOf(`filler-${i}`),
@@ -478,6 +478,7 @@ describe("joinByCode", () => {
 		const { sessionId, joinCode } = await room(t);
 		const known = await joinWithCode(t, joinCode, guestIdOf("known"));
 		await fillRoom(t, sessionId);
+		await joinWithCode(t, joinCode, guestIdOf("last"), { asSpectator: true });
 		await expectCode(joinWithCode(t, joinCode, guestIdOf("new")), "roomFull");
 		await expectCode(
 			asUser(t).mutation(api.sessions.joinByCode, {
@@ -622,6 +623,9 @@ describe("joinByToken", () => {
 		const { sessionId, shareToken } = await challenge(t);
 		const known = await joinWithToken(t, shareToken, guestIdOf("known"));
 		await fillRoom(t, sessionId);
+		await joinWithToken(t, shareToken, guestIdOf("last"), {
+			asSpectator: true,
+		});
 		await expectCode(
 			joinWithToken(t, shareToken, guestIdOf("new")),
 			"roomFull",
