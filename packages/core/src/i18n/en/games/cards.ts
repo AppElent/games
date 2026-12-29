@@ -296,8 +296,7 @@ export const cards = {
 		voidTrump: "No {suit} left: play a trump.",
 		voidOvertrump: "No {suit} left: play a higher trump.",
 		voidNoUndertrump: "No {suit} left: any card but a lower trump.",
-		voidCleanFirstTrick:
-			"No {suit} left: any card without points on the first trick.",
+		voidCleanFirstTrick: "No {suit} left: no penalty cards on the first trick.",
 		overtrump: "Trumps led: play a higher trump.",
 		roem: "Roem +{points}",
 		roemKinds: {
@@ -651,7 +650,7 @@ export const cards = {
 				"Nobody leads {suit} until one has been played, unless they hold nothing else.",
 			breakingAlso: "Playing the {card} breaks them too.",
 			cleanFirstTrick:
-				"On the first trick, a player who can't follow suit may not play a card worth points, unless they hold nothing else.",
+				"On the first trick, a player who can't follow suit may not play a penalty card, unless they hold nothing else.",
 			pointSuit: {
 				one: "Every card in {suit}: {count} point",
 				other: "Every card in {suit}: {count} points",
@@ -934,7 +933,7 @@ export const cards = {
 					hint: "Taking every point card still counts against you.",
 				},
 				cleanFirstTrick: {
-					label: "No points on the first trick",
+					label: "No penalty cards on the first trick",
 					hint: "Can't follow on the first trick? No hearts or queen of spades, unless that's all you have.",
 				},
 			},

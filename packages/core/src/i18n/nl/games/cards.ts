@@ -298,7 +298,7 @@ export const cards = {
 		voidOvertrump: "Geen {suit} meer: troef hoger.",
 		voidNoUndertrump: "Geen {suit} meer: elke kaart behalve een lagere troef.",
 		voidCleanFirstTrick:
-			"Geen {suit} meer: elke kaart zonder punten in de eerste slag.",
+			"Geen {suit} meer: geen strafkaarten in de eerste slag.",
 		overtrump: "Troef gevraagd: troef hoger.",
 		roem: "Roem +{points}",
 		roemKinds: {
@@ -657,7 +657,7 @@ export const cards = {
 				"Niemand komt uit met {suit} voordat er een gespeeld is, tenzij je niets anders hebt.",
 			breakingAlso: "Wie {card} speelt, breekt ze ook.",
 			cleanFirstTrick:
-				"Wie in de eerste slag geen kleur kan bekennen, mag geen kaart met punten spelen, tenzij je niets anders hebt.",
+				"Wie in de eerste slag geen kleur kan bekennen, mag geen strafkaart spelen, tenzij je niets anders hebt.",
 			pointSuit: {
 				one: "Elke kaart in {suit}: {count} punt",
 				other: "Elke kaart in {suit}: {count} punten",
@@ -941,7 +941,7 @@ export const cards = {
 					hint: "Wie alle strafkaarten pakt, krijgt gewoon alle punten.",
 				},
 				cleanFirstTrick: {
-					label: "Geen punten in de eerste slag",
+					label: "Geen strafkaarten in de eerste slag",
 					hint: "Kun je in de eerste slag niet bekennen? Geen harten of schoppenvrouw, tenzij je niets anders hebt.",
 				},
 			},

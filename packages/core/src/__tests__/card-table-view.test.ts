@@ -1135,7 +1135,7 @@ describe("tricksHint", () => {
 			legal: ["D2#0"],
 		});
 		expect(tricksHint(view, 1, words, clean)).toBe(
-			"No clubs left: any card without points on the first trick.",
+			"No clubs left: no penalty cards on the first trick.",
 		);
 		const onlyPoints = tricksView({
 			trick,
