@@ -282,6 +282,13 @@ export const EXPORT: { [T in TableNames]: ExportTreatment<T> } = {
 				.withIndex("by_session", (q) => q.eq("sessionId", sessionId)),
 		view: ({ solution: _solution, ...state }) => state,
 	},
+	sudokuInputSettings: {
+		owned: (db, userId) =>
+			db
+				.query("sudokuInputSettings")
+				.withIndex("by_user", (q) => q.eq("userId", userId)),
+		view: ({ userId: _owner, ...settings }) => settings,
+	},
 	sudokuDailyResults: {
 		owned: (db, userId) =>
 			db

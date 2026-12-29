@@ -19,6 +19,8 @@ const auth = vi.hoisted(() => ({
 }));
 vi.mock("@clerk/react", () => ({ useAuth: () => auth }));
 vi.mock("convex/react", () => ({
+	useConvexAuth: () => ({ isAuthenticated: false, isLoading: false }),
+	useQuery: () => undefined,
 	useMutation: (ref: Parameters<typeof getFunctionName>[0]) => {
 		const name = getFunctionName(ref);
 		return (args: unknown) => {

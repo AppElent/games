@@ -10,9 +10,9 @@ import {
 } from "@arcadeclub/core/sudoku-input";
 import { fireEvent, screen } from "@testing-library/react-native";
 import { renderScreen } from "../../../../test/render-screen";
-import { remove, STORAGE_KEYS, writeJson } from "../../../storage/local-store";
 import type { GridSave } from "../saves/sudoku-save-store";
 import { SudokuGameScreen } from "./sudoku-game-screen";
+import { sudokuInputSettings } from "./use-sudoku-input-settings";
 
 // What the next Hint press finds; null when no technique applies.
 let mockFound: SudokuHint | null = null;
@@ -45,10 +45,10 @@ const badge = sudoku.inputSettings.hintLevels.intermediate;
 
 async function pressHint(settings?: Partial<SudokuInputSettings>) {
 	if (settings) {
-		writeJson(STORAGE_KEYS.sudokuInputSettings, {
-			...DEFAULT_SUDOKU_INPUT_SETTINGS,
-			...settings,
-		});
+		sudokuInputSettings.change(
+			{ ...DEFAULT_SUDOKU_INPUT_SETTINGS, ...settings },
+			null,
+		);
 	}
 	await renderScreen(<SudokuGameScreen save={save} />);
 	await fireEvent.press(screen.getByLabelText(sudoku.keypad.hint));
@@ -57,7 +57,7 @@ async function pressHint(settings?: Partial<SudokuInputSettings>) {
 describe("sudoku hint card", () => {
 	beforeEach(() => {
 		mockFound = null;
-		remove(STORAGE_KEYS.sudokuInputSettings);
+		sudokuInputSettings.change(DEFAULT_SUDOKU_INPUT_SETTINGS, null);
 	});
 
 	it("shows the hint's level", async () => {

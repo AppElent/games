@@ -23,11 +23,7 @@ import {
 	rememberHint,
 	type SudokuHint,
 } from "@arcadeclub/core/sudoku-hints";
-import {
-	nextTapMode,
-	type SudokuInputSettings,
-	tapCell,
-} from "@arcadeclub/core/sudoku-input";
+import { nextTapMode, tapCell } from "@arcadeclub/core/sudoku-input";
 import {
 	boardConflictsWithCages,
 	isBoardSolved,
@@ -35,10 +31,7 @@ import {
 import { useMutation } from "convex/react";
 import { RotateCcw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-	loadSudokuInputSettings,
-	saveSudokuInputSettings,
-} from "#/lib/games/sudoku-input-settings";
+import { useSudokuInputSettings } from "#/lib/games/sudoku-input-settings";
 import { renameLocalSudokuSession } from "#/lib/games/sudoku-local";
 import { fmt, useMessages } from "#/lib/i18n";
 import { api } from "../../../convex/_generated/api";
@@ -95,7 +88,7 @@ export function SudokuGame({
 	const [selectedCell, setSelectedCell] = useState<number | null>(null);
 	const [mode, setMode] = useState<SudokuInputMode>("digit");
 	// Rendered only once the Convex bundle has loaded, so never on the server.
-	const [inputSettings, setInputSettings] = useState(loadSudokuInputSettings);
+	const [inputSettings, changeInputSettings] = useSudokuInputSettings();
 	// Set when a tap or Space cycles the mode, so screen readers hear it.
 	const [modeAnnounced, setModeAnnounced] = useState(false);
 	const [autoCleanup, setAutoCleanup] = useState(state.autoCleanup);
@@ -253,11 +246,6 @@ export function SudokuGame({
 		},
 		[selectedCell, cycleMode],
 	);
-
-	const changeInputSettings = useCallback((next: SudokuInputSettings) => {
-		setInputSettings(next);
-		saveSudokuInputSettings(next);
-	}, []);
 
 	/** Counts a hint on a daily, and saves the count without a move. */
 	const hintShown = useCallback(() => {

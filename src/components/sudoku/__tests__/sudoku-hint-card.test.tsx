@@ -24,6 +24,8 @@ vi.mock("@arcadeclub/core/sudoku-hints", async (importOriginal) => ({
 }));
 vi.mock("@clerk/react", () => ({ useAuth: () => ({ isSignedIn: false }) }));
 vi.mock("convex/react", () => ({
+	useConvexAuth: () => ({ isAuthenticated: false, isLoading: false }),
+	useQuery: () => undefined,
 	useMutation: () => () => Promise.resolve(null),
 }));
 vi.mock("@tanstack/react-router", () => ({ Link: () => null }));

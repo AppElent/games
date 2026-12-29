@@ -50,6 +50,7 @@ import type * as sessions from "../sessions.js";
 import type * as signalWords from "../signalWords.js";
 import type * as sudoku from "../sudoku.js";
 import type * as sudokuDaily from "../sudokuDaily.js";
+import type * as sudokuSettings from "../sudokuSettings.js";
 import type * as workbench from "../workbench.js";
 
 import type {
@@ -101,6 +102,7 @@ declare const fullApi: ApiFromModules<{
   signalWords: typeof signalWords;
   sudoku: typeof sudoku;
   sudokuDaily: typeof sudokuDaily;
+  sudokuSettings: typeof sudokuSettings;
   workbench: typeof workbench;
 }>;
 

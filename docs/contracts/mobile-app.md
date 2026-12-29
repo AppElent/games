@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing which games the Arcade Club mobile app offers, or how it talks to Convex and stores seats and saves.
-version: 1.8.0
+version: 1.9.0
 status: current
 ---
 
@@ -72,6 +72,15 @@ the [mobile runbook](../runbooks/mobile.md).
   sessions (web ones too) beside the phone's pending puzzles; removing an account
   puzzle only hides it on that device. The web's list shows the account's sessions
   the same way.
+- Sudoku input settings (tap cycle, corner-note layout, hints) are kept on the device,
+  so a guest's stay there. A signed-in player's also follow them to every device, web
+  and phone (`api.sudokuSettings`, shared logic in `@arcadeclub/core/sudoku-input-sync`,
+  the phone's mounted at the root): at sign-in the device offers its settings, which
+  the account keeps only when it has none, and then takes the account's. A change is
+  kept on the device first and marked pending for the account, so one made offline is
+  sent once the phone is back online (at the next foreground or app start); until then
+  the account's older settings do not undo it. Both calls name the account
+  (`expectedSubject`).
 - The Sudoku screen opens with today's [daily Sudoku](sudoku-daily.md).
 - On iOS, Sudoku scans a paper puzzle from the camera or the photo library
   (`/sudoku/scan`). Apple Vision finds the grid and reads digits on the device
