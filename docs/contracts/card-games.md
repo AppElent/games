@@ -165,7 +165,8 @@ House rules are shallow patches on these fields, as in the other families.
   trump by rank, side ace, king and queen (guarded or not), long and short side suit
   adds the tricks it took in bot-against-bot play at that player count
   (`BID_WEIGHTS`, rounded a little low because that meets more bids). Without trump
-  it counts aces and guarded kings. It then wins as cheaply as it can while short of
+  it counts aces, guarded kings and queens with two more of their suit, worth less
+  at a fuller table. It then wins as cheaply as it can while short of
   its bid and loses with its highest losing card once it has it. Refitting the
   weights: play whole bot matches per player count, regress tricks taken on those
   counts, and check `bidsMet` in `boerenbridge.test.ts` does not drop.

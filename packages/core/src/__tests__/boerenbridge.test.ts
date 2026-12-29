@@ -153,9 +153,16 @@ describe("the round schedule", () => {
 		expect(matchLength(words, game, ["shortHands"], 3)).toBe(
 			"13 rounds, up to 7 cards each.",
 		);
-		// Friends still joining: the range over every table size.
+		// Friends still joining: the range over every table size, or one
+		// length when a capped hand makes every size play the same match.
 		expect(matchLength(words, game, [], null)).toBe(
 			"From 13 rounds at 7 players to 33 at 3.",
+		);
+		expect(matchLength(words, game, ["shortHands"], null)).toBe(
+			"13 rounds, up to 7 cards each.",
+		);
+		expect(matchLength(words, game, ["shortHands", "upOnly"], null)).toBe(
+			"7 rounds, up to 7 cards each.",
 		);
 		expect(matchLength(words, getCardGame("hartenjagen"), [], 4)).toBeNull();
 	});
@@ -555,6 +562,7 @@ describe("the computer player", () => {
 		for (let seed = 1; seed <= seeds; seed += 1) {
 			const random = mulberry32(seed * 7919 + seats);
 			let state = createCardGame(game, [], seats, random) as TricksState;
+			let scored = 0;
 			while (state.phase !== "finished") {
 				const move = botMove(game, [], state, everyone, random);
 				if (!move) throw new Error("stuck");
@@ -566,17 +574,18 @@ describe("the computer player", () => {
 					move.action,
 					random,
 				) as TricksState;
-				// Bids and tricks stay on the table until the next deal.
-				if (state.phase === "roundOver" || state.phase === "finished") {
-					if (state.scores.length > bids / seats) {
-						state.bids?.forEach((bid, seat) => {
-							bids += 1;
-							if (bid === state.tricksTaken[seat]) met += 1;
-						});
-					}
+				// A deal is scored once; its bids and tricks stay until the next one.
+				if (state.scores.length > scored) {
+					scored = state.scores.length;
+					state.bids?.forEach((bid, seat) => {
+						bids += 1;
+						if (bid === state.tricksTaken[seat]) met += 1;
+					});
 				}
 			}
 		}
+		// Every seat bids in every deal of every match.
+		expect(bids).toBe(seeds * seats * (dealsInMatch(rulesWith(), seats) ?? 0));
 		return met / bids;
 	}
 

@@ -288,6 +288,15 @@ export function matchLength(
 	}
 	const fewest = scheduleLength(game, options, game.players.max);
 	const most = scheduleLength(game, options, game.players.min);
+	if (
+		fewest &&
+		most &&
+		fewest.rounds === most.rounds &&
+		fewest.cards === most.cards
+	) {
+		// A capped hand can make every table size play the same match.
+		return fmt(cards.setup.matchLength, most);
+	}
 	return fewest && most
 		? fmt(cards.setup.matchLengthRange, {
 				fewest: fewest.rounds,
