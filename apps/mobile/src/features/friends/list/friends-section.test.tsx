@@ -10,7 +10,10 @@ const copy = messages.en.profile.friends;
 const mockRouter = { push: jest.fn() };
 const mockMutations: Record<string, jest.Mock> = {};
 
-jest.mock("expo-router", () => ({ useRouter: () => mockRouter }));
+jest.mock("expo-router", () => ({
+	useRouter: () => mockRouter,
+	useFocusEffect: jest.fn(),
+}));
 jest.mock("@clerk/expo", () => ({
 	useAuth: () => ({ isSignedIn: true, userId: "user_me" }),
 	useUser: () => ({ user: { firstName: "Eric" } }),

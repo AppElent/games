@@ -5,7 +5,8 @@
  */
 import { gameErrorMessage } from "@arcadeclub/core/errors";
 import { useMutation } from "convex/react";
-import { useState } from "react";
+import { useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { api } from "../../../convex/api";
 import { usePaginatedQuery } from "../../../convex/query-cache";
@@ -23,7 +24,18 @@ import { PersonRow } from "../components/person-row";
 /** Blocked players fetched per page (the server allows up to 50). */
 const BLOCKS_PAGE = 50;
 
+/**
+ * Profile's tab stays mounted after you leave it, so leaving restarts the
+ * list: it closes, and only its first page stays subscribed, like the rest
+ * of Profile's reads.
+ */
 export function BlockedList() {
+	const [visit, setVisit] = useState(0);
+	useFocusEffect(useCallback(() => () => setVisit((value) => value + 1), []));
+	return <BlockedPages key={visit} />;
+}
+
+function BlockedPages() {
 	const { t } = useI18n();
 	const copy = t.profile.friends.blocked;
 	const { ready } = useBackendAuthReady();
@@ -87,12 +99,15 @@ export function BlockedList() {
 								))}
 							</PeopleList>
 						) : null}
-						{status === "CanLoadMore" ? (
+						{status === "CanLoadMore" || status === "LoadingMore" ? (
 							<View style={styles.toggle}>
 								<Button
 									variant="plain"
 									compact
-									label={copy.more}
+									label={
+										status === "LoadingMore" ? t.profile.loading : copy.more
+									}
+									disabled={status === "LoadingMore"}
 									onPress={() => loadMore(BLOCKS_PAGE)}
 									testID="friends-blocked-more"
 								/>

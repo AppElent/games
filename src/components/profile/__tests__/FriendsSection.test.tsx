@@ -358,6 +358,10 @@ describe("FriendsSection", () => {
 		results.set("friends:blocked:status", "LoadingMore");
 		rerender(section());
 		expect(screen.queryByText("You haven't blocked anyone.")).toBeNull();
+		expect(
+			(screen.getByRole("button", { name: "Loading…" }) as HTMLButtonElement)
+				.disabled,
+		).toBe(true);
 
 		results.set("friends:blocked:status", "Exhausted");
 		rerender(section());

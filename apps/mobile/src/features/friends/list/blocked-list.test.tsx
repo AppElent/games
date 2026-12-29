@@ -1,6 +1,8 @@
 import { messages } from "@arcadeclub/core/messages";
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { getFunctionName } from "convex/server";
+import { useFocusEffect } from "expo-router";
+import { useEffect } from "react";
 import { renderScreen } from "../../../../test/render-screen";
 import { usePaginatedQuery } from "../../../convex/query-cache";
 import { BlockedList } from "./blocked-list";
@@ -98,10 +100,42 @@ describe("BlockedList", () => {
 		status = "LoadingMore";
 		await view.rerender(<BlockedList />);
 		expect(screen.queryByText(copy.blocked.empty)).toBeNull();
+		expect(screen.getByTestId("friends-blocked-more")).toBeDisabled();
+		expect(screen.getByText(messages.en.profile.loading)).toBeTruthy();
 
 		status = "Exhausted";
 		await view.rerender(<BlockedList />);
 		expect(screen.getByText(copy.blocked.empty)).toBeTruthy();
+	});
+
+	it("drops its extra pages and closes when you leave Profile", async () => {
+		const pages = { mounted: 0, released: 0 };
+		jest.mocked(usePaginatedQuery).mockImplementation((() => {
+			// One subscription per mounted list, released when it unmounts.
+			useEffect(() => {
+				pages.mounted++;
+				return () => {
+					pages.released++;
+				};
+			}, []);
+			return { results: blocked, status, loadMore };
+		}) as never);
+		blocked = [row("b1", "Cat")];
+		status = "CanLoadMore";
+		await renderScreen(<BlockedList />);
+		await fireEvent.press(screen.getByTestId("friends-blocked-toggle"));
+		expect(screen.getByText(copy.blocked.more)).toBeTruthy();
+
+		const focus = jest.mocked(useFocusEffect).mock.lastCall?.[0];
+		if (!focus) throw new Error("no focus effect");
+		const leave = focus();
+		await act(async () => {
+			if (typeof leave === "function") leave();
+		});
+
+		expect(pages).toEqual({ mounted: 2, released: 1 });
+		expect(screen.getByText(copy.blocked.show)).toBeTruthy();
+		expect(screen.queryByText(copy.blocked.more)).toBeNull();
 	});
 
 	it("shows why an unblock failed", async () => {

@@ -437,7 +437,8 @@ function ShareTimes({
  * shows only once every page is in.
  */
 function BlockedPlayers({ onError }: { onError: (message: string) => void }) {
-	const copy = useMessages().profile.friends.blocked;
+	const messages = useMessages();
+	const copy = messages.profile.friends.blocked;
 	const {
 		results: blocked,
 		status,
@@ -506,13 +507,14 @@ function BlockedPlayers({ onError }: { onError: (message: string) => void }) {
 							</ul>
 						</>
 					)}
-					{status === "CanLoadMore" ? (
+					{status === "CanLoadMore" || status === "LoadingMore" ? (
 						<button
 							type="button"
+							disabled={status === "LoadingMore"}
 							onClick={() => loadMore(BLOCKS_PAGE)}
 							className={SECONDARY}
 						>
-							{copy.more}
+							{status === "LoadingMore" ? messages.profile.loading : copy.more}
 						</button>
 					) : null}
 				</div>

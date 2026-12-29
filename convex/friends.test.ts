@@ -611,7 +611,11 @@ describe("blocking", () => {
 		expect(fresh?.blockId).not.toBe(old.blockId);
 
 		// A delayed duplicate of the first unblock, before and after the lift.
+		// Before: it leaves the old row to its scheduled run.
 		await as(t, ANN).mutation(api.friends.unblock, { blockId: old.blockId });
+		expect(
+			(await t.run((ctx) => ctx.db.get(old.blockId)))?.liftingAt,
+		).toBeDefined();
 		await t.finishAllScheduledFunctions(vi.runAllTimers);
 		await as(t, ANN).mutation(api.friends.unblock, { blockId: old.blockId });
 
