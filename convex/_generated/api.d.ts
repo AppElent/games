@@ -51,6 +51,7 @@ import type * as signalWords from "../signalWords.js";
 import type * as sudoku from "../sudoku.js";
 import type * as sudokuDaily from "../sudokuDaily.js";
 import type * as workbench from "../workbench.js";
+import type * as zzDevPatch from "../zzDevPatch.js";
 
 import type {
   ApiFromModules,
@@ -102,6 +103,7 @@ declare const fullApi: ApiFromModules<{
   sudoku: typeof sudoku;
   sudokuDaily: typeof sudokuDaily;
   workbench: typeof workbench;
+  zzDevPatch: typeof zzDevPatch;
 }>;
 
 /**

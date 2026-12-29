@@ -116,6 +116,7 @@ function rummyView(over: Partial<RummyView> = {}): RummyView {
 		handCounts: [5, 5],
 		hand: [],
 		takenDiscard: null,
+		discardToUse: null,
 		scores: [],
 		totals: [0, 0],
 		roundWinner: null,
@@ -681,6 +682,7 @@ describe("rummyHint", () => {
 		const full = rummyView({
 			hand: [...hand, "SK#0"],
 			takenDiscard: "SK#0",
+			discardToUse: "SK#0",
 		});
 		const turnWith = (selected: CardId[]) =>
 			rummyTurn({ view: full, rules: using, you: 0, selected, staged: [] });
@@ -708,11 +710,11 @@ describe("rummyHint", () => {
 				{ serverErrors: en.serverErrors, words },
 			),
 		).toBe(cards.rummy.drawUseHint);
-		// Without the rule, the same hand may discard as before.
+		// Once the card is laid the turn ends as before.
 		expect(
 			rummyTurn({
-				view: full,
-				rules: rummyRules,
+				view: { ...full, discardToUse: null },
+				rules: using,
 				you: 0,
 				selected: ["H2#0"],
 				staged: [],

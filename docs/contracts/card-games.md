@@ -45,10 +45,14 @@ seat claims, read [the decision](../adr/0001-card-games-use-rule-families-and-co
   (`outInOneMultiplier`) multiplies the others' penalty points when the winner
   opened and went out on the same turn (`openedThisTurn`); the round summary and the
   `roundEnd` caption (`inOne`) say so. `discardMustBeUsed` lets a seat take the top
-  discard only when `discardPlan` finds a lay-down for it this turn, refused with
-  `cardsDiscardMustBeUsed`; the turn's first lay-down must then use it and discarding
-  waits until it has (`cardsUseDiscardFirst`). It shares the `discard` group with
-  `stockOnly`. Bots follow the same plan. Both new state fields are optional.
+  discard only when `discardPlan` finds a way to lay it this turn: a new meld with it
+  (with the opening points if the seat has not opened), or, once open, a place on the
+  table, refused with `cardsDiscardMustBeUsed`. Other lay-downs may come first, but
+  none may leave the card without such a way (`cardsKeepDiscardUsable`), and the turn
+  cannot end on a discard until it is laid (`cardsUseDiscardFirst`, `discardUsed`;
+  the view's `discardToUse`). It shares the `discard` group with `stockOnly`. Bots
+  follow the same plan, and still go out in one go when that pays. The new state
+  fields are optional.
 - A table's bot strength is stored among its options as `strength:<level>`; see
   [Dice games](dice-games.md), which owns the table machinery both share.
 - In the `bank` family every seat plays its own hand against a computer bank that is
