@@ -37,6 +37,8 @@ export const serverErrors = {
 	cardsMustFollow: "Follow suit: you hold a card of the suit that was led.",
 	cardsMustOpenWith: "The round has to open with its starting card.",
 	cardsLeadNotBroken: "That suit can't be led until it's been broken.",
+	cardsNoPointsFirstTrick:
+		"No points on the first trick: play a card without points.",
 	cardsNotPassing: "There are no cards to pass right now.",
 	cardsAlreadyPassed: "You've already passed your cards.",
 	cardsPassCount: "Pick exactly {count} cards to pass.",

@@ -40,6 +40,8 @@ export const serverErrors = {
 		"Kleur bekennen: je hebt nog een kaart van de gevraagde kleur.",
 	cardsMustOpenWith: "De ronde moet met de startkaart beginnen.",
 	cardsLeadNotBroken: "Met die kleur mag je pas uitkomen als hij gebroken is.",
+	cardsNoPointsFirstTrick:
+		"Geen punten in de eerste slag: speel een kaart zonder punten.",
 	cardsNotPassing: "Er valt nu niets door te geven.",
 	cardsAlreadyPassed: "Je hebt je kaarten al doorgegeven.",
 	cardsPassCount: "Kies precies {count} kaarten om door te geven.",

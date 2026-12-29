@@ -428,6 +428,97 @@ describe("hartenjagen switches", () => {
 		expect(scored(["noMoon"]).scores.at(-1)).toEqual([0, 26, 0]);
 		expect(scored(["noMoon"]).moon).toBeNull();
 	});
+
+	describe("no points on the first trick", () => {
+		const on = ["cleanFirstTrick"];
+		// Seat 1 has no clubs after the two of clubs is led.
+		const firstTrick = (options: string[], hand: string[], taken = 0) =>
+			midDeal(options, {
+				hands: [["C5#0"], hand, ["C9#0", "D9#0"]],
+				trick: [{ seat: 0, card: "C2#0" }],
+				turn: 1,
+				tricksTaken: [taken, 0, 0],
+				broken: false,
+			});
+		const legal = (state: TricksState) =>
+			state.hands[1].filter((card) => {
+				try {
+					act("hartenjagen", on, state, 1, { type: "play", card });
+					return true;
+				} catch {
+					return false;
+				}
+			});
+		const mixed = ["H4#0", "SQ#0", "D5#0", "S3#0"];
+
+		it("holds back hearts and the queen of spades for a void seat on trick one", () => {
+			expect(legal(firstTrick(on, mixed))).toEqual(["D5#0", "S3#0"]);
+			expect(
+				codeOf(() =>
+					act("hartenjagen", on, firstTrick(on, mixed), 1, {
+						type: "play",
+						card: "SQ#0",
+					}),
+				),
+			).toBe("cardsNoPointsFirstTrick");
+		});
+
+		it("lets a hand of only point cards play one", () => {
+			const points = ["H4#0", "SQ#0", "HK#0"];
+			expect(legal(firstTrick(on, points))).toEqual(points);
+		});
+
+		it("lets the jack of diamonds through, as it is worth less than nothing", () => {
+			const options = [...on, "jackOfDiamonds"];
+			const state = firstTrick(options, ["H4#0", "DJ#0"]);
+			const played = act("hartenjagen", options, state, 1, {
+				type: "play",
+				card: "DJ#0",
+			});
+			expect(played.trick.at(-1)).toEqual({ seat: 1, card: "DJ#0" });
+			expect(
+				codeOf(() =>
+					act("hartenjagen", options, state, 1, { type: "play", card: "H4#0" }),
+				),
+			).toBe("cardsNoPointsFirstTrick");
+		});
+
+		it("is gone from the second trick on", () => {
+			expect(legal(firstTrick(on, mixed, 1))).toEqual(mixed);
+		});
+
+		it("changes nothing without the switch", () => {
+			const played = act("hartenjagen", [], firstTrick([], mixed), 1, {
+				type: "play",
+				card: "SQ#0",
+			});
+			expect(played.trick.at(-1)).toEqual({ seat: 1, card: "SQ#0" });
+		});
+
+		it("keeps the computer to it", () => {
+			const game = getCardGame("hartenjagen");
+			for (let seed = 1; seed <= 20; seed += 1) {
+				const move = botMove(
+					game,
+					on,
+					firstTrick(on, mixed),
+					[1],
+					mulberry32(seed),
+				);
+				const action = move?.action;
+				if (action?.type !== "play") throw new Error("the bot should play");
+				expect(["D5#0", "S3#0"]).toContain(action.card);
+			}
+		});
+
+		it("is offered as an off-by-default switch", () => {
+			const game = getCardGame("hartenjagen");
+			expect(initialHouseRules(game.options)).not.toContain("cleanFirstTrick");
+			expect(
+				houseRuleSwitches(words, game, 3).map((option) => option.id),
+			).toContain("cleanFirstTrick");
+		});
+	});
 });
 
 describe("klaverjassen: no roem", () => {

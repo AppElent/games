@@ -48,5 +48,6 @@ export const hartenjagen = {
 		{ id: "to50", patch: { target: 50 } },
 		{ id: "heartsAnyTime", patch: { breaking: null }, group: "breaking" },
 		{ id: "noMoon", patch: { shootTheMoon: false } },
+		{ id: "cleanFirstTrick", patch: { cleanFirstTrick: true } },
 	],
 } as const satisfies CardGameDefinition;
