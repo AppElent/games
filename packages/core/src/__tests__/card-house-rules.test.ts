@@ -814,6 +814,18 @@ describe("jokeren: the discard must be used", () => {
 		expect(laid.hands[0]).toEqual(["H2#0", "C5#0"]);
 	});
 
+	it("opens with both copies of a run to lay the card on the table", () => {
+		const run = buildMeld(["D10#0", "DJ#0", "DQ#0"], jokerenRules);
+		if (!run) throw new Error("run");
+		const start = state(
+			[["S7#0", "S8#0", "S9#0", "S7#1", "S8#1", "S9#1", "C2#0"], ["D2#0"]],
+			{ melds: [{ ...run, id: 1 }], nextMeldId: 2, discard: ["DK#0"] },
+		);
+		expect(
+			act("jokeren", options, start, 0, { type: "takeDiscard" }).phase,
+		).toBe("play");
+	});
+
 	it("autopilot finishes a turn the player left with the card in hand", () => {
 		const run = buildMeld(["S10#0", "SJ#0", "SQ#0"], jokerenRules);
 		if (!run) throw new Error("run");

@@ -689,9 +689,16 @@ function meldsWith(card: CardId, others: readonly CardId[], rules: MeldRules) {
 	return found.sort((a, b) => meldPoints(b, rules) - meldPoints(a, rules));
 }
 
-/** Melds from `hand` for an opening: the usual ones, plus three of each four. */
+/**
+ * Melds from `hand` for an opening: the usual ones, plus three of each four.
+ * Searched from both ends too, so the second copy of a card in a two-deck
+ * game can make its own meld.
+ */
 function openingCandidates(hand: readonly CardId[], rules: RummyRules) {
-	const shapes = candidateMelds(hand, rules);
+	const shapes = [
+		...candidateMelds(hand, rules),
+		...candidateMelds([...hand].reverse(), rules),
+	];
 	const smaller = shapes.flatMap((shape) =>
 		shape.kind === "set" && shape.cards.length > rules.minMeldSize
 			? shape.cards
