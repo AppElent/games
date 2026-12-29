@@ -15,6 +15,7 @@ import {
 	renderHook,
 	screen,
 } from "@testing-library/react-native";
+import { useMutation } from "convex/react";
 import { AccessibilityInfo, Platform } from "react-native";
 import { renderScreen } from "../../../test/render-screen";
 import type { Id } from "../../convex/api";
@@ -34,27 +35,8 @@ jest.mock(
 	() => require("../../../test/reanimated-mock").workletsMock,
 );
 
-// Moves go to the server; `mockServer.refuse` turns every move down.
-const mockServer = { refuse: false };
-jest.mock("convex/react", () => ({
-	...jest.requireActual("convex/react"),
-	useConvexAuth: () => ({ isLoading: false, isAuthenticated: false }),
-	useConvexConnectionState: () => ({ isWebSocketConnected: true }),
-	useMutation: () =>
-		Object.assign(
-			jest.fn((args: { action?: unknown }) =>
-				args?.action && mockServer.refuse
-					? Promise.reject(new Error("refused"))
-					: Promise.resolve(null),
-			),
-			{
-				withOptimisticUpdate() {
-					return this;
-				},
-			},
-		),
-	useAction: () => jest.fn(() => Promise.resolve(null)),
-}));
+// The shared mock takes every move; a test that refuses one swaps it out.
+const acceptMoves = jest.mocked(useMutation).getMockImplementation();
 
 const SEATS = [
 	{
@@ -115,8 +97,8 @@ beforeEach(() => {
 		.mockImplementation(() => {});
 	announce.mockClear();
 	focus.mockClear();
-	mockServer.refuse = false;
 	forgetSeat("session-1");
+	if (acceptMoves) jest.mocked(useMutation).mockImplementation(acceptMoves);
 });
 
 afterEach(() => {
@@ -253,7 +235,17 @@ describe("Pesten on the phone", () => {
 
 	it("lands back on the jack when the server refuses the play", async () => {
 		rememberSeat(SAM);
-		mockServer.refuse = true;
+		jest.mocked(useMutation).mockImplementation(
+			() =>
+				Object.assign(
+					jest.fn((args: { action?: unknown }) =>
+						args?.action
+							? Promise.reject(new Error("refused"))
+							: Promise.resolve(null),
+					),
+					{ withOptimisticUpdate: () => {} },
+				) as unknown as ReturnType<typeof useMutation>,
+		);
 		jest
 			.mocked(useQuery)
 			.mockReturnValue(

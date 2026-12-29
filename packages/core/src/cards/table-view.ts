@@ -4,6 +4,7 @@
  * which cards cross the table. No drawing and no framework.
  */
 import type { Messages } from "../i18n/en";
+import type { TableNews } from "../table-announce";
 import type { BankView } from "./bank";
 import {
 	type CardId,
@@ -664,21 +665,35 @@ export function latestEventText(
 	if (!latest) {
 		return "";
 	}
-	const previous = events.at(-2);
 	const before = FOLLOWS_A_PLAY.has(latest.type)
 		? events.slice(-3, -1).find((event) => event.type === "play")
 		: FOLLOWS_A_SHOWN_HAND.has(latest.type)
 			? shownHandBefore(events)
-			: // Calling last card with the play: say the play too, not only the call.
-				latest.type === "lastCard" &&
-					previous?.type === "play" &&
-					previous.seat === latest.seat
-				? previous
-				: null;
+			: null;
 	return [before, latest]
 		.filter((event) => event != null)
 		.map((event) => describeEvent(event, words, table))
 		.join(" ");
+}
+
+/**
+ * The news for screen readers: everything after `heardSeq`, in order. One move
+ * can set off several events (an ace played with a last-card call reverses and
+ * goes again), and each is said; what was heard before is not said again.
+ */
+export function cardNewsSince(
+	events: readonly CardEvent[],
+	heardSeq: number | null,
+	words: CardWords,
+	table: TableSeats,
+): TableNews | null {
+	const latest = events.at(-1);
+	const text = events
+		.filter((event) => heardSeq === null || event.seq > heardSeq)
+		.map((event) => describeEvent(event, words, table))
+		.filter(Boolean)
+		.join(" ");
+	return latest && text ? { seq: latest.seq, text } : null;
 }
 
 /** What to do now on a shedding turn; null when it isn't this player's turn. */

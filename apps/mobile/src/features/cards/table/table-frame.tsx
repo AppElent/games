@@ -4,7 +4,10 @@ import {
 	type CardGameDefinition,
 } from "@arcadeclub/core/cards/engine";
 import type { CardEvent } from "@arcadeclub/core/cards/events";
-import { latestEventText } from "@arcadeclub/core/cards/table-view";
+import {
+	cardNewsSince,
+	latestEventText,
+} from "@arcadeclub/core/cards/table-view";
 import { useAuth } from "@clerk/expo";
 import { Stack, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -133,13 +136,15 @@ export function TableFrame({
 	const [rulesOpen, setRulesOpen] = useState(false);
 	const wasMine = useRef(mine);
 	const words = useCardWords();
-	const eventText = latestEventText(events, words, table);
-	const latestSeq = events.at(-1)?.seq;
+	const latestSeq = events.at(-1)?.seq ?? null;
+	// Everything since the last news, so a move's side effects are all said.
+	const heardSeq = useRef(latestSeq);
+	useEffect(() => {
+		heardSeq.current = latestSeq;
+	}, [latestSeq]);
 	// Kept here, not on the turn line, so the suit picker covering it cannot reset it.
 	useTableAnnouncer(
-		latestSeq === undefined || !eventText
-			? null
-			: { seq: latestSeq, text: eventText },
+		cardNewsSince(events, heardSeq.current, words, table),
 		turn,
 	);
 	const strength = useBotStrengthLabel(

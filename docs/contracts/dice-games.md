@@ -74,7 +74,9 @@ engine, its rolls or stored state, read [the decision](../adr/0003-dice-games-sh
   is a table. At a bidding table every bid, call and reveal is read out in a live region.
 - Every card and dice table speaks through one announcer
   (`packages/core/src/table-announce.ts`): the latest move first, then whose turn it is
-  when that changed. Moves that land within its settle time are read out together. The web
+  when that changed. Moves that land within its settle time are read out together. A card
+  table hands it every event since the last one heard (`cardNewsSince`), so a play that
+  also calls last card, reverses or draws a penalty is said in full. The web
   renders it as `TableAnnouncer` (`src/components/table/TableAnnouncer.tsx`); the phone
   uses `useTableAnnouncer` (`apps/mobile/src/features/table/use-table-announcer.ts`), which
   queues each announcement on iOS so it never cuts off the one before. The visible turn
