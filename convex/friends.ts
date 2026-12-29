@@ -23,7 +23,12 @@ import {
 	MAX_PLAYER_NAME_LENGTH,
 	trimToLength,
 } from "@arcadeclub/core/sessions";
+import {
+	paginationOptsValidator,
+	paginationResultValidator,
+} from "convex/server";
 import { v } from "convex/values";
+import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import {
 	internalMutation,
@@ -75,6 +80,8 @@ const RECENT_SEATS = 300;
 /** Open invites shown to their recipient, from at most `INVITES_READ` of theirs. */
 const INVITES_SHOWN = 20;
 const INVITES_READ = 200;
+/** Blocked players on one page of the blocked list. */
+const MAX_BLOCKS_PAGE = 50;
 /** Invites between two players a block deletes in one go. */
 const MAX_INVITES_DROPPED = 100;
 /** Bounds what a caller may send. */
@@ -505,7 +512,8 @@ async function dropInvites(
 	fromUserId: string,
 	toUserId: string,
 ) {
-	// Bounded: the block hides any left over (`invites` checks blocks).
+	// Bounded: a block hides any left over (`invites` checks blocks), and an
+	// unblock lifts the block only once none are left (`liftBlock`).
 	const invites = await ctx.db
 		.query("roomInvites")
 		.withIndex("by_pair", (q) =>
@@ -513,6 +521,29 @@ async function dropInvites(
 		)
 		.take(MAX_INVITES_DROPPED);
 	for (const invite of invites) await ctx.db.delete(invite._id);
+	/** Whether some may be left. */
+	return invites.length === MAX_INVITES_DROPPED;
+}
+
+/**
+ * Deletes a block once no invite from before it is left either way, so none
+ * comes back with the player. Past one batch it marks the block as lifting,
+ * which the blocked list hides, and goes on in a scheduled run.
+ */
+async function liftBlock(ctx: MutationCtx, row: Doc<"blocks">) {
+	const more =
+		(await dropInvites(ctx, row.userId, row.blockedUserId)) ||
+		(await dropInvites(ctx, row.blockedUserId, row.userId));
+	if (!more) {
+		await ctx.db.delete(row._id);
+		return;
+	}
+	if (row.liftingAt === undefined) {
+		await ctx.db.patch(row._id, { liftingAt: Date.now() });
+	}
+	await ctx.scheduler.runAfter(0, internal.friends.continueUnblock, {
+		blockId: row._id,
+	});
 }
 
 // ---------------------------------------------------------------------------
@@ -1025,11 +1056,15 @@ export const block = mutation({
 		if (!otherUserId || otherUserId === userId) {
 			throw gameError("friendNotFound");
 		}
+		// A row an unblock is still lifting doesn't count: blocking again
+		// meanwhile adds a fresh row, so a stale unblock of the old id, or the
+		// lift's own scheduled runs, never touch the new block.
 		const existing = await ctx.db
 			.query("blocks")
 			.withIndex("by_pair", (q) =>
 				q.eq("userId", userId).eq("blockedUserId", otherUserId),
 			)
+			.filter((q) => q.eq(q.field("liftingAt"), undefined))
 			.first();
 		if (!existing) {
 			await ctx.db.insert("blocks", {
@@ -1041,6 +1076,74 @@ export const block = mutation({
 		await dropLinks(ctx, userId, otherUserId);
 		await dropInvites(ctx, userId, otherUserId);
 		await dropInvites(ctx, otherUserId, userId);
+		return null;
+	},
+});
+
+/**
+ * The players the caller blocked, newest first, a page at a time. Never
+ * blocks others placed, on the caller or anyone else, and not one being
+ * unblocked. Empty for a guest.
+ */
+export const blocked = query({
+	args: { paginationOpts: paginationOptsValidator },
+	returns: paginationResultValidator(
+		v.object({ blockId: v.id("blocks"), ...person }),
+	),
+	handler: async (ctx, { paginationOpts }) => {
+		const userId = await getOptionalUserId(ctx);
+		if (!userId) return { page: [], isDone: true, continueCursor: "" };
+		const result = await ctx.db
+			.query("blocks")
+			.withIndex("by_user_lifting", (q) =>
+				q.eq("userId", userId).eq("liftingAt", undefined),
+			)
+			.order("desc")
+			.paginate({
+				...paginationOpts,
+				numItems: Math.min(paginationOpts.numItems, MAX_BLOCKS_PAGE),
+			});
+		const page = [];
+		for (const row of result.page) {
+			const other = await personOf(ctx, row.blockedUserId);
+			page.push({
+				blockId: row._id,
+				name: other.name,
+				avatar: other.avatar,
+				hue: other.hue,
+			});
+		}
+		return { ...result, page };
+	},
+});
+
+/**
+ * Lifts one of the caller's own blocks. The old friendship, requests and
+ * invites stay gone. A block that is already lifted, or that someone else
+ * placed, is left alone without an error.
+ */
+export const unblock = mutation({
+	args: { blockId: v.id("blocks") },
+	returns: v.null(),
+	handler: async (ctx, { blockId }) => {
+		const userId = await requireUserId(ctx);
+		const row = await ctx.db.get(blockId);
+		// Already lifting: its scheduled run finishes the job.
+		if (row?.userId === userId && row.liftingAt === undefined) {
+			await liftBlock(ctx, row);
+		}
+		return null;
+	},
+});
+
+/** The next batch of an unblock past `MAX_INVITES_DROPPED` invites. */
+export const continueUnblock = internalMutation({
+	args: { blockId: v.id("blocks") },
+	returns: v.null(),
+	handler: async (ctx, { blockId }) => {
+		const row = await ctx.db.get(blockId);
+		// Gone: nothing to lift. Blocking again since added its own row.
+		if (row?.liftingAt !== undefined) await liftBlock(ctx, row);
 		return null;
 	},
 });

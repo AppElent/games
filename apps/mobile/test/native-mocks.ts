@@ -83,6 +83,11 @@ jest.mock("convex/react", () => ({
 // The cached `useQuery` every screen reads through; see `src/convex/query-cache.tsx`.
 jest.mock("../src/convex/query-cache", () => ({
 	useQuery: jest.fn(),
+	usePaginatedQuery: jest.fn(() => ({
+		results: [],
+		status: "LoadingFirstPage",
+		loadMore: jest.fn(),
+	})),
 }));
 
 // Push notifications: no native module. iOS has not been asked yet.

@@ -401,13 +401,17 @@ export default defineSchema({
 		.index("by_other", ["otherUserId"]),
 
 	// `userId` blocked `blockedUserId`: no friendship, requests or invites
-	// either way.
+	// either way. `liftingAt`: an unblock is still clearing old invites; the
+	// block holds until it is done, and the list skips it (`by_user_lifting`
+	// reads only rows without it). Blocking again meanwhile adds a fresh row.
 	blocks: defineTable({
 		userId: v.string(),
 		blockedUserId: v.string(),
 		createdAt: v.number(),
+		liftingAt: v.optional(v.number()),
 	})
 		.index("by_pair", ["userId", "blockedUserId"])
+		.index("by_user_lifting", ["userId", "liftingAt", "createdAt"])
 		.index("by_blocked", ["blockedUserId"]),
 
 	// A host's invite to a room. Dismissing hides it but keeps it, so the

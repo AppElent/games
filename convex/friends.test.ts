@@ -6,7 +6,8 @@ import {
 	FRIEND_CODE_TRIES_PER_HOUR,
 	INVITES_PER_HOUR,
 } from "@arcadeclub/core/friends";
-import { describe, expect, it } from "vitest";
+import type { FunctionReturnType } from "convex/server";
+import { describe, expect, it, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import {
@@ -51,6 +52,23 @@ async function overview(t: T, subject: string) {
 	const result = await as(t, subject).query(api.friends.overview, {});
 	if (!result) throw new Error("signed out");
 	return result;
+}
+
+/** Every block `subject` placed, newest first, read a page at a time. */
+async function blockedOf(t: T, subject: string) {
+	const rows: FunctionReturnType<typeof api.friends.blocked>["page"] = [];
+	let cursor: string | null = null;
+	for (;;) {
+		const result: FunctionReturnType<typeof api.friends.blocked> = await as(
+			t,
+			subject,
+		).query(api.friends.blocked, {
+			paginationOpts: { numItems: 50, cursor },
+		});
+		rows.push(...result.page);
+		if (result.isDone) return rows;
+		cursor = result.continueCursor;
+	}
 }
 
 async function playerIdOf(t: T, subject: string) {
@@ -376,6 +394,261 @@ describe("blocking", () => {
 			}),
 			"inviteNotAllowed",
 		);
+	});
+
+	it("lists only the caller's own blocks, newest first", async () => {
+		const t = setup();
+		await codeOf(t, BOB);
+		await codeOf(t, CAT);
+		await codeOf(t, ANN);
+		await as(t, ANN).mutation(api.friends.block, {
+			playerId: await playerIdOf(t, BOB),
+		});
+		advance(60_000);
+		await as(t, ANN).mutation(api.friends.block, {
+			playerId: await playerIdOf(t, CAT),
+		});
+		// Dan's block on Ann is his alone.
+		await codeOf(t, DAN);
+		await as(t, DAN).mutation(api.friends.block, {
+			playerId: await playerIdOf(t, ANN),
+		});
+
+		const blocked = await blockedOf(t, ANN);
+		expect(blocked.map((row) => row.name)).toEqual(["Cat", "Bob"]);
+		expect(blocked[0]).toMatchObject({ avatar: null, hue: null });
+		expect(await blockedOf(t, BOB)).toEqual([]);
+		expect((await blockedOf(t, DAN)).map((row) => row.name)).toEqual(["Ann"]);
+	});
+
+	it("unblocks without bringing back the friendship, and lets requests in again", async () => {
+		const t = setup();
+		await befriend(t, ANN, BOB);
+		await as(t, ANN).mutation(api.friends.block, {
+			playerId: await playerIdOf(t, BOB),
+		});
+		const [row] = await blockedOf(t, ANN);
+		if (!row) throw new Error("Bob is not blocked");
+
+		await as(t, ANN).mutation(api.friends.unblock, { blockId: row.blockId });
+
+		expect(await blockedOf(t, ANN)).toEqual([]);
+		expect((await overview(t, ANN)).friends).toEqual([]);
+		expect((await overview(t, BOB)).friends).toEqual([]);
+		expect(await request(t, BOB, ANN)).not.toBe("unknown");
+		expect((await overview(t, ANN)).incoming.map((p) => p.name)).toEqual([
+			"Bob",
+		]);
+		await as(t, ANN).mutation(api.friends.respond, {
+			playerId: await playerIdOf(t, BOB),
+			accept: true,
+			displayName: "Ann",
+		});
+		const { sessionId } = await room(t, ANN);
+		await as(t, ANN).mutation(api.friends.invite, {
+			sessionId,
+			playerId: await playerIdOf(t, BOB),
+		});
+		expect(await as(t, BOB).query(api.friends.invites, {})).toHaveLength(1);
+	});
+
+	it("reaches every block a page at a time, past 200", async () => {
+		const t = setup();
+		await codeOf(t, ANN);
+		await t.run(async (ctx) => {
+			for (let i = 0; i < 230; i++)
+				await ctx.db.insert("blocks", {
+					userId: ANN,
+					blockedUserId: `user_${i}`,
+					createdAt: Date.now() + i,
+				});
+		});
+		await codeOf(t, BOB);
+		advance(1000);
+		await as(t, ANN).mutation(api.friends.block, {
+			playerId: await playerIdOf(t, BOB),
+		});
+		const blocked = await blockedOf(t, ANN);
+		expect(blocked).toHaveLength(231);
+		expect(blocked[0]?.name).toBe("Bob");
+		const page = await as(t, ANN).query(api.friends.blocked, {
+			paginationOpts: { numItems: 500, cursor: null },
+		});
+		expect(page.page).toHaveLength(50);
+	});
+
+	it("never brings back an invite from before the block, however many there were", async () => {
+		const t = setup();
+		await befriend(t, ANN, BOB);
+		const open = await room(t, BOB);
+		const done = await room(t, BOB, { status: "completed" });
+		await t.run(async (ctx) => {
+			for (const [from, to] of [
+				[BOB, ANN],
+				[ANN, BOB],
+			]) {
+				await ctx.db.insert("roomInvites", {
+					sessionId: open.sessionId,
+					fromUserId: from,
+					toUserId: to,
+					createdAt: Date.now(),
+				});
+				for (let i = 1; i <= 250; i++)
+					await ctx.db.insert("roomInvites", {
+						sessionId: done.sessionId,
+						fromUserId: from,
+						toUserId: to,
+						createdAt: Date.now() + i,
+						dismissedAt: Date.now() + i,
+					});
+			}
+		});
+		expect(await as(t, ANN).query(api.friends.invites, {})).toHaveLength(1);
+		await as(t, ANN).mutation(api.friends.block, {
+			playerId: await playerIdOf(t, BOB),
+		});
+		const [row] = await blockedOf(t, ANN);
+		if (!row) throw new Error("Bob is not blocked");
+
+		await as(t, ANN).mutation(api.friends.unblock, { blockId: row.blockId });
+		// Still clearing: the block holds and no longer lists.
+		expect(await blockedOf(t, ANN)).toEqual([]);
+		expect(await as(t, ANN).query(api.friends.invites, {})).toEqual([]);
+		expect(await request(t, BOB, ANN)).toBe("unknown");
+
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+		expect(await t.run((ctx) => ctx.db.query("blocks").collect())).toEqual([]);
+		expect(await t.run((ctx) => ctx.db.query("roomInvites").collect())).toEqual(
+			[],
+		);
+		expect(await as(t, ANN).query(api.friends.invites, {})).toEqual([]);
+	});
+
+	it("keeps a block placed again while an unblock was still clearing", async () => {
+		const t = setup();
+		await befriend(t, ANN, BOB);
+		const done = await room(t, BOB, { status: "completed" });
+		await t.run(async (ctx) => {
+			for (let i = 0; i < 250; i++)
+				await ctx.db.insert("roomInvites", {
+					sessionId: done.sessionId,
+					fromUserId: BOB,
+					toUserId: ANN,
+					createdAt: Date.now() + i,
+				});
+		});
+		const bob = await playerIdOf(t, BOB);
+		await as(t, ANN).mutation(api.friends.block, { playerId: bob });
+		const [row] = await blockedOf(t, ANN);
+		if (!row) throw new Error("Bob is not blocked");
+		await as(t, ANN).mutation(api.friends.unblock, { blockId: row.blockId });
+
+		await as(t, ANN).mutation(api.friends.block, { playerId: bob });
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+		expect((await blockedOf(t, ANN)).map((r) => r.name)).toEqual(["Bob"]);
+		expect(await request(t, BOB, ANN)).toBe("unknown");
+	});
+
+	it("pages past blocks still being lifted, with no empty page while more remain", async () => {
+		const t = setup();
+		await codeOf(t, ANN);
+		await codeOf(t, BOB);
+		await as(t, ANN).mutation(api.friends.block, {
+			playerId: await playerIdOf(t, BOB),
+		});
+		// 120 newer blocks still being lifted sit before Bob's, mixed with two
+		// active ones.
+		await t.run(async (ctx) => {
+			for (let i = 1; i <= 120; i++)
+				await ctx.db.insert("blocks", {
+					userId: ANN,
+					blockedUserId: `user_${i}`,
+					createdAt: Date.now() + i,
+					...(i === 40 || i === 90 ? {} : { liftingAt: Date.now() }),
+				});
+		});
+		const pages = [];
+		let cursor: string | null = null;
+		for (;;) {
+			const result: FunctionReturnType<typeof api.friends.blocked> = await as(
+				t,
+				ANN,
+			).query(api.friends.blocked, {
+				paginationOpts: { numItems: 1, cursor },
+			});
+			pages.push(result.page.length);
+			if (result.isDone) break;
+			expect(result.page).not.toHaveLength(0);
+			cursor = result.continueCursor;
+		}
+		expect(pages.slice(0, 3)).toEqual([1, 1, 1]);
+		const blocked = await blockedOf(t, ANN);
+		expect(blocked).toHaveLength(3);
+		expect(blocked[2]?.name).toBe("Bob");
+	});
+
+	it("never lets a stale unblock of the old id lift a block placed again", async () => {
+		const t = setup();
+		await befriend(t, ANN, BOB);
+		const done = await room(t, BOB, { status: "completed" });
+		await t.run(async (ctx) => {
+			for (let i = 0; i < 250; i++)
+				await ctx.db.insert("roomInvites", {
+					sessionId: done.sessionId,
+					fromUserId: BOB,
+					toUserId: ANN,
+					createdAt: Date.now() + i,
+				});
+		});
+		const bob = await playerIdOf(t, BOB);
+		await as(t, ANN).mutation(api.friends.block, { playerId: bob });
+		const [old] = await blockedOf(t, ANN);
+		if (!old) throw new Error("Bob is not blocked");
+		await as(t, ANN).mutation(api.friends.unblock, { blockId: old.blockId });
+		await as(t, ANN).mutation(api.friends.block, { playerId: bob });
+		const [fresh] = await blockedOf(t, ANN);
+		expect(fresh?.blockId).not.toBe(old.blockId);
+
+		// A delayed duplicate of the first unblock, before and after the lift.
+		// Before: it leaves the old row to its scheduled run.
+		await as(t, ANN).mutation(api.friends.unblock, { blockId: old.blockId });
+		expect(
+			(await t.run((ctx) => ctx.db.get(old.blockId)))?.liftingAt,
+		).toBeDefined();
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+		await as(t, ANN).mutation(api.friends.unblock, { blockId: old.blockId });
+
+		const rows = await t.run((ctx) => ctx.db.query("blocks").collect());
+		expect(rows.map((row) => row._id)).toEqual([fresh?.blockId]);
+		expect(rows[0]?.liftingAt).toBeUndefined();
+		expect((await blockedOf(t, ANN)).map((r) => r.name)).toEqual(["Bob"]);
+		expect(await request(t, BOB, ANN)).toBe("unknown");
+	});
+
+	it("ignores an unblock of a lifted block or of someone else's", async () => {
+		const t = setup();
+		await codeOf(t, ANN);
+		await codeOf(t, BOB);
+		await as(t, BOB).mutation(api.friends.block, {
+			playerId: await playerIdOf(t, ANN),
+		});
+		const [bobsBlock] = await blockedOf(t, BOB);
+		if (!bobsBlock) throw new Error("Ann is not blocked");
+
+		// Ann can't lift Bob's block on her.
+		await as(t, ANN).mutation(api.friends.unblock, {
+			blockId: bobsBlock.blockId,
+		});
+		expect(await blockedOf(t, BOB)).toHaveLength(1);
+
+		await as(t, BOB).mutation(api.friends.unblock, {
+			blockId: bobsBlock.blockId,
+		});
+		await as(t, BOB).mutation(api.friends.unblock, {
+			blockId: bobsBlock.blockId,
+		});
+		expect(await blockedOf(t, BOB)).toEqual([]);
 	});
 });
 
@@ -1023,6 +1296,13 @@ describe("signed out", () => {
 				createdAt: Date.now(),
 			}),
 		);
+		const blockId = await t.run((ctx) =>
+			ctx.db.insert("blocks", {
+				userId: ANN,
+				blockedUserId: BOB,
+				createdAt: Date.now(),
+			}),
+		);
 		const changes = [
 			t.mutation(api.friends.ensureCode, { displayName: "X" }),
 			t.mutation(api.friends.sendRequest, { code: "ZZZZZZ", displayName: "X" }),
@@ -1039,11 +1319,19 @@ describe("signed out", () => {
 				playerId: ann,
 			}),
 			t.mutation(api.friends.dismissInvite, { inviteId }),
+			t.mutation(api.friends.unblock, { blockId }),
 		];
 		for (const change of changes) await expectCode(change, "signInRequired");
 		expect(await t.query(api.friends.overview, {})).toBeNull();
 		expect(await t.query(api.friends.recentPlayers, {})).toEqual([]);
 		expect(await t.query(api.friends.invites, {})).toEqual([]);
+		expect(
+			(
+				await t.query(api.friends.blocked, {
+					paginationOpts: { numItems: 10, cursor: null },
+				})
+			).page,
+		).toEqual([]);
 		expect(await t.query(api.friends.pendingCount, {})).toBe(0);
 		expect(await t.query(api.friends.friendsToday, { date: TODAY })).toBeNull();
 	});

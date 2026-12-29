@@ -14,6 +14,7 @@ import { FriendsSection } from "../FriendsSection";
 import { InvitesBadge } from "../InvitesBadge";
 
 const results = new Map<string, unknown>();
+const loadMore = vi.fn();
 const mutations = new Map<string, ReturnType<typeof vi.fn>>();
 const mutation = (name: string) => {
 	if (!mutations.has(name))
@@ -23,6 +24,16 @@ const mutation = (name: string) => {
 vi.mock("convex/react", () => ({
 	useConvexAuth: () => ({ isAuthenticated: true }),
 	useQuery: (ref: never) => results.get(getFunctionName(ref)),
+	usePaginatedQuery: (ref: never) => {
+		const name = getFunctionName(ref);
+		return results.has(name)
+			? {
+					results: results.get(name),
+					status: results.get(`${name}:status`) ?? "Exhausted",
+					loadMore,
+				}
+			: { results: [], status: "LoadingFirstPage", loadMore };
+	},
 	useMutation: (ref: never) => mutation(getFunctionName(ref)),
 	useConvexConnectionState: () => ({ isWebSocketConnected: true }),
 }));
@@ -38,10 +49,18 @@ const none = {
 	outgoing: [],
 };
 
+function section() {
+	return (
+		<LocaleProvider initialLocale="en">
+			<FriendsSection />
+		</LocaleProvider>
+	);
+}
+
 function show(overview: unknown, invites: unknown[] = []) {
 	results.set("friends:overview", overview);
 	results.set("friends:invites", invites);
-	render(
+	return render(
 		<LocaleProvider initialLocale="en">
 			<FriendsSection />
 		</LocaleProvider>,
@@ -268,5 +287,101 @@ describe("FriendsSection", () => {
 		await waitFor(() =>
 			expect(screen.getByText(/Bo invites you to Yatzy/)).toBeTruthy(),
 		);
+	});
+
+	it("hides the blocked list while nobody is blocked", () => {
+		results.set("friends:blocked", []);
+		show({ ...none, friends: [] });
+		expect(
+			screen.queryByRole("button", { name: /Blocked players/ }),
+		).toBeNull();
+	});
+
+	it("lists blocked players and unblocks one, ending on the empty state", async () => {
+		const blocked = [
+			{ blockId: "b1", name: "Cat", avatar: null, hue: null },
+			{ blockId: "b2", name: "Bob", avatar: null, hue: null },
+		];
+		results.set("friends:blocked", blocked);
+		const { rerender } = show({ ...none, friends: [] });
+		fireEvent.click(
+			screen.getByRole("button", { name: "Show blocked players" }),
+		);
+		const rows = screen.getAllByRole("listitem");
+		expect(rows.map((row) => row.textContent)).toEqual([
+			expect.stringContaining("Cat"),
+			expect.stringContaining("Bob"),
+		]);
+
+		fireEvent.click(screen.getByRole("button", { name: "Unblock Cat" }));
+		await waitFor(() =>
+			expect(mutation("friends:unblock")).toHaveBeenCalledWith({
+				blockId: "b1",
+			}),
+		);
+
+		results.set("friends:blocked", []);
+		rerender(section());
+		expect(screen.getByText("You haven't blocked anyone.")).toBeTruthy();
+		fireEvent.click(
+			screen.getByRole("button", { name: "Hide blocked players" }),
+		);
+		expect(
+			screen.queryByRole("button", { name: /blocked players/i }),
+		).toBeNull();
+	});
+
+	it("loads the next page on Show more", () => {
+		results.set("friends:blocked", [
+			{ blockId: "b1", name: "Cat", avatar: null, hue: null },
+		]);
+		results.set("friends:blocked:status", "CanLoadMore");
+		show({ ...none, friends: [] });
+		fireEvent.click(
+			screen.getByRole("button", { name: "Show blocked players" }),
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+		expect(loadMore).toHaveBeenCalledWith(50);
+	});
+
+	it("says nobody is blocked only once paging is finished", () => {
+		results.set("friends:blocked", []);
+		results.set("friends:blocked:status", "CanLoadMore");
+		const { rerender } = show({ ...none, friends: [] });
+		fireEvent.click(
+			screen.getByRole("button", { name: "Show blocked players" }),
+		);
+		expect(screen.queryByText("You haven't blocked anyone.")).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+		expect(loadMore).toHaveBeenCalledWith(50);
+
+		results.set("friends:blocked:status", "LoadingMore");
+		rerender(section());
+		expect(screen.queryByText("You haven't blocked anyone.")).toBeNull();
+		expect(
+			(screen.getByRole("button", { name: "Loading…" }) as HTMLButtonElement)
+				.disabled,
+		).toBe(true);
+
+		results.set("friends:blocked:status", "Exhausted");
+		rerender(section());
+		expect(screen.getByText("You haven't blocked anyone.")).toBeTruthy();
+	});
+
+	it("shows why an unblock failed", async () => {
+		results.set("friends:blocked", [
+			{ blockId: "b1", name: "Cat", avatar: null, hue: null },
+		]);
+		mutation("friends:unblock").mockRejectedValueOnce(new Error("offline"));
+		show({ ...none, friends: [] });
+		fireEvent.click(
+			screen.getByRole("button", { name: "Show blocked players" }),
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Unblock Cat" }));
+		expect(
+			await screen.findByText(
+				"That didn't work. Check your connection and try again.",
+			),
+		).toBeTruthy();
 	});
 });
