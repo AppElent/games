@@ -842,7 +842,10 @@ export function tricksHint(
 	view: TricksView,
 	you: number | null,
 	{ cards, fmt, countOf }: Pick<CardWords, "cards" | "fmt" | "countOf">,
-	rules: Pick<TricksRules, "firstLead" | "breaking" | "mustTrump">,
+	rules: Pick<
+		TricksRules,
+		"firstLead" | "breaking" | "mustTrump" | "cleanFirstTrick"
+	>,
 ) {
 	const t = cards.tricks;
 	if (you === null) {
@@ -922,6 +925,14 @@ export function tricksHint(
 					return fmt(t.voidNoUndertrump, { suit });
 				}
 			}
+		}
+		// Without must-trump, the only reason a void seat is held back.
+		if (
+			!following &&
+			rules.cleanFirstTrick &&
+			view.legal.length < view.hand.length
+		) {
+			return fmt(t.voidCleanFirstTrick, { suit });
 		}
 		return fmt(following ? t.follow : t.void, { suit });
 	}
@@ -1144,6 +1155,7 @@ export function tricksRuleLines(
 						...(rules.mustTrump === "unlessPartnerWins" ? [r.partnerWins] : []),
 					]
 				: [r.follow]),
+			...(rules.cleanFirstTrick ? [r.cleanFirstTrick] : []),
 			rules.trumpChoice === "none" && !called ? r.trick : r.trickTrump,
 			...(lastTrick ? [r.lastTrickOnly] : []),
 			...(trumpRanks

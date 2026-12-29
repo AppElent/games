@@ -134,6 +134,11 @@ export type TricksRules = {
 	roem?: boolean;
 	/** Extra roem for a team that takes every trick of a deal. */
 	pitBonus?: number;
+	/**
+	 * On a deal's first trick a seat that can't follow may not play a card
+	 * worth points (above 0), unless its hand holds nothing else.
+	 */
+	cleanFirstTrick?: boolean;
 };
 
 type TrickPlay = { seat: number; card: CardId };
@@ -576,6 +581,15 @@ function refusal(
 		const led = suitOf(state.trick[0].card);
 		if (suit !== led && hand.some((held) => suitOf(held) === led)) {
 			return "cardsMustFollow";
+		}
+		if (
+			rules.cleanFirstTrick &&
+			tricksPlayed(state) === 0 &&
+			suit !== led &&
+			cardValue(rules, card, state.trump) > 0 &&
+			hand.some((held) => cardValue(rules, held, state.trump) <= 0)
+		) {
+			return "cardsNoPointsFirstTrick";
 		}
 		return rules.mustTrump && state.trump
 			? trumpRefusal(rules, state, seat, card, state.trump)

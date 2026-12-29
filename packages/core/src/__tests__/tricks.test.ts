@@ -622,7 +622,13 @@ describe("full games between computer players", () => {
 		for (let seed = 1; seed <= 15; seed += 1) {
 			expect(
 				playOut(
-					["noPassing", "queenBreaksHearts", "jackOfDiamonds", "to50"],
+					[
+						"noPassing",
+						"queenBreaksHearts",
+						"jackOfDiamonds",
+						"to50",
+						"cleanFirstTrick",
+					],
 					seats,
 					seed,
 				).phase,

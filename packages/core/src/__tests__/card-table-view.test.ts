@@ -1125,6 +1125,27 @@ describe("tricksHint", () => {
 		});
 		expect(tricksHint(broken, 1, words, rules)).toBe(cards.tricks.lead);
 	});
+
+	it("says why points are held back on the first trick", () => {
+		const trick = [{ seat: 0, card: "C2#0" as CardId }];
+		const clean = { ...rules, cleanFirstTrick: true };
+		const view = tricksView({
+			trick,
+			hand: ["D2#0", "H4#0", "SQ#0"],
+			legal: ["D2#0"],
+		});
+		expect(tricksHint(view, 1, words, clean)).toBe(
+			"No clubs left: no penalty cards on the first trick.",
+		);
+		const onlyPoints = tricksView({
+			trick,
+			hand: ["H4#0", "SQ#0"],
+			legal: ["H4#0", "SQ#0"],
+		});
+		expect(tricksHint(onlyPoints, 1, words, clean)).toBe(
+			"No clubs left: play any card.",
+		);
+	});
 });
 
 describe("tricksSeatNote", () => {
