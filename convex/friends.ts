@@ -8,6 +8,7 @@
 import { duelTurn, occupant, type SeatColumns } from "@arcadeclub/core/duel";
 import {
 	FRIEND_CODE_TRIES_PER_HOUR,
+	friendLinkCode,
 	INVITES_PER_HOUR,
 	isFriendCode,
 	makeFriendCode,
@@ -86,6 +87,7 @@ const MAX_BLOCKS_PAGE = 50;
 const MAX_INVITES_DROPPED = 100;
 /** Bounds what a caller may send. */
 const MAX_CODE_INPUT = 32;
+const MAX_ID_INPUT = 64;
 /** Seats read per hosted lobby for the tab's count: one other player is enough. */
 const MAX_ROOM_SEATS_READ = 60;
 const MAX_DATE_LENGTH = 10;
@@ -559,6 +561,8 @@ export const overview = query({
 		v.null(),
 		v.object({
 			code: v.union(v.string(), v.null()),
+			/** The caller's own player id, which their friend link carries. */
+			playerId: v.union(v.id("playerProfiles"), v.null()),
 			shareDailyTimes: v.boolean(),
 			friends: v.array(friendRow),
 			incoming: v.array(requestRow),
@@ -601,6 +605,7 @@ export const overview = query({
 			}));
 		return {
 			code: profile?.friendCode ?? null,
+			playerId: profile?._id ?? null,
 			shareDailyTimes: profile?.shareDailyTimes !== false,
 			friends,
 			incoming: await requests("incoming"),
@@ -918,14 +923,82 @@ export const invites = query({
 // ---------------------------------------------------------------------------
 // Mutations
 
-/** The caller's friend code, made on first use, and the name friends see. */
+/**
+ * The caller's friend code, made on first use, and the name friends see.
+ * Phone builds from before APP-2244 still call it; current clients use
+ * `ensureFriendLink`. Remove it once no installed build calls it.
+ */
 export const ensureCode = mutation({
 	args: { displayName: v.string() },
 	returns: v.string(),
 	handler: async (ctx, { displayName }) => {
 		const userId = await requireUserId(ctx);
+		return await ensureCodeFor(ctx, await ownProfile(ctx, userId, displayName));
+	},
+});
+
+/**
+ * The caller's friend code, made on first use, with the player id their
+ * friend link carries (`friendLinkPath`), and the name friends see.
+ */
+export const ensureFriendLink = mutation({
+	args: { displayName: v.string() },
+	returns: v.object({ code: v.string(), playerId: v.id("playerProfiles") }),
+	handler: async (ctx, { displayName }) => {
+		const userId = await requireUserId(ctx);
 		const profile = await ownProfile(ctx, userId, displayName);
-		return await ensureCodeFor(ctx, profile);
+		return { code: await ensureCodeFor(ctx, profile), playerId: profile._id };
+	},
+});
+
+/**
+ * Who a friend link would send a request to, so the player can check before
+ * sending. It names someone only when `code` and `from` (the sharer's player
+ * id, which only their link carries) belong to the same player: a short code
+ * alone never reveals a name, and each look counts towards the same hourly
+ * limit as sending. A code or id that matches nobody, the two not matching,
+ * and a block either way all read as `unknown`, so a block never shows.
+ */
+export const previewLink = mutation({
+	args: { code: v.string(), from: v.string() },
+	returns: v.union(
+		v.object({ state: v.literal("unknown") }),
+		v.object({ state: v.literal("own") }),
+		v.object({
+			state: v.literal("person"),
+			...person,
+			/** Already friends: sending changes nothing. */
+			friends: v.boolean(),
+		}),
+	),
+	handler: async (ctx, { code, from }) => {
+		const userId = await requireUserId(ctx);
+		await spendTry(
+			ctx,
+			"friendCodeTries",
+			userId,
+			FRIEND_CODE_TRIES_PER_HOUR,
+			"friendCodeTooMany",
+			Date.now(),
+		);
+		const unknown = { state: "unknown" as const };
+		// A link's code is exactly a code: one with more in it names nobody.
+		const linkCode = code.length > MAX_CODE_INPUT ? null : friendLinkCode(code);
+		if (!linkCode || from.length > MAX_ID_INPUT) return unknown;
+		const playerId = ctx.db.normalizeId("playerProfiles", from);
+		const target = playerId ? await ctx.db.get(playerId) : null;
+		if (!target?.userId || target.friendCode !== linkCode) return unknown;
+		if (target.userId === userId) return { state: "own" as const };
+		if (await blockedEitherWay(ctx, userId, target.userId)) return unknown;
+		const other = await personOf(ctx, target.userId);
+		const link = await linkOf(ctx, userId, target.userId);
+		return {
+			state: "person" as const,
+			name: other.name,
+			avatar: other.avatar,
+			hue: other.hue,
+			friends: link?.state === "friends",
+		};
 	},
 });
 

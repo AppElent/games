@@ -48,7 +48,7 @@ export function FriendsSection() {
 	const remove = useMutation(api.friends.remove);
 	const block = useMutation(api.friends.block);
 	const setShare = useMutation(api.friends.setShareDailyTimes);
-	const ensureCode = useMutation(api.friends.ensureCode);
+	const ensureLink = useMutation(api.friends.ensureFriendLink);
 	const [adding, setAdding] = useState(false);
 
 	if (!overview) return null;
@@ -58,8 +58,13 @@ export function FriendsSection() {
 
 	const shareLink = () =>
 		void action.run(async () => {
-			const code = overview.code ?? (await ensureCode({ displayName }));
-			await shareFriendLink(t, code);
+			const { code, playerId } = overview;
+			await shareFriendLink(
+				t,
+				code && playerId
+					? { code, playerId }
+					: await ensureLink({ displayName }),
+			);
 		});
 
 	/** Block a friend or requester, or remove a friend (`removable`). */
@@ -284,6 +289,7 @@ export function FriendsSection() {
 			<AddFriendSheet
 				open={adding}
 				code={overview.code}
+				playerId={overview.playerId}
 				onClose={() => setAdding(false)}
 			/>
 		</View>

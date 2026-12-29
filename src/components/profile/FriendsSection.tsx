@@ -71,7 +71,7 @@ export function FriendsSection() {
 				<InviteList invites={invites} onError={setError} />
 			) : null}
 			{empty ? (
-				<EmptyFriends code={friends.code} />
+				<EmptyFriends code={friends.code} playerId={friends.playerId} />
 			) : (
 				<ul className="space-y-2">
 					{friends.incoming.map((person) => (
@@ -100,7 +100,11 @@ export function FriendsSection() {
 			<ShareTimes share={friends.shareDailyTimes} onError={setError} />
 			<BlockedPlayers onError={setError} />
 			{adding ? (
-				<AddFriendDialog code={friends.code} onClose={() => setAdding(false)} />
+				<AddFriendDialog
+					code={friends.code}
+					playerId={friends.playerId}
+					onClose={() => setAdding(false)}
+				/>
 			) : null}
 		</section>
 	);
@@ -364,9 +368,15 @@ function PersonMenu({
 	);
 }
 
-function EmptyFriends({ code }: { code: string | null }) {
+function EmptyFriends({
+	code,
+	playerId,
+}: {
+	code: string | null;
+	playerId: string | null;
+}) {
 	const copy = useMessages().profile.friends;
-	const { share, status } = useFriendLink(code);
+	const { share, status } = useFriendLink(code, playerId);
 	return (
 		<div className="club-panel rounded-xl px-4 py-6 text-center">
 			<p className="font-bold text-[var(--club-text)]">{copy.emptyTitle}</p>

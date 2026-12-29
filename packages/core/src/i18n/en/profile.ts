@@ -206,7 +206,11 @@ export const profile = {
 		link: {
 			title: "Add a friend",
 			confirm: "Send a friend request to the player with code {code}?",
+			checking: "Checking who sent this link…",
+			confirmPerson: "Send a friend request to {name}?",
+			alreadyFriends: "You're already friends with {name}.",
 			send: "Send friend request",
+			cancel: "Cancel",
 			sending: "Sending your friend request…",
 			sent: "Friend request sent. You're friends as soon as they accept.",
 			nowFriends: "You're friends now.",
