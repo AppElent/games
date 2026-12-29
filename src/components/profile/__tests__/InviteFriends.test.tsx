@@ -20,7 +20,6 @@ vi.mock("convex/react", () => ({
 							name: "Bo",
 							avatar: null,
 							hue: null,
-							room: null,
 						},
 					],
 				}

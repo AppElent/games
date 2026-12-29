@@ -1,7 +1,7 @@
 ---
 type: runbook
 description: Read when deploying Arcade Club, or changing the CI, deploy, preview or mobile build workflows.
-version: 4.1.0
+version: 4.2.0
 ---
 
 # Deploy
@@ -31,6 +31,8 @@ Project facts for the [deployments](../standards/deployments.md),
   publishes the preview app's OTA update when an installed build can load it
   (`apps/mobile/scripts/ci-publish-update.mjs gate|publish preview`, repo secret
   `PREVIEW_EXPO_TOKEN`), because that app calls the production backend. Each target
+  runs the backfills in `convex/migrations.ts` after `convex deploy` and waits until
+  each is complete before its Worker deploys (the summary's Migrations table), and
   ends with a smoke check: `/version` must report the run's commit within two
   minutes, and `/` must answer 200. Production runs only after staging passed. "Run workflow"
   on `main` redeploys `main` through the same chain; don't dispatch it for a merge
@@ -39,7 +41,8 @@ Project facts for the [deployments](../standards/deployments.md),
   `main`. Every push to `main` that changes `convex/`, `packages/core`,
   `packages/chess`, the lockfile or the shared setup action runs `convex deploy`
   with the `dev:` deploy key from the `dev` GitHub Environment (only `main` may
-  deploy to it), then lists the functions now on dev in the run summary. It is its
+  deploy to it), runs the same backfills, then lists the functions now on dev in the
+  run summary. It is its
   own workflow (concurrency group `deploy-dev`), so it never blocks, delays or
   cancels `deploy.yml`, and a failed dev push leaves staging and production
   untouched. A dispatch from another ref fails at the ref guard; without a `dev:`

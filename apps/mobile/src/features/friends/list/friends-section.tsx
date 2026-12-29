@@ -28,7 +28,7 @@ import { AddFriendSheet } from "../add/add-friend-sheet";
 import { PeopleList } from "../components/people-list";
 import { PersonRow } from "../components/person-row";
 import { shareFriendLink } from "../friend-links";
-import { useFriendsOverview } from "../use-friends-overview";
+import { useFriendRooms, useFriendsOverview } from "../use-friends-overview";
 import { InvitesList } from "./invites-list";
 
 type PlayerId = Id<"playerProfiles">;
@@ -39,6 +39,7 @@ export function FriendsSection() {
 	const tokens = useTokens();
 	const router = useRouter();
 	const overview = useFriendsOverview();
+	const rooms = useFriendRooms();
 	const now = usePresenceNow();
 	const { displayName } = usePlayerIdentity();
 	const action = useSessionAction();
@@ -198,7 +199,11 @@ export function FriendsSection() {
 						</PersonRow>
 					))}
 					{friends.map((friend, index) => {
-						const room = liveFriendRoom(friend.room, now);
+						const room = liveFriendRoom(
+							rooms?.find((row) => row.playerId === friend.playerId)?.room ??
+								null,
+							now,
+						);
 						const turn = friend.yourTurn;
 						const turnRoute = turn ? turnHref(turn) : null;
 						const game = room

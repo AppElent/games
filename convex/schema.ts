@@ -398,7 +398,8 @@ export default defineSchema({
 		.index("by_blocked", ["blockedUserId"]),
 
 	// A host's invite to a room. Dismissing hides it but keeps it, so the
-	// host cannot send the same room again.
+	// host cannot send the same room again. Deleted when the room ends, and
+	// after `INVITE_RETENTION_MS` in a room that never does.
 	roomInvites: defineTable({
 		sessionId: v.id("gameSessions"),
 		fromUserId: v.string(),
@@ -410,6 +411,22 @@ export default defineSchema({
 		.index("by_from_time", ["fromUserId", "createdAt"])
 		.index("by_session_to", ["sessionId", "toUserId"])
 		.index("by_pair", ["fromUserId", "toUserId"]),
+
+	// One row per account per finished game it played with another account
+	// (APP-2153), written when the game ends, so recent players read the
+	// latest finishes first. Play again keeps the row: the rematch's finish
+	// replaces it.
+	playedGames: defineTable({
+		userId: v.string(),
+		sessionId: v.id("gameSessions"),
+		// The account's own seat in that game.
+		seatId: v.id("sessionParticipants"),
+		// Every seat that played it (`playedSeats`), the account's own too.
+		players: v.array(v.id("sessionParticipants")),
+		endedAt: v.number(),
+	})
+		.index("by_user_ended", ["userId", "endedAt"])
+		.index("by_session", ["sessionId"]),
 
 	// One row per friend code entered, for the hourly limit; pruned after a day.
 	friendCodeTries: defineTable({

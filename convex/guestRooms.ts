@@ -12,6 +12,7 @@ import { internal } from "./_generated/api";
 import { internalMutation, query } from "./_generated/server";
 import { lastActivityAt } from "./lib/gameSession";
 import { guestHostingFullUntil, isOpenGuestRoomOf } from "./lib/guestRooms";
+import { deleteRoomInvites } from "./lib/roomInvites";
 
 /** Rooms the sweep reads per run; it schedules itself for the rest. */
 export const EXPIRE_BATCH = 10;
@@ -79,6 +80,7 @@ export const expire = internalMutation({
 					endedAt: now,
 					completedReason: "abandoned",
 				});
+				await deleteRoomInvites(ctx, session._id);
 			}
 		}
 	},

@@ -23,6 +23,7 @@ import {
 	trimToLength,
 } from "@arcadeclub/core/sessions";
 import { v } from "convex/values";
+import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import {
 	internalMutation,
@@ -37,10 +38,14 @@ import { DUELS } from "./lib/duel";
 import { gameError } from "./lib/errors";
 import { findGameState } from "./lib/gameSession";
 import { findProfile } from "./lib/profiles";
+import {
+	deleteRoomInvites as deleteInvitesOf,
+	INVITE_RETENTION_MS,
+	INVITES_DELETED_PER_CALL,
+} from "./lib/roomInvites";
 import { dailyRow } from "./lib/sudokuDaily";
 import { occupiedSeatIndex, TABLE_ENGINES } from "./lib/tableSeats";
 import { literals } from "./lib/validators";
-import { playedSeats } from "./profile";
 import {
 	avatarMotifValidator,
 	gameTypeValidator,
@@ -66,11 +71,15 @@ const LIVE_SEATS = 10;
  */
 const TURN_SEATS = 50;
 /**
- * The latest seats recent players are looked for in, solo games included:
- * someone who played 300 games alone since has no recent players.
+ * The latest finished games with other accounts recent players are looked
+ * for in (`playedGames`): solo games are not among them.
  */
-const RECENT_SEATS = 300;
-/** Open invites shown to their recipient, from at most `INVITES_READ` of theirs. */
+const RECENT_GAMES = 100;
+/**
+ * Open invites shown to their recipient, from at most `INVITES_READ` of
+ * theirs. Ending a room deletes its invites, so the read skips only invites
+ * to locked rooms, rooms the recipient sits in and blocked hosts.
+ */
 const INVITES_SHOWN = 20;
 const INVITES_READ = 200;
 /** Invites between two players a block deletes in one go. */
@@ -104,7 +113,6 @@ const yourTurn = v.object({
 const friendRow = v.object({
 	playerId: v.id("playerProfiles"),
 	...person,
-	room: v.union(liveRoom, v.null()),
 	yourTurn: v.union(yourTurn, v.null()),
 });
 
@@ -499,8 +507,9 @@ async function dropInvites(
 // Queries
 
 /**
- * The caller's friends with their open rooms, requests both ways, their own
- * code and sharing switch. Null for a guest.
+ * The caller's friends, each with a game of theirs that waits on the caller,
+ * requests both ways, their own code and sharing switch. Null for a guest.
+ * Friends' open rooms are `rooms`, so their heartbeats never re-run this.
  */
 export const overview = query({
 	args: {},
@@ -536,7 +545,6 @@ export const overview = query({
 				name: other.name,
 				avatar: other.avatar,
 				hue: other.hue,
-				room: await liveRoomOf(ctx, link.otherUserId),
 				yourTurn: turnWith(waiting, link.otherUserId),
 			});
 		}
@@ -559,41 +567,49 @@ export const overview = query({
 });
 
 /**
+ * The open room of each friend who has one (`liveRoomOf`), by player id.
+ * Apart from `overview`, since every heartbeat at a friend's seat re-runs it.
+ */
+export const rooms = query({
+	args: {},
+	returns: v.array(
+		v.object({ playerId: v.id("playerProfiles"), room: liveRoom }),
+	),
+	handler: async (ctx) => {
+		const userId = await getOptionalUserId(ctx);
+		if (!userId) return [];
+		const rows = [];
+		for (const link of await linksOf(ctx, userId, "friends")) {
+			const profile = await profileOfUser(ctx, link.otherUserId);
+			if (!profile) continue;
+			const room = await liveRoomOf(ctx, link.otherUserId);
+			if (room) rows.push({ playerId: profile._id, room });
+		}
+		return rows;
+	},
+});
+
+/**
  * The last people the caller finished a game with, the latest finished
- * game first: who played it (`playedSeats`: never watchers, a table's
- * unseated joiners or players removed during it), not removed since, and
- * nobody either side blocked. Each comes with the seat they had in the
- * latest such game, which names them for an invite.
+ * game first, from `playedGames`: who played it (`playedSeats`: never
+ * watchers, a table's unseated joiners or players removed during it), not
+ * removed since, and nobody either side blocked. Each comes with the seat
+ * they had in the latest such game, which names them for an invite.
  */
 async function recentPeople(ctx: ReadCtx, userId: string) {
-	const seats = await ctx.db
-		.query("sessionParticipants")
-		.withIndex("by_user", (q) => q.eq("userId", userId))
+	const games = await ctx.db
+		.query("playedGames")
+		.withIndex("by_user_ended", (q) => q.eq("userId", userId))
 		.order("desc")
-		.take(RECENT_SEATS);
-	type Game = {
-		seat: Doc<"sessionParticipants">;
-		session: Doc<"gameSessions">;
-	};
-	const games: Game[] = [];
-	for (const seat of seats) {
-		const session = await ctx.db.get(seat.sessionId);
-		if (session?.status === "completed") games.push({ seat, session });
-	}
-	// Seats are in the order they were taken; a game joined early can
-	// finish last.
-	const finished = ({ session }: Game) =>
-		session.endedAt ?? session._creationTime;
-	games.sort((a, b) => finished(b) - finished(a));
+		.take(RECENT_GAMES);
 	const seen = new Set<string>([userId]);
 	const people = [];
-	for (const { seat, session } of games) {
-		if (people.length >= RECENT_PLAYERS_LIMIT) break;
-		const played = await playedSeats(ctx, session);
-		if (!played.some((p) => p._id === seat._id)) continue;
-		for (const other of played) {
-			if (people.length >= RECENT_PLAYERS_LIMIT) break;
-			if (!other.userId || other.kickedAt || seen.has(other.userId)) continue;
+	for (const game of games) {
+		for (const id of game.players) {
+			if (people.length >= RECENT_PLAYERS_LIMIT) return people;
+			if (id === game.seatId) continue;
+			const other = await ctx.db.get(id);
+			if (!other?.userId || other.kickedAt || seen.has(other.userId)) continue;
 			seen.add(other.userId);
 			if (await blockedEitherWay(ctx, userId, other.userId)) continue;
 			people.push({ seat: other, userId: other.userId });
@@ -1052,6 +1068,38 @@ export const pruneRateLogs = internalMutation({
 				.withIndex("by_user_at", (q) => q.eq("userId", userId).lt("at", before))
 				.take(INVITES_PER_HOUR * 24);
 			for (const row of rows) await ctx.db.delete(row._id);
+		}
+		return null;
+	},
+});
+
+/** The rest of a room's invites once it ended (`deleteRoomInvites`). */
+export const deleteRoomInvites = internalMutation({
+	args: { sessionId: v.id("gameSessions") },
+	returns: v.null(),
+	handler: async (ctx, { sessionId }) => {
+		await deleteInvitesOf(ctx, sessionId);
+		return null;
+	},
+});
+
+/**
+ * Deletes invites older than `INVITE_RETENTION_MS`: those to rooms that never
+ * ended. Daily; a backlog goes on in a scheduled call.
+ */
+export const pruneOldInvites = internalMutation({
+	args: {},
+	returns: v.null(),
+	handler: async (ctx) => {
+		const old = await ctx.db
+			.query("roomInvites")
+			.withIndex("by_creation_time", (q) =>
+				q.lt("_creationTime", Date.now() - INVITE_RETENTION_MS),
+			)
+			.take(INVITES_DELETED_PER_CALL);
+		for (const invite of old) await ctx.db.delete(invite._id);
+		if (old.length === INVITES_DELETED_PER_CALL) {
+			await ctx.scheduler.runAfter(0, internal.friends.pruneOldInvites, {});
 		}
 		return null;
 	},

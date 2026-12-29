@@ -24,6 +24,7 @@ import { Avatar } from "./Avatar";
 
 type Friends = NonNullable<FunctionReturnType<typeof api.friends.overview>>;
 type Invites = FunctionReturnType<typeof api.friends.invites>;
+type Room = FunctionReturnType<typeof api.friends.rooms>[number]["room"];
 
 const ROW = "club-panel flex flex-wrap items-center gap-3 rounded-xl px-4 py-3";
 const PRIMARY =
@@ -33,6 +34,8 @@ const SECONDARY =
 
 export function FriendsSection() {
 	const friends = useQuery(api.friends.overview, {});
+	// Apart from the overview, which friends' heartbeats would re-run.
+	const rooms = useQuery(api.friends.rooms, {});
 	const invites = useQuery(api.friends.invites, {});
 	const messages = useMessages();
 	const copy = messages.profile.friends;
@@ -78,6 +81,10 @@ export function FriendsSection() {
 						<FriendRow
 							key={friend.playerId}
 							friend={friend}
+							room={
+								rooms?.find((row) => row.playerId === friend.playerId)?.room ??
+								null
+							}
 							onError={setError}
 						/>
 					))}
@@ -210,15 +217,17 @@ function OutgoingRow({
 
 function FriendRow({
 	friend,
+	room: openRoom,
 	onError,
 }: {
 	friend: Friends["friends"][number];
+	room: Room | null;
 	onError: (message: string) => void;
 }) {
 	const messages = useMessages();
 	const copy = messages.profile.friends;
 	const now = usePresenceNow();
-	const room = liveFriendRoom(friend.room, now);
+	const room = liveFriendRoom(openRoom, now);
 	const turn = friend.yourTurn;
 	return (
 		// Rows are their own stacking contexts: lift this one over the cards

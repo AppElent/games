@@ -170,6 +170,10 @@ export const EXPORT: { [T in TableNames]: ExportTreatment<T> } = {
 				.withIndex("by_from_time", (q) => q.eq("fromUserId", userId)),
 		view: ({ sessionId, createdAt }) => ({ sessionId, createdAt }),
 	},
+	playedGames: {
+		excluded:
+			"Derived from the account's seats and their sessions, which are exported; its roster names other players' seats.",
+	},
 	friendCodeTries: {
 		owned: (db, userId) =>
 			db

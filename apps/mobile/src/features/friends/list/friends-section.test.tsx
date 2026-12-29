@@ -44,11 +44,22 @@ const EMPTY = {
 	outgoing: [],
 };
 
-function answer(overview: unknown, invites: unknown[] = []) {
+/**
+ * Answers `friends.overview` and `friends.rooms` the way the server splits
+ * them: a fixture friend's `room` comes from `rooms`, keyed by player id.
+ */
+function answer<
+	O extends { friends: readonly { playerId: string; room?: unknown }[] },
+>(overview: O, invites: unknown[] = []) {
+	const friends = overview.friends.map(({ room: _room, ...friend }) => friend);
+	const rooms = overview.friends.flatMap(({ playerId, room }) =>
+		room ? [{ playerId, room }] : [],
+	);
 	jest.mocked(useQuery).mockImplementation(((fn: never, args: unknown) => {
 		if (args === "skip") return undefined;
 		const name = getFunctionName(fn);
-		if (name === "friends:overview") return overview;
+		if (name === "friends:overview") return { ...overview, friends };
+		if (name === "friends:rooms") return rooms;
 		if (name === "friends:invites") return invites;
 		return undefined;
 	}) as never);

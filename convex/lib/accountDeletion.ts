@@ -123,6 +123,13 @@ const DELETION: { [T in TableNames]: Treatment<T> } = {
 				.query("roomInvites")
 				.withIndex("by_to_open", (q) => q.eq("toUserId", userId)),
 	},
+	playedGames: {
+		// Others' rows keep the account's seat id, which is anonymised with it.
+		owned: (db, userId) =>
+			db
+				.query("playedGames")
+				.withIndex("by_user_ended", (q) => q.eq("userId", userId)),
+	},
 	friendCodeTries: {
 		owned: (db, userId, fate) => rateRows(db, "friendCodeTries", userId, fate),
 	},

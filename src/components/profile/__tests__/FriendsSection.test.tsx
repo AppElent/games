@@ -38,8 +38,23 @@ const none = {
 	outgoing: [],
 };
 
-function show(overview: unknown, invites: unknown[] = []) {
-	results.set("friends:overview", overview);
+/**
+ * Answers `friends.overview` and `friends.rooms` the way the server splits
+ * them: a fixture friend's `room` comes from `rooms`, keyed by player id.
+ */
+function show<
+	O extends { friends: readonly { playerId: string; room?: unknown }[] },
+>(overview: O, invites: unknown[] = []) {
+	results.set("friends:overview", {
+		...overview,
+		friends: overview.friends.map(({ room: _room, ...friend }) => friend),
+	});
+	results.set(
+		"friends:rooms",
+		overview.friends.flatMap(({ playerId, room }) =>
+			room ? [{ playerId, room }] : [],
+		),
+	);
 	results.set("friends:invites", invites);
 	render(
 		<LocaleProvider initialLocale="en">
