@@ -37,11 +37,19 @@ function codeChars(value: string) {
  * pasted code may carry spaces.
  */
 export function editFriendCode(previous: string, typed: string) {
-	const linked = friendCodeFromLink(typed);
-	if (linked) return linked;
-	return codeChars(typed).length > FRIEND_CODE_LENGTH
-		? previous
-		: normalizeFriendCode(typed);
+	if (refusesFriendCodeEdit(typed)) return previous;
+	return friendCodeFromLink(typed) ?? normalizeFriendCode(typed);
+}
+
+/**
+ * Whether a code field keeps its code rather than take this edit: longer
+ * than a code, and not a friend link either.
+ */
+export function refusesFriendCodeEdit(typed: string) {
+	return (
+		codeChars(typed).length > FRIEND_CODE_LENGTH &&
+		friendCodeFromLink(typed) === null
+	);
 }
 
 /** Whether a typed value is a whole code. */

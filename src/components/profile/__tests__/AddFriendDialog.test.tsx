@@ -116,6 +116,18 @@ describe("AddFriendDialog", () => {
 		});
 		expect(field.value).toBe("WX2 YZ3");
 		expect([field.selectionStart, field.selectionEnd]).toEqual([4, 7]);
+		// A pasted link to the same code is taken, not refused: the selection
+		// it replaced is not put back.
+		const link = "https://arcade.test/friend?code=wx2yz3";
+		fireEvent.change(field, {
+			target: {
+				value: link,
+				selectionStart: link.length,
+				selectionEnd: link.length,
+			},
+		});
+		expect(field.value).toBe("WX2 YZ3");
+		expect(field.selectionStart).toBe(field.selectionEnd);
 	});
 
 	it("takes the code from a pasted friend link, but not from a join link", async () => {

@@ -10,6 +10,7 @@ import {
 	friendLinkPath,
 	isFriendCode,
 	normalizeFriendCode,
+	refusesFriendCodeEdit,
 } from "@arcadeclub/core/friends";
 import { useMutation } from "convex/react";
 import { Check, Copy, Share2 } from "lucide-react";
@@ -249,13 +250,10 @@ export function AddFriendDialog({
 					id={`${id}-code`}
 					value={formatFriendCode(theirs)}
 					onChange={(event) => {
-						const shown = formatFriendCode(theirs);
-						const next = editFriendCode(theirs, event.target.value);
-						// Only a refused addition: a deletion that keeps the code, such
-						// as its space, re-renders as before.
-						if (next === theirs && event.target.value.length > shown.length)
-							keepRefusedEdit(event.currentTarget, shown);
-						else setTheirs(next);
+						const typed = event.target.value;
+						if (refusesFriendCodeEdit(typed))
+							keepRefusedEdit(event.currentTarget, formatFriendCode(theirs));
+						else setTheirs(editFriendCode(theirs, typed));
 					}}
 					placeholder={copy.sheet.codePlaceholder}
 					autoComplete="off"

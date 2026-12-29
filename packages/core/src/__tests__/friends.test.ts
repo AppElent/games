@@ -11,6 +11,7 @@ import {
 	liveFriendRoom,
 	makeFriendCode,
 	normalizeFriendCode,
+	refusesFriendCodeEdit,
 	turnPath,
 } from "../friends";
 import { SEAT_SILENT_AFTER_MS } from "../presence";
@@ -170,6 +171,17 @@ describe("editFriendCode", () => {
 		expect(editFriendCode("WX2", "arcadeclub://friend?code=K7QM2X")).toBe(
 			"K7QM2X",
 		);
+	});
+
+	it("says which edits it refuses", () => {
+		expect(refusesFriendCodeEdit("WX2 YZ3A")).toBe(true);
+		expect(refusesFriendCodeEdit("https://arcade.test/join?code=WX2YZ3")).toBe(
+			true,
+		);
+		expect(
+			refusesFriendCodeEdit(" https://arcade.test/friend?code=wx2yz3 "),
+		).toBe(false);
+		expect(refusesFriendCodeEdit("WX2 YZ")).toBe(false);
 	});
 
 	it("refuses a join link or other long text as before", () => {
