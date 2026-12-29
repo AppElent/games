@@ -19,6 +19,10 @@ import { Bot, Minus, MoreHorizontal, Plus } from "lucide-react";
 import { useState } from "react";
 import { Toast } from "#/components/games/Toast";
 import { Avatar } from "#/components/profile/Avatar";
+import {
+	TableAnnouncer,
+	type TableNews,
+} from "#/components/table/TableAnnouncer";
 import { usePresenceNow } from "#/lib/games/use-presence-now";
 import { fmt, plural, useI18n, useMessages } from "#/lib/i18n";
 import { DicePage } from "./Chrome";
@@ -70,12 +74,9 @@ export function BiddingTable({ game, table, view, controls }: Props) {
 			/>
 			<SpectatorNote table={table} />
 			<div className="dice-layout">
-				<YourCup table={table} view={view} controls={controls} />
+				<YourCup table={table} view={view} controls={controls} news={news} />
 				<BidBoard table={table} view={view} controls={controls} />
 			</div>
-			<p className="sr-only" aria-live="polite">
-				{news ? <span key={news.seq}>{news.text}</span> : null}
-			</p>
 			{controls.error ? (
 				<Toast className="dice-error">{controls.error}</Toast>
 			) : null}
@@ -106,8 +107,16 @@ export function BiddingTable({ game, table, view, controls }: Props) {
 
 type PanelProps = Omit<Props, "game">;
 
-/** Your own dice, which no one else sees, and the bid or call you make with them. */
-function YourCup({ table, view, controls }: PanelProps) {
+/**
+ * Your own dice, which no one else sees, the bid or call you make with them,
+ * and the announcer that reads out the latest bid before the turn.
+ */
+function YourCup({
+	table,
+	view,
+	controls,
+	news,
+}: PanelProps & { news: TableNews }) {
 	const dice = useMessages().games.dice;
 	const bidding = dice.bidding;
 	const you = table.you;
@@ -129,6 +138,7 @@ function YourCup({ table, view, controls }: PanelProps) {
 			<p className="dice-status" data-mine={mine}>
 				{status}
 			</p>
+			<TableAnnouncer news={news} turn={status} />
 			{you === null ? null : step === "out" ? (
 				<p className="dice-empty">{bidding.outOfDice}</p>
 			) : (

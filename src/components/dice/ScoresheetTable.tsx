@@ -12,6 +12,10 @@ import { type RefObject, useRef, useState } from "react";
 import { CoachTip } from "#/components/games/CoachTip";
 import { Toast } from "#/components/games/Toast";
 import { Avatar } from "#/components/profile/Avatar";
+import {
+	TableAnnouncer,
+	type TableNews,
+} from "#/components/table/TableAnnouncer";
 import { useCoach } from "#/lib/games/coach";
 import { usePresenceNow } from "#/lib/games/use-presence-now";
 import { fmt, plural, useI18n, useMessages } from "#/lib/i18n";
@@ -102,6 +106,7 @@ export function ScoresheetTable({
 					table={table}
 					view={view}
 					controls={controls}
+					news={news}
 					statusRef={statusRef}
 				/>
 				<ScoreSheet
@@ -112,9 +117,6 @@ export function ScoresheetTable({
 					onScored={() => statusRef.current?.focus()}
 				/>
 			</div>
-			<p className="sr-only" aria-live="polite">
-				{news ? <span key={news.seq}>{news.text}</span> : null}
-			</p>
 			{controls.error ? (
 				<Toast className="dice-error">{controls.error}</Toast>
 			) : null}
@@ -139,13 +141,18 @@ export function ScoresheetTable({
 	);
 }
 
-/** Whose turn, the dice, and the roll button. Holds stay on this device until the roll. */
+/**
+ * Whose turn, the dice, and the roll button, and the announcer that reads out
+ * the latest move before the turn. Holds stay on this device until the roll.
+ */
 function DiceTray({
 	table,
 	view,
 	controls,
+	news,
 	statusRef,
 }: Omit<Props, "game"> & {
+	news: TableNews;
 	statusRef: RefObject<HTMLParagraphElement | null>;
 }) {
 	const { locale } = useI18n();
@@ -167,7 +174,14 @@ function DiceTray({
 		!controls.pending &&
 		!(step === "hold" && held.every(Boolean));
 	const mine = step === "start" || step === "hold" || step === "score";
-	const turnName = diceSeatName(dice, table, view.turn);
+	const turnText =
+		view.phase === "finished"
+			? null
+			: mine
+				? dice.table.yourTurn
+				: fmt(dice.table.theirTurn, {
+						name: diceSeatName(dice, table, view.turn),
+					});
 	const hint =
 		step === "start"
 			? dice.table.startHint
@@ -181,19 +195,10 @@ function DiceTray({
 			className="cards-panel dice-tray"
 			aria-label={dice.table.diceLabel}
 		>
-			<p
-				ref={statusRef}
-				className="dice-status"
-				data-mine={mine}
-				aria-live="polite"
-				tabIndex={-1}
-			>
-				{view.phase === "finished"
-					? null
-					: mine
-						? dice.table.yourTurn
-						: fmt(dice.table.theirTurn, { name: turnName })}
+			<p ref={statusRef} className="dice-status" data-mine={mine} tabIndex={-1}>
+				{turnText}
 			</p>
+			<TableAnnouncer news={news} turn={turnText} />
 			{hint ? <p className="dice-hint">{hint}</p> : null}
 			{view.rollsUsed === 0 ? (
 				<p className="dice-empty">{dice.table.noDice}</p>

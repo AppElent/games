@@ -13,6 +13,10 @@ import { Bot, Flag, MoreHorizontal } from "lucide-react";
 import { useState } from "react";
 import { Toast } from "#/components/games/Toast";
 import { Avatar } from "#/components/profile/Avatar";
+import {
+	TableAnnouncer,
+	type TableNews,
+} from "#/components/table/TableAnnouncer";
 import { usePresenceNow } from "#/lib/games/use-presence-now";
 import { fmt, plural, useI18n, useMessages } from "#/lib/i18n";
 import { DicePage } from "./Chrome";
@@ -77,12 +81,9 @@ export function PushluckTable({
 				</p>
 			) : null}
 			<div className="dice-layout">
-				<PushTray table={table} view={view} controls={controls} />
+				<PushTray table={table} view={view} controls={controls} news={news} />
 				<Scoreboard table={table} view={view} controls={controls} />
 			</div>
-			<p className="sr-only" aria-live="polite">
-				{news ? <span key={news.seq}>{news.text}</span> : null}
-			</p>
 			{controls.error ? (
 				<Toast className="dice-error">{controls.error}</Toast>
 			) : null}
@@ -111,7 +112,12 @@ export function PushluckTable({
  * Whose turn, the dice just rolled, what is set aside, and the roll and bank
  * buttons. Picks stay on this device until the player rolls or banks.
  */
-function PushTray({ table, view, controls }: Props) {
+function PushTray({
+	table,
+	view,
+	controls,
+	news,
+}: Props & { news: TableNews }) {
 	const { locale } = useI18n();
 	const dice = useMessages().games.dice;
 	const words = dice.pushluck.table;
@@ -127,6 +133,14 @@ function PushTray({ table, view, controls }: Props) {
 	}
 	const pick = pushluckPick(view, picked);
 	const mine = step === "start" || step === "pick";
+	const turnText =
+		view.phase === "finished"
+			? null
+			: mine
+				? dice.table.yourTurn
+				: fmt(dice.table.theirTurn, {
+						name: diceSeatName(dice, table, view.turn),
+					});
 	const bust = lastBust(view);
 	const problem =
 		step === "pick" && pick.problem
@@ -140,15 +154,10 @@ function PushTray({ table, view, controls }: Props) {
 			className="cards-panel dice-tray"
 			aria-label={dice.table.diceLabel}
 		>
-			<p className="dice-status" data-mine={mine} aria-live="polite">
-				{view.phase === "finished"
-					? null
-					: mine
-						? dice.table.yourTurn
-						: fmt(dice.table.theirTurn, {
-								name: diceSeatName(dice, table, view.turn),
-							})}
+			<p className="dice-status" data-mine={mine}>
+				{turnText}
 			</p>
+			<TableAnnouncer news={news} turn={turnText} />
 			{step === "start" ? (
 				<p className="dice-hint">
 					{fmt(words.startHint, { count: view.rules.dice })}

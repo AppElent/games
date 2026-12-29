@@ -28,6 +28,7 @@ import {
 import { FullscreenGameShell } from "#/components/games/FullscreenGameShell";
 import { Toast } from "#/components/games/Toast";
 import { Avatar } from "#/components/profile/Avatar";
+import { TableAnnouncer } from "#/components/table/TableAnnouncer";
 import { useBotStrengthLabel } from "#/lib/games/bot-strength-label";
 import { usePresenceNow } from "#/lib/games/use-presence-now";
 import { fmt, plural, useI18n, useMessages } from "#/lib/i18n";
@@ -522,22 +523,6 @@ export function Hand({
 	);
 }
 
-/** The latest thing that happened. A polite live region narrates play for screen readers. */
-function EventTicker({
-	events,
-	table,
-}: {
-	events: readonly CardEvent[];
-	table: CardTableBundle;
-}) {
-	const words = useCardWords();
-	return (
-		<p className="ticker" aria-live="polite">
-			{latestEventText(events, words, table)}
-		</p>
-	);
-}
-
 /**
  * Whose turn it is, what to do about it, the latest event, and the moves the
  * player can make (`children`), ending with taking back an autopiloted seat.
@@ -563,20 +548,31 @@ export function TurnStatus({
 	children?: ReactNode;
 }) {
 	const cards = useMessages().games.cards;
+	const words = useCardWords();
 	const you = table.you;
+	const turnText = !live
+		? null
+		: mine
+			? cards.table.yourTurn
+			: fmt(cards.table.theirTurn, { name: seatName(cards, table, turn) });
+	const eventText = latestEventText(events, words, table);
+	const latestSeq = events.at(-1)?.seq;
 	return (
 		<>
-			<p className="status-line" data-mine={mine} aria-live="polite">
-				{!live
-					? null
-					: mine
-						? cards.table.yourTurn
-						: fmt(cards.table.theirTurn, {
-								name: seatName(cards, table, turn),
-							})}
+			<p className="status-line" data-mine={mine}>
+				{turnText}
 			</p>
 			{hint ? <p className="status-hint">{hint}</p> : null}
-			<EventTicker events={events} table={table} />
+			{/* The latest thing that happened; the announcer reads it out. */}
+			<p className="ticker">{eventText}</p>
+			<TableAnnouncer
+				news={
+					latestSeq === undefined || !eventText
+						? null
+						: { seq: latestSeq, text: eventText }
+				}
+				turn={turnText}
+			/>
 			<div className="table-actions">
 				{onAutopilot(table) ? null : children}
 				{you !== null && onAutopilot(table) ? (
