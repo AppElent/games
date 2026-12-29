@@ -38,6 +38,7 @@ const person = (playerId: string, name: string) => ({
 
 const EMPTY = {
 	code: "K7QM2X",
+	playerId: "jd7a5k1m9x3c8v2b6n4q0w5e7r1t3y9u",
 	shareDailyTimes: true,
 	friends: [],
 	incoming: [],

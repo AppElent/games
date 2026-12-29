@@ -35,7 +35,11 @@ const TODAY = "2026-01-01";
 const as = (t: T, subject: string) => t.withIdentity({ subject });
 
 async function codeOf(t: T, subject: string) {
-	return await as(t, subject).mutation(api.friends.ensureCode, {
+	return (await friendLinkOf(t, subject)).code;
+}
+
+async function friendLinkOf(t: T, subject: string) {
+	return await as(t, subject).mutation(api.friends.ensureFriendLink, {
 		displayName: NAMES[subject] ?? subject,
 	});
 }
@@ -230,6 +234,83 @@ describe("friend requests", () => {
 				displayName: "Ann",
 			}),
 		).toBe("sent");
+	});
+
+	it("names a link's sharer only for a code and player id that belong together", async () => {
+		const t = setup();
+		const bob = await friendLinkOf(t, BOB);
+		const cat = await friendLinkOf(t, CAT);
+		const preview = (subject: string, code: string, from: string) =>
+			as(t, subject).mutation(api.friends.previewLink, { code, from });
+
+		expect(await preview(ANN, bob.code.toLowerCase(), bob.playerId)).toEqual({
+			state: "person",
+			name: "Bob",
+			avatar: null,
+			hue: null,
+			friends: false,
+		});
+		// A code alone, or with someone else's id, names nobody.
+		expect(await preview(ANN, bob.code, cat.playerId)).toEqual({
+			state: "unknown",
+		});
+		expect(await preview(ANN, bob.code, "not-an-id")).toEqual({
+			state: "unknown",
+		});
+		expect(await preview(ANN, "ZZZZZZ", bob.playerId)).toEqual({
+			state: "unknown",
+		});
+		expect(await preview(BOB, bob.code, bob.playerId)).toEqual({
+			state: "own",
+		});
+		// Looking sends nothing.
+		expect((await overview(t, BOB)).incoming).toEqual([]);
+
+		await befriend(t, ANN, BOB);
+		expect(await preview(ANN, bob.code, bob.playerId)).toMatchObject({
+			state: "person",
+			friends: true,
+		});
+	});
+
+	it("hides a blocked sharer behind the same answer as a dead link", async () => {
+		const t = setup();
+		const bob = await friendLinkOf(t, BOB);
+		await friendLinkOf(t, ANN);
+		await as(t, BOB).mutation(api.friends.block, {
+			playerId: await playerIdOf(t, ANN),
+		});
+		expect(
+			await as(t, ANN).mutation(api.friends.previewLink, {
+				code: bob.code,
+				from: bob.playerId,
+			}),
+		).toEqual({ state: "unknown" });
+	});
+
+	it("counts each look towards the hourly friend code limit", async () => {
+		const t = setup();
+		const bob = await friendLinkOf(t, BOB);
+		for (let i = 0; i < FRIEND_CODE_TRIES_PER_HOUR; i += 1) {
+			await as(t, ANN).mutation(api.friends.previewLink, {
+				code: "ZZZZZZ",
+				from: bob.playerId,
+			});
+		}
+		await expectCode(
+			as(t, ANN).mutation(api.friends.previewLink, {
+				code: bob.code,
+				from: bob.playerId,
+			}),
+			"friendCodeTooMany",
+		);
+	});
+
+	it("gives the caller their own player id with their code", async () => {
+		const t = setup();
+		const ann = await friendLinkOf(t, ANN);
+		expect(ann.playerId).toBe(await playerIdOf(t, ANN));
+		expect((await overview(t, ANN)).playerId).toBe(ann.playerId);
 	});
 
 	it("refuses a request or an accept a full list could not show", async () => {
@@ -1024,8 +1105,9 @@ describe("signed out", () => {
 			}),
 		);
 		const changes = [
-			t.mutation(api.friends.ensureCode, { displayName: "X" }),
+			t.mutation(api.friends.ensureFriendLink, { displayName: "X" }),
 			t.mutation(api.friends.sendRequest, { code: "ZZZZZZ", displayName: "X" }),
+			t.mutation(api.friends.previewLink, { code: "ZZZZZZ", from: ann }),
 			t.mutation(api.friends.respond, {
 				playerId: ann,
 				accept: true,

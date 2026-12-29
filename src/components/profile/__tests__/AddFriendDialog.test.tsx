@@ -6,21 +6,27 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "#/lib/i18n";
 import { AddFriendDialog } from "../AddFriendDialog";
 
-const calls = { sendRequest: vi.fn(), ensureCode: vi.fn() };
+const calls = { sendRequest: vi.fn(), ensureFriendLink: vi.fn() };
 vi.mock("convex/react", () => ({
 	useMutation: (ref: never) =>
 		getFunctionName(ref) === "friends:sendRequest"
 			? calls.sendRequest
-			: calls.ensureCode,
+			: calls.ensureFriendLink,
 }));
 vi.mock("@clerk/react", () => ({
 	useUser: () => ({ user: { id: "user_ada", firstName: "Ada" } }),
 }));
 
+const ADA = "jd7a5k1m9x3c8v2b6n4q0w5e7r1t3y9u";
+
 function open(code: string | null = "K7QM2X") {
 	render(
 		<LocaleProvider initialLocale="en">
-			<AddFriendDialog code={code} onClose={vi.fn()} />
+			<AddFriendDialog
+				code={code}
+				playerId={code ? ADA : null}
+				onClose={vi.fn()}
+			/>
 		</LocaleProvider>,
 	);
 }
@@ -36,16 +42,16 @@ describe("AddFriendDialog", () => {
 	afterEach(() => {
 		cleanup();
 		calls.sendRequest.mockReset();
-		calls.ensureCode.mockReset();
+		calls.ensureFriendLink.mockReset();
 	});
 
 	it("shows the account's code spaced for reading aloud", () => {
 		open();
 		expect(screen.getByText("K7Q M2X")).toBeTruthy();
-		expect(calls.ensureCode).not.toHaveBeenCalled();
+		expect(calls.ensureFriendLink).not.toHaveBeenCalled();
 	});
 
-	it("shows the friend link as a QR code to scan", async () => {
+	it("shows the friend link, naming the sharer, as a QR code to scan", async () => {
 		const encode = vi.spyOn(QRCode, "toString");
 		open();
 		const qr = await screen.findByRole("img", {
@@ -54,17 +60,17 @@ describe("AddFriendDialog", () => {
 		const svg = decodeURIComponent(qr.getAttribute("src") ?? "");
 		expect(svg).toContain("<svg");
 		expect(encode).toHaveBeenCalledWith(
-			`${window.location.origin}/friend?code=K7QM2X`,
+			`${window.location.origin}/friend?code=K7QM2X&from=${ADA}`,
 			expect.anything(),
 		);
 		encode.mockRestore();
 	});
 
 	it("makes a code for an account that has none", async () => {
-		calls.ensureCode.mockResolvedValue("ABCDEF");
+		calls.ensureFriendLink.mockResolvedValue({ code: "ABCDEF", playerId: ADA });
 		open(null);
 		await screen.findByText("ABC DEF");
-		expect(calls.ensureCode).toHaveBeenCalledWith({ displayName: "Ada" });
+		expect(calls.ensureFriendLink).toHaveBeenCalledWith({ displayName: "Ada" });
 	});
 
 	it("sends a typed code however it was written", async () => {

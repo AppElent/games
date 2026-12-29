@@ -8,6 +8,7 @@ import {
 	friendRoomInvite,
 	friendsTodayBoard,
 	isFriendCode,
+	isFriendLinkFrom,
 	liveFriendRoom,
 	makeFriendCode,
 	normalizeFriendCode,
@@ -28,6 +29,28 @@ describe("friend codes", () => {
 	it("prints a code in two halves and links to it", () => {
 		expect(formatFriendCode("K7QM2X")).toBe("K7Q M2X");
 		expect(friendLinkPath("k7q m2x")).toBe("/friend?code=K7QM2X");
+	});
+
+	it("names the sharer in a link only with a player id's shape", () => {
+		const from = "jd7a5k1m9x3c8v2b6n4q0w5e7r1t3y9u";
+		expect(friendLinkPath("K7QM2X", from)).toBe(
+			`/friend?code=K7QM2X&from=${from}`,
+		);
+		expect(friendLinkPath("K7QM2X", null)).toBe("/friend?code=K7QM2X");
+		expect(friendLinkPath("K7QM2X", "x&code=AAAAAA")).toBe(
+			"/friend?code=K7QM2X",
+		);
+		expect(isFriendLinkFrom(from)).toBe(true);
+		expect(isFriendLinkFrom("short")).toBe(false);
+		expect(isFriendLinkFrom("JD7A5K1M9X3C8V2B6N4Q")).toBe(false);
+	});
+
+	it("still reads the code from a link that names the sharer", () => {
+		expect(
+			friendCodeFromLink(
+				"https://arcade-club.appelent.nl/friend?code=K7QM2X&from=jd7a5k1m9x3c8v2b6n4q0w5e7r1t3y9u",
+			),
+		).toBe("K7QM2X");
 	});
 
 	it("makes codes from the alphabet only", () => {

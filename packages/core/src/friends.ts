@@ -65,9 +65,23 @@ export function formatFriendCode(code: string) {
 		: `${normalized.slice(0, 3)} ${normalized.slice(3)}`;
 }
 
-/** The web path a friend link opens; both apps read the same `code`. */
-export function friendLinkPath(code: string) {
-	return `/friend?code=${normalizeFriendCode(code)}`;
+/**
+ * The web path a friend link opens; both apps read the same keys. `from`,
+ * the sharer's player id, lets the page show who sent the link: the server
+ * names a player only for a code and id that belong together, so a short
+ * code alone never reveals anyone (`friends.previewLink`).
+ */
+export function friendLinkPath(code: string, from?: string | null) {
+	const path = `/friend?code=${normalizeFriendCode(code)}`;
+	return from && isFriendLinkFrom(from) ? `${path}&from=${from}` : path;
+}
+
+/** A Convex document id's shape: what `from` in a friend link may hold. */
+export const FRIEND_LINK_FROM = /^[0-9a-z]{16,64}$/;
+
+/** Whether a link's `from` can be a player id; anything else is ignored. */
+export function isFriendLinkFrom(value: string) {
+	return FRIEND_LINK_FROM.test(value);
 }
 
 /** The game a friend row's "Your turn" opens on the web. */
