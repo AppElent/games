@@ -162,7 +162,7 @@ export const hitster = {
 		placementLocked: "Plaatsing vastgezet",
 		waitingForHostReveal: "Wachten tot de host het jaar onthult.",
 		nowPlayingHeading: "Nu bezig · antwoorden verborgen",
-		activePlacingSongLocked: "{name} plaatst het nummer. Plaatsing vastgezet.",
+		activePlacingSongLocked: "{name} heeft de plaatsing vastgezet.",
 		activePlacingSongListen: "{name} plaatst het nummer. Luister mee.",
 		stealClaimLocked: "Diefstalclaim vastgezet. De onthulling beslist.",
 		stealButton: "Denk je dat het fout is? Steel voor 1 fiche",
