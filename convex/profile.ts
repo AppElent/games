@@ -898,7 +898,15 @@ export const claimGuest = mutation({
 			if (session.status === "completed") finished.push(session._id);
 			claimed += 1;
 		}
-		for (let i = 0; i < finished.length; i += PLAYED_GAMES_PER_CALL) {
+		// The first few at once, so Play again right after signing in cannot
+		// reopen them first; the rest in scheduled calls.
+		for (const sessionId of finished.slice(0, PLAYED_GAMES_PER_CALL))
+			await recordPlayedGame(ctx, sessionId);
+		for (
+			let i = PLAYED_GAMES_PER_CALL;
+			i < finished.length;
+			i += PLAYED_GAMES_PER_CALL
+		) {
 			await ctx.scheduler.runAfter(0, internal.profile.recordClaimedGames, {
 				sessionIds: finished.slice(i, i + PLAYED_GAMES_PER_CALL),
 			});

@@ -46,6 +46,7 @@ import {
 import { dailyRow } from "./lib/sudokuDaily";
 import { occupiedSeatIndex, TABLE_ENGINES } from "./lib/tableSeats";
 import { literals } from "./lib/validators";
+import { playedSeats } from "./profile";
 import {
 	avatarMotifValidator,
 	gameTypeValidator,
@@ -77,6 +78,8 @@ const TURN_SEATS = 50;
 const RECENT_GAMES = 100;
 /** Seats `recentPeople` reads at most across those games. */
 const RECENT_SEAT_READS = 1000;
+/** The caller's latest seats `addFromSeats` looks in, as before `playedGames`. */
+const LEGACY_RECENT_SEATS = 300;
 /**
  * Open invites shown to their recipient, from at most `INVITES_READ` of
  * theirs. Ending a room deletes its invites, so the read skips only invites
@@ -667,7 +670,7 @@ export const live = query({
 
 /**
  * The last people the caller finished a game with, the latest finished
- * game first, from `playedGames`: who played it (`playedSeats`: never
+ * game first, from `playedGames` (topped up by `addFromSeats`): who played it (`playedSeats`: never
  * watchers, a table's unseated joiners or players removed during it), not
  * removed since, and nobody either side blocked. Each comes with the seat
  * they had in the latest such game, which names them for an invite.
@@ -679,22 +682,67 @@ async function recentPeople(ctx: ReadCtx, userId: string) {
 		.order("desc")
 		.take(RECENT_GAMES);
 	const seen = new Set<string>([userId]);
-	const people = [];
+	const people: { seat: Doc<"sessionParticipants">; userId: string }[] = [];
+	const add = async (other: Doc<"sessionParticipants">) => {
+		if (!other.userId || other.kickedAt || seen.has(other.userId)) return;
+		seen.add(other.userId);
+		if (await blockedEitherWay(ctx, userId, other.userId)) return;
+		people.push({ seat: other, userId: other.userId });
+	};
 	let reads = 0;
-	for (const game of games) {
+	read: for (const game of games) {
 		for (const id of game.players) {
 			if (people.length >= RECENT_PLAYERS_LIMIT) return people;
 			if (id === game.seatId) continue;
 			// Bounds a query over many large rooms of people already listed.
-			if (++reads > RECENT_SEAT_READS) return people;
+			if (++reads > RECENT_SEAT_READS) break read;
 			const other = await ctx.db.get(id);
-			if (!other?.userId || other.kickedAt || seen.has(other.userId)) continue;
-			seen.add(other.userId);
-			if (await blockedEitherWay(ctx, userId, other.userId)) continue;
-			people.push({ seat: other, userId: other.userId });
+			if (other) await add(other);
 		}
 	}
+	await addFromSeats(ctx, userId, people, add);
 	return people;
+}
+
+/**
+ * Tops `recentPeople` up from the caller's latest seats, as it read before
+ * `playedGames`, so nobody drops out while the backfill runs or if it
+ * fails. Retired by APP-2299 once every deployment ran it.
+ */
+async function addFromSeats(
+	ctx: ReadCtx,
+	userId: string,
+	people: unknown[],
+	add: (seat: Doc<"sessionParticipants">) => Promise<void>,
+) {
+	if (people.length >= RECENT_PLAYERS_LIMIT) return;
+	const seats = await ctx.db
+		.query("sessionParticipants")
+		.withIndex("by_user", (q) => q.eq("userId", userId))
+		.order("desc")
+		.take(LEGACY_RECENT_SEATS);
+	const games: {
+		seat: Doc<"sessionParticipants">;
+		session: Doc<"gameSessions">;
+	}[] = [];
+	for (const seat of seats) {
+		const session = await ctx.db.get(seat.sessionId);
+		if (session?.status === "completed") games.push({ seat, session });
+	}
+	// Seats are in the order they were taken; a game joined early can
+	// finish last.
+	const finished = ({ session }: (typeof games)[number]) =>
+		session.endedAt ?? session._creationTime;
+	games.sort((a, b) => finished(b) - finished(a));
+	for (const { seat, session } of games) {
+		if (people.length >= RECENT_PLAYERS_LIMIT) return;
+		const played = await playedSeats(ctx, session);
+		if (!played.some((p) => p._id === seat._id)) continue;
+		for (const other of played) {
+			if (people.length >= RECENT_PLAYERS_LIMIT) return;
+			await add(other);
+		}
+	}
 }
 
 /** `recentPeople`, for the host's invite list. */

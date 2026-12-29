@@ -1023,18 +1023,28 @@ describe("recent players' record", () => {
 		expect(ended[CAT]).toBeLessThan(ended[ANN] ?? 0);
 	});
 
-	it("records a game finished before the record when Play again reopens it", async () => {
+	it("still lists a game finished before the record, before the backfill reaches it", async () => {
 		const t = setup();
+		const recorded = await duel(t, ANN, CAT);
+		await finish(t, recorded);
+		advance(60_000);
 		const game = await duel(t, ANN, BOB);
-		// Finished before this deploy, reopened before the backfill reached it.
+		// Finished before this deploy: no record yet.
 		await t.run((ctx) =>
 			ctx.db.patch(game.sessionId, {
 				status: "completed",
 				endedAt: Date.now(),
 			}),
 		);
-		await t.run((ctx) => reopenSession(ctx, game.sessionId));
-		expect(await recentNames(t, ANN)).toEqual(["Bob"]);
+		expect(await recentNames(t, ANN)).toEqual(["Cat", "Bob"]);
+		const bob = (await as(t, ANN).query(api.friends.recentPlayers, {}))[1];
+		const next = await room(t, ANN);
+		expect(
+			await as(t, ANN).mutation(api.friends.invite, {
+				sessionId: next.sessionId,
+				seatId: bob.seatId,
+			}),
+		).toBe("sent");
 	});
 
 	it("adds a guest who signs in and claims their seat in a finished game", async () => {
@@ -1077,7 +1087,8 @@ describe("backfill", () => {
 				endedAt: Date.now(),
 			}),
 		);
-		expect(await recentNames(t, ANN)).toEqual([]);
+		// Listed from the seats until the backfill records it.
+		expect(await recentNames(t, ANN)).toEqual(["Bob"]);
 		const snapshot = () =>
 			t.run(async (ctx) => ({
 				played: (await ctx.db.query("playedGames").collect()).map(

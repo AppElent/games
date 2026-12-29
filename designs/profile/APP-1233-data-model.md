@@ -242,9 +242,10 @@ All rules live in `convex/friends.ts`; the shared numbers and code helpers in
   games and games with guests alone write none. Finishing the same session again
   (a rematch) replaces its players' rows; one who sat the rematch out keeps the
   earlier row. Play again leaves the rows alone, so the last opponent stays a
-  recent player; it first records a game finished before this record that the
-  backfill had not reached. The `backfillPlayedGames` migration recorded every
-  game finished before. Deleted with the account (`owned`); not exported, since it is
+  recent player. The `backfillPlayedGames` migration recorded every game
+  finished before; until APP-2299 retires it, recent players are topped up from
+  the account's latest 300 seats as before, so nobody drops out while the
+  backfill runs. Deleted with the account (`owned`); not exported, since it is
   derived from the seats and sessions the export holds. Others' rows keep the
   deleted account's seat id, which is anonymised and so no longer listed.
 - **`inviteSends` (new):** `userId`, `at`; index `by_user_at`. One row per invite

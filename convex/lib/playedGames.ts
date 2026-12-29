@@ -21,14 +21,11 @@ export const PLAYED_GAME_ROSTER_LIMIT = 50;
  * at least two accounts played has anyone to list, so solo games and games
  * with guests alone write nothing. Finishing the same session again (a
  * rematch) moves each player's row to the new finish; a player who sat the
- * rematch out keeps the earlier one. Safe to run twice. With `ifUnrecorded`
- * it writes only for a session that has no rows yet: Play again uses it
- * just before reopening, for a game finished before this record existed.
+ * rematch out keeps the earlier one. Safe to run twice.
  */
 export async function recordPlayedGame(
 	ctx: MutationCtx,
 	sessionId: Id<"gameSessions">,
-	{ ifUnrecorded = false }: { ifUnrecorded?: boolean } = {},
 ) {
 	const session = await ctx.db.get(sessionId);
 	if (session?.status !== "completed" || session.endedAt === undefined) return;
@@ -36,7 +33,6 @@ export async function recordPlayedGame(
 		.query("playedGames")
 		.withIndex("by_session", (q) => q.eq("sessionId", sessionId))
 		.collect();
-	if (ifUnrecorded && existing.length) return;
 	const accounts = new Map<string, Id<"sessionParticipants">>();
 	for (const seat of await playedSeats(ctx, session)) {
 		if (seat.userId && !accounts.has(seat.userId))
