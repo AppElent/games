@@ -16,6 +16,7 @@ import {
 } from "@arcadeclub/core/cards/engine";
 import {
 	houseRuleSwitches,
+	matchLength,
 	specialCardSwitch,
 	specialCards,
 } from "@arcadeclub/core/cards/table-view";
@@ -90,6 +91,7 @@ function Setup({
 	const seats = solo ? opponents + 1 : null;
 	const houseRules = houseRuleSwitches(words, game, seats);
 	const special = useMemo(() => specialCards(words, game), [words, game]);
+	const length = matchLength(words, game, options, seats);
 	const toggle = (id: string, on: boolean) =>
 		setOptions((current) => setHouseRule(game.options, current, id, on));
 
@@ -200,6 +202,15 @@ function Setup({
 					onChange={toggle}
 					testPrefix="cards"
 				/>
+				{length ? (
+					<AppText
+						variant="caption"
+						accessibilityLiveRegion="polite"
+						testID="cards-match-length"
+					>
+						{length}
+					</AppText>
+				) : null}
 				<Notice
 					message={
 						hosting.error

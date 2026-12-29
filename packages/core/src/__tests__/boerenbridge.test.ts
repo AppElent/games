@@ -10,6 +10,7 @@ import {
 	resolvedRules,
 	viewCardGame,
 } from "../cards/engine";
+import { matchLength } from "../cards/table-view";
 import {
 	blockedBid,
 	chooseBid,
@@ -23,6 +24,7 @@ import {
 	type TricksView,
 } from "../cards/tricks";
 import { GameRuleError } from "../errors";
+import { en } from "../i18n/en";
 import { mulberry32 } from "../random";
 import { toggleHouseRule } from "../table-engine";
 
@@ -111,6 +113,51 @@ describe("the round schedule", () => {
 		]);
 		expect(handSizeFor(rules, seats, most * 2)).toBeNull();
 		expect(dealsInMatch(rules, seats)).toBe(most * 2 - 1);
+	});
+
+	it.each([
+		[3, 17],
+		[4, 13],
+		[5, 10],
+		[6, 8],
+		[7, 7],
+	])(
+		"%i seats deal up to %i cards when only going up or down",
+		(seats, most) => {
+			const up = rulesWith(["upOnly"]);
+			const down = rulesWith(["downOnly"]);
+			expect(dealsInMatch(up, seats)).toBe(most);
+			expect(handSizeFor(up, seats, most)).toBe(most);
+			expect(handSizeFor(up, seats, most + 1)).toBeNull();
+			expect(dealsInMatch(down, seats)).toBe(most);
+			expect(handSizeFor(down, seats, 1)).toBe(most);
+			expect(handSizeFor(down, seats, most)).toBe(1);
+		},
+	);
+
+	it("tells setup how many rounds the table plays, and with how many cards", () => {
+		const words = {
+			cards: en.games.cards,
+			fmt: (template: string, params: Record<string, string | number>) =>
+				template.replace(/\{(\w+)\}/g, (_, key) => String(params[key])),
+		};
+		expect(matchLength(words, game, [], 3)).toBe(
+			"33 rounds, up to 17 cards each.",
+		);
+		expect(matchLength(words, game, [], 6)).toBe(
+			"15 rounds, up to 8 cards each.",
+		);
+		expect(matchLength(words, game, ["upOnly"], 3)).toBe(
+			"17 rounds, up to 17 cards each.",
+		);
+		expect(matchLength(words, game, ["shortHands"], 3)).toBe(
+			"13 rounds, up to 7 cards each.",
+		);
+		// Friends still joining: the range over every table size.
+		expect(matchLength(words, game, [], null)).toBe(
+			"From 13 rounds at 7 players to 33 at 3.",
+		);
+		expect(matchLength(words, getCardGame("hartenjagen"), [], 4)).toBeNull();
 	});
 
 	it("only goes up, or only down, under the house rules", () => {
@@ -500,17 +547,17 @@ describe("the computer player", () => {
 		}
 	}, 60_000);
 
-	it("meets its bid often enough to be a fair opponent", () => {
+	/** How often bots meet their bid exactly over whole matches with these seeds. */
+	function bidsMet(seats: number, seeds: number) {
 		let met = 0;
 		let bids = 0;
-		for (let seed = 1; seed <= 10; seed += 1) {
-			const random = mulberry32(seed);
-			let state = createCardGame(game, [], 4, random) as TricksState;
-			const everyone = [0, 1, 2, 3];
+		const everyone = Array.from({ length: seats }, (_, seat) => seat);
+		for (let seed = 1; seed <= seeds; seed += 1) {
+			const random = mulberry32(seed * 7919 + seats);
+			let state = createCardGame(game, [], seats, random) as TricksState;
 			while (state.phase !== "finished") {
 				const move = botMove(game, [], state, everyone, random);
 				if (!move) throw new Error("stuck");
-				const before = state;
 				state = applyCardAction(
 					game,
 					[],
@@ -519,14 +566,31 @@ describe("the computer player", () => {
 					move.action,
 					random,
 				) as TricksState;
-				if (before.phase === "playing" && state.phase !== "playing") {
-					before.bids?.forEach((bid, seat) => {
-						bids += 1;
-						if (bid === state.tricksTaken[seat]) met += 1;
-					});
+				// Bids and tricks stay on the table until the next deal.
+				if (state.phase === "roundOver" || state.phase === "finished") {
+					if (state.scores.length > bids / seats) {
+						state.bids?.forEach((bid, seat) => {
+							bids += 1;
+							if (bid === state.tricksTaken[seat]) met += 1;
+						});
+					}
 				}
 			}
 		}
-		expect(met / bids).toBeGreaterThan(0.4);
-	});
+		return met / bids;
+	}
+
+	// Before the bids counted by player count these seeds met 37%, 51% and
+	// 60% (APP-2195).
+	it.each([
+		[3, 0.42],
+		[4, 0.52],
+		[5, 0.61],
+	])(
+		"meets its bid often enough at %i players",
+		(seats, least) => {
+			expect(bidsMet(seats, 30)).toBeGreaterThan(least);
+		},
+		60_000,
+	);
 });

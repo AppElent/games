@@ -2088,10 +2088,108 @@ function wantsSwap(rules: TricksRules, state: TricksState, seat: number) {
 	);
 }
 
+/** What each kind of card is worth in tricks, in a deal with trump. */
+type BidWeights = {
+	/** Added once, then once per card in the hand. */
+	base: number;
+	perCard: number;
+	/** Trumps by rank from the top, then any lower trump. */
+	trumps: readonly [number, number, number, number, number];
+	sideAce: number;
+	/** A king with another card of its suit, or alone. */
+	guardedKing: number;
+	bareKing: number;
+	/** A queen with two more of its suit, or fewer. */
+	guardedQueen: number;
+	shortQueen: number;
+	/** Each side card past the fourth in its suit. */
+	longCard: number;
+	/** A side suit held once or not at all, to trump with. */
+	shortSuit: number;
+};
+
 /**
- * How many tricks a hand should take: high trumps nearly always win, an ace
- * usually does, a guarded king sometimes. Side cards win less often at a
- * fuller table, where someone is more likely to be void and trump them.
+ * Fitted by playing bots against each other: the tricks each kind of card
+ * took, by player count. At three players nearly the whole deck is dealt, so
+ * queens and low trumps win far more often than at seven. The base sits 0.3
+ * below the fit, since rounding a little low hits the bid more often.
+ */
+const BID_WEIGHTS: Record<number, BidWeights> = {
+	3: {
+		base: -0.21,
+		perCard: 0.04,
+		trumps: [1.27, 1.05, 0.88, 0.76, 0.55],
+		sideAce: 0.69,
+		guardedKing: 0.75,
+		bareKing: 0.54,
+		guardedQueen: 0.74,
+		shortQueen: 0.47,
+		longCard: 0.06,
+		shortSuit: 0.01,
+	},
+	4: {
+		base: -1.44,
+		perCard: 0.13,
+		trumps: [1.2, 0.86, 0.68, 0.63, 0.37],
+		sideAce: 0.74,
+		guardedKing: 0.64,
+		bareKing: 0.4,
+		guardedQueen: 0.48,
+		shortQueen: 0.38,
+		longCard: -0.1,
+		shortSuit: 0.33,
+	},
+	5: {
+		base: -0.42,
+		perCard: -0.05,
+		trumps: [1.42, 1.19, 0.98, 0.92, 0.62],
+		sideAce: 0.67,
+		guardedKing: 0.43,
+		bareKing: 0.35,
+		guardedQueen: 0.23,
+		shortQueen: 0.29,
+		longCard: -0.01,
+		shortSuit: 0.04,
+	},
+	6: {
+		base: -0.27,
+		perCard: -0.07,
+		trumps: [1.47, 1.21, 0.91, 0.82, 0.59],
+		sideAce: 0.45,
+		guardedKing: 0.3,
+		bareKing: 0.3,
+		guardedQueen: 0.19,
+		shortQueen: 0.2,
+		longCard: 0.28,
+		shortSuit: -0.01,
+	},
+	7: {
+		base: -0.39,
+		perCard: -0.05,
+		trumps: [1.48, 1.2, 0.84, 0.85, 0.52],
+		sideAce: 0.32,
+		guardedKing: 0.24,
+		bareKing: 0.27,
+		guardedQueen: 0.08,
+		shortQueen: 0.17,
+		longCard: 0.06,
+		shortSuit: 0.03,
+	},
+};
+
+/** The weights for the nearest player count that has them. */
+function bidWeights(seats: number) {
+	const counts = Object.keys(BID_WEIGHTS).map(Number);
+	const nearest = counts.reduce((best, count) =>
+		Math.abs(count - seats) < Math.abs(best - seats) ? count : best,
+	);
+	return BID_WEIGHTS[nearest];
+}
+
+/**
+ * How many tricks a hand should take, counting each card's chance by player
+ * count. Without trump, aces and guarded kings take the tricks, and side cards
+ * win less often at a fuller table.
  */
 export function estimateBid(
 	rules: TricksRules,
@@ -2100,25 +2198,45 @@ export function estimateBid(
 	seats: number,
 ) {
 	const top = rules.ranks.length - 1;
+	const fromTop = (card: CardId) => top - rankIndex(rules, card);
 	const length = (suit: Suit) =>
 		hand.filter((card) => suitOf(card) === suit).length;
-	const crowd = Math.min(1.3, 4 / seats);
-	const TRUMP_ODDS = [1, 0.85, 0.65, 0.45, 0.45];
-	let expected = 0;
+	if (trump === null) {
+		const crowd = Math.min(1.3, 4 / seats);
+		const expected = hand.reduce((sum, card) => {
+			const suit = suitOf(card);
+			if (fromTop(card) === 0) {
+				return sum + (length(suit) <= 5 ? 0.85 : 0.6) * crowd;
+			}
+			if (fromTop(card) === 1 && length(suit) >= 2) {
+				return sum + 0.45 * crowd;
+			}
+			return fromTop(card) === 2 && length(suit) >= 3 ? sum + 0.2 * crowd : sum;
+		}, 0);
+		return Math.min(hand.length, Math.round(expected));
+	}
+	const weights = bidWeights(seats);
+	let expected = weights.base + weights.perCard * hand.length;
 	for (const card of hand) {
-		const fromTop = top - rankIndex(rules, card);
 		const suit = suitOf(card);
+		const rank = fromTop(card);
 		if (suit === trump) {
-			expected += TRUMP_ODDS[fromTop] ?? 0.25;
-		} else if (fromTop === 0) {
-			expected += (length(suit) <= 5 ? 0.85 : 0.6) * crowd;
-		} else if (fromTop === 1 && length(suit) >= 2) {
-			expected += 0.45 * crowd;
-		} else if (fromTop === 2 && length(suit) >= 3) {
-			expected += 0.2 * crowd;
+			expected += weights.trumps[Math.min(rank, 4)];
+		} else if (rank === 0) {
+			expected += weights.sideAce;
+		} else if (rank === 1) {
+			expected += length(suit) >= 2 ? weights.guardedKing : weights.bareKing;
+		} else if (rank === 2) {
+			expected += length(suit) >= 3 ? weights.guardedQueen : weights.shortQueen;
 		}
 	}
-	return Math.min(hand.length, Math.round(expected));
+	for (const suit of SUITS) {
+		if (suit !== trump) {
+			expected += weights.longCard * Math.max(0, length(suit) - 4);
+			expected += length(suit) <= 1 ? weights.shortSuit : 0;
+		}
+	}
+	return Math.max(0, Math.min(hand.length, Math.round(expected)));
 }
 
 /** The allowed bid nearest the hand's estimate, the lower one on a tie. */

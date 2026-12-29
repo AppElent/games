@@ -41,6 +41,9 @@ export const cards = {
 		openRoom: "Open a room",
 		creating: "Shuffling...",
 		couldNotCreate: "Could not set up the table",
+		matchLength: "{rounds} rounds, up to {cards} cards each.",
+		matchLengthRange:
+			"From {fewest} rounds at {max} players to {most} at {min}.",
 		rulesButton: "How to play",
 		youFallback: "You",
 	},
