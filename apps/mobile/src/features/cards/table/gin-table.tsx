@@ -325,7 +325,7 @@ export function GinTable({
 						testID="cards-melds"
 					>
 						{view.melds.map((meld) => {
-							const order = ginLayoffOrder(turn, meld);
+							const order = autopilot ? null : ginLayoffOrder(turn, meld);
 							const kind = meldKind(meld).toLowerCase();
 							const faces = meldCardNames(cards, meld).join(", ");
 							return (

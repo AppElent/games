@@ -69,8 +69,9 @@ export function GinMeldChoice({
 							// biome-ignore lint/suspicious/noArrayIndexKey: the options are fixed while the sheet is open.
 							key={index}
 							accessibilityRole="radio"
-							accessibilityState={{ selected }}
+							accessibilityState={{ selected, disabled: pending }}
 							accessibilityLabel={label}
+							disabled={pending}
 							onPress={() => {
 								haptics.selectionChanged();
 								onChoose(index);

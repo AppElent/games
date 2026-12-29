@@ -62,4 +62,26 @@ describe("GinMeldChoice", () => {
 			screen.getAllByRole("radio")[1].props.accessibilityState,
 		).toMatchObject({ selected: true });
 	});
+
+	it("holds the choice while a knock is on its way", async () => {
+		const onChoose = jest.fn();
+		await renderScreen(
+			<GinMeldChoice
+				open
+				arrangements={arrangements}
+				choice={1}
+				onChoose={onChoose}
+				onKnock={() => {}}
+				onClose={() => {}}
+				pending
+				error=""
+			/>,
+		);
+		const options = screen.getAllByRole("radio");
+		expect(options[0].props.accessibilityState).toMatchObject({
+			disabled: true,
+		});
+		await fireEvent.press(options[0]);
+		expect(onChoose).not.toHaveBeenCalled();
+	});
 });

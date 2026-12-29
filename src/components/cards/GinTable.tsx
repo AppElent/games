@@ -378,7 +378,7 @@ export function GinTable({
 							<p className="meld-empty">{handLabel}</p>
 						) : null}
 						{view.melds.map((meld) => {
-							const order = ginLayoffOrder(turn, meld);
+							const order = autopilot ? null : ginLayoffOrder(turn, meld);
 							const kind = meldKind(meld).toLowerCase();
 							const faces = meldCardNames(cards, meld);
 							const content = meld.cards.map((card, index) => (
@@ -567,6 +567,7 @@ export function GinTable({
 										name="gin-arrangement"
 										className="sr-only"
 										checked={choice === index}
+										disabled={controls.pending}
 										onChange={() => setChoice(index)}
 									/>
 									<span className="mb-1 block text-xs font-semibold">

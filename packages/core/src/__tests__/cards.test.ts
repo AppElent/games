@@ -2040,6 +2040,17 @@ describe("gin rummy", () => {
 			}
 		});
 
+		it("offers keeping a whole run back so the defender can't lay off", () => {
+			// Ace to three of hearts kept back is 7 points of deadwood, but the
+			// defender's four and five of hearts then have nowhere to go.
+			const hand = ids("HA H2 H3 S7 S8 S9 C7 C8 C9 DA");
+			const options = knockArrangements(hand, rules);
+			expect(options[0].points).toBe(1);
+			expect(options.map((option) => option.deadwood.sort())).toContainEqual(
+				ids("HA H2 H3 DA").sort(),
+			);
+		});
+
 		it("lays open the chosen melds so the ten of hearts can't go on", () => {
 			const state = ginState([HAND, "H10 HJ C3 C4 C6 D2 D3 D4 SQ SJ"]);
 			const knocked = act(

@@ -320,10 +320,11 @@ export function arrangeHand(
 
 /**
  * Every way to lay these cards open as melds with at most `limit` deadwood
- * points, least deadwood first. Only arrangements that leave no meld unmade in
- * the deadwood, and no deadwood card one of their sets could take, count, so
- * each one is a real choice; a run may stop short to keep the defender off it.
- * The first is what `arrangeHand` picks.
+ * points, least deadwood first. A run may stop short, or a whole meld stay in
+ * the deadwood, to keep the defender from laying off on it. Arrangements that
+ * leave a card one of their sets could take don't count: the defender can't
+ * lay off on a set what the knocker holds. The first is what `arrangeHand`
+ * picks.
  */
 export function knockArrangements(
 	hand: readonly CardId[],
@@ -335,27 +336,19 @@ export function knockArrangements(
 	const used = new Set<CardId>();
 	const chosen: MeldShape[] = [];
 	const search = (start: number) => {
-		const free = (meld: MeldShape) =>
-			meld.cards.every((card) => !used.has(card));
-		if (!options.some(free)) {
-			const deadwood = hand.filter((card) => !used.has(card));
-			const points = handPoints(deadwood, rules);
-			// A card a set could take only adds deadwood: the defender can't
-			// lay off on the set what the knocker holds. A run end left out is a
-			// real choice, as it keeps the defender off that run.
-			const wasted = deadwood.some((card) =>
-				chosen.some(
-					(meld) =>
-						meld.kind === "set" && ginMeld([...meld.cards, card], rules),
-				),
-			);
-			if (points <= limit && !wasted) {
-				found.push({ melds: [...chosen], deadwood, points });
-			}
+		const deadwood = hand.filter((card) => !used.has(card));
+		const points = handPoints(deadwood, rules);
+		const wasted = deadwood.some((card) =>
+			chosen.some(
+				(meld) => meld.kind === "set" && ginMeld([...meld.cards, card], rules),
+			),
+		);
+		if (points <= limit && !wasted) {
+			found.push({ melds: [...chosen], deadwood, points });
 		}
 		for (let index = start; index < options.length; index += 1) {
 			const meld = options[index];
-			if (!free(meld)) {
+			if (meld.cards.some((card) => used.has(card))) {
 				continue;
 			}
 			for (const card of meld.cards) {
