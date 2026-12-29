@@ -1048,11 +1048,9 @@ describe("a phone that predates the doubling cube", () => {
 		expect((await joinAsAccount(t, token, CUBE, HOST_USER)).participantId).toBe(
 			hostId,
 		);
-		const { state } = (await t.query(api.backgammon.getBundle, {
-			sessionId,
-		}))!;
-		expect(state?.whiteParticipantId).toBe(hostId);
-		expect(state?.blackParticipantId).toBe(joiner);
+		const game = await t.query(api.backgammon.getBundle, { sessionId });
+		expect(game?.state?.whiteParticipantId).toBe(hostId);
+		expect(game?.state?.blackParticipantId).toBe(joiner);
 	});
 
 	it("rejoins a seat without the flag in backgammon without the cube", async () => {
