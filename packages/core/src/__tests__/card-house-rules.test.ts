@@ -779,6 +779,104 @@ describe("jokeren: the discard must be used", () => {
 		).toBe("cardsDiscardMustBeUsed");
 	});
 
+	it("takes a card any legal meld can use, jokers and high aces too", () => {
+		const ace = state([["SQ#0", "SK#0", "S5#0", "H2#0", "C3#0"], ["D2#0"]], {
+			discard: ["SA#0"],
+		});
+		const took = act("jokeren", options, ace, 0, { type: "takeDiscard" });
+		expect(
+			act("jokeren", options, took, 0, {
+				type: "layDown",
+				melds: [["SQ#0", "SK#0", "SA#0"]],
+			}).opened[0],
+		).toBe(true);
+		const joker = state([["SK#0", "HK#0", "DK#0", "H2#0", "C5#0"], ["D2#0"]], {
+			discard: ["JK#0"],
+		});
+		expect(
+			act("jokeren", options, joker, 0, { type: "takeDiscard" }).phase,
+		).toBe("play");
+	});
+
+	it("keeps back the queen a table run needs when opening", () => {
+		const run = buildMeld(["S9#0", "S10#0", "SJ#0"], jokerenRules);
+		if (!run) throw new Error("run");
+		const start = state(
+			[["SQ#0", "HQ#0", "DQ#0", "CQ#0", "H2#0", "C5#0"], ["D2#0"]],
+			{ melds: [{ ...run, id: 1 }], nextMeldId: 2 },
+		);
+		const took = act("jokeren", options, start, 0, { type: "takeDiscard" });
+		const laid = act("jokeren", options, took, 0, {
+			type: "layDown",
+			melds: [["HQ#0", "DQ#0", "CQ#0"]],
+			additions: [{ meldId: 1, cards: ["SQ#0", "SK#0"] }],
+		});
+		expect(laid.hands[0]).toEqual(["H2#0", "C5#0"]);
+	});
+
+	it("autopilot finishes a turn the player left with the card in hand", () => {
+		const run = buildMeld(["S10#0", "SJ#0", "SQ#0"], jokerenRules);
+		if (!run) throw new Error("run");
+		const game = getCardGame("jokeren");
+		const start = state([["HQ#0", "DQ#0", "CQ#0", "C5#0", "H2#0"], ["D2#0"]], {
+			melds: [{ ...run, id: 1 }],
+			nextMeldId: 2,
+		});
+		const took = act("jokeren", options, start, 0, { type: "takeDiscard" });
+		let table = act("jokeren", options, took, 0, {
+			type: "layDown",
+			melds: [["HQ#0", "DQ#0", "CQ#0"]],
+		});
+		for (let step = 0; step < 3 && table.turn === 0; step += 1) {
+			const move = botMove(game, options, table, [0]);
+			if (!move) throw new Error("bot stalled");
+			table = act("jokeren", options, table, 0, move.action);
+		}
+		expect(table.turn).toBe(1);
+		expect(table.melds[0].cards).toContain("SK#0");
+	});
+
+	it("bots go out in one go with the taken card on the table", () => {
+		const both = ["discardMustBeUsed", "outInOne"];
+		const game = getCardGame("jokeren");
+		const run = buildMeld(["S10#0", "SJ#0", "SQ#0"], jokerenRules);
+		if (!run) throw new Error("run");
+		let table = dealt<RummyState>("jokeren", both, 2, {
+			hands: [
+				[
+					"H2#0",
+					"H3#0",
+					"H4#0",
+					"D8#0",
+					"S8#0",
+					"H8#0",
+					"C5#0",
+					"C6#0",
+					"C7#0",
+					"D10#0",
+					"DJ#0",
+					"DQ#0",
+					"C2#0",
+				],
+				["H5#0", "H6#0"],
+			],
+			melds: [{ ...run, id: 1 }],
+			nextMeldId: 2,
+			opened: [false, true],
+			discard: ["SK#0"],
+			phase: "draw",
+			turn: 0,
+			turnsPlayed: 2,
+		});
+		for (let step = 0; step < 4 && table.phase !== "roundOver"; step += 1) {
+			const move = botMove(game, both, table, [0], mulberry32(5));
+			if (!move) throw new Error("bot stalled");
+			table = act("jokeren", both, table, 0, move.action);
+		}
+		expect(table.phase).toBe("roundOver");
+		expect(table.roundMultiplier).toBe(2);
+	});
+
 	it("cannot be on with stock only", () => {
 		const game = getCardGame("jokeren");
 		expect(

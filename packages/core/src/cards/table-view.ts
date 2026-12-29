@@ -1328,7 +1328,8 @@ export function rummyTurn({
 		singleCard === view.takenDiscard &&
 		view.hand.length > 1;
 	// Under `discardMustBeUsed` the turn can't end until the taken card is laid.
-	const mustUseDiscard = playing && view.discardToUse !== null;
+	// Older servers leave it out.
+	const mustUseDiscard = playing && view.discardToUse != null;
 	const canDiscard =
 		playing &&
 		singleCard !== null &&

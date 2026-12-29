@@ -720,6 +720,17 @@ describe("rummyHint", () => {
 				staged: [],
 			}).canDiscard,
 		).toBe(true);
+		// A view from a server before the rule has no discardToUse at all.
+		const { discardToUse: _absent, ...older } = full;
+		expect(
+			rummyTurn({
+				view: older as typeof full,
+				rules: rummyRules,
+				you: 0,
+				selected: ["H2#0"],
+				staged: [],
+			}).canDiscard,
+		).toBe(true);
 	});
 
 	it("explains why the card just taken can't go back", () => {
