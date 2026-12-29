@@ -2188,8 +2188,8 @@ function bidWeights(seats: number) {
 
 /**
  * How many tricks a hand should take, counting each card's chance by player
- * count. Without trump, aces and guarded kings take the tricks, and side cards
- * win less often at a fuller table.
+ * count. Without trump, aces, guarded kings and queens with two more of their
+ * suit take the tricks, and side cards win less often at a fuller table.
  */
 export function estimateBid(
 	rules: TricksRules,
