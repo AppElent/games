@@ -17,6 +17,20 @@ vi.mock("convex/react", () => ({
 	},
 }));
 
+/** Set to hold back the guest id, as on the render before it resolves. */
+const guest = vi.hoisted(() => ({ unresolved: false }));
+
+vi.mock("#/lib/games/sessions", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("#/lib/games/sessions")>();
+	return {
+		...actual,
+		useGuestId: () => {
+			const id = actual.useGuestId();
+			return guest.unresolved ? undefined : id;
+		},
+	};
+});
+
 const alice = "participant_alice" as Id<"sessionParticipants">;
 const bob = "participant_bob" as Id<"sessionParticipants">;
 
@@ -26,6 +40,16 @@ describe("seat", () => {
 		window.sessionStorage.clear();
 		ownSeat.answer = undefined;
 		ownSeat.args = [];
+		guest.unresolved = false;
+	});
+
+	it("refuses no guest seat while the ownership query is skipped", () => {
+		guest.unresolved = true;
+		ownSeat.answer = null;
+		rememberSeat("session_a", alice);
+		const { result } = renderHook(() => useSeat("session_a"));
+		expect(ownSeat.args.at(-1)).toBe("skip");
+		expect(result.current).toEqual({ participantId: alice, refused: false });
 	});
 
 	it("asks the server with the held seat and this browser's guest id", () => {
