@@ -2051,6 +2051,15 @@ describe("gin rummy", () => {
 			);
 		});
 
+		it("offers one way to lay a long run, however it splits", () => {
+			const options = knockArrangements(
+				ids("HA H2 H3 H4 H5 H6 H7 H8 H9 CA"),
+				rules,
+			);
+			const keys = options.map((option) => option.deadwood.sort().join());
+			expect(new Set(keys).size).toBe(keys.length);
+		});
+
 		it("lays open the chosen melds so the ten of hearts can't go on", () => {
 			const state = ginState([HAND, "H10 HJ C3 C4 C6 D2 D3 D4 SQ SJ"]);
 			const knocked = act(

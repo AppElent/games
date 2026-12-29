@@ -265,12 +265,15 @@ export function GinTable({
 		setSelected([]);
 	}
 
-	const hint = ginHint(turn, view, {
-		cards,
-		fmt,
-		serverErrors,
-		knocker,
-	});
+	// Autopilot plays this seat, so there is nothing to tell the player to do.
+	const hint = autopilot
+		? null
+		: ginHint(turn, view, {
+				cards,
+				fmt,
+				serverErrors,
+				knocker,
+			});
 	const meldKind = (meld: Meld) =>
 		meld.kind === "set" ? cards.rummy.meldSet : cards.rummy.meldRun;
 

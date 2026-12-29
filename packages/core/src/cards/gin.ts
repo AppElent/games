@@ -364,11 +364,21 @@ export function knockArrangements(
 	};
 	search(0);
 	const best = arrangeHand(hand, rules);
-	const key = (arrangement: GinArrangement) =>
-		arrangement.melds
+	// Runs that split one line of a suit differently leave the defender the
+	// same ends, so arrangements count once per set, run cards and deadwood.
+	const key = (arrangement: GinArrangement) => {
+		const sets = arrangement.melds
+			.filter((meld) => meld.kind === "set")
 			.map((meld) => [...meld.cards].sort().join())
-			.sort()
-			.join("|");
+			.sort();
+		const runs = arrangement.melds
+			.filter((meld) => meld.kind === "run")
+			.flatMap((meld) => meld.cards)
+			.sort();
+		return [...sets, runs.join(), [...arrangement.deadwood].sort().join()].join(
+			"|",
+		);
+	};
 	const seen = new Set<string>([key(best)]);
 	const others = found
 		.filter((arrangement) => {

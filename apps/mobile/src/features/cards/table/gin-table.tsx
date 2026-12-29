@@ -179,13 +179,16 @@ export function GinTable({
 		setSelected([]);
 	}
 
+	// Autopilot plays this seat, so there is nothing to tell the player to do.
 	const hint =
-		ginHint(turn, view, {
-			cards,
-			fmt,
-			serverErrors: t.serverErrors,
-			knocker,
-		}) ??
+		(autopilot
+			? null
+			: ginHint(turn, view, {
+					cards,
+					fmt,
+					serverErrors: t.serverErrors,
+					knocker,
+				})) ??
 		(view.phase === "layoff" && !mine
 			? fmt(cards.gin.layoffWait, { name: seatName(cards, table, view.turn) })
 			: null);
