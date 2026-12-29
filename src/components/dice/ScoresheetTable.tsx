@@ -7,15 +7,13 @@ import {
 	standings,
 	turnStep,
 } from "@arcadeclub/core/dice/table-view";
+import type { TableNews } from "@arcadeclub/core/table-announce";
 import { Bot, MoreHorizontal } from "lucide-react";
 import { type RefObject, useRef, useState } from "react";
 import { CoachTip } from "#/components/games/CoachTip";
 import { Toast } from "#/components/games/Toast";
 import { Avatar } from "#/components/profile/Avatar";
-import {
-	TableAnnouncer,
-	type TableNews,
-} from "#/components/table/TableAnnouncer";
+import { TableAnnouncer } from "#/components/table/TableAnnouncer";
 import { useCoach } from "#/lib/games/coach";
 import { usePresenceNow } from "#/lib/games/use-presence-now";
 import { fmt, plural, useI18n, useMessages } from "#/lib/i18n";
@@ -291,6 +289,7 @@ function ScoreSheet({
 	controls,
 	onScored,
 }: Props & { onScored: () => void }) {
+	const { locale } = useI18n();
 	const dice = useMessages().games.dice;
 	const now = usePresenceNow();
 	const [menuSeat, setMenuSeat] = useState<number | null>(null);
@@ -323,10 +322,12 @@ function ScoreSheet({
 									type="button"
 									className="score-option"
 									data-zero={option.points === 0}
-									aria-label={fmt(dice.table.scoreFor, {
-										points: option.points,
-										category,
-									})}
+									aria-label={fmt(
+										plural(locale, option.points, dice.table.scoreFor),
+										{
+											category,
+										},
+									)}
 									disabled={controls.pending}
 									onClick={() => {
 										controls.act({ type: "score", category: entry.id });

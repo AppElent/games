@@ -5,6 +5,7 @@ import {
 } from "@arcadeclub/core/cards/engine";
 import type { CardEvent } from "@arcadeclub/core/cards/events";
 import {
+	cardNewsSince,
 	cardTilt,
 	latestEventText,
 	nextFreshCards,
@@ -556,7 +557,12 @@ export function TurnStatus({
 			? cards.table.yourTurn
 			: fmt(cards.table.theirTurn, { name: seatName(cards, table, turn) });
 	const eventText = latestEventText(events, words, table);
-	const latestSeq = events.at(-1)?.seq;
+	const latestSeq = events.at(-1)?.seq ?? null;
+	// Everything since the last news, so a move's side effects are all said.
+	const heardSeq = useRef(latestSeq);
+	useEffect(() => {
+		heardSeq.current = latestSeq;
+	}, [latestSeq]);
 	return (
 		<>
 			<p className="status-line" data-mine={mine}>
@@ -566,11 +572,7 @@ export function TurnStatus({
 			{/* The latest thing that happened; the announcer reads it out. */}
 			<p className="ticker">{eventText}</p>
 			<TableAnnouncer
-				news={
-					latestSeq === undefined || !eventText
-						? null
-						: { seq: latestSeq, text: eventText }
-				}
+				news={cardNewsSince(events, heardSeq.current, words, table)}
 				turn={turnText}
 			/>
 			<div className="table-actions">

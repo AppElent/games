@@ -15,14 +15,12 @@ import {
 	diceSeatName,
 	revealSentences,
 } from "@arcadeclub/core/dice/table-view";
+import type { TableNews } from "@arcadeclub/core/table-announce";
 import { Bot, Minus, MoreHorizontal, Plus } from "lucide-react";
 import { useState } from "react";
 import { Toast } from "#/components/games/Toast";
 import { Avatar } from "#/components/profile/Avatar";
-import {
-	TableAnnouncer,
-	type TableNews,
-} from "#/components/table/TableAnnouncer";
+import { TableAnnouncer } from "#/components/table/TableAnnouncer";
 import { usePresenceNow } from "#/lib/games/use-presence-now";
 import { fmt, plural, useI18n, useMessages } from "#/lib/i18n";
 import { DicePage } from "./Chrome";

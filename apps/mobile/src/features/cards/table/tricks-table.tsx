@@ -323,11 +323,21 @@ export function TricksTable({
 	);
 	const breaking = rules.breaking;
 
+	const turnText = !(live || calling)
+		? null
+		: mine || callingMine || myBid
+			? cards.table.yourTurn
+			: fmt(cards.table.theirTurn, {
+					name: seatName(cards, table, view.turn),
+				});
+
 	return (
 		<TableFrame
 			game={game}
 			table={table}
 			name={name}
+			turn={turnText}
+			events={view.events}
 			mine={mine || callingMine || myBid}
 			zones={flights.zones}
 			error={controls.error}
@@ -462,13 +472,7 @@ export function TricksTable({
 						style={mine || callingMine || myBid ? styles.mine : null}
 						testID="cards-turn"
 					>
-						{!live && !calling
-							? " "
-							: mine || callingMine || myBid
-								? cards.table.yourTurn
-								: fmt(cards.table.theirTurn, {
-										name: seatName(cards, table, view.turn),
-									})}
+						{turnText ?? " "}
 					</FeltText>
 					<FeltText
 						variant="secondary"

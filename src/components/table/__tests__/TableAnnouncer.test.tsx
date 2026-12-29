@@ -8,6 +8,10 @@ import {
 	viewDiceGame,
 } from "@arcadeclub/core/dice/engine";
 import type { ScoresheetView } from "@arcadeclub/core/dice/scoresheet";
+import {
+	ANNOUNCE_SETTLE_MS,
+	announcementText,
+} from "@arcadeclub/core/table-announce";
 import { act, cleanup, render } from "@testing-library/react";
 import type { ReactNode } from "react";
 import {
@@ -30,12 +34,7 @@ import type {
 	DiceTableControls,
 } from "#/components/dice/useDiceTable";
 import { LocaleProvider } from "#/lib/i18n";
-import {
-	ANNOUNCE_SETTLE_MS,
-	announcementText,
-	queueNews,
-	TableAnnouncer,
-} from "../TableAnnouncer";
+import { TableAnnouncer } from "../TableAnnouncer";
 
 // The tables render here without a Convex client, so presence runs on this clock.
 vi.mock("#/lib/games/use-presence-now", () => ({
@@ -85,45 +84,6 @@ function seats() {
 		{ botIndex: 1, name: null, autopilot: false, lastSeen: null },
 	];
 }
-
-describe("announcementText", () => {
-	it("speaks the moves before the turn, each as a sentence", () => {
-		expect(announcementText(["You scored 0 in Ones"], "Anna is rolling")).toBe(
-			"You scored 0 in Ones. Anna is rolling.",
-		);
-		expect(
-			announcementText(["You play the three of clubs."], "Your turn"),
-		).toBe("You play the three of clubs. Your turn.");
-	});
-
-	it("leaves out a turn that did not change", () => {
-		expect(announcementText(["Anna rolled 3, 3, 5"], null)).toBe(
-			"Anna rolled 3, 3, 5.",
-		);
-	});
-});
-
-describe("queueNews", () => {
-	it("keeps every move that lands before the table speaks", () => {
-		expect(queueNews(["Anna rolled 1"], "Anna rolled 2")).toEqual([
-			"Anna rolled 1",
-			"Anna rolled 2",
-		]);
-	});
-
-	it("replaces a line that the next one repeats and adds to", () => {
-		expect(
-			queueNews(["Anna plays the two."], "Anna plays the two. You take two."),
-		).toEqual(["Anna plays the two. You take two."]);
-	});
-
-	it("keeps the same line twice: two identical rolls are two moves", () => {
-		expect(queueNews(["Anna rolled 6, 6"], "Anna rolled 6, 6")).toEqual([
-			"Anna rolled 6, 6",
-			"Anna rolled 6, 6",
-		]);
-	});
-});
 
 describe("TableAnnouncer", () => {
 	it("stays quiet about what was on the table when it opened", () => {

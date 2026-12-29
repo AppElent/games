@@ -70,11 +70,13 @@ jest.mock("convex/react", () => ({
 	...jest.requireActual("convex/react"),
 	useConvexAuth: () => ({ isLoading: false, isAuthenticated: false }),
 	useConvexConnectionState: jest.fn(() => ({ isWebSocketConnected: true })),
-	useMutation: () =>
+	// A test steers it, e.g. `jest.mocked(useMutation).mockImplementation(…)` for a refused move.
+	useMutation: jest.fn(() =>
 		Object.assign(
 			jest.fn(() => Promise.resolve(null)),
 			{ withOptimisticUpdate() { return this; } },
 		),
+	),
 	useAction: () => jest.fn(() => Promise.resolve(null)),
 }));
 

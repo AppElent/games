@@ -9,16 +9,14 @@ import {
 	mexenTurnStep,
 } from "@arcadeclub/core/dice/table-view";
 import { buildInviteUrl } from "@arcadeclub/core/sessions";
+import type { TableNews } from "@arcadeclub/core/table-announce";
 import { seatIsSilent } from "@arcadeclub/core/table-engine";
 import { Bot, Heart, MoreHorizontal, ScrollText } from "lucide-react";
 import { useState } from "react";
 import { Toast } from "#/components/games/Toast";
 import { Avatar } from "#/components/profile/Avatar";
 import { Sheet } from "#/components/table/Chrome";
-import {
-	TableAnnouncer,
-	type TableNews,
-} from "#/components/table/TableAnnouncer";
+import { TableAnnouncer } from "#/components/table/TableAnnouncer";
 import { useBotStrengthLabel } from "#/lib/games/bot-strength-label";
 import { usePresenceNow } from "#/lib/games/use-presence-now";
 import { fmt, plural, useI18n, useMessages } from "#/lib/i18n";

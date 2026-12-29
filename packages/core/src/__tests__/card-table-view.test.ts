@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { CARD_ASPECT, cardBackArt, cardFaceArt } from "../cards/art";
 import type { BankView } from "../cards/bank";
 import { buildDeck, type CardId, parseCard } from "../cards/deck";
-import { getCardGame, resolvedRules } from "../cards/engine";
+import { CARD_ENGINE, getCardGame, resolvedRules } from "../cards/engine";
 import type { CardEvent } from "../cards/events";
 import {
 	applyGin,
@@ -13,13 +13,14 @@ import {
 } from "../cards/gin";
 import { buildMeld, type Meld } from "../cards/melds";
 import type { RummyRules, RummyView } from "../cards/rummy";
-import type { SheddingView } from "../cards/shedding";
+import type { SheddingState, SheddingView } from "../cards/shedding";
 import {
 	bankHint,
 	bankSeatNote,
 	bidTotal,
 	type CardWords,
 	cardName,
+	cardNewsSince,
 	cardTilt,
 	describeEvent,
 	eventsSince,
@@ -63,6 +64,7 @@ import type { TricksRules, TricksView } from "../cards/tricks";
 import { en } from "../i18n/en";
 import { fmt } from "../i18n/format";
 import { nl } from "../i18n/nl";
+import { mulberry32 } from "../random";
 import { seatIsSilent } from "../table-engine";
 
 function wordsFor(cards: typeof en.games.cards): CardWords {
@@ -312,6 +314,134 @@ describe("narration", () => {
 			expect(text.length).toBeGreaterThan(0);
 			expect(text).not.toMatch(/[{}]|undefined/);
 		}
+	});
+
+	describe("news since the last heard event", () => {
+		const playLast = (
+			card: CardId,
+			options: string[] = [],
+			suit?: "S",
+		): { heardSeq: number | null; after: SheddingState } => {
+			const dealt = CARD_ENGINE.create(
+				"pesten",
+				options,
+				2,
+				mulberry32(7),
+				0,
+			) as SheddingState;
+			const before: SheddingState = {
+				...dealt,
+				turn: 0,
+				hands: [[card, "C3#0"], dealt.hands[1]],
+				discard: ["H5#0"],
+				activeSuit: null,
+				openTable: false,
+				pendingDraw: 0,
+				mustContinue: false,
+				drawnCard: null,
+			};
+			const heardSeq = heard(before);
+			const after = CARD_ENGINE.apply(
+				"pesten",
+				options,
+				before,
+				0,
+				{ type: "play", card, suit, callLast: true },
+				mulberry32(1),
+			) as SheddingState;
+			return { heardSeq, after };
+		};
+		const heard = (state: SheddingState) => state.events.at(-1)?.seq ?? null;
+
+		it.each([
+			["a jack", "HJ#0" as CardId, "S" as const],
+			["an ace", "HA#0" as CardId, undefined],
+			["an eight", "H8#0" as CardId, undefined],
+			["a seven", "H7#0" as CardId, undefined],
+		])(
+			"says every part of %s played with a last-card call",
+			(_, card, suit) => {
+				const { heardSeq, after } = playLast(card, [], suit);
+				const fresh = after.events.filter(
+					(event) => event.seq > (heardSeq ?? -1),
+				);
+				expect(fresh.map((event) => event.type)).toEqual(
+					expect.arrayContaining(["play", "lastCard"]),
+				);
+				expect(cardNewsSince(after.events, heardSeq, words, table)?.text).toBe(
+					fresh.map((event) => describeEvent(event, words, table)).join(" "),
+				);
+			},
+		);
+
+		it("says the card that a finish on a power card was penalised for", () => {
+			const dealt = CARD_ENGINE.create(
+				"pesten",
+				["noFinishOnPower"],
+				2,
+				mulberry32(7),
+				0,
+			) as SheddingState;
+			const before: SheddingState = {
+				...dealt,
+				turn: 0,
+				hands: [["H8#0"], dealt.hands[1]],
+				discard: ["H5#0"],
+				activeSuit: null,
+				openTable: false,
+				pendingDraw: 0,
+				mustContinue: false,
+				drawnCard: null,
+			};
+			const heardSeq = heard(before);
+			const after = CARD_ENGINE.apply(
+				"pesten",
+				["noFinishOnPower"],
+				before,
+				0,
+				{ type: "play", card: "H8#0" },
+				mulberry32(1),
+			) as SheddingState;
+			const text = cardNewsSince(after.events, heardSeq, words, table)?.text;
+			expect(text).toContain(cardName(cards, "H8#0"));
+			const penalty = after.events.find(
+				(event) => event.type === "finishPenalty",
+			);
+			expect(penalty).toBeDefined();
+			if (penalty) expect(text).toContain(describeEvent(penalty, words, table));
+		});
+
+		it("says only the call when the play was heard already", () => {
+			const play: CardEvent = { seq: 1, type: "play", seat: 0, card: "H9#0" };
+			const call: CardEvent = { seq: 2, type: "lastCard", seat: 0 };
+			expect(cardNewsSince([play, call], 1, words, table)).toEqual({
+				seq: 2,
+				text: describeEvent(call, words, table),
+			});
+		});
+
+		it("says only the latest move after a reconnect skipped events", () => {
+			const missed: CardEvent = { seq: 5, type: "play", seat: 1, card: "H9#0" };
+			const latest: CardEvent = { seq: 9, type: "play", seat: 0, card: "S8#0" };
+			expect(cardNewsSince([missed, latest], 3, words, table)).toEqual({
+				seq: 9,
+				text: latestEventText([missed, latest], words, table),
+			});
+		});
+
+		it("says the latest move of a rematch, whose count starts again", () => {
+			const play: CardEvent = { seq: 2, type: "play", seat: 1, card: "H9#0" };
+			expect(cardNewsSince([play], 40, words, table)).toEqual({
+				seq: 2,
+				text: latestEventText([play], words, table),
+			});
+		});
+
+		it("has no news when nothing happened since", () => {
+			const play: CardEvent = { seq: 1, type: "play", seat: 0, card: "H9#0" };
+			expect(cardNewsSince([play], 1, words, table)).toBeNull();
+			expect(cardNewsSince([], null, words, table)).toBeNull();
+		});
 	});
 
 	it("puts a skip after the play that caused it", () => {

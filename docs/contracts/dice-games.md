@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing dice games (Yatzy, 10.000, Mexen, Liar's Dice), the dice engine, its rolls, stored state, score sheets, push-your-luck turns, rounds with lives or hidden cups.
-version: 1.5.0
+version: 1.6.0
 status: current
 ---
 
@@ -72,10 +72,17 @@ engine, its rolls or stored state, read [the decision](../adr/0003-dice-games-sh
   steps, picks, names and standings from `packages/core/src/dice/table-view.ts`. Dice are
   real buttons whose held or set-aside state screen readers announce, and the score sheet
   is a table. At a bidding table every bid, call and reveal is read out in a live region.
-- On the web every card and dice table speaks through one `TableAnnouncer`
-  (`src/components/table/TableAnnouncer.tsx`): the latest move first, then whose turn it
-  is when that changed. Moves that land within its settle time are read out together. The
-  visible turn and event lines have no `aria-live` of their own.
+- Every card and dice table speaks through one announcer
+  (`packages/core/src/table-announce.ts`): the latest move first, then whose turn it is
+  when that changed. Moves that land within its settle time are read out together. A card
+  table hands it every event since the last one heard (`cardNewsSince`), so a play that
+  also calls last card, reverses or draws a penalty is said in full. The web
+  renders it as `TableAnnouncer` (`src/components/table/TableAnnouncer.tsx`); the phone
+  uses `useTableAnnouncer` (`apps/mobile/src/features/table/use-table-announcer.ts`), which
+  queues each announcement on iOS so it never cuts off the one before. The visible turn
+  and event lines have no `aria-live` or `accessibilityLiveRegion` of their own. Opening
+  the Pesten suit picker moves screen-reader focus to it; closing it returns focus to the
+  hand.
 
 ## Acceptance
 
