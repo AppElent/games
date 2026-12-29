@@ -2,8 +2,8 @@
  * Profile's Friends section for an account: requests to answer, requests
  * sent, friends with the room they are playing in (Join while it still takes
  * players, Play while a table shared with them waits on this player's move),
- * invites to rooms, and whether friends see this player's daily
- * times. With nobody yet, it asks to share the friend link.
+ * invites to rooms, whether friends see this player's daily times, and the
+ * players it blocked. With nobody yet, it asks to share the friend link.
  */
 import { gameErrorMessage } from "@arcadeclub/core/errors";
 import {
@@ -33,6 +33,7 @@ import { PeopleList } from "../components/people-list";
 import { PersonRow } from "../components/person-row";
 import { shareFriendLink } from "../friend-links";
 import { useFriendsOverview } from "../use-friends-overview";
+import { BlockedList } from "./blocked-list";
 import { InvitesList } from "./invites-list";
 
 type PlayerId = Id<"playerProfiles">;
@@ -280,6 +281,7 @@ export function FriendsSection() {
 				onChange={(share) => void action.run(() => setShare({ share }))}
 				testID="friends-share-times"
 			/>
+			<BlockedList />
 			<AddFriendSheet
 				open={adding}
 				code={overview.code}

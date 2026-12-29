@@ -38,10 +38,18 @@ const none = {
 	outgoing: [],
 };
 
+function section() {
+	return (
+		<LocaleProvider initialLocale="en">
+			<FriendsSection />
+		</LocaleProvider>
+	);
+}
+
 function show(overview: unknown, invites: unknown[] = []) {
 	results.set("friends:overview", overview);
 	results.set("friends:invites", invites);
-	render(
+	return render(
 		<LocaleProvider initialLocale="en">
 			<FriendsSection />
 		</LocaleProvider>,
@@ -268,5 +276,60 @@ describe("FriendsSection", () => {
 		await waitFor(() =>
 			expect(screen.getByText(/Bo invites you to Yatzy/)).toBeTruthy(),
 		);
+	});
+
+	it("hides the blocked list while nobody is blocked", () => {
+		results.set("friends:blocked", []);
+		show({ ...none, friends: [] });
+		expect(
+			screen.queryByRole("button", { name: /Blocked players/ }),
+		).toBeNull();
+	});
+
+	it("lists blocked players and unblocks one, ending on the empty state", async () => {
+		const blocked = [
+			{ blockId: "b1", name: "Cat", avatar: null, hue: null },
+			{ blockId: "b2", name: "Bob", avatar: null, hue: null },
+		];
+		results.set("friends:blocked", blocked);
+		const { rerender } = show({ ...none, friends: [] });
+		fireEvent.click(screen.getByRole("button", { name: "Blocked players: 2" }));
+		const rows = screen.getAllByRole("listitem");
+		expect(rows.map((row) => row.textContent)).toEqual([
+			expect.stringContaining("Cat"),
+			expect.stringContaining("Bob"),
+		]);
+
+		fireEvent.click(screen.getByRole("button", { name: "Unblock Cat" }));
+		await waitFor(() =>
+			expect(mutation("friends:unblock")).toHaveBeenCalledWith({
+				blockId: "b1",
+			}),
+		);
+
+		results.set("friends:blocked", []);
+		rerender(section());
+		expect(screen.getByText("You haven't blocked anyone.")).toBeTruthy();
+		fireEvent.click(
+			screen.getByRole("button", { name: "Hide blocked players" }),
+		);
+		expect(
+			screen.queryByRole("button", { name: /blocked players/i }),
+		).toBeNull();
+	});
+
+	it("shows why an unblock failed", async () => {
+		results.set("friends:blocked", [
+			{ blockId: "b1", name: "Cat", avatar: null, hue: null },
+		]);
+		mutation("friends:unblock").mockRejectedValueOnce(new Error("offline"));
+		show({ ...none, friends: [] });
+		fireEvent.click(screen.getByRole("button", { name: "Blocked players: 1" }));
+		fireEvent.click(screen.getByRole("button", { name: "Unblock Cat" }));
+		expect(
+			await screen.findByText(
+				"That didn't work. Check your connection and try again.",
+			),
+		).toBeTruthy();
 	});
 });

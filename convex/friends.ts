@@ -73,6 +73,8 @@ const RECENT_SEATS = 300;
 /** Open invites shown to their recipient, from at most `INVITES_READ` of theirs. */
 const INVITES_SHOWN = 20;
 const INVITES_READ = 200;
+/** The caller's own blocks the blocked list reads. */
+const MAX_BLOCKS_READ = 200;
 /** Invites between two players a block deletes in one go. */
 const MAX_INVITES_DROPPED = 100;
 /** Bounds what a caller may send. */
@@ -936,6 +938,51 @@ export const block = mutation({
 		await dropLinks(ctx, userId, otherUserId);
 		await dropInvites(ctx, userId, otherUserId);
 		await dropInvites(ctx, otherUserId, userId);
+		return null;
+	},
+});
+
+/**
+ * The players the caller blocked, newest first. Never blocks others placed,
+ * on the caller or anyone else. Empty for a guest.
+ */
+export const blocked = query({
+	args: {},
+	returns: v.array(v.object({ blockId: v.id("blocks"), ...person })),
+	handler: async (ctx) => {
+		const userId = await getOptionalUserId(ctx);
+		if (!userId) return [];
+		const rows = await ctx.db
+			.query("blocks")
+			.withIndex("by_pair", (q) => q.eq("userId", userId))
+			.take(MAX_BLOCKS_READ);
+		rows.sort((a, b) => b.createdAt - a.createdAt);
+		const people = [];
+		for (const row of rows) {
+			const other = await personOf(ctx, row.blockedUserId);
+			people.push({
+				blockId: row._id,
+				name: other.name,
+				avatar: other.avatar,
+				hue: other.hue,
+			});
+		}
+		return people;
+	},
+});
+
+/**
+ * Lifts one of the caller's own blocks. The old friendship, requests and
+ * invites stay gone. A block that is already lifted, or that someone else
+ * placed, is left alone without an error.
+ */
+export const unblock = mutation({
+	args: { blockId: v.id("blocks") },
+	returns: v.null(),
+	handler: async (ctx, { blockId }) => {
+		const userId = await requireUserId(ctx);
+		const row = await ctx.db.get(blockId);
+		if (row?.userId === userId) await ctx.db.delete(blockId);
 		return null;
 	},
 });

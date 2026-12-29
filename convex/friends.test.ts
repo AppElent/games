@@ -377,6 +377,89 @@ describe("blocking", () => {
 			"inviteNotAllowed",
 		);
 	});
+
+	it("lists only the caller's own blocks, newest first", async () => {
+		const t = setup();
+		await codeOf(t, BOB);
+		await codeOf(t, CAT);
+		await codeOf(t, ANN);
+		await as(t, ANN).mutation(api.friends.block, {
+			playerId: await playerIdOf(t, BOB),
+		});
+		advance(60_000);
+		await as(t, ANN).mutation(api.friends.block, {
+			playerId: await playerIdOf(t, CAT),
+		});
+		// Dan's block on Ann is his alone.
+		await codeOf(t, DAN);
+		await as(t, DAN).mutation(api.friends.block, {
+			playerId: await playerIdOf(t, ANN),
+		});
+
+		const blocked = await as(t, ANN).query(api.friends.blocked, {});
+		expect(blocked.map((row) => row.name)).toEqual(["Cat", "Bob"]);
+		expect(blocked[0]).toMatchObject({ avatar: null, hue: null });
+		expect(await as(t, BOB).query(api.friends.blocked, {})).toEqual([]);
+		expect(
+			(await as(t, DAN).query(api.friends.blocked, {})).map((row) => row.name),
+		).toEqual(["Ann"]);
+	});
+
+	it("unblocks without bringing back the friendship, and lets requests in again", async () => {
+		const t = setup();
+		await befriend(t, ANN, BOB);
+		await as(t, ANN).mutation(api.friends.block, {
+			playerId: await playerIdOf(t, BOB),
+		});
+		const [row] = await as(t, ANN).query(api.friends.blocked, {});
+		if (!row) throw new Error("Bob is not blocked");
+
+		await as(t, ANN).mutation(api.friends.unblock, { blockId: row.blockId });
+
+		expect(await as(t, ANN).query(api.friends.blocked, {})).toEqual([]);
+		expect((await overview(t, ANN)).friends).toEqual([]);
+		expect((await overview(t, BOB)).friends).toEqual([]);
+		expect(await request(t, BOB, ANN)).not.toBe("unknown");
+		expect((await overview(t, ANN)).incoming.map((p) => p.name)).toEqual([
+			"Bob",
+		]);
+		await as(t, ANN).mutation(api.friends.respond, {
+			playerId: await playerIdOf(t, BOB),
+			accept: true,
+			displayName: "Ann",
+		});
+		const { sessionId } = await room(t, ANN);
+		await as(t, ANN).mutation(api.friends.invite, {
+			sessionId,
+			playerId: await playerIdOf(t, BOB),
+		});
+		expect(await as(t, BOB).query(api.friends.invites, {})).toHaveLength(1);
+	});
+
+	it("ignores an unblock of a lifted block or of someone else's", async () => {
+		const t = setup();
+		await codeOf(t, ANN);
+		await codeOf(t, BOB);
+		await as(t, BOB).mutation(api.friends.block, {
+			playerId: await playerIdOf(t, ANN),
+		});
+		const [bobsBlock] = await as(t, BOB).query(api.friends.blocked, {});
+		if (!bobsBlock) throw new Error("Ann is not blocked");
+
+		// Ann can't lift Bob's block on her.
+		await as(t, ANN).mutation(api.friends.unblock, {
+			blockId: bobsBlock.blockId,
+		});
+		expect(await as(t, BOB).query(api.friends.blocked, {})).toHaveLength(1);
+
+		await as(t, BOB).mutation(api.friends.unblock, {
+			blockId: bobsBlock.blockId,
+		});
+		await as(t, BOB).mutation(api.friends.unblock, {
+			blockId: bobsBlock.blockId,
+		});
+		expect(await as(t, BOB).query(api.friends.blocked, {})).toEqual([]);
+	});
 });
 
 describe("friends today", () => {
@@ -1023,6 +1106,13 @@ describe("signed out", () => {
 				createdAt: Date.now(),
 			}),
 		);
+		const blockId = await t.run((ctx) =>
+			ctx.db.insert("blocks", {
+				userId: ANN,
+				blockedUserId: BOB,
+				createdAt: Date.now(),
+			}),
+		);
 		const changes = [
 			t.mutation(api.friends.ensureCode, { displayName: "X" }),
 			t.mutation(api.friends.sendRequest, { code: "ZZZZZZ", displayName: "X" }),
@@ -1039,11 +1129,13 @@ describe("signed out", () => {
 				playerId: ann,
 			}),
 			t.mutation(api.friends.dismissInvite, { inviteId }),
+			t.mutation(api.friends.unblock, { blockId }),
 		];
 		for (const change of changes) await expectCode(change, "signInRequired");
 		expect(await t.query(api.friends.overview, {})).toBeNull();
 		expect(await t.query(api.friends.recentPlayers, {})).toEqual([]);
 		expect(await t.query(api.friends.invites, {})).toEqual([]);
+		expect(await t.query(api.friends.blocked, {})).toEqual([]);
 		expect(await t.query(api.friends.pendingCount, {})).toBe(0);
 		expect(await t.query(api.friends.friendsToday, { date: TODAY })).toBeNull();
 	});

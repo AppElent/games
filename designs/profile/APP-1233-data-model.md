@@ -212,8 +212,9 @@ All rules live in `convex/friends.ts`; the shared numbers and code helpers in
 - **`blocks` (new):** `userId`, `blockedUserId`, `createdAt`; indexes `by_pair`
   and `by_blocked`. Blocking deletes both friend links and pending invites either
   way; afterwards the blocked player's code reads as unknown, and requests,
-  invites, recent players and daily times are refused or hidden either way. There
-  is no unblock yet.
+  invites, recent players and daily times are refused or hidden either way.
+  `friends.blocked` lists the caller's own blocks and `friends.unblock({ blockId })`
+  deletes one of them (APP-2149); it restores no friendship, request or invite.
 - **`roomInvites` (new):** `sessionId`, `fromUserId`, `toUserId`, `createdAt`,
   `dismissedAt` (dismissing hides the invite but keeps it); indexes
   `by_to_open` (the recipient's undismissed invites, newest first; deletion's
