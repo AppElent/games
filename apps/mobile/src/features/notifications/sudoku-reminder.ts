@@ -244,11 +244,7 @@ async function sync(
 			await Notifications.cancelScheduledNotificationAsync(request.identifier);
 	}
 	if (!stamp) return { blocked: false };
-	if (Platform.OS === "android")
-		await Notifications.setNotificationChannelAsync(SUDOKU_REMINDER_CHANNEL, {
-			name: text.channel,
-			importance: Notifications.AndroidImportance.DEFAULT,
-		});
+	await createSudokuReminderChannel(text.channel);
 	for (const item of want) {
 		if (kept.has(item.identifier)) continue;
 		await Notifications.scheduleNotificationAsync({
@@ -268,6 +264,18 @@ async function sync(
 	return {
 		blocked: channel?.importance === Notifications.AndroidImportance.NONE,
 	};
+}
+
+/**
+ * Android's channel for the reminder. Android 13 shows its permission sheet
+ * only once the app has a channel, so it is made before asking too.
+ */
+export async function createSudokuReminderChannel(name: string) {
+	if (Platform.OS !== "android") return;
+	await Notifications.setNotificationChannelAsync(SUDOKU_REMINDER_CHANNEL, {
+		name,
+		importance: Notifications.AndroidImportance.DEFAULT,
+	});
 }
 
 let queue: Promise<boolean> = Promise.resolve(true);

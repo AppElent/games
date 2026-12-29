@@ -6,8 +6,10 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 import { useI18n } from "../../i18n";
+import { reportError } from "../../observability/report";
 import { usePush } from "./push-provider";
 import {
+	createSudokuReminderChannel,
 	onSudokuReminderChange,
 	readSudokuReminder,
 	readSudokuReminderStatus,
@@ -26,6 +28,8 @@ export function useSudokuReminder() {
 		readSudokuReminderStatus,
 	);
 	const { notifications, ask } = usePush();
+	const { t } = useI18n();
+	const channel = t.profile.notifications.reminder.label;
 	return {
 		reminder,
 		/**
@@ -42,6 +46,8 @@ export function useSudokuReminder() {
 		 * to whether it is on now.
 		 */
 		setOn: async (on: boolean) => {
+			// Android asks only once a channel exists.
+			if (on) await createSudokuReminderChannel(channel).catch(reportError);
 			const allowed = on ? await ask("settings") : false;
 			const saved = writeSudokuReminder({
 				...readSudokuReminder(),

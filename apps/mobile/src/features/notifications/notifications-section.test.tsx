@@ -214,6 +214,26 @@ describe("the daily Sudoku reminder", () => {
 		}
 	});
 
+	it("makes Android's channel before asking, so Android 13 shows its sheet", async () => {
+		const os = Platform.OS;
+		Platform.OS = "android";
+		try {
+			pushState("unavailable", "undetermined");
+			await renderScreen(<NotificationsSection />);
+			await fireEvent(
+				screen.getByTestId("notifications-sudokuReminder"),
+				"valueChange",
+				true,
+			);
+			const made = jest.mocked(Notifications.setNotificationChannelAsync).mock
+				.invocationCallOrder[0];
+			expect(made).toBeDefined();
+			expect(made).toBeLessThan(mockAsk.mock.invocationCallOrder[0] ?? 0);
+		} finally {
+			Platform.OS = os;
+		}
+	});
+
 	it("stays on and says so when the phone cannot store turning it off", async () => {
 		writeSudokuReminder({ on: true, hour: 8, minute: 0 });
 		pushState("granted");
