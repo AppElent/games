@@ -3,14 +3,16 @@
  * (APP-2196). Each device keeps its settings locally, as before, so a guest
  * sees no change and the board never waits for the network. For a signed-in
  * player the device also keeps a sync mark: which account its settings belong
- * to, and whether a change made here still has to reach that account.
+ * to, and a change made here that still has to reach that account.
  *
  * - At sign-in (no mark for this account yet), the device offers its settings
  *   with `claim`: the server keeps them only when the account has none, and
  *   returns the account's settings either way, which the device takes.
- * - A change while signed in is kept locally first and marked pending, then
- *   sent with `set`. A pending change survives an app kill and goes out on
- *   the next run, so a change made offline syncs once the device is back.
+ * - A change while signed in is kept locally first and copied into the mark
+ *   as pending, then sent with `set`. A pending change survives an app kill
+ *   and a sign-out, and goes out on the next run for its account, so a change
+ *   made offline syncs once the device is back. A guest's later edits change
+ *   only the device's settings, never the account's pending change.
  * - The account's settings, as a live query reports them, replace the local
  *   ones unless a change made here is still pending.
  *
@@ -21,8 +23,14 @@ import {
 	type SudokuInputSettings,
 } from "./sudoku-input";
 
-/** The account this device's settings belong to, and whether a change waits. */
-export type SudokuInputSyncMark = { account: string; pending: boolean };
+/**
+ * The account this device's settings belong to, and the change made here for
+ * it that the account does not have yet (absent when none waits).
+ */
+export type SudokuInputSyncMark = {
+	account: string;
+	pending?: SudokuInputSettings;
+};
 
 export type SudokuInputSyncStorage = {
 	readSettings(): unknown;
@@ -52,7 +60,9 @@ export function normalizeSudokuInputSyncMark(
 	if (typeof value !== "object" || value === null) return null;
 	const { account, pending } = value as Record<string, unknown>;
 	if (typeof account !== "string" || account === "") return null;
-	return { account, pending: pending === true };
+	return typeof pending === "object" && pending !== null
+		? { account, pending: normalizeSudokuInputSettings(pending) }
+		: { account };
 }
 
 export function sameSudokuInputSettings(
@@ -100,30 +110,39 @@ export function createSudokuInputSettingsStore(
 	async function runOnce(userId: string, cloud: SudokuInputCloud) {
 		const current = mark();
 		if (current?.account === userId && current.pending) {
-			const sent = settings;
+			const sent = current.pending;
 			await cloud.set(sent, userId);
-			// A change made while this one was on its way stays pending.
 			const after = mark();
+			// A change made while this one was on its way, or another account's
+			// mark, stays as it is; the next run handles it.
 			if (
-				after?.account === userId &&
-				sameSudokuInputSettings(settings, sent)
+				after?.account !== userId ||
+				!after.pending ||
+				!sameSudokuInputSettings(after.pending, sent)
 			) {
-				storage.writeMark({ account: userId, pending: false });
-			} else {
 				again = true;
+				return;
 			}
+			storage.writeMark({ account: userId });
+			// Still signed in as this account: its settings are the ones sent.
+			if (latest?.userId === userId) put(sent);
 			return;
 		}
 		if (current?.account === userId) return;
 		const account = await cloud.claim(settings, userId);
 		const after = mark();
-		// A change made here during the claim wins; it goes out next.
-		if (after?.account === userId && after.pending) {
+		// The player switched account or made a change during the claim: the
+		// answer is stale, and what waits goes out on the next run. A change
+		// another account left unsent is dropped once this account takes the mark.
+		if (
+			latest?.userId !== userId ||
+			(after?.account === userId && after.pending)
+		) {
 			again = true;
 			return;
 		}
 		put(normalizeSudokuInputSettings(account));
-		storage.writeMark({ account: userId, pending: false });
+		storage.writeMark({ account: userId });
 	}
 
 	return {
@@ -135,12 +154,13 @@ export function createSudokuInputSettingsStore(
 			};
 		},
 		/**
-		 * A change the player made. Signed in, it is marked pending for their
-		 * account; call `sync` afterwards to send it. A guest's stays here.
+		 * A change the player made. Signed in, it waits in the mark for their
+		 * account; call `sync` afterwards to send it. A guest's stays on this
+		 * device, beside any change a signed-out account still waits to send.
 		 */
 		change(next: SudokuInputSettings, userId: string | null) {
 			put(next);
-			if (userId) storage.writeMark({ account: userId, pending: true });
+			if (userId) storage.writeMark({ account: userId, pending: next });
 		},
 		/**
 		 * The account's settings as the server reports them (null when it has

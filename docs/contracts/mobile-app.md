@@ -77,9 +77,11 @@ the [mobile runbook](../runbooks/mobile.md).
   and phone (`api.sudokuSettings`, shared logic in `@arcadeclub/core/sudoku-input-sync`,
   the phone's mounted at the root): at sign-in the device offers its settings, which
   the account keeps only when it has none, and then takes the account's. A change is
-  kept on the device first and marked pending for the account, so one made offline is
-  sent once the phone is back online (at the next foreground or app start); until then
-  the account's older settings do not undo it. Both calls name the account
+  kept on the device first and also kept as the account's pending change, so one made
+  offline is sent once the phone is back online (at the next foreground or app start),
+  also after a sign-out and back in; until then the account's older settings do not undo
+  it, and a guest's edits in between stay on the device only. Another account signing in
+  on the device drops a change the previous one never sent. Both calls name the account
   (`expectedSubject`).
 - The Sudoku screen opens with today's [daily Sudoku](sudoku-daily.md).
 - On iOS, Sudoku scans a paper puzzle from the camera or the photo library
