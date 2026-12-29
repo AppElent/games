@@ -22,10 +22,10 @@ type QuizBundle = NonNullable<FunctionReturnType<typeof api.quiz.getBundle>>;
 export function QuizHostView({ bundle }: { bundle: QuizBundle }) {
 	const { messages, locale } = useI18n();
 	const advancePhase = useMutation(api.quiz.advancePhase);
-	const { participantId, seatAction, error, run } = useSeatAction(
+	const { participantId, refused, seatAction, error, run } = useSeatAction(
 		bundle.session._id,
 	);
-	useRoomPresence(bundle.participants, participantId);
+	useRoomPresence(bundle.participants, participantId, { refused });
 	const actionFailed = messages.games.quiz.hostView.actionFailed;
 	const moderation = useSessionModeration(
 		bundle.session._id,

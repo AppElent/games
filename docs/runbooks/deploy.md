@@ -108,7 +108,9 @@ Project facts for the [deployments](../standards/deployments.md),
   update with `eas update:rollback` on the channel, then fix forward.
 - Don't re-run an old Deploy run: a re-run fails on purpose when a newer commit on
   `main` has its own push run of `deploy.yml`, because it would put older code back on
-  staging or production. Re-run that newer run, or use "Run workflow" on `main`. A
+  staging or production. It also fails when GitHub lists no push runs of `deploy.yml`
+  on `main` or the listing fails, since freshness cannot be checked then. Re-run that
+  newer run, or use "Run workflow" on `main`. A
   failed deploy can still be retried after commits that only touch `paths-ignore`
   (`docs/`, `designs/`, root Markdown), since those start no run. Both callers in `deploy.yml`
   must grant `actions: read`, or GitHub rejects the whole Deploy run; if the guard

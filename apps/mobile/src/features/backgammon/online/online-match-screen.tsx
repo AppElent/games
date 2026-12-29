@@ -29,6 +29,7 @@ import { Button } from "../../../ui/button";
 import { Card } from "../../../ui/card";
 import { Notice } from "../../../ui/notice";
 import { AppText } from "../../../ui/text";
+import { useAskForPushOnStart } from "../../notifications/push-provider";
 import { OnlineScreenFrame } from "../../sessions/components/online-screen-frame";
 import { InviteQr } from "../../sessions/host/invite-qr";
 import { shareInvite } from "../../sessions/host/share-invite";
@@ -84,6 +85,8 @@ function OnlineMatchLoaded({
 	const [rulesOpen, setRulesOpen] = useState(false);
 	const { turn, state } = live;
 	const { session } = live.bundle;
+	// A watcher has no turn to be told of.
+	useAskForPushOnStart(session.status === "active" && !!match.myColor);
 	const { cube } = state;
 	const outcome = backgammonOutcome(turn, cube);
 	const winner = outcome?.winner ?? null;

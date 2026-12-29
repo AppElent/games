@@ -132,7 +132,12 @@ export function useHomeGames() {
 				if (participantId)
 					requests[sessionId] = {
 						query: api.sessions.ownSeat,
-						args: { sessionId, participantId, guestId },
+						args: {
+							sessionId,
+							participantId,
+							guestId,
+							supportsDoublingCube: true,
+						},
 					};
 			}
 		return requests;

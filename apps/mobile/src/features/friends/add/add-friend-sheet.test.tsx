@@ -118,6 +118,24 @@ describe("AddFriendSheet", () => {
 		expect(screen.queryByTestId("friend-scan-camera")).toBeNull();
 	});
 
+	it("takes the code from a pasted friend link, but not from a join link", async () => {
+		mockSend.mockResolvedValue("sent");
+		await renderScreen(
+			<AddFriendSheet open code="K7QM2X" onClose={jest.fn()} />,
+		);
+		const field = screen.getByTestId("add-friend-code");
+		await fireEvent.changeText(field, "https://arcade.test/join?code=WX2YZ3");
+		expect(field.props.value).toBe("");
+		await sendCode(" arcadeclub://friend?code=wx2yz3 ");
+		await waitFor(() =>
+			expect(screen.getByText("Request sent to WX2 YZ3.")).toBeTruthy(),
+		);
+		expect(mockSend).toHaveBeenCalledWith({
+			code: "WX2YZ3",
+			displayName: "Eric",
+		});
+	});
+
 	it("falls back to typing when the camera is refused", async () => {
 		mockCamera.permission = { granted: false, canAskAgain: false };
 		try {

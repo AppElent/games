@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing how online games create, join, seat, start, finish or reopen a session, or how a game route renders.
-version: 1.9.0
+version: 1.10.0
 status: current
 ---
 
@@ -41,6 +41,12 @@ skill.
   (share link). Both admit a `sessionParticipants` row via `convex/lib/join.ts`, whose
   `ON_JOIN` map holds each game's hook (seating a challenger, claiming a card seat), so
   `convex/sessions.ts` names no game.
+- A room admits at most `MAX_ROOM_PARTICIPANTS` (50, `@arcadeclub/core/sessions`)
+  participant rows, players and spectators together and kicked rows included;
+  `admitParticipant` answers a newcomer past it with `roomFull` on both routes
+  (APP-2292). An identity that already has a row reclaims it at the cap. Joins
+  per guest id are not rate limited: made-up guest ids would defeat that, while
+  the cap bounds what one room costs.
 - Participants are signed-in users (`userId`) or guests (`guestId`, generated
   client-side). Hosting or joining signed out needs the `guest_<uuid>` every client
   makes (`requireGuestProof`, else `guestIdInvalid`). Read identity with `getOptionalUserId`/`requireUserId` from
@@ -76,6 +82,15 @@ skill.
   and another account's seat left in the tab never stands in for it. A guest's seat
   is only ever the one its client holds. Web (`useSeat`) and mobile
   (`useSeatedSession`) both use it.
+- Every current client sends `supportsDoublingCube: true` to `sessions.ownSeat` and
+  `sessions.joinByToken`. A client that leaves it out (an installed phone build from
+  before the cube) gets no player's seat back from either in a backgammon game with
+  the cube: `ownSeat` answers null and a join or rejoin raises `updateToPlayCube`, so
+  it never sits at a board where it cannot answer a double. Asking to watch does not
+  get round this: a spectator join that would hand back the account's player seat
+  raises `updateToPlayCube` too. Watchers, other games and
+  backgammon without the cube ignore the flag (`needsCubeUpdate` in
+  `convex/lib/duel.ts`).
 - A seat carries the player's avatar and hue (`playerProfiles`, through
   `profile.save`), copied in by `insertParticipant`. Saving a new avatar patches
   the player's open seats; a finished game keeps the avatar it was played with.

@@ -7,15 +7,17 @@ type ParticipantId = Id<"sessionParticipants">;
 
 /**
  * This tab's player in a room: sends their heartbeat while they are in it, and
- * says whether the host removed them.
+ * says whether the host removed them. A seat the server `refused` as not the
+ * caller's (`useSeat`) sends none: the server would reject every beat.
  */
 export function useRoomPresence(
 	participants: readonly { _id: ParticipantId; kickedAt?: number }[],
 	participantId: ParticipantId | undefined,
+	{ refused = false }: { refused?: boolean } = {},
 ) {
 	const me = participants.find((row) => row._id === participantId);
 	const removed = Boolean(me?.kickedAt);
-	useHeartbeat(me && !removed ? me._id : undefined);
+	useHeartbeat(me && !removed && !refused ? me._id : undefined);
 	return { removed };
 }
 

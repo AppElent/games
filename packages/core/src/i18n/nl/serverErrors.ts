@@ -122,6 +122,8 @@ export const serverErrors = {
 		"Je kunt alleen vrienden uitnodigen en mensen met wie je speelde.",
 	inviteRemoved: "Die speler is uit deze kamer verwijderd.",
 	inviteTooMany: "Je stuurde dit uur al 10 uitnodigingen. Probeer het later.",
+	pushTokenInvalid:
+		"Deze telefoon kon niet worden ingesteld voor meldingen. Probeer het later.",
 	inviteNotHost: "Alleen de host kan spelers voor deze kamer uitnodigen.",
 	signInToJoin: "Log in om mee te doen met dit spel.",
 	sessionNotFound: "Dit spel bestaat niet meer.",
@@ -129,6 +131,7 @@ export const serverErrors = {
 	gameUnavailable: "Dit spel is niet meer beschikbaar.",
 	roomNotFound: "Kamer niet gevonden. Controleer de code.",
 	roomLocked: "Deze kamer is vergrendeld door de host.",
+	roomFull: "Deze kamer is vol.",
 	joinCodeFailed: "Kon geen deelnamecode maken.",
 	removedByHost: "De host heeft je uit dit spel verwijderd.",
 	participantNotFound: "Speler niet gevonden in dit spel.",

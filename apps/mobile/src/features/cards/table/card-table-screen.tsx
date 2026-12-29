@@ -3,6 +3,7 @@ import { getCardGame, isCardGameId } from "@arcadeclub/core/cards/engine";
 import { useKeepAwake } from "expo-keep-awake";
 import { useRouter } from "expo-router";
 import { useI18n } from "../../../i18n";
+import { useAskForPushOnStart } from "../../notifications/push-provider";
 import { OnlineScreenFrame } from "../../sessions/components/online-screen-frame";
 import { RoomClosedScreen } from "../../sessions/room/room-closed-screen";
 import { BankTable } from "./bank-table";
@@ -20,6 +21,14 @@ export function CardTableScreen({ sessionId }: { sessionId: string }) {
 	const cards = t.games.cards;
 	const controls = useCardTable(sessionId);
 	const { table, loading } = controls;
+	// Only a seat at a table with another person: bots never wait on anyone.
+	useAskForPushOnStart(
+		table?.status === "playing" &&
+			table.you !== null &&
+			table.seats.some(
+				(seat, index) => index !== table.you && seat.botIndex === null,
+			),
+	);
 
 	if (controls.closed) {
 		return (

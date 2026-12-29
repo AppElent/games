@@ -1241,7 +1241,8 @@ export function BackgammonBoard({
 						)}
 					</div>
 					{cube?.onTake && cube.onPass ? (
-						<>
+						// A portrait screen below `lg` shows BackgammonCubeAnswer under the board instead.
+						<div className="contents portrait:max-lg:hidden">
 							<button
 								type="button"
 								onClick={() => void cube.onTake?.()}
@@ -1272,7 +1273,7 @@ export function BackgammonBoard({
 							>
 								{backgammon.cube.passButton}
 							</button>
-						</>
+						</div>
 					) : null}
 					{cube?.onDouble ? (
 						<button

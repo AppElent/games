@@ -93,6 +93,62 @@ describe("AddFriendDialog", () => {
 		});
 	});
 
+	it("keeps the caret in place when it refuses a seventh character", () => {
+		open();
+		const field = screen.getByLabelText("Their code") as HTMLInputElement;
+		fireEvent.change(field, { target: { value: "WX2YZ3" } });
+		expect(field.value).toBe("WX2 YZ3");
+		// Typing `A` at the start: the browser puts it there, caret after it.
+		fireEvent.change(field, {
+			target: { value: "AWX2 YZ3", selectionStart: 1, selectionEnd: 1 },
+		});
+		expect(field.value).toBe("WX2 YZ3");
+		expect([field.selectionStart, field.selectionEnd]).toEqual([0, 0]);
+		// So a following Backspace, at the start, deletes nothing.
+		const at = field.selectionStart ?? 0;
+		const backspaced =
+			at > 0 ? field.value.slice(0, at - 1) + field.value.slice(at) : null;
+		expect(backspaced).toBeNull();
+		// A refused paste over a selection keeps that selection, even when the
+		// paste starts like the text it replaces.
+		field.setSelectionRange(4, 7);
+		fireEvent(field, new InputEvent("beforeinput", { bubbles: true }));
+		fireEvent.change(field, {
+			target: { value: "WX2 YAAA", selectionStart: 8, selectionEnd: 8 },
+		});
+		expect(field.value).toBe("WX2 YZ3");
+		expect([field.selectionStart, field.selectionEnd]).toEqual([4, 7]);
+		// A pasted link to the same code is taken, not refused: the selection
+		// it replaced is not put back.
+		const link = "https://arcade.test/friend?code=wx2yz3";
+		fireEvent.change(field, {
+			target: {
+				value: link,
+				selectionStart: link.length,
+				selectionEnd: link.length,
+			},
+		});
+		expect(field.value).toBe("WX2 YZ3");
+		expect(field.selectionStart).toBe(field.selectionEnd);
+	});
+
+	it("takes the code from a pasted friend link, but not from a join link", async () => {
+		calls.sendRequest.mockResolvedValue("sent");
+		open();
+		const field = screen.getByLabelText("Their code") as HTMLInputElement;
+		fireEvent.change(field, {
+			target: { value: " https://arcade.test/join?code=WX2YZ3 " },
+		});
+		expect(field.value).toBe("");
+		send(" https://arcade.test/friend?code=wx2yz3 ");
+		expect(field.value).toBe("WX2 YZ3");
+		await screen.findByText("Request sent to WX2 YZ3.");
+		expect(calls.sendRequest).toHaveBeenCalledWith({
+			code: "WX2YZ3",
+			displayName: "Ada",
+		});
+	});
+
 	it("says when nobody has the code, and refuses a short one without asking", async () => {
 		calls.sendRequest.mockResolvedValue("unknown");
 		open();

@@ -31,14 +31,25 @@ function codeChars(value: string) {
 }
 
 /**
- * A code field's new value after an edit: the edit normalized, or the code
- * as it was when the edit would make it longer than a code. A field can't
- * use a length limit for this, since a pasted code may carry spaces.
+ * A code field's new value after an edit: the code in a pasted friend link,
+ * else the edit normalized, or the code as it was when the edit would make
+ * it longer than a code. A field can't use a length limit for this, since a
+ * pasted code may carry spaces.
  */
 export function editFriendCode(previous: string, typed: string) {
-	return codeChars(typed).length > FRIEND_CODE_LENGTH
-		? previous
-		: normalizeFriendCode(typed);
+	if (refusesFriendCodeEdit(typed)) return previous;
+	return friendCodeFromLink(typed) ?? normalizeFriendCode(typed);
+}
+
+/**
+ * Whether a code field keeps its code rather than take this edit: longer
+ * than a code, and not a friend link either.
+ */
+export function refusesFriendCodeEdit(typed: string) {
+	return (
+		codeChars(typed).length > FRIEND_CODE_LENGTH &&
+		friendCodeFromLink(typed) === null
+	);
 }
 
 /** Whether a typed value is a whole code. */
