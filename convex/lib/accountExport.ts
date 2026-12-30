@@ -197,6 +197,10 @@ export const EXPORT: { [T in TableNames]: ExportTreatment<T> } = {
 			updatedAt,
 		}),
 	},
+	pushEndedSessions: {
+		excluded:
+			"A Clerk session that ended, kept five minutes so its phone cannot register again (convex/push.ts `forgetSession`); nothing the player made or chose.",
+	},
 	pushSettings: {
 		owned: (db, userId) =>
 			db

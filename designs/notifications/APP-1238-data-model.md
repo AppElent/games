@@ -33,7 +33,10 @@ through for the open room.
   since keeps its own. `sessionId` (APP-2328) is the Clerk session the phone
   registered under: Clerk's `session.ended`, `session.removed` and
   `session.revoked` webhooks delete that session's rows, and every row of the
-  account without one (from builds before it) (`push.forgetSession`).
+  account without one (from builds before it) (`push.forgetSession`). The
+  session then stays closed to `registerDevice` for five minutes
+  (`pushEndedSessions`, APP-2347), so a phone whose last token outlives the
+  webhook cannot register under it again.
 - `pushSettings` `{ userId, turn?, roomJoin?, invite?, friendRequest?, updatedAt }`:
   absent means on. Read when an event happens, so a switch turned off stops the
   next push.

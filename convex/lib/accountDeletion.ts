@@ -136,6 +136,10 @@ const DELETION: { [T in TableNames]: Treatment<T> } = {
 				.query("pushTokens")
 				.withIndex("by_user", (q) => q.eq("userId", userId)),
 	},
+	pushEndedSessions: {
+		excluded:
+			"A Clerk session that ended, kept five minutes so its phone cannot register again (convex/push.ts `forgetSession`); `push.sweepEndedSession` deletes it then.",
+	},
 	pushSettings: {
 		owned: (db, userId) =>
 			db

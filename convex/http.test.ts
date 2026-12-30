@@ -1,8 +1,9 @@
 import { createHmac, randomBytes } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import type { TableNames } from "./_generated/dataModel";
 import { signingKey, verifyDelivery } from "./lib/clerkWebhook";
+import { ENDED_SESSION_WINDOW_MS } from "./push";
 import schema from "./schema";
 import {
 	advance,
@@ -244,6 +245,7 @@ describe("POST /clerk/webhook: a Clerk session that ended (APP-2328)", () => {
 
 	beforeEach(() => {
 		process.env.CLERK_WEBHOOK_SECRET = SECRET;
+		swept = new Set();
 	});
 	afterEach(() => {
 		delete process.env.CLERK_WEBHOOK_SECRET;
@@ -282,6 +284,45 @@ describe("POST /clerk/webhook: a Clerk session that ended (APP-2328)", () => {
 		);
 	}
 
+	/** Every row but the ended-session markers (APP-2347), which every end writes. */
+	async function withoutMarkers(t: T) {
+		const { pushEndedSessions: _markers, ...rest } = await snapshot(t);
+		return rest;
+	}
+
+	async function markers(t: T) {
+		return await t.run(async (ctx) =>
+			(await ctx.db.query("pushEndedSessions").collect())
+				.map((row) => `${row.userId} ${row.sessionId}`)
+				.sort(),
+		);
+	}
+
+	/** The sweep jobs already run, per test. */
+	let swept = new Set<string>();
+
+	/** Runs the sweeps due by now, each once, as the scheduler would. */
+	async function sweep(t: T) {
+		const due = (await t.run((ctx) =>
+			ctx.db.system.query("_scheduled_functions").collect(),
+		)) as unknown as {
+			_id: string;
+			name: string;
+			args: unknown[];
+			scheduledTime: number;
+		}[];
+		for (const job of due) {
+			if (
+				job.name.includes("sweepEndedSession") &&
+				!swept.has(job._id) &&
+				job.scheduledTime <= Date.now()
+			) {
+				swept.add(job._id);
+				await t.mutation(internal.push.sweepEndedSession, job.args[0] as never);
+			}
+		}
+	}
+
 	/** The host on two phones, Bob on one, all with sessions. */
 	async function seedPhones(t: T) {
 		await register(t, HOST_USER, "ExponentPushToken[host-a]", "sess_hostA");
@@ -308,7 +349,7 @@ describe("POST /clerk/webhook: a Clerk session that ended (APP-2328)", () => {
 	it("changes nothing for a session with no phones, a repeat delivery or another account's session id", async () => {
 		const t = setup();
 		await seedPhones(t);
-		const before = await snapshot(t);
+		const before = await withoutMarkers(t);
 		for (const body of [
 			sessionEvent("session.ended", HOST_USER, "sess_web"),
 			// Bob's session id under the host's account never touches Bob.
@@ -317,14 +358,22 @@ describe("POST /clerk/webhook: a Clerk session that ended (APP-2328)", () => {
 		]) {
 			expect((await post(t, body, signed(body))).status).toBe(200);
 		}
-		expect(await snapshot(t)).toEqual(before);
+		expect(await withoutMarkers(t)).toEqual(before);
 
 		const ended = sessionEvent("session.ended", BOB, "sess_bob");
 		const headers = signed(ended);
 		expect((await post(t, ended, headers)).status).toBe(200);
-		const after = await snapshot(t);
+		const after = await withoutMarkers(t);
 		expect((await post(t, ended, headers)).status).toBe(200);
-		expect(await snapshot(t)).toEqual(after);
+		expect(await withoutMarkers(t)).toEqual(after);
+		expect(await markers(t)).toEqual(
+			[
+				`${HOST_USER} sess_web`,
+				`${HOST_USER} sess_bob`,
+				`user_never_played sess_x`,
+				`${BOB} sess_bob`,
+			].sort(),
+		);
 		expect(await phones(t)).toEqual([
 			`${HOST_USER} ExponentPushToken[host-a]`,
 			`${HOST_USER} ExponentPushToken[host-b]`,
@@ -375,6 +424,55 @@ describe("POST /clerk/webhook: a Clerk session that ended (APP-2328)", () => {
 		const body = sessionEvent("session.ended", HOST_USER, "sess_old");
 		expect((await post(t, body, signed(body))).status).toBe(200);
 		expect(await phones(t)).toEqual([`${HOST_USER} ExponentPushToken[host-a]`]);
+	});
+
+	it("stores nothing for a registration that lands after its session ended, until the window closes (APP-2347)", async () => {
+		const t = setup();
+		await seedPhones(t);
+		const body = sessionEvent("session.ended", HOST_USER, "sess_hostA");
+		expect((await post(t, body, signed(body))).status).toBe(200);
+
+		// The phone still holds a live token and registers again.
+		advance(30_000);
+		await register(t, HOST_USER, "ExponentPushToken[host-a]", "sess_hostA");
+		await register(t, HOST_USER, "ExponentPushToken[host-new]", "sess_hostA");
+		// The account's other sessions and other accounts still register.
+		await register(t, HOST_USER, "ExponentPushToken[host-c]", "sess_hostC");
+		await register(t, BOB, "ExponentPushToken[bob-2]", "sess_bob");
+		expect(await phones(t)).toEqual(
+			[
+				`${HOST_USER} ExponentPushToken[host-b]`,
+				`${HOST_USER} ExponentPushToken[host-c]`,
+				`${BOB} ExponentPushToken[bob-2]`,
+				`${BOB} ExponentPushToken[bob]`,
+			].sort(),
+		);
+
+		// The window closes: the marker goes and the session id opens again.
+		advance(ENDED_SESSION_WINDOW_MS);
+		await sweep(t);
+		expect(await markers(t)).toEqual([]);
+		await register(t, HOST_USER, "ExponentPushToken[host-a]", "sess_hostA");
+		expect(await phones(t)).toContain(`${HOST_USER} ExponentPushToken[host-a]`);
+	});
+
+	it("keeps the session closed for a full window after a repeat end event", async () => {
+		const t = setup();
+		const first = sessionEvent("session.ended", HOST_USER, "sess_hostA");
+		expect((await post(t, first, signed(first))).status).toBe(200);
+		advance(ENDED_SESSION_WINDOW_MS - 60_000);
+		const repeat = sessionEvent("session.revoked", HOST_USER, "sess_hostA");
+		expect((await post(t, repeat, signed(repeat))).status).toBe(200);
+
+		// The first sweep falls due but leaves the extended marker.
+		advance(60_000);
+		await sweep(t);
+		await register(t, HOST_USER, "ExponentPushToken[host-a]", "sess_hostA");
+		expect(await phones(t)).toEqual([]);
+
+		advance(ENDED_SESSION_WINDOW_MS);
+		await sweep(t);
+		expect(await markers(t)).toEqual([]);
 	});
 
 	it.each([

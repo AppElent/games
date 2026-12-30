@@ -31,6 +31,7 @@ import {
 	internalMutation,
 	internalQuery,
 	mutation,
+	type QueryCtx,
 	query,
 } from "./_generated/server";
 import {
@@ -71,6 +72,13 @@ const RELEASE_KEY = /^rel_[0-9a-f]{32}$/;
 
 /** A Clerk session id. */
 const SESSION_ID = /^sess_[A-Za-z0-9]{1,64}$/;
+
+/**
+ * How long an ended session's phone may still reach us (APP-2347). Clerk's
+ * tokens live 60 seconds, so a phone whose session just ended can call
+ * `registerDevice` for about a minute more; this leaves room for clock skew.
+ */
+export const ENDED_SESSION_WINDOW_MS = 5 * 60_000;
 
 const eventValidator = literals(PUSH_EVENTS);
 
@@ -127,6 +135,11 @@ const deliveryValidator = v.object({
  * `sessionId` is the Clerk session the phone is signed in with. The shared
  * Clerk `convex` token does not carry it, so the phone says; it only ever
  * labels the caller's own row. Builds before APP-2328 send none.
+ *
+ * A session that just ended stores nothing (APP-2347): its phone can still
+ * call while its last token lives, after `forgetSession` already forgot it.
+ * The phone gets a release key that matches no row, so its later release is
+ * a no-op.
  */
 export const registerDevice = mutation({
 	args: {
@@ -147,6 +160,10 @@ export const registerDevice = mutation({
 			throw gameError("pushTokenInvalid");
 
 		const now = Date.now();
+		if (sessionId !== undefined) {
+			const ended = await endedSession(ctx, userId, sessionId);
+			if (ended && ended.until > now) return { releaseKey: newReleaseKey() };
+		}
 		const held = await ctx.db
 			.query("pushTokens")
 			.withIndex("by_token", (q) => q.eq("token", token))
@@ -157,9 +174,7 @@ export const registerDevice = mutation({
 		// phone never saw leaves the key it holds working. A phone that changed
 		// hands gets a new one.
 		const releaseKey =
-			mine?.userId === userId
-				? mine.releaseKey
-				: `rel_${crypto.randomUUID().replace(/-/g, "")}`;
+			mine?.userId === userId ? mine.releaseKey : newReleaseKey();
 		const fields = {
 			userId,
 			platform,
@@ -214,6 +229,10 @@ export const releaseDevice = mutation({
  * session they were; such a phone still signed in registers again when it
  * next opens. Phones registered under the account's other sessions, and
  * every other account's, stay.
+ *
+ * The session then stays closed to `registerDevice` for
+ * `ENDED_SESSION_WINDOW_MS` (APP-2347), so a registration its phone sends
+ * after this, while its last token lives, stores nothing.
  */
 export const forgetSession = internalMutation({
 	args: { userId: v.string(), sessionId: v.string() },
@@ -227,9 +246,48 @@ export const forgetSession = internalMutation({
 			if (phone.sessionId === undefined || phone.sessionId === sessionId)
 				await ctx.db.delete(phone._id);
 		}
+
+		const until = Date.now() + ENDED_SESSION_WINDOW_MS;
+		const ended = await endedSession(ctx, userId, sessionId);
+		const markerId = ended
+			? ended._id
+			: await ctx.db.insert("pushEndedSessions", { userId, sessionId, until });
+		if (ended) await ctx.db.patch(markerId, { until });
+		// Only the marker's id: Convex keeps a finished job's arguments for a
+		// week, longer than the marker itself.
+		await ctx.scheduler.runAt(until, internal.push.sweepEndedSession, {
+			markerId,
+		});
 		return null;
 	},
 });
+
+/**
+ * The end of an ended session's window: it opens to `registerDevice` again,
+ * unless a repeat end event kept it closed for longer.
+ */
+export const sweepEndedSession = internalMutation({
+	args: { markerId: v.id("pushEndedSessions") },
+	returns: v.null(),
+	handler: async (ctx, { markerId }) => {
+		const ended = await ctx.db.get(markerId);
+		if (ended && ended.until <= Date.now()) await ctx.db.delete(ended._id);
+		return null;
+	},
+});
+
+async function endedSession(ctx: QueryCtx, userId: string, sessionId: string) {
+	return await ctx.db
+		.query("pushEndedSessions")
+		.withIndex("by_user_session", (q) =>
+			q.eq("userId", userId).eq("sessionId", sessionId),
+		)
+		.unique();
+}
+
+function newReleaseKey() {
+	return `rel_${crypto.randomUUID().replace(/-/g, "")}`;
+}
 
 /** The caller's switches; null for a guest. */
 export const settings = query({
