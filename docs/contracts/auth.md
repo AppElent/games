@@ -205,8 +205,9 @@ every Convex call. The UI in `src/lib/auth` is copied from the shared
   stays, the purge deletes those too. It checks the Svix signature against
   `CLERK_WEBHOOK_SECRET` within five minutes of the delivery's timestamp
   (`convex/lib/clerkWebhook.ts`): missing headers get 400, a bad or stale signature
-  401, an unset secret 500, all with no side effects. Other event types and repeat
-  deliveries return 200 and do nothing. An open game does not hold back this purge.
+  401, an unset secret 500, all with no side effects. Event types it does not
+  handle, and repeat `user.deleted` deliveries, return 200 and do nothing (session
+  ends: next item). An open game does not hold back this purge.
 - The same route's `session.ended`, `session.removed` and `session.revoked` (APP-2328)
   delete that account's push registrations (`pushTokens`) made under that Clerk
   session (`push.forgetSession`), so a phone signed out on another device or revoked
