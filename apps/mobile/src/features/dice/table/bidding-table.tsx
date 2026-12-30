@@ -12,6 +12,7 @@ import {
 import type { BiddingGame } from "@arcadeclub/core/dice/engine";
 import {
 	biddingNews,
+	biddingNewsSince,
 	biddingStandings,
 	biddingStep,
 	bidText,
@@ -39,6 +40,7 @@ import { Screen } from "../../../ui/screen";
 import { AppText } from "../../../ui/text";
 import { usePresenceNow } from "../../sessions/room/use-presence-now";
 import { CountStepper } from "../../table/setup-fields";
+import { useHeardSeq } from "../../table/use-heard-seq";
 import { useTableAnnouncer } from "../../table/use-table-announcer";
 import { DiceRulesSheet } from "../rules/dice-rules-sheet";
 import { DiceEndPanel } from "./dice-end-panel";
@@ -74,7 +76,9 @@ export function BiddingTable({ game, table, view, controls }: Props) {
 	const text = dice.games[game.id];
 	const [rulesOpen, setRulesOpen] = useState(false);
 	const openRules = useCallback(() => setRulesOpen(true), []);
+	const heardSeq = useHeardSeq(view.events);
 	const news = biddingNews({ dice, locale }, table, view);
+	const spoken = biddingNewsSince({ dice, locale }, table, view, heardSeq);
 
 	return (
 		<>
@@ -95,7 +99,7 @@ export function BiddingTable({ game, table, view, controls }: Props) {
 						controls={controls}
 					/>
 				) : null}
-				<YourCup table={table} view={view} controls={controls} news={news} />
+				<YourCup table={table} view={view} controls={controls} news={spoken} />
 				<SpectatorNote table={table} />
 				<StrengthNote table={table} />
 				<Notice message={controls.error} />

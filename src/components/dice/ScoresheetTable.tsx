@@ -2,8 +2,8 @@ import { yatzySituations } from "@arcadeclub/core/coach";
 import { diceRules, type ScoresheetGame } from "@arcadeclub/core/dice/engine";
 import type { ScoresheetView } from "@arcadeclub/core/dice/scoresheet";
 import {
+	diceNewsSince,
 	diceSeatName,
-	latestNews,
 	standings,
 	turnStep,
 } from "@arcadeclub/core/dice/table-view";
@@ -15,6 +15,7 @@ import { Toast } from "#/components/games/Toast";
 import { Avatar } from "#/components/profile/Avatar";
 import { FOCUS_HOME } from "#/components/table/ActionButton";
 import { TableAnnouncer } from "#/components/table/TableAnnouncer";
+import { useHeardSeq } from "#/components/table/useHeardSeq";
 import { useCoach } from "#/lib/games/coach";
 import { usePresenceNow } from "#/lib/games/use-presence-now";
 import { fmt, plural, useI18n, useMessages } from "#/lib/i18n";
@@ -51,7 +52,8 @@ export function ScoresheetTable({
 	const [rulesOpen, setRulesOpen] = useState(false);
 	// Scoring ends the turn and removes the score buttons, so focus moves here.
 	const statusRef = useRef<HTMLParagraphElement>(null);
-	const news = latestNews({ dice, fmt }, table, view.events);
+	const heardSeq = useHeardSeq(view.events);
+	const news = diceNewsSince({ dice, fmt }, table, view.events, heardSeq);
 
 	// First-game tips: the player's first Yatzy game, with or without the computer.
 	const you = table.you;

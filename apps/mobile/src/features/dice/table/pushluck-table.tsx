@@ -6,6 +6,7 @@
 import type { PushluckGame } from "@arcadeclub/core/dice/engine";
 import type { PushluckView } from "@arcadeclub/core/dice/pushluck";
 import {
+	diceNewsSince,
 	diceSeatName,
 	lastBust,
 	latestNews,
@@ -34,6 +35,7 @@ import { Screen } from "../../../ui/screen";
 import { AppText } from "../../../ui/text";
 import { useSpokenChange } from "../../../ui/use-spoken-change";
 import { usePresenceNow } from "../../sessions/room/use-presence-now";
+import { useHeardSeq } from "../../table/use-heard-seq";
 import { useTableAnnouncer } from "../../table/use-table-announcer";
 import { DiceRulesSheet } from "../rules/dice-rules-sheet";
 import { DiceEndPanel } from "./dice-end-panel";
@@ -72,7 +74,14 @@ export function PushluckTable({
 	const styles = useThemedStyles(createStyles);
 	const [rulesOpen, setRulesOpen] = useState(false);
 	const openRules = useCallback(() => setRulesOpen(true), []);
+	const heardSeq = useHeardSeq(view.events);
 	const news = latestNews({ dice, fmt, locale }, table, view.events);
+	const spoken = diceNewsSince(
+		{ dice, fmt, locale },
+		table,
+		view.events,
+		heardSeq,
+	);
 
 	return (
 		<>
@@ -99,7 +108,7 @@ export function PushluckTable({
 						</AppText>
 					</View>
 				) : null}
-				<PushTray table={table} view={view} controls={controls} news={news} />
+				<PushTray table={table} view={view} controls={controls} news={spoken} />
 				<SpectatorNote table={table} />
 				<StrengthNote table={table} />
 				<Notice message={controls.error} />

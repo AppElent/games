@@ -5,6 +5,7 @@
 import type { MexenGame } from "@arcadeclub/core/dice/engine";
 import type { MexenView } from "@arcadeclub/core/dice/mexen";
 import {
+	diceNewsSince,
 	diceSeatName,
 	latestNews,
 	mexenLivesPerRow,
@@ -34,6 +35,7 @@ import { Screen } from "../../../ui/screen";
 import { Sheet } from "../../../ui/sheet";
 import { AppText } from "../../../ui/text";
 import { usePresenceNow } from "../../sessions/room/use-presence-now";
+import { useHeardSeq } from "../../table/use-heard-seq";
 import { useTableAnnouncer } from "../../table/use-table-announcer";
 import { DiceRulesSheet } from "../rules/dice-rules-sheet";
 import { DiceEndPanel } from "./dice-end-panel";
@@ -58,7 +60,9 @@ export function MexenTable({ game, table, view, controls }: Props) {
 	const [rulesOpen, setRulesOpen] = useState(false);
 	const router = useRouter();
 	const you = table.you;
+	const heardSeq = useHeardSeq(view.events);
 	const news = latestNews({ dice, fmt }, table, view.events);
+	const spoken = diceNewsSince({ dice, fmt }, table, view.events, heardSeq);
 
 	const headerOptions = useMemo(
 		() => ({
@@ -94,7 +98,13 @@ export function MexenTable({ game, table, view, controls }: Props) {
 						controls={controls}
 					/>
 				) : null}
-				<MexenTray table={table} view={view} controls={controls} news={news} />
+				<MexenTray
+					table={table}
+					view={view}
+					controls={controls}
+					news={news}
+					spoken={spoken}
+				/>
 				{you === null ? (
 					<View style={styles.spectator}>
 						<AppText variant="secondary">{dice.table.spectating}</AppText>
@@ -131,7 +141,8 @@ function MexenTray({
 	view,
 	controls,
 	news,
-}: Omit<Props, "game"> & { news: TableNews }) {
+	spoken,
+}: Omit<Props, "game"> & { news: TableNews; spoken: TableNews }) {
 	const { t, locale } = useI18n();
 	const dice = t.games.dice;
 	const words = dice.mexen;
@@ -195,7 +206,7 @@ function MexenTray({
 			: mine
 				? dice.table.yourTurn
 				: fmt(words.theirTurn, { name: name(view.turn) });
-	useTableAnnouncer(news, turnText);
+	useTableAnnouncer(spoken, turnText);
 
 	return (
 		<Card>

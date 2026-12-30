@@ -31,6 +31,7 @@ import { Toast } from "#/components/games/Toast";
 import { Avatar } from "#/components/profile/Avatar";
 import { ActionButton, FOCUS_HOME } from "#/components/table/ActionButton";
 import { TableAnnouncer } from "#/components/table/TableAnnouncer";
+import { useHeardSeq } from "#/components/table/useHeardSeq";
 import { useBotStrengthLabel } from "#/lib/games/bot-strength-label";
 import { usePresenceNow } from "#/lib/games/use-presence-now";
 import { fmt, plural, useI18n, useMessages } from "#/lib/i18n";
@@ -598,12 +599,7 @@ export function TurnStatus({
 	});
 	const homeIf = (on: boolean) =>
 		on ? { ref: homeRef, tabIndex: -1, ...FOCUS_HOME } : {};
-	const latestSeq = events.at(-1)?.seq ?? null;
-	// Everything since the last news, so a move's side effects are all said.
-	const heardSeq = useRef(latestSeq);
-	useEffect(() => {
-		heardSeq.current = latestSeq;
-	}, [latestSeq]);
+	const heardSeq = useHeardSeq(events);
 	return (
 		<>
 			<p className="status-line" data-mine={mine} {...homeIf(home === "turn")}>
@@ -619,7 +615,7 @@ export function TurnStatus({
 				{eventText}
 			</p>
 			<TableAnnouncer
-				news={cardNewsSince(events, heardSeq.current, words, table)}
+				news={cardNewsSince(events, heardSeq, words, table)}
 				turn={turnText}
 			/>
 			<div className="table-actions">
