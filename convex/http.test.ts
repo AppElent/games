@@ -239,6 +239,173 @@ describe("POST /clerk/webhook", () => {
 	});
 });
 
+describe("POST /clerk/webhook: a Clerk session that ended (APP-2328)", () => {
+	const BOB = "user_bob";
+
+	beforeEach(() => {
+		process.env.CLERK_WEBHOOK_SECRET = SECRET;
+	});
+	afterEach(() => {
+		delete process.env.CLERK_WEBHOOK_SECRET;
+	});
+
+	function sessionEvent(type: string, userId: string, sessionId: string) {
+		return JSON.stringify({
+			type,
+			object: "event",
+			data: { id: sessionId, user_id: userId, object: "session" },
+		});
+	}
+
+	async function register(
+		t: T,
+		userId: string,
+		token: string,
+		sessionId?: string,
+	) {
+		await t
+			.withIdentity({ subject: userId })
+			.mutation(api.push.registerDevice, {
+				token,
+				platform: "ios",
+				locale: "en",
+				expectedUserId: userId,
+				sessionId,
+			});
+	}
+
+	async function phones(t: T) {
+		return await t.run(async (ctx) =>
+			(await ctx.db.query("pushTokens").collect())
+				.map((row) => `${row.userId} ${row.token}`)
+				.sort(),
+		);
+	}
+
+	/** The host on two phones, Bob on one, all with sessions. */
+	async function seedPhones(t: T) {
+		await register(t, HOST_USER, "ExponentPushToken[host-a]", "sess_hostA");
+		await register(t, HOST_USER, "ExponentPushToken[host-b]", "sess_hostB");
+		await register(t, BOB, "ExponentPushToken[bob]", "sess_bob");
+	}
+
+	it.each(["session.ended", "session.removed", "session.revoked"])(
+		"%s forgets exactly the phones registered under that session",
+		async (type) => {
+			const t = setup();
+			await seedPhones(t);
+			const body = sessionEvent(type, HOST_USER, "sess_hostA");
+			expect((await post(t, body, signed(body))).status).toBe(200);
+			expect(await phones(t)).toEqual(
+				[
+					`${HOST_USER} ExponentPushToken[host-b]`,
+					`${BOB} ExponentPushToken[bob]`,
+				].sort(),
+			);
+		},
+	);
+
+	it("changes nothing for a session with no phones, a repeat delivery or another account's session id", async () => {
+		const t = setup();
+		await seedPhones(t);
+		const before = await snapshot(t);
+		for (const body of [
+			sessionEvent("session.ended", HOST_USER, "sess_web"),
+			// Bob's session id under the host's account never touches Bob.
+			sessionEvent("session.revoked", HOST_USER, "sess_bob"),
+			sessionEvent("session.ended", "user_never_played", "sess_x"),
+		]) {
+			expect((await post(t, body, signed(body))).status).toBe(200);
+		}
+		expect(await snapshot(t)).toEqual(before);
+
+		const ended = sessionEvent("session.ended", BOB, "sess_bob");
+		const headers = signed(ended);
+		expect((await post(t, ended, headers)).status).toBe(200);
+		const after = await snapshot(t);
+		expect((await post(t, ended, headers)).status).toBe(200);
+		expect(await snapshot(t)).toEqual(after);
+		expect(await phones(t)).toEqual([
+			`${HOST_USER} ExponentPushToken[host-a]`,
+			`${HOST_USER} ExponentPushToken[host-b]`,
+		]);
+	});
+
+	it("forgets a phone registered without a session (a build before APP-2328) on any session end of its account", async () => {
+		const t = setup();
+		await seedPhones(t);
+		await register(t, HOST_USER, "ExponentPushToken[host-old]");
+		await register(t, BOB, "ExponentPushToken[bob-old]");
+		const body = sessionEvent("session.ended", HOST_USER, "sess_web");
+		expect((await post(t, body, signed(body))).status).toBe(200);
+		expect(await phones(t)).toEqual(
+			[
+				`${HOST_USER} ExponentPushToken[host-a]`,
+				`${HOST_USER} ExponentPushToken[host-b]`,
+				`${BOB} ExponentPushToken[bob-old]`,
+				`${BOB} ExponentPushToken[bob]`,
+			].sort(),
+		);
+	});
+
+	it("forgets a phone whose release key never reached it, once its session ends", async () => {
+		const t = setup();
+		// The registration landed but the phone lost the answer, then signed
+		// out: it holds no release key, so only the session end can drop it.
+		await register(t, HOST_USER, "ExponentPushToken[host-a]", "sess_hostA");
+		const body = sessionEvent("session.ended", HOST_USER, "sess_hostA");
+		expect((await post(t, body, signed(body))).status).toBe(200);
+		expect(await phones(t)).toEqual([]);
+	});
+
+	it("forgets a phone that registered again from a build that sends no session", async () => {
+		const t = setup();
+		await register(t, HOST_USER, "ExponentPushToken[host-a]", "sess_hostA");
+		// The same phone, back on a build from before APP-2328.
+		await register(t, HOST_USER, "ExponentPushToken[host-a]");
+		const body = sessionEvent("session.ended", HOST_USER, "sess_web");
+		expect((await post(t, body, signed(body))).status).toBe(200);
+		expect(await phones(t)).toEqual([]);
+	});
+
+	it("keeps a phone that moved to a new session since", async () => {
+		const t = setup();
+		await register(t, HOST_USER, "ExponentPushToken[host-a]", "sess_old");
+		await register(t, HOST_USER, "ExponentPushToken[host-a]", "sess_new");
+		const body = sessionEvent("session.ended", HOST_USER, "sess_old");
+		expect((await post(t, body, signed(body))).status).toBe(200);
+		expect(await phones(t)).toEqual([`${HOST_USER} ExponentPushToken[host-a]`]);
+	});
+
+	it.each([
+		[
+			"a bad signature",
+			(body: string) => signed(body, { key: randomBytes(32) }),
+			401,
+		],
+		["missing signature headers", () => ({}), 400],
+	])("rejects %s with no side effects", async (_, headers, status) => {
+		const t = setup();
+		await seedPhones(t);
+		const before = await snapshot(t);
+		const body = sessionEvent("session.revoked", HOST_USER, "sess_hostA");
+		expect((await post(t, body, headers(body))).status).toBe(status);
+		expect(await snapshot(t)).toEqual(before);
+	});
+
+	it.each([
+		["no session id", { user_id: HOST_USER }],
+		["no user id", { id: "sess_hostA" }],
+	])("rejects a signed session event with %s", async (_, data) => {
+		const t = setup();
+		await seedPhones(t);
+		const before = await snapshot(t);
+		const body = JSON.stringify({ type: "session.ended", data });
+		expect((await post(t, body, signed(body))).status).toBe(400);
+		expect(await snapshot(t)).toEqual(before);
+	});
+});
+
 describe("verifyDelivery", () => {
 	// Svix's published example: https://docs.svix.com/receiving/verifying-payloads/how-manual
 	const vector = {

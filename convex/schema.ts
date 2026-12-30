@@ -461,13 +461,17 @@ export default defineSchema({
 	// One row per phone install an account allowed notifications on: its
 	// Expo push token, its language, and the release key the server handed
 	// the phone for this registration, which alone proves a signed-out
-	// phone's release (`push.releaseDevice`).
+	// phone's release (`push.releaseDevice`). `sessionId` is the Clerk
+	// session the phone registered under (APP-2328): when Clerk ends it
+	// anywhere, `POST /clerk/webhook` forgets the row. Absent on rows from
+	// builds before that.
 	pushTokens: defineTable({
 		userId: v.string(),
 		token: v.string(),
 		platform: v.union(v.literal("ios"), v.literal("android")),
 		locale: v.union(v.literal("en"), v.literal("nl")),
 		releaseKey: v.string(),
+		sessionId: v.optional(v.string()),
 		updatedAt: v.number(),
 	})
 		.index("by_user", ["userId"])

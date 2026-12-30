@@ -38,6 +38,7 @@ jest.mock("@clerk/expo", () => ({
 		isLoaded: true,
 		isSignedIn: mockUserId !== null,
 		userId: mockUserId,
+		sessionId: mockUserId === null ? null : "sess_phone",
 		signOut: mockSignOut,
 	}),
 }));
@@ -110,6 +111,7 @@ describe("PushProvider", () => {
 			platform: "ios",
 			locale: "en",
 			expectedUserId: "user_phone",
+			sessionId: "sess_phone",
 		});
 		expect(registeredPush()).toEqual({
 			token: "ExponentPushToken[test]",

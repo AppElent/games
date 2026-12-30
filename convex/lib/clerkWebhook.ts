@@ -82,10 +82,26 @@ export async function verifyDelivery(
 export type ClerkEvent =
 	/** `user.deleted`: purge the account whose Convex `subject` is `userId`. */
 	| { kind: "userDeleted"; userId: string }
+	/**
+	 * `session.ended`, `session.removed` or `session.revoked`: the Clerk
+	 * session `sessionId` of `userId` is over (APP-2328).
+	 */
+	| { kind: "sessionEnded"; userId: string; sessionId: string }
 	/** Any other event type: acknowledged, nothing to do. */
 	| { kind: "ignored" }
 	/** Signed, but not the shape Clerk sends. */
 	| { kind: "malformed" };
+
+/** The Clerk events that say a session is over, however it ended. */
+export const SESSION_ENDED_EVENTS = [
+	"session.ended",
+	"session.removed",
+	"session.revoked",
+] as const;
+
+function nonEmptyString(value: unknown): value is string {
+	return typeof value === "string" && value.length > 0;
+}
 
 /** What a verified delivery asks of this app. */
 export function readEvent(payload: unknown): ClerkEvent {
@@ -94,12 +110,19 @@ export function readEvent(payload: unknown): ClerkEvent {
 	}
 	const { type, data } = payload as { type?: unknown; data?: unknown };
 	if (typeof type !== "string") return { kind: "malformed" };
-	if (type !== "user.deleted") return { kind: "ignored" };
-	const id =
-		typeof data === "object" && data !== null
-			? (data as { id?: unknown }).id
-			: undefined;
-	return typeof id === "string" && id.length > 0
-		? { kind: "userDeleted", userId: id }
-		: { kind: "malformed" };
+	const fields = (typeof data === "object" && data !== null ? data : {}) as {
+		id?: unknown;
+		user_id?: unknown;
+	};
+	if (type === "user.deleted") {
+		return nonEmptyString(fields.id)
+			? { kind: "userDeleted", userId: fields.id }
+			: { kind: "malformed" };
+	}
+	if ((SESSION_ENDED_EVENTS as readonly string[]).includes(type)) {
+		return nonEmptyString(fields.id) && nonEmptyString(fields.user_id)
+			? { kind: "sessionEnded", userId: fields.user_id, sessionId: fields.id }
+			: { kind: "malformed" };
+	}
+	return { kind: "ignored" };
 }

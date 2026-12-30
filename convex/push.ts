@@ -8,7 +8,9 @@
  * token, release it on sign-out, and read and set the switches. Registering
  * names the account the phone means (`requireExpectedUserId`), so a call held
  * through a reconnect never lands on whoever signed in since; it hands back a
- * release key, which alone lets the signed-out phone forget the token.
+ * release key, which alone lets the signed-out phone forget the token. It
+ * also names the Clerk session it is signed in with, so a session Clerk ends
+ * anywhere drops the phone (`forgetSession`, from `POST /clerk/webhook`).
  *
  * Delivery: `sendPush` checks every push again (`stillDeliverable`), then posts
  * to Expo and reads the tickets; `checkReceipts`
@@ -67,6 +69,9 @@ export const SEND_RETRY_DELAYS_MS = [30_000, 120_000, 300_000] as const;
 /** A release key as `registerDevice` makes it. */
 const RELEASE_KEY = /^rel_[0-9a-f]{32}$/;
 
+/** A Clerk session id. */
+const SESSION_ID = /^sess_[A-Za-z0-9]{1,64}$/;
+
 const eventValidator = literals(PUSH_EVENTS);
 
 const settingsValidator = v.object({
@@ -118,6 +123,10 @@ const deliveryValidator = v.object({
  * changed hands, and the other account must stop getting pushes on it (its
  * release key stops working with it). An account keeps its newest `MAX_PUSH_DEVICES`
  * phones.
+ *
+ * `sessionId` is the Clerk session the phone is signed in with. The shared
+ * Clerk `convex` token does not carry it, so the phone says; it only ever
+ * labels the caller's own row. Builds before APP-2328 send none.
  */
 export const registerDevice = mutation({
 	args: {
@@ -125,11 +134,17 @@ export const registerDevice = mutation({
 		platform: v.union(v.literal("ios"), v.literal("android")),
 		locale: v.union(v.literal("en"), v.literal("nl")),
 		expectedUserId: v.string(),
+		sessionId: v.optional(v.string()),
 	},
 	returns: v.object({ releaseKey: v.string() }),
-	handler: async (ctx, { token, platform, locale, expectedUserId }) => {
+	handler: async (
+		ctx,
+		{ token, platform, locale, expectedUserId, sessionId },
+	) => {
 		const userId = await requireExpectedUserId(ctx, expectedUserId);
 		if (!isExpoPushToken(token)) throw gameError("pushTokenInvalid");
+		if (sessionId !== undefined && !SESSION_ID.test(sessionId))
+			throw gameError("pushTokenInvalid");
 
 		const now = Date.now();
 		const held = await ctx.db
@@ -145,7 +160,14 @@ export const registerDevice = mutation({
 			mine?.userId === userId
 				? mine.releaseKey
 				: `rel_${crypto.randomUUID().replace(/-/g, "")}`;
-		const fields = { userId, platform, locale, releaseKey, updatedAt: now };
+		const fields = {
+			userId,
+			platform,
+			locale,
+			releaseKey,
+			sessionId,
+			updatedAt: now,
+		};
 		if (mine) await ctx.db.patch(mine._id, fields);
 		else await ctx.db.insert("pushTokens", { token, ...fields });
 
@@ -179,6 +201,31 @@ export const releaseDevice = mutation({
 			.collect();
 		for (const row of rows) {
 			if (row.releaseKey === releaseKey) await ctx.db.delete(row._id);
+		}
+		return null;
+	},
+});
+
+/**
+ * A Clerk session that ended anywhere (signed out, revoked in the account
+ * portal, expired), from `POST /clerk/webhook`: that account's phones
+ * registered under it get no more pushes. So do its phones registered by a
+ * build that sent no session (before APP-2328), since nothing says which
+ * session they were; such a phone still signed in registers again when it
+ * next opens. Phones registered under the account's other sessions, and
+ * every other account's, stay.
+ */
+export const forgetSession = internalMutation({
+	args: { userId: v.string(), sessionId: v.string() },
+	returns: v.null(),
+	handler: async (ctx, { userId, sessionId }) => {
+		const phones = await ctx.db
+			.query("pushTokens")
+			.withIndex("by_user", (q) => q.eq("userId", userId))
+			.collect();
+		for (const phone of phones) {
+			if (phone.sessionId === undefined || phone.sessionId === sessionId)
+				await ctx.db.delete(phone._id);
 		}
 		return null;
 	},

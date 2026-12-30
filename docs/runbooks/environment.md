@@ -1,7 +1,7 @@
 ---
 type: runbook
 description: Read when adding, changing or debugging an environment variable, or deploying to an Arcade Club environment.
-version: 4.4.0
+version: 4.5.0
 ---
 
 # Environment contract
@@ -140,7 +140,8 @@ it Convex never validates the Clerk JWT and `ctx.auth.getUserIdentity()` silentl
 returns `undefined`.
 
 `CLERK_WEBHOOK_SECRET` (Infisical `clerk-webhook-secret`, optional) is the Svix signing
-secret of the Clerk `user.deleted` endpoint at `<deployment>.convex.site/clerk/webhook`:
+secret of the Clerk endpoint at `<deployment>.convex.site/clerk/webhook`, subscribed to
+`user.deleted`, `session.ended`, `session.removed` and `session.revoked`:
 the development instance's endpoint for `dev`, the production instance's for
 `production`. Without it the route answers 500 and purges nothing. Production waits
 for Eric's go.

@@ -14,7 +14,10 @@
  * The token is registered again when the app's language changes, because the
  * server writes each phone's pushes in its language. It is registered for the
  * signed-in account by name, and the server hands back a release key, which
- * is what lets a signed-out phone release it. Leaving an account any way
+ * is what lets a signed-out phone release it. It names the Clerk session too,
+ * so a session ended anywhere else (another device, the account portal)
+ * drops this phone on the server even if the app never opens again
+ * (APP-2328). Leaving an account any way
  * (sign-out here, a sign-out elsewhere in the app, a session Clerk ended)
  * releases it: this provider remounts with the account, and finds the old
  * account's registration on mount. A registration still on its way when the
@@ -93,7 +96,7 @@ export function PushProvider({ children }: { children: ReactNode }) {
 	const { t, locale } = useI18n();
 	const register = useMutation(api.push.registerDevice);
 	const release = useMutation(api.push.releaseDevice);
-	const { userId, signOut: clerkSignOut } = useAuth();
+	const { userId, sessionId, signOut: clerkSignOut } = useAuth();
 	const backend = useBackendAuthReady();
 	const pathname = usePathname();
 	const [notifications, setNotifications] = useState<PushPermission | null>(
@@ -157,6 +160,7 @@ export function PushProvider({ children }: { children: ReactNode }) {
 					platform: "ios",
 					locale,
 					expectedUserId: userId,
+					sessionId: sessionId ?? undefined,
 				});
 				if (!isPushAccount(userId)) {
 					// The account left while this was on its way: take it back.
@@ -175,7 +179,15 @@ export function PushProvider({ children }: { children: ReactNode }) {
 		return () => {
 			cancelled = true;
 		};
-	}, [permission, userId, backend.ready, register, sendRelease, locale]);
+	}, [
+		permission,
+		userId,
+		sessionId,
+		backend.ready,
+		register,
+		sendRelease,
+		locale,
+	]);
 
 	const ask = useCallback(
 		async (reason: "game" | "settings") => {

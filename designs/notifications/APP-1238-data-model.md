@@ -20,7 +20,7 @@ through for the open room.
 
 ## Tables
 
-- `pushTokens` `{ userId, token, platform, locale, releaseKey, updatedAt }`:
+- `pushTokens` `{ userId, token, platform, locale, releaseKey, sessionId?, updatedAt }`:
   one row per Expo push token (`by_token`), moved to whoever registers it last,
   newest 10 per account (`by_user`). `locale` is the phone's app language, so
   pushes are written per phone. `registerDevice` takes the account the phone
@@ -30,7 +30,10 @@ through for the open room.
   new when the phone comes from another account:
   `releaseDevice` needs only the token and that key, so a phone that has
   already signed out can still take its token back, and a registration made
-  since keeps its own.
+  since keeps its own. `sessionId` (APP-2328) is the Clerk session the phone
+  registered under: Clerk's `session.ended`, `session.removed` and
+  `session.revoked` webhooks delete that session's rows, and every row of the
+  account without one (from builds before it) (`push.forgetSession`).
 - `pushSettings` `{ userId, turn?, roomJoin?, invite?, friendRequest?, updatedAt }`:
   absent means on. Read when an event happens, so a switch turned off stops the
   next push.
