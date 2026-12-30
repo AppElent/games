@@ -48,12 +48,28 @@ import {
 	SUDOKU_STATUSES,
 	SUDOKU_VARIANTS,
 } from "@arcadeclub/core/sudoku";
+import { HINT_LEVELS } from "@arcadeclub/core/sudoku-hints";
+import { CORNER_NOTE_LAYOUTS } from "@arcadeclub/core/sudoku-input";
 import { TABLE_STATUSES } from "@arcadeclub/core/table-engine";
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import { literals } from "./lib/validators";
 
 export const gameTypeValidator = literals(GAME_TYPES);
+
+/** `SudokuInputSettings`, field by field; every field is required. */
+export const sudokuInputSettingsFields = {
+	tapCycle: v.object({
+		corner: v.boolean(),
+		center: v.boolean(),
+		color: v.boolean(),
+	}),
+	cornerLayout: literals(CORNER_NOTE_LAYOUTS),
+	hintsUpTo: literals(HINT_LEVELS),
+	showHintLevel: v.boolean(),
+};
+
+export const sudokuInputSettingsValidator = v.object(sudokuInputSettingsFields);
 
 export const avatarMotifValidator = literals(AVATAR_MOTIFS);
 
@@ -583,6 +599,24 @@ export default defineSchema({
 		createdAt: v.number(),
 		updatedAt: v.number(),
 	}).index("by_session", ["sessionId"]),
+
+	// A signed-in player's Sudoku input settings, one row per account, so they
+	// follow the player to every device (APP-2196). Shape: `SudokuInputSettings`
+	// in packages/core/src/sudoku-input.ts.
+	sudokuInputSettings: defineTable({
+		userId: v.string(),
+		...sudokuInputSettingsFields,
+		// Raised by each saved change, and first set to the creation time, so a
+		// row made again after a deletion never reuses an old revision. A device
+		// sends the revision its change was made on, so a change made before
+		// another device's, such as an offline one or a replay after a lost
+		// answer, does not replace it.
+		revision: v.number(),
+		// The device's token for the change saved last (none after a claim), so
+		// a device whose answer was lost knows the change was its own.
+		token: v.optional(v.string()),
+		updatedAt: v.number(),
+	}).index("by_user", ["userId"]),
 
 	// A signed-in player's daily Sudokus: one row per date, from the moment
 	// they start it. The first solve stands (docs/contracts/sudoku-daily.md).

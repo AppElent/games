@@ -16,3 +16,4 @@ follow the [documentation standard](standards/documentation.md).
 - [0001: Build card games from rule families and per-game config](adr/0001-card-games-use-rule-families-and-config.md)
 - [0002: Ship every game on web and mobile](adr/0002-ship-every-game-on-web-and-mobile.md)
 - [0003: Run dice games on the card games' table machinery](adr/0003-dice-games-share-the-table-machinery.md)
+- [0004: Sudoku input settings keep one unsent change through no signal](adr/0004-sudoku-input-settings-sync-offline.md)

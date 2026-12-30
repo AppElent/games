@@ -24,6 +24,8 @@ export const STORAGE_KEYS = {
 	sudokuIndex: "arcade:sudoku:index",
 	sudokuSave: (id: string) => `arcade:sudoku:save:${id}`,
 	sudokuInputSettings: "arcade:sudoku:input-settings",
+	/** Which account those settings belong to, and whether a change waits to sync. */
+	sudokuInputSync: "arcade:sudoku:input-sync",
 	sudokuHidden: "arcade:sudoku:hidden",
 	sudokuDaily: "arcade:sudoku:daily",
 	sudokuDailyMoved: "arcade:sudoku:daily-moved",

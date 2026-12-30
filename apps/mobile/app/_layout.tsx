@@ -48,6 +48,7 @@ import { PushTapLinks } from "../src/features/notifications/push-tap-links";
 import { SudokuReminderSync } from "../src/features/notifications/use-sudoku-reminder";
 import { useGuestClaim } from "../src/features/profile/avatar/use-guest-claim";
 import { useForgetProfileOnLeave } from "../src/features/profile/home/use-forget-profile-on-leave";
+import { useSudokuInputSettingsSync } from "../src/features/sudoku/grid/use-sudoku-input-settings";
 import { useSudokuCloudSync } from "../src/features/sudoku/saves/use-sudoku-cloud-sync";
 import { LocaleProvider } from "../src/i18n";
 import { sentryEnabled } from "../src/observability/init";
@@ -159,6 +160,7 @@ function RootNavigator({ windowReady }: { windowReady: boolean }) {
 	const ready = isLoaded && windowReady;
 	useNavigationBreadcrumbs();
 	useSudokuCloudSync();
+	useSudokuInputSettingsSync();
 	useGuestClaim();
 
 	// A sign-in that was asked to come back (`auth/return-target`) rebuilt the

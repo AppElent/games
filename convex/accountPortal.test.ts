@@ -127,6 +127,7 @@ describe("accountPortal", () => {
 				{ key: "notificationSends", count: 0, more: false },
 				{ key: "drafts", count: 55, more: false },
 				{ key: "quizSets", count: 1, more: false },
+				{ key: "sudokuInputSettings", count: 0, more: false },
 				{ key: "dailySudokus", count: 0, more: false },
 			],
 		});
@@ -230,6 +231,7 @@ describe("accountPortal", () => {
 				{ key: "notificationSends", count: 0, more: false },
 				{ key: "drafts", count: 1, more: false },
 				{ key: "quizSets", count: 0, more: false },
+				{ key: "sudokuInputSettings", count: 0, more: false },
 				{ key: "dailySudokus", count: 0, more: false },
 			],
 		});

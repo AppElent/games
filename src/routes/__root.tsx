@@ -11,6 +11,7 @@ import { AttentionBadge } from "#/lib/attention/AttentionBadge";
 import { THEME_INIT_SCRIPT, ThemeSync } from "#/lib/auth";
 import "#/lib/router-static-data";
 import { GuestDailiesMove } from "#/components/sudoku/daily/use-sudoku-daily";
+import { SudokuInputSettingsSync } from "#/lib/games/sudoku-input-settings";
 import { type Locale, LocaleProvider } from "#/lib/i18n";
 import { LanguageSync } from "#/lib/i18n/LanguageSync";
 import { getSsrLocale } from "#/lib/i18n/server";
@@ -110,6 +111,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 							<TitleSync />
 							<AttentionBadge />
 							<GuestClaim />
+							<SudokuInputSettingsSync />
 							<GuestDailiesMove />
 							{!isFullscreen && <Header />}
 							{children}
