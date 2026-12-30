@@ -258,6 +258,12 @@ describe.each(["ios", "android"] as const)("syncSudokuReminder on %s", (os) => {
 		);
 		expect(dates()[0]).toEqual(new Date(2027, 2, 11, 21, 0));
 		expect(scheduled).toHaveLength(REMINDER_DAYS);
+		// And again on the next launch, once it is gone.
+		await syncSudokuReminder(at(22), true, TEXT);
+		expect(dates()[0]).toEqual(new Date(2027, 2, 11, 22, 0));
+		resetSudokuReminderCache();
+		await syncSudokuReminder(at(22), true, TEXT);
+		expect(dates()[0]).toEqual(new Date(2027, 2, 11, 22, 0));
 	});
 
 	it("clears a stray reminder", async () => {

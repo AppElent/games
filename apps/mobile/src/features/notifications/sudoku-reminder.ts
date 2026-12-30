@@ -287,12 +287,9 @@ async function sync(
 				(request) => request.identifier === entry.id && matches(request),
 			),
 	);
-	// A day that had one, as this time zone counts days, gets no other.
-	const spent = new Set(
-		[...delivered, ...late].map((entry) => day(new Date(entry.at))),
-	);
 	// The repeating reminder from before APP-2336 left no record: if its time
-	// has passed today, it went off today.
+	// has passed today, it went off today, and the record keeps that once it
+	// is cancelled.
 	const repeating = scheduled.find(
 		(request) => request.identifier === SUDOKU_REMINDER_ID,
 	);
@@ -300,8 +297,13 @@ async function sync(
 	if (legacy) {
 		const today = new Date(now);
 		today.setHours(legacy.hour, legacy.minute, 0, 0);
-		if (today.getTime() <= now) spent.add(day(today));
+		if (today.getTime() <= now)
+			delivered.push({ id: SUDOKU_REMINDER_ID, at: today.getTime() });
 	}
+	// A day that had one, as this time zone counts days, gets no other.
+	const spent = new Set(
+		[...delivered, ...late].map((entry) => day(new Date(entry.at))),
+	);
 	const want = stamp ? wanted(stamp, new Date(now), spent) : [];
 	const kept = new Set(late.map((entry) => entry.id));
 	for (const item of want)
