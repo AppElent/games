@@ -477,6 +477,16 @@ export default defineSchema({
 		.index("by_user", ["userId"])
 		.index("by_token", ["token"]),
 
+	// A Clerk session that just ended (APP-2347): its phone can still call
+	// `push.registerDevice` while its last Convex token lives, after the
+	// webhook already forgot it, so nothing registers under it until `until`.
+	// `push.sweepEndedSession` deletes the row then.
+	pushEndedSessions: defineTable({
+		userId: v.string(),
+		sessionId: v.string(),
+		until: v.number(),
+	}).index("by_user_session", ["userId", "sessionId"]),
+
 	// An account's switches, one per event; absent (no row, or no field) is on.
 	pushSettings: defineTable({
 		userId: v.string(),

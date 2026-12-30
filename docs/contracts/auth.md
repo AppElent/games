@@ -215,6 +215,14 @@ every Convex call. The UI in `src/lib/auth` is copied from the shared
   the shared `convex` token carries none), and it only ever labels the caller's own
   row. The server checks only its shape, not that it is the caller's real session:
   a client that names another session id keeps its row past its own session's end.
+  That harms only the caller's own account, so no server-verified binding is built
+  (APP-2347): it would need a `sid` claim in the shared Clerk `convex` template for
+  every AppElent app, or a Clerk Backend API call on each registration. An ended
+  session then stays closed for five minutes (`pushEndedSessions`,
+  `ENDED_SESSION_WINDOW_MS`, a little over Clerk's 60-second token life plus clock
+  skew): a registration its phone sends in that time, after the webhook, stores
+  nothing and gets a release key that matches no row. `push.sweepEndedSession`
+  deletes the marker when the window ends; a repeat end event restarts the window.
   A row from a build that sent no session goes on any session end of its account; a
   phone still signed in registers again when it next opens. A session event without
   `data.id` or `data.user_id` gets 400; one that matches no rows, or another
