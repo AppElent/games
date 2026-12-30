@@ -651,6 +651,15 @@ function everyMeld(hand: readonly CardId[], rules: RummyRules) {
 				}
 				if (cards.length >= rules.minMeldSize && real >= rules.minNaturals) {
 					add([...cards]);
+					// A spare joker may also stand in for one real card that
+					// another meld needs.
+					if (wild < jokers.length && real > rules.minNaturals) {
+						for (const [at, used] of cards.entries()) {
+							if (!isJoker(used)) {
+								add(replaced(cards, at, jokers[wild]));
+							}
+						}
+					}
 				}
 			}
 		}
@@ -696,13 +705,22 @@ function combinations<T>(pool: readonly T[], size: number): T[][] {
 /**
  * `cards` taken out of `pool` by face, so either copy of a card in a two-deck
  * game, or any joker, will do: the cards taken, in `cards`' order, and what is
- * left. Null when `pool` lacks one.
+ * left. `prefer`, the card that must be laid, goes first for its face. Null
+ * when `pool` lacks one.
  */
-function takeByFace(pool: readonly CardId[], cards: readonly CardId[]) {
+function takeByFace(
+	pool: readonly CardId[],
+	cards: readonly CardId[],
+	prefer: CardId | null = null,
+) {
 	const left = [...pool];
 	const taken: CardId[] = [];
 	for (const card of cards) {
-		const exact = left.indexOf(card);
+		const preferred =
+			prefer !== null && cardFace(prefer) === cardFace(card)
+				? left.indexOf(prefer)
+				: -1;
+		const exact = preferred >= 0 ? preferred : left.indexOf(card);
 		const index =
 			exact >= 0
 				? exact
@@ -793,6 +811,14 @@ function meldsWith(card: CardId, others: readonly CardId[], rules: MeldRules) {
 				}
 				if (fits) {
 					keep(cards);
+					// A spare joker may also stand in for one real card.
+					if (spare.length > 0) {
+						for (const [at, used] of cards.entries()) {
+							if (!isJoker(used) && used !== card) {
+								keep(replaced(cards, at, spare[0]));
+							}
+						}
+					}
 				}
 			}
 		}
@@ -925,8 +951,8 @@ function tableUse(
 /**
  * A lay-down that puts `card` into a meld this turn, from `hand` (which holds
  * it), or null when none is found: a new meld with it, or, once open, a place
- * on the table, if need be after swapping another held card for a joker there
- * (that swap is the lay-down returned; the meld follows in the next one). A
+ * on the table, if need be after swapping other held cards for jokers there
+ * (the first swap is the lay-down returned; the rest follow). A
  * player who has not opened needs the opening points in the same lay-down.
  * Under `discardMustBeUsed` the discard may be taken only when this finds one,
  * and no lay-down may leave it without one, so the taker can always finish
@@ -954,7 +980,8 @@ export function discardPlan(
 			removeCard(after, held);
 			after.push(swapped.joker);
 			const melds = replaced(state.melds, index, swapped.meld);
-			if (directPlan(rules, { ...state, melds }, seat, after, card)) {
+			// Each swap takes a joker off the table, so this ends.
+			if (discardPlan(rules, { ...state, melds }, seat, after, card)) {
 				return { swaps: [{ meldId: meld.id, card: held }] };
 			}
 		}
@@ -1271,7 +1298,7 @@ function goOutPlan(
 			index < candidates.length && budget > 0;
 			index += 1
 		) {
-			const picked = takeByFace(rest, candidates[index].cards);
+			const picked = takeByFace(rest, candidates[index].cards, taken);
 			const meld = picked && buildMeld(picked.taken, rules);
 			// The last card is the discard, so a meld never takes it.
 			if (!picked || !meld || picked.left.length === 0) {

@@ -1335,6 +1335,76 @@ describe("jokeren: rare legal lines the planner finds", () => {
 		expect(end.roundMultiplier).toBe(2);
 	});
 
+	it("opens with a joker standing in for a card a second run needs", () => {
+		const opts = ["discardMustBeUsed", "openAt40"];
+		const start = state(
+			opts,
+			[
+				"H6#0",
+				"H6#1",
+				"H7#0",
+				"H8#0",
+				"H8#1",
+				"C2#0",
+				"C2#1",
+				"D4#0",
+				"D4#1",
+				"S10#0",
+				"S10#1",
+				"CK#0",
+				"CK#1",
+			],
+			{ discard: ["JK#0"] },
+		);
+		const took = act("jokeren", opts, start, 0, { type: "takeDiscard" });
+		const laid = act("jokeren", opts, took, 0, {
+			type: "layDown",
+			melds: [
+				["H6#0", "H7#0", "H8#0"],
+				["H6#1", "JK#0", "H8#1"],
+			],
+		});
+		expect(laid.opened[0]).toBe(true);
+	});
+
+	it("bots lay the taken copy of a card and discard the other", () => {
+		const start = state(
+			both,
+			[
+				"H2#0",
+				"H3#0",
+				"H4#0",
+				"S8#0",
+				"D8#0",
+				"H8#0",
+				"C5#0",
+				"C6#0",
+				"C7#0",
+				"D10#0",
+				"DJ#0",
+				"DQ#0",
+				"DK#0",
+			],
+			{ discard: ["H2#1"], turnsPlayed: 2 },
+		);
+		const end = botTurn(both, start);
+		expect(end.phase).toBe("roundOver");
+		expect(end.roundMultiplier).toBe(2);
+	});
+
+	it("takes a card two preparatory swaps make a run for", () => {
+		const start = state(options, ["HQ#0", "DQ#0", "S10#0", "C2#0"], {
+			opened: [true, false],
+			melds: [
+				meld(["HJ#0", "JK#0", "HK#0"], 1),
+				meld(["DJ#0", "JK#1", "DK#0"], 2),
+			],
+			nextMeldId: 3,
+			discard: ["S7#0"],
+		});
+		expect(botTurn(options, start).roundWinner).toBe(0);
+	});
+
 	it("takes a card a preparatory swap makes a run for (6)", () => {
 		const start = state(options, ["S8#0", "H9#0", "C2#0"], {
 			opened: [true, false],
