@@ -49,7 +49,8 @@ seat claims, read [the decision](../adr/0001-card-games-use-rule-families-and-co
   (with the opening points if the seat has not opened), or, once open, a place on the
   table, if need be after swapping another held card for a joker there first,
   refused with `cardsDiscardMustBeUsed`. Openings are searched over every legal
-  meld in the hand. Other lay-downs may come first, but
+  meld in the hand, either copy of a card alike, and an opening may carry such a
+  swap. Other lay-downs may come first, but
   none may leave the card without such a way (`cardsKeepDiscardUsable`), and the turn
   cannot end on a discard until it is laid (`cardsUseDiscardFirst`, `discardUsed`;
   the view's `discardToUse`). It shares the `discard` group with `stockOnly`. Bots

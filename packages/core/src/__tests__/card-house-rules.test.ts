@@ -1205,6 +1205,136 @@ describe("jokeren: rare legal lines the planner finds", () => {
 		expect(botTurn(both, { ...start }).roundMultiplier).toBe(2);
 	});
 
+	it.each([{ opts: ["outInOne"] }, { opts: both }])(
+		"bots give back the joker the swap really frees, $opts",
+		({ opts }) => {
+			const start = state(
+				opts,
+				[
+					"HJ#0",
+					"HK#0",
+					"HA#0",
+					"H5#0",
+					"JK#0",
+					"JK#1",
+					"D2#0",
+					"D3#0",
+					"D4#0",
+					"D5#0",
+					"C9#0",
+					"C10#0",
+					"CJ#0",
+					"CQ#0",
+				],
+				{
+					melds: [
+						meld(["S4#0", "S5#0", "S6#0"], 1),
+						meld(["D10#0", "H10#0", "S10#0"], 2),
+					],
+					nextMeldId: 3,
+					opened: [false, true],
+					discard: ["S8#0"],
+				},
+			);
+			const end = botTurn(opts, start);
+			expect(end.turn === 1 || end.phase === "roundOver").toBe(true);
+		},
+	);
+
+	it("opens with both copies of a high-ace run", () => {
+		const opts = ["discardMustBeUsed", "openAt40"];
+		const start = state(
+			opts,
+			[
+				"HQ#0",
+				"HK#0",
+				"HA#0",
+				"HQ#1",
+				"HK#1",
+				"HA#1",
+				"H5#0",
+				"D2#0",
+				"D4#0",
+				"D8#0",
+				"C3#0",
+				"C10#0",
+				"CJ#0",
+			],
+			{
+				melds: [
+					meld(["S4#0", "S5#0", "S6#0"], 1),
+					meld(["H9#0", "D9#0", "C9#0"], 2),
+				],
+				nextMeldId: 3,
+				discard: ["S7#0"],
+			},
+		);
+		const took = act("jokeren", opts, start, 0, { type: "takeDiscard" });
+		const laid = act("jokeren", opts, took, 0, {
+			type: "layDown",
+			melds: [
+				["HQ#0", "HK#0", "HA#0"],
+				["HQ#1", "HK#1", "HA#1"],
+			],
+			additions: [{ meldId: 1, cards: ["S7#0"] }],
+		});
+		expect(laid.opened[0]).toBe(true);
+	});
+
+	it("opens and swaps in one lay-down to use the card next", () => {
+		const start = state(
+			options,
+			[
+				"D10#0",
+				"DJ#0",
+				"DQ#0",
+				"HQ#0",
+				"D7#0",
+				"C3#0",
+				"H2#0",
+				"H5#0",
+				"H8#0",
+				"D4#0",
+				"C8#0",
+				"C10#0",
+				"SA#0",
+			],
+			{
+				melds: [meld(["HJ#0", "JK#0", "HK#0"], 1)],
+				nextMeldId: 2,
+				discard: ["S7#0"],
+			},
+		);
+		const took = act("jokeren", options, start, 0, { type: "takeDiscard" });
+		const opened = act("jokeren", options, took, 0, {
+			type: "layDown",
+			melds: [["D10#0", "DJ#0", "DQ#0"]],
+			swaps: [{ meldId: 1, card: "HQ#0" }],
+		});
+		const laid = act("jokeren", options, opened, 0, {
+			type: "layDown",
+			melds: [["D7#0", "S7#0", "JK#0"]],
+		});
+		expect(laid.discardUsed).toBe(true);
+		expect(botTurn(options, start).turn).toBe(1);
+	});
+
+	it("bots keep the taken card off the last spot when going out", () => {
+		const start = state(both, outHand, {
+			melds: [
+				meld(["S10#0", "SJ#0", "SQ#0"], 1),
+				meld(["H2#1", "D2#0", "S2#0"], 2),
+			],
+			nextMeldId: 3,
+			opened: [false, true],
+			discard: ["SK#0"],
+			turnsPlayed: 2,
+		});
+		const end = botTurn(both, start);
+		expect(end.phase).toBe("roundOver");
+		expect(end.roundMultiplier).toBe(2);
+	});
+
 	it("takes a card a preparatory swap makes a run for (6)", () => {
 		const start = state(options, ["S8#0", "H9#0", "C2#0"], {
 			opened: [true, false],

@@ -572,14 +572,15 @@ function candidateMelds(hand: readonly CardId[], rules: RummyRules) {
 /**
  * Every legal meld in `hand`, best first: every set and every window of a
  * suit, so a stray card of the suit cannot hide a run (a high-ace run past a
- * five), plus the contiguous windows from both ends, so the second copy of a
- * card in a two-deck game can make its own meld. Jokers are used in hand order.
+ * five), plus the contiguous windows from both ends. Each is listed once by
+ * its faces: searches take the cards with `takeByFace`, so the second copy of
+ * a card in a two-deck game can make its own meld.
  */
 function everyMeld(hand: readonly CardId[], rules: RummyRules) {
 	const seen = new Set<string>();
 	const found: MeldShape[] = [];
 	const add = (cards: CardId[]) => {
-		const key = [...cards].sort().join(" ");
+		const key = cards.map(cardFace).sort().join(" ");
 		const shape = seen.has(key) ? null : buildMeld(cards, rules);
 		seen.add(key);
 		if (shape) {
@@ -662,12 +663,11 @@ export function findMelds(hand: readonly CardId[], rules: RummyRules) {
 	const remaining = [...hand];
 	const chosen: MeldShape[] = [];
 	for (const shape of everyMeld(hand, rules)) {
-		const free = shape.cards.every((card) => remaining.includes(card));
-		if (free && remaining.length - shape.cards.length >= 1) {
-			for (const card of shape.cards) {
-				removeCard(remaining, card);
-			}
-			chosen.push(shape);
+		const found = takeByFace(remaining, shape.cards);
+		const built = found && buildMeld(found.taken, rules);
+		if (found && built && found.left.length >= 1) {
+			remaining.splice(0, remaining.length, ...found.left);
+			chosen.push(built);
 		}
 	}
 	return chosen;
@@ -691,6 +691,29 @@ function combinations<T>(pool: readonly T[], size: number): T[][] {
 			...rest,
 		]),
 	);
+}
+
+/**
+ * `cards` taken out of `pool` by face, so either copy of a card in a two-deck
+ * game, or any joker, will do: the cards taken, in `cards`' order, and what is
+ * left. Null when `pool` lacks one.
+ */
+function takeByFace(pool: readonly CardId[], cards: readonly CardId[]) {
+	const left = [...pool];
+	const taken: CardId[] = [];
+	for (const card of cards) {
+		const exact = left.indexOf(card);
+		const index =
+			exact >= 0
+				? exact
+				: left.findIndex((held) => cardFace(held) === cardFace(card));
+		if (index < 0) {
+			return null;
+		}
+		taken.push(left[index]);
+		left.splice(index, 1);
+	}
+	return { taken, left };
 }
 
 /** Every legal meld with `card` in it, from `card` plus `others`. */
@@ -829,17 +852,15 @@ function searchOpening<T>(
 			index += 1
 		) {
 			const shape = candidates[index];
-			if (!shape.cards.every((card) => rest.includes(card))) {
+			const picked = takeByFace(rest, shape.cards);
+			if (!picked) {
 				continue;
 			}
-			const left = [...rest];
-			for (const card of shape.cards) {
-				removeCard(left, card);
-			}
+			// The same index again: a second copy may make the meld twice.
 			const found = visit(
-				index + 1,
-				[...chosen, shape.cards],
-				left,
+				index,
+				[...chosen, picked.taken],
+				picked.left,
 				total + meldPoints(shape, rules),
 			);
 			if (found) {
@@ -932,9 +953,7 @@ export function discardPlan(
 			const after = [...hand];
 			removeCard(after, held);
 			after.push(swapped.joker);
-			const melds = state.melds.map((other, at) =>
-				at === index ? swapped.meld : other,
-			);
+			const melds = replaced(state.melds, index, swapped.meld);
 			if (directPlan(rules, { ...state, melds }, seat, after, card)) {
 				return { swaps: [{ meldId: meld.id, card: held }] };
 			}
@@ -978,11 +997,54 @@ function directPlan(
 	if (opened) {
 		return tableUse(state, hand, card);
 	}
-	// Open from the rest of the hand, then lay the card on the table.
+	// Open from the rest of the hand, then lay the card on the table, or swap
+	// a held card for a joker in the same lay-down to use the card with next.
 	return searchOpening(rules, others, [], 0, (melds, rest) => {
 		const onTable = tableUse(state, [...rest, card], card);
-		return onTable ? { melds, ...onTable } : null;
+		return onTable
+			? { melds, ...onTable }
+			: swapAfterOpening(rules, state, seat, melds, rest, card);
 	});
+}
+
+/**
+ * An opening of `melds` plus one swap of a card from `rest` for a joker, after
+ * which the opened seat can still lay `card`; null when no swap does it.
+ */
+function swapAfterOpening(
+	rules: RummyRules,
+	state: RummyState,
+	seat: number,
+	melds: CardId[][],
+	rest: readonly CardId[],
+	card: CardId,
+): RummyLayDown | null {
+	const built = melds.map((cards, index) => {
+		const meld = buildMeld(cards, rules) as MeldShape;
+		return { ...meld, id: state.nextMeldId + index };
+	});
+	const table = [...state.melds, ...built];
+	const opened = {
+		...state,
+		opened: state.opened.map((was, other) => was || other === seat),
+		nextMeldId: state.nextMeldId + built.length,
+	};
+	for (const [index, meld] of table.entries()) {
+		for (const held of new Set(rest)) {
+			const swapped = swapJoker(meld, held);
+			if (!swapped) {
+				continue;
+			}
+			const after = rest.filter((kept) => kept !== held);
+			const next = { ...opened, melds: replaced(table, index, swapped.meld) };
+			if (
+				directPlan(rules, next, seat, [...after, swapped.joker, card], card)
+			) {
+				return { melds, swaps: [{ meldId: meld.id, card: held }] };
+			}
+		}
+	}
+	return null;
 }
 
 /** Bots keep their cards for this many rounds of turns, so nobody is rushed out. */
@@ -1038,57 +1100,98 @@ function meldsToLay(rules: RummyRules, state: RummyState, seat: number) {
 	return opening;
 }
 
-/** Search budget for going out, so a bot's move stays quick. */
+/** `list` with the item at `index` replaced. */
+function replaced<T>(list: readonly T[], index: number, item: T) {
+	return list.map((other, at) => (at === index ? item : other));
+}
+
+/** Search budgets for going out, so a bot's move stays quick. */
 const OUT_SEARCH_LIMIT = 2000;
+const LAY_OFF_SEARCH_LIMIT = 200;
 
 /**
- * Lays as much of `rest` on `table` as fits, until one card is left: first
- * card by card onto the melds, then, if that leaves more, after swapping held
- * cards for jokers, which can go on in turn. Swaps come first, as in
- * `applyLayDown`. Null when more than one card stays.
+ * Swaps and additions that put all of `rest` but one card on `table`, or null
+ * when the search finds none. Swaps come first, as in `applyLayDown`, and a
+ * swapped-out joker can go on in turn. `mustUse` may not be the card left.
  */
 function layOff(
 	table: readonly Meld[],
 	rest: readonly CardId[],
+	mustUse: CardId | null,
 ): Required<Pick<RummyLayDown, "additions" | "swaps">> | null {
-	const attempt = (swapFirst: boolean) => {
-		const melds = table.map((meld) => ({ ...meld }));
-		const left = [...rest];
-		const swaps: Array<{ meldId: number; card: CardId }> = [];
-		const additions: Array<{ meldId: number; cards: CardId[] }> = [];
-		if (swapFirst) {
-			for (const [index, meld] of melds.entries()) {
-				const card = left.find((held) => swapJoker(meld, held));
-				const swapped = card && swapJoker(meld, card);
-				if (card && swapped) {
-					swaps.push({ meldId: meld.id, card });
-					melds[index] = swapped.meld;
-					removeCard(left, card);
-					left.push(swapped.joker);
+	// A card no table meld could ever take stays in hand: two of them, and
+	// there is no going out.
+	const stuck = rest.filter((card) => {
+		const parsed = parseCard(card);
+		return (
+			!parsed.joker &&
+			!table.some((meld) =>
+				meld.kind === "set"
+					? meld.rank === parsed.rank
+					: meld.suit === parsed.suit,
+			)
+		);
+	});
+	if (stuck.length > 1) {
+		return null;
+	}
+	let budget = LAY_OFF_SEARCH_LIMIT;
+	type Step = Required<Pick<RummyLayDown, "additions" | "swaps">>;
+	const visit = (melds: Meld[], left: CardId[], done: Step): Step | null => {
+		budget -= 1;
+		if (left.length === 1) {
+			return left[0] === mustUse ? null : done;
+		}
+		// The taken card and a copy of it play the same, but only one may stay.
+		const key = (card: CardId) => (card === mustUse ? card : cardFace(card));
+		const moves: Array<() => Step | null> = [];
+		for (const [index, meld] of melds.entries()) {
+			const seen = new Set<string>();
+			for (const card of left) {
+				if (seen.has(key(card))) {
+					continue;
+				}
+				seen.add(key(card));
+				const after = left.filter((held) => held !== card);
+				const swapped = done.additions.length ? null : swapJoker(meld, card);
+				if (swapped) {
+					moves.push(() =>
+						visit(
+							replaced(melds, index, swapped.meld),
+							[...after, swapped.joker],
+							{
+								...done,
+								swaps: [...done.swaps, { meldId: meld.id, card }],
+							},
+						),
+					);
+				}
+				const extended = extendMeld(meld, card);
+				if (extended) {
+					moves.push(() =>
+						visit(replaced(melds, index, extended), after, {
+							...done,
+							additions: [
+								...done.additions,
+								{ meldId: meld.id, cards: [card] },
+							],
+						}),
+					);
 				}
 			}
 		}
-		let placed = true;
-		while (left.length > 1 && placed) {
-			placed = false;
-			// Real cards first, so a joker only goes on when nothing else does.
-			const order = [...left].sort(
-				(a, b) => Number(isJoker(a)) - Number(isJoker(b)),
-			);
-			for (const card of order) {
-				const index = melds.findIndex((meld) => extendMeld(meld, card));
-				if (index >= 0) {
-					melds[index] = extendMeld(melds[index], card) as Meld;
-					additions.push({ meldId: melds[index].id, cards: [card] });
-					removeCard(left, card);
-					placed = true;
-					break;
-				}
+		for (const move of moves) {
+			if (budget <= 0) {
+				return null;
+			}
+			const found = move();
+			if (found) {
+				return found;
 			}
 		}
-		return left.length === 1 ? { swaps, additions } : null;
+		return null;
 	};
-	return attempt(false) ?? attempt(true);
+	return visit([...table], [...rest], { swaps: [], additions: [] });
 }
 
 /**
@@ -1115,7 +1218,9 @@ function goOutPlan(
 		const parsed = parseCard(card);
 		return (
 			!parsed.joker &&
-			!candidates.some((shape) => shape.cards.includes(card)) &&
+			!candidates.some((shape) =>
+				shape.cards.some((used) => cardFace(used) === cardFace(card)),
+			) &&
 			!state.melds.some((meld) =>
 				meld.kind === "set"
 					? meld.rank === parsed.rank
@@ -1127,31 +1232,30 @@ function goOutPlan(
 		return null;
 	}
 	let budget = OUT_SEARCH_LIMIT;
-	const finish = (chosen: MeldShape[], rest: CardId[]) => {
+	// `chosen` holds the cards as submitted and the meld `applyLayDown` builds
+	// from them, so a recovered joker is the one it really gives back.
+	type Chosen = { cards: CardId[]; meld: MeldShape };
+	const finish = (chosen: Chosen[], rest: CardId[]) => {
 		const table = [
 			...state.melds,
-			...chosen.map((shape, index) => ({
-				...shape,
+			...chosen.map(({ meld }, index) => ({
+				...meld,
 				id: state.nextMeldId + index,
 			})),
 		];
-		const off = layOff(table, rest);
-		if (!off) {
-			return null;
-		}
-		const plan = { melds: chosen.map((shape) => shape.cards), ...off };
-		const laid = [
-			...plan.melds.flat(),
-			...off.swaps.map((swap) => swap.card),
-			...off.additions.flatMap((addition) => addition.cards),
-		];
-		return laid.length > 0 && (taken === null || laid.includes(taken))
-			? plan
+		const off = layOff(
+			table,
+			rest,
+			taken !== null && rest.includes(taken) ? taken : null,
+		);
+		const melds = chosen.map(({ cards }) => cards);
+		return off && melds.length + off.swaps.length + off.additions.length > 0
+			? { melds, ...off }
 			: null;
 	};
 	const visit = (
 		from: number,
-		chosen: MeldShape[],
+		chosen: Chosen[],
 		rest: CardId[],
 		points: number,
 	): RummyLayDown | null => {
@@ -1167,23 +1271,18 @@ function goOutPlan(
 			index < candidates.length && budget > 0;
 			index += 1
 		) {
-			const shape = candidates[index];
+			const picked = takeByFace(rest, candidates[index].cards);
+			const meld = picked && buildMeld(picked.taken, rules);
 			// The last card is the discard, so a meld never takes it.
-			if (
-				shape.cards.length >= rest.length ||
-				!shape.cards.every((card) => rest.includes(card))
-			) {
+			if (!picked || !meld || picked.left.length === 0) {
 				continue;
 			}
-			const left = [...rest];
-			for (const card of shape.cards) {
-				removeCard(left, card);
-			}
+			// The same index again: a second copy may make the meld twice.
 			const found = visit(
-				index + 1,
-				[...chosen, shape],
-				left,
-				points + meldPoints(shape, rules),
+				index,
+				[...chosen, { cards: picked.taken, meld }],
+				picked.left,
+				points + meldPoints(meld, rules),
 			);
 			if (found) {
 				return found;
