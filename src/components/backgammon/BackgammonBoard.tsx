@@ -18,6 +18,7 @@ import type {
 } from "@arcadeclub/core/backgammon-local";
 import { dropRejectionMessage } from "@arcadeclub/core/backgammon-messages";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { CUBE_ANSWER_IN_BOARD } from "#/components/backgammon/BackgammonCubeAnswer";
 import { fmt, plural, useI18n } from "#/lib/i18n";
 import { colorLabel } from "./color-label";
 
@@ -1241,8 +1242,8 @@ export function BackgammonBoard({
 						)}
 					</div>
 					{cube?.onTake && cube.onPass ? (
-						// A portrait screen below `lg` shows BackgammonCubeAnswer under the board instead.
-						<div className="contents portrait:max-lg:hidden">
+						// Small screens show BackgammonCubeAnswer under the board instead.
+						<div className={`contents ${CUBE_ANSWER_IN_BOARD}`}>
 							<button
 								type="button"
 								onClick={() => void cube.onTake?.()}
