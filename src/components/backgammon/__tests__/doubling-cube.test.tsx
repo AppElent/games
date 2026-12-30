@@ -101,13 +101,13 @@ describe("BackgammonCubeAnswer", () => {
 		);
 	}
 
-	it("gives the answering player full-size take and pass for a portrait screen", () => {
+	it("gives the answering player full-size take and pass on a portrait or landscape touch screen", () => {
 		const onTake = vi.fn();
 		const onPass = vi.fn();
 		const { getByTestId } = answer({ value: 2, onTake, onPass });
-		expect(getByTestId("bg-cube-answer").className).toContain(
-			"portrait:max-lg:flex",
-		);
+		const row = getByTestId("bg-cube-answer").className;
+		expect(row).toContain("portrait:max-lg:flex");
+		expect(row).toContain("landscape:max-lg:pointer-coarse:flex");
 		expect(getByTestId("bg-take-touch").className).toContain("min-h-12");
 		fireEvent.click(getByTestId("bg-take-touch"));
 		fireEvent.click(getByTestId("bg-pass-touch"));
