@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing card games (Pesten, Mau-Mau, Jokeren, Eenentwintigen, Hartenjagen, Klaverjassen, Gin Rummy, Boerenbridge, Toepen), the card engine, its stored state, seat claims or card art.
-version: 1.10.0
+version: 1.11.0
 status: current
 ---
 
@@ -47,11 +47,15 @@ seat claims, read [the decision](../adr/0001-card-games-use-rule-families-and-co
   `roundEnd` caption (`inOne`) say so. `discardMustBeUsed` lets a seat take the top
   discard only when `discardPlan` finds a way to lay it this turn: a new meld with it
   (with the opening points if the seat has not opened), or, once open, a place on the
-  table, refused with `cardsDiscardMustBeUsed`. Other lay-downs may come first, but
+  table, if need be after swapping another held card for a joker there first,
+  refused with `cardsDiscardMustBeUsed`. Openings are searched over every legal
+  meld in the hand. Other lay-downs may come first, but
   none may leave the card without such a way (`cardsKeepDiscardUsable`), and the turn
   cannot end on a discard until it is laid (`cardsUseDiscardFirst`, `discardUsed`;
   the view's `discardToUse`). It shares the `discard` group with `stockOnly`. Bots
-  follow the same plan, and still go out in one go when that pays. The new state
+  follow the same plan. With `outInOne` on, with or without the discard rule, a
+  bot that has not opened goes out in one go whenever one lay-down can leave it
+  a single card (`goOutPlan`), taking the discard for it when that helps. The new state
   fields are optional.
 - Gin Rummy (`gin`) has two house rules with engine support and one choice
   every knock offers. `upcardPass` deals into an `upcard` phase: the non-dealer

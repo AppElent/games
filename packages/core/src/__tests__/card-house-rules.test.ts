@@ -1043,3 +1043,188 @@ describe("jokeren: the discard must be used", () => {
 		expect(table.scores).toEqual([[0, 22]]);
 	});
 });
+
+describe("jokeren: rare legal lines the planner finds", () => {
+	const options = ["discardMustBeUsed"];
+	const both = ["discardMustBeUsed", "outInOne"];
+	const game = getCardGame("jokeren");
+	const meld = (cards: string[], id: number) => {
+		const shape = buildMeld(cards, jokerenRules);
+		if (!shape) throw new Error(`not a meld: ${cards.join(" ")}`);
+		return { ...shape, id };
+	};
+	const state = (
+		opts: string[],
+		hand: string[],
+		over: Partial<RummyState> = {},
+	) =>
+		dealt<RummyState>("jokeren", opts, 2, {
+			hands: [hand, ["H5#0", "H6#0"]],
+			phase: "draw",
+			turn: 0,
+			turnsPlayed: 4,
+			...over,
+		});
+	/** Lets the bot play seat 0's turn until it ends. */
+	const botTurn = (opts: string[], start: RummyState, seed = 5) => {
+		let table = start;
+		for (let step = 0; step < 6 && table.turn === 0; step += 1) {
+			if (table.phase === "roundOver" || table.phase === "finished") break;
+			const move = botMove(game, opts, table, [0], mulberry32(seed));
+			if (!move) throw new Error("bot stalled");
+			table = act("jokeren", opts, table, 0, move.action);
+		}
+		return table;
+	};
+	// The hand from "bots go out in one go": four melds, a spare C2, and the
+	// spade king on the pile for the S10-SQ run on the table.
+	const outHand = [
+		"H2#0",
+		"H3#0",
+		"H4#0",
+		"D8#0",
+		"S8#0",
+		"H8#0",
+		"C5#0",
+		"C6#0",
+		"C7#0",
+		"D10#0",
+		"DJ#0",
+		"DQ#0",
+		"C2#0",
+	];
+
+	it("opens with a high-ace run that a lone card in the suit hides (1)", () => {
+		const opts = ["discardMustBeUsed", "openAt40"];
+		const start = state(
+			opts,
+			[
+				"S2#0",
+				"S3#0",
+				"HQ#0",
+				"HK#0",
+				"HA#0",
+				"H5#0",
+				"D8#0",
+				"DJ#0",
+				"C7#0",
+				"C10#0",
+				"SA#0",
+				"D4#0",
+				"C3#0",
+			],
+			{ discard: ["S4#0"] },
+		);
+		const took = act("jokeren", opts, start, 0, { type: "takeDiscard" });
+		const laid = act("jokeren", opts, took, 0, {
+			type: "layDown",
+			melds: [
+				["S2#0", "S3#0", "S4#0"],
+				["HQ#0", "HK#0", "HA#0"],
+			],
+		});
+		expect(laid.opened[0]).toBe(true);
+	});
+
+	it("takes a card a swap with another held card makes room for (2)", () => {
+		const start = state(options, ["HQ#0", "D7#0", "C3#0"], {
+			opened: [true, false],
+			melds: [meld(["HJ#0", "JK#0", "HK#0"], 1)],
+			nextMeldId: 2,
+			discard: ["S7#0"],
+		});
+		const took = act("jokeren", options, start, 0, { type: "takeDiscard" });
+		const swapped = act("jokeren", options, took, 0, {
+			type: "layDown",
+			swaps: [{ meldId: 1, card: "HQ#0" }],
+		});
+		const laid = act("jokeren", options, swapped, 0, {
+			type: "layDown",
+			melds: [["D7#0", "S7#0", "JK#0"]],
+		});
+		expect(
+			act("jokeren", options, laid, 0, { type: "discard", card: "C3#0" })
+				.roundWinner,
+		).toBe(0);
+		expect(botTurn(options, start).roundWinner).toBe(0);
+	});
+
+	it("bots take the discard to go out double with only that rule on (3)", () => {
+		const opts = ["outInOne"];
+		const start = state(opts, outHand, {
+			melds: [meld(["S10#0", "SJ#0", "SQ#0"], 1)],
+			nextMeldId: 2,
+			opened: [false, true],
+			discard: ["SK#0"],
+			turnsPlayed: 2,
+		});
+		expect(botMove(game, opts, start, [0], mulberry32(5))?.action).toEqual({
+			type: "takeDiscard",
+		});
+		const end = botTurn(opts, start);
+		expect(end.phase).toBe("roundOver");
+		expect(end.roundMultiplier).toBe(2);
+		expect(end.scores).toEqual([[0, 22]]);
+	});
+
+	it("bots go out by extending a run rather than swapping a joker (4)", () => {
+		const start = state(both, outHand, {
+			melds: [
+				meld(["S10#0", "SJ#0", "SQ#0"], 1),
+				meld(["HK#0", "DK#0", "JK#0"], 2),
+			],
+			nextMeldId: 3,
+			opened: [false, true],
+			discard: ["SK#0"],
+			turnsPlayed: 2,
+		});
+		const end = botTurn(both, start);
+		expect(end.phase).toBe("roundOver");
+		expect(end.roundMultiplier).toBe(2);
+		expect(end.scores).toEqual([[0, 22]]);
+	});
+
+	it("goes out on the joker a swap with the taken card frees (5)", () => {
+		const start = state(options, ["HQ#0", "DQ#0", "CQ#0"], {
+			melds: [meld(["SJ#0", "SQ#0", "JK#0"], 1)],
+			nextMeldId: 2,
+			discard: ["SK#0"],
+		});
+		const took = act("jokeren", options, start, 0, { type: "takeDiscard" });
+		const laid = act("jokeren", options, took, 0, {
+			type: "layDown",
+			melds: [["HQ#0", "DQ#0", "CQ#0"]],
+			swaps: [{ meldId: 1, card: "SK#0" }],
+		});
+		expect(laid.hands[0]).toEqual(["JK#0"]);
+		expect(
+			act("jokeren", options, laid, 0, { type: "discard", card: "JK#0" })
+				.roundWinner,
+		).toBe(0);
+		expect(botTurn(options, start).roundWinner).toBe(0);
+		expect(botTurn(both, { ...start }).roundMultiplier).toBe(2);
+	});
+
+	it("takes a card a preparatory swap makes a run for (6)", () => {
+		const start = state(options, ["S8#0", "H9#0", "C2#0"], {
+			opened: [true, false],
+			melds: [meld(["D9#0", "C9#0", "JK#0"], 1)],
+			nextMeldId: 2,
+			discard: ["S7#0"],
+		});
+		const took = act("jokeren", options, start, 0, { type: "takeDiscard" });
+		const swapped = act("jokeren", options, took, 0, {
+			type: "layDown",
+			swaps: [{ meldId: 1, card: "H9#0" }],
+		});
+		const laid = act("jokeren", options, swapped, 0, {
+			type: "layDown",
+			melds: [["S7#0", "S8#0", "JK#0"]],
+		});
+		expect(
+			act("jokeren", options, laid, 0, { type: "discard", card: "C2#0" })
+				.roundWinner,
+		).toBe(0);
+		expect(botTurn(options, start).roundWinner).toBe(0);
+	});
+});
