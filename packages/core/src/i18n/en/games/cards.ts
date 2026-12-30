@@ -398,6 +398,14 @@ export const cards = {
 			one: "You undercut and score {count} point",
 			other: "You undercut and score {count} points",
 		},
+		ginBreakdown: {
+			one: "{deadwood} deadwood + {bonus} gin bonus = {count} point",
+			other: "{deadwood} deadwood + {bonus} gin bonus = {count} points",
+		},
+		bigGinBreakdown: {
+			one: "{deadwood} deadwood + {bonus} big gin bonus = {count} point",
+			other: "{deadwood} deadwood + {bonus} big gin bonus = {count} points",
+		},
 		resultVoid: "The stock ran low: nobody scores this hand.",
 		deadwoodPoints: {
 			one: "{count} deadwood point",
@@ -1156,7 +1164,7 @@ export const cards = {
 				},
 				bigGin: {
 					label: "Big gin",
-					hint: "Eleven melded cards after drawing go out without a discard, for 31 instead of 25.",
+					hint: "Eleven melded cards after drawing go out without a discard, for a 31-point bonus instead of 25.",
 				},
 			},
 		},

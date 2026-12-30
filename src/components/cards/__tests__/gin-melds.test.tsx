@@ -138,4 +138,34 @@ describe("GinTable meld markers", () => {
 		);
 		expect(screen.getByText(/laid off on .*melds/)).toBeTruthy();
 	});
+
+	it("breaks a big gin score down into deadwood and bonus", () => {
+		const result: GinHandResult = {
+			kind: "gin",
+			big: true,
+			knocker: 0,
+			winner: 0,
+			points: 70,
+			deadwood: [0, 39],
+			shown: [
+				{
+					melds: [
+						["S2#0", "S3#0", "S4#0"],
+						["H4#0", "H5#0", "H6#0", "H7#0"],
+						["D8#0", "D9#0", "D10#0", "DJ#0"],
+					],
+					deadwood: [],
+				},
+				{
+					melds: [["HK#0", "SK#0", "DK#0"]],
+					deadwood: ["S5#0", "H2#0", "H8#0", "DQ#0", "C3#0", "C4#0", "C7#0"],
+				},
+			],
+		};
+		renderTable({ ...baseView(), phase: "handOver", result, hand: [] });
+		expect(screen.getByText("You go big gin and score 70 points")).toBeTruthy();
+		expect(
+			screen.getByText("39 deadwood + 31 big gin bonus = 70 points"),
+		).toBeTruthy();
+	});
 });

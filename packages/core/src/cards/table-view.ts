@@ -406,6 +406,35 @@ export function ginResultText(
 	});
 }
 
+/**
+ * Where a gin score comes from: the opponent's deadwood plus the gin or big gin
+ * bonus. Null for any other outcome. The bonus is read off the result, so a
+ * hand scored under any house rule breaks down the same way.
+ */
+export function ginScoreBreakdown(
+	outcome: Pick<
+		GinHandResult,
+		"winner" | "kind" | "points" | "big" | "deadwood"
+	>,
+	{ cards, fmt, countOf }: CardWords,
+): string | null {
+	if (outcome.kind !== "gin" || outcome.winner === null) {
+		return null;
+	}
+	const deadwood = outcome.deadwood.reduce(
+		(sum, points, seat) => (seat === outcome.winner ? sum : sum + points),
+		0,
+	);
+	const bonus = outcome.points - deadwood;
+	if (bonus <= 0) {
+		return null;
+	}
+	const forms = outcome.big
+		? cards.gin.bigGinBreakdown
+		: cards.gin.ginBreakdown;
+	return fmt(countOf(outcome.points, forms), { deadwood, bonus });
+}
+
 /** One sentence for the ticker; screen readers hear it through a live region. */
 export function describeEvent(
 	event: CardEvent,

@@ -401,6 +401,14 @@ export const cards = {
 			one: "Jij onderbiedt en scoort {count} punt",
 			other: "Jij onderbiedt en scoort {count} punten",
 		},
+		ginBreakdown: {
+			one: "{deadwood} losse punten + {bonus} gin-bonus = {count} punt",
+			other: "{deadwood} losse punten + {bonus} gin-bonus = {count} punten",
+		},
+		bigGinBreakdown: {
+			one: "{deadwood} losse punten + {bonus} big-gin-bonus = {count} punt",
+			other: "{deadwood} losse punten + {bonus} big-gin-bonus = {count} punten",
+		},
 		resultVoid: "De trekstapel is bijna op: niemand scoort deze ronde.",
 		deadwoodPoints: {
 			one: "{count} los punt",
@@ -1166,7 +1174,7 @@ export const cards = {
 				},
 				bigGin: {
 					label: "Big gin",
-					hint: "Elf kaarten in combinaties na het pakken gaan uit zonder afleggen, voor 31 in plaats van 25.",
+					hint: "Elf kaarten in combinaties na het pakken gaan uit zonder afleggen, voor een bonus van 31 punten in plaats van 25.",
 				},
 			},
 		},

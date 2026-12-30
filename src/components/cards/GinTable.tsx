@@ -14,6 +14,7 @@ import {
 	ginLayoffOrder,
 	ginMeldMarks,
 	ginResultText,
+	ginScoreBreakdown,
 	ginTurn,
 	groupGinHand,
 	meldCardNames,
@@ -282,6 +283,7 @@ export function GinTable({
 	const finished = view.phase === "finished";
 	const handDone = view.phase === "handOver" || finished;
 	const result = view.result;
+	const breakdown = result ? ginScoreBreakdown(result, words) : null;
 	const best = Math.max(...view.totals);
 	const standings = view.totals
 		.map((total, seat) => ({ total, seat }))
@@ -654,6 +656,11 @@ export function GinTable({
 								<p className="mb-3 text-base font-bold">
 									{ginResultText(result, words, table)}
 								</p>
+								{breakdown ? (
+									<p className="-mt-2 mb-3 text-sm text-[var(--ivory-muted)]">
+										{breakdown}
+									</p>
+								) : null}
 								<ul className="mb-4 flex flex-col gap-3">
 									{result.shown.map((shown, seat) => (
 										// biome-ignore lint/suspicious/noArrayIndexKey: seats are fixed during a game.

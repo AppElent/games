@@ -30,6 +30,7 @@ import {
 	ginHint,
 	ginKnockLimitNote,
 	ginResultText,
+	ginScoreBreakdown,
 	ginTurn,
 	ginTurnRules,
 	houseRuleLabel,
@@ -1798,6 +1799,24 @@ describe("gin rummy: big gin", () => {
 				table as never,
 			),
 		).toBe(`You go big gin and score ${defence + 31} points`);
+		expect(
+			ginScoreBreakdown(out.result as NonNullable<GinState["result"]>, {
+				...words,
+				countOf,
+			}),
+		).toBe(`${defence} deadwood + 31 big gin bonus = ${defence + 31} points`);
+	});
+
+	it("breaks a plain gin down and leaves knocks alone", () => {
+		const ws = { ...words, countOf };
+		const base = { winner: 1, deadwood: [12, 0], points: 37 };
+		expect(ginScoreBreakdown({ ...base, kind: "gin" }, ws)).toBe(
+			"12 deadwood + 25 gin bonus = 37 points",
+		);
+		expect(ginScoreBreakdown({ ...base, kind: "knock" }, ws)).toBeNull();
+		expect(
+			ginScoreBreakdown({ ...base, kind: "void", winner: null }, ws),
+		).toBeNull();
 	});
 
 	it("is refused without the switch or with deadwood", () => {
