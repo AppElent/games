@@ -17,16 +17,19 @@ One opt-in daily reminder for the daily Sudoku, scheduled on the phone.
   whose stamp matches, cancels every other reminder (by id prefix or data kind)
   and schedules what is missing. Syncs run one at a time. Other notifications
   are never touched.
-- **iOS.** One repeating calendar trigger under a fixed id. iOS fires it at the
-  wall-clock time in whatever zone the phone is in, across DST and travel.
-- **Android.** Expo's repeating daily trigger is an absolute alarm that, once
-  fired, schedules "the next HH:MM after now". After a trip west it fires at the
-  old zone's time and then again at the new zone's the same day. So Android gets
-  one dated, non-repeating reminder per day for the next 60 days
-  (`<id>-YYYY-MM-DD`), topped up on every sync. The phone remembers when each
-  came due, and a day (as the current time zone counts it) that already had one
-  gets no other: after a trip west the day's reminder comes once, at the old
-  zone's time, and a new time picked after today's went off starts tomorrow.
+- **Dated, on both platforms (APP-2336).** A repeating trigger can't skip a
+  day. On iOS a time picked after today's reminder went off fired again the
+  same day; Expo's repeating daily trigger on Android is an absolute alarm that,
+  after a trip west, fires at the old zone's time and then again at the new
+  zone's. So both get one dated, non-repeating reminder per day for the next 60
+  days (`<id>-YYYY-MM-DD`; iOS keeps at most 64 pending, and this is the app's
+  only local notification), topped up on every sync. The phone remembers when
+  each came due, and a day (as the current time zone counts it) that already
+  had one gets no other: after a trip west the day's reminder comes once, at the
+  old zone's time, and a new time picked after today's went off starts
+  tomorrow. Travel without opening the app keeps the old zone's times until the
+  next launch rebuilds them. The repeating iOS reminder from before is replaced
+  on the first sync; if its time has passed today, today counts as had.
   A reminder that came due but is still waiting (Android may hold an inexact
   alarm back a few minutes) is kept, and its day counts as had. A reminder whose
   alarm failed to set is cancelled, or replaced on the next sync if even that

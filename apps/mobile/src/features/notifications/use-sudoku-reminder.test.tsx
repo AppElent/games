@@ -42,7 +42,9 @@ describe("SudokuReminderSync", () => {
 		await flush();
 		expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledWith(
 			expect.objectContaining({
-				identifier: SUDOKU_REMINDER_ID,
+				identifier: expect.stringMatching(
+					new RegExp(`^${SUDOKU_REMINDER_ID}-\\d{4}-\\d{2}-\\d{2}$`),
+				),
 				content: expect.objectContaining({
 					title: "Daily puzzle",
 					body: "Today's Sudoku is ready.",

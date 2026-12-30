@@ -128,9 +128,9 @@ the [mobile runbook](../runbooks/mobile.md).
 - **Daily puzzle reminder** (iOS and Android, guests too). Off by default; Profile →
   Notifications turns it on and picks a local time (08:00 at first). The phone
   schedules it itself and keeps the choice on the device; the server never sends
-  it. iOS gets one repeating wall-clock reminder; Android gets one dated reminder
-  per day for the next 60 days, because its repeating alarm fires twice after a
-  trip west, and schedules none for a day that already had one. Every launch and return to the foreground tops it up and rebuilds what
+  it. Both get one dated reminder per day for the next 60 days, and none for a
+  day that already had one, so a new time or a trip never brings a second that
+  day (a repeating trigger can't skip a day). Every launch and return to the foreground tops it up and rebuilds what
   changed time, time zone or language, so no day gets a second one; turning it off
   cancels only its own. Denied permission turns the choice off, a silenced Android
   channel reads off with a way to Settings, a choice the phone cannot store or
