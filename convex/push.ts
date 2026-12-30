@@ -249,11 +249,14 @@ export const forgetSession = internalMutation({
 
 		const until = Date.now() + ENDED_SESSION_WINDOW_MS;
 		const ended = await endedSession(ctx, userId, sessionId);
-		if (ended) await ctx.db.patch(ended._id, { until });
-		else await ctx.db.insert("pushEndedSessions", { userId, sessionId, until });
+		const markerId = ended
+			? ended._id
+			: await ctx.db.insert("pushEndedSessions", { userId, sessionId, until });
+		if (ended) await ctx.db.patch(markerId, { until });
+		// Only the marker's id: Convex keeps a finished job's arguments for a
+		// week, longer than the marker itself.
 		await ctx.scheduler.runAt(until, internal.push.sweepEndedSession, {
-			userId,
-			sessionId,
+			markerId,
 		});
 		return null;
 	},
@@ -264,10 +267,10 @@ export const forgetSession = internalMutation({
  * unless a repeat end event kept it closed for longer.
  */
 export const sweepEndedSession = internalMutation({
-	args: { userId: v.string(), sessionId: v.string() },
+	args: { markerId: v.id("pushEndedSessions") },
 	returns: v.null(),
-	handler: async (ctx, { userId, sessionId }) => {
-		const ended = await endedSession(ctx, userId, sessionId);
+	handler: async (ctx, { markerId }) => {
+		const ended = await ctx.db.get(markerId);
 		if (ended && ended.until <= Date.now()) await ctx.db.delete(ended._id);
 		return null;
 	},

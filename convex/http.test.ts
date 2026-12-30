@@ -245,6 +245,7 @@ describe("POST /clerk/webhook: a Clerk session that ended (APP-2328)", () => {
 
 	beforeEach(() => {
 		process.env.CLERK_WEBHOOK_SECRET = SECRET;
+		swept = new Set();
 	});
 	afterEach(() => {
 		delete process.env.CLERK_WEBHOOK_SECRET;
@@ -297,23 +298,28 @@ describe("POST /clerk/webhook: a Clerk session that ended (APP-2328)", () => {
 		);
 	}
 
-	/** Runs the sweeps due by now, as the scheduler would. */
+	/** The sweep jobs already run, per test. */
+	let swept = new Set<string>();
+
+	/** Runs the sweeps due by now, each once, as the scheduler would. */
 	async function sweep(t: T) {
 		const due = (await t.run((ctx) =>
 			ctx.db.system.query("_scheduled_functions").collect(),
 		)) as unknown as {
+			_id: string;
 			name: string;
 			args: unknown[];
 			scheduledTime: number;
-			state: { kind: string };
 		}[];
 		for (const job of due) {
 			if (
 				job.name.includes("sweepEndedSession") &&
-				job.state.kind === "pending" &&
+				!swept.has(job._id) &&
 				job.scheduledTime <= Date.now()
-			)
+			) {
+				swept.add(job._id);
 				await t.mutation(internal.push.sweepEndedSession, job.args[0] as never);
+			}
 		}
 	}
 
