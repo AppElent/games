@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing how online games create, join, seat, start, finish or reopen a session, or how a game route renders.
-version: 1.11.0
+version: 1.12.0
 status: current
 ---
 
@@ -115,7 +115,10 @@ skill.
 - Every open screen of a game played with others online (`GAMES_WITH_HEARTBEAT`: rooms,
   card and dice tables, and two-seat matches) sends `sessions.heartbeat` for the seat
   it holds, unless the host removed it; the server takes it only from the seat's owner. On web a room screen gets it from `useRoomPresence` and a
-  two-seat match from `useDuel`; on the phone from `useHeartbeat`. That keeps `lastSeen`
+  two-seat match from `useDuel`; on the phone from `useHeartbeat`. Only a screen in front
+  sends it, and only while connected: a hidden web tab and a backgrounded phone app
+  send nothing, so that player counts as away everywhere `lastSeen` is read (pushes,
+  "Away", the autopilot guard, friends' rooms). That keeps `lastSeen`
   fresh, which the friends list reads to show a friend's open room. A friend's open
   lobby comes with its join code, or a two-seat game's share link while its second
   seat is free, so the friend row offers Join.
