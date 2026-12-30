@@ -2,10 +2,17 @@ import type { BackgammonBoardCube } from "#/components/backgammon/BackgammonBoar
 import { useMessages } from "#/lib/i18n";
 
 /**
- * Take and Pass at full size under the board, on a portrait screen narrower
- * than `lg`, where the scaled board shrinks its own pair below a touch target.
- * The board hides its pair on the same screens, so only one pair shows.
+ * Screens where the scaled board shrinks its own Take and Pass below a touch
+ * target: portrait below `lg`, and a touch screen in landscape below `lg`.
+ * There the board hides its pair (`CUBE_ANSWER_IN_BOARD`) and
+ * `BackgammonCubeAnswer` shows a full-size pair under it, so only one shows.
  */
+const CUBE_ANSWER_UNDER_BOARD =
+	"portrait:max-lg:flex landscape:max-lg:pointer-coarse:flex";
+export const CUBE_ANSWER_IN_BOARD =
+	"portrait:max-lg:hidden landscape:max-lg:pointer-coarse:hidden";
+
+/** Take and Pass at full size under the board, on the screens above. */
 export function BackgammonCubeAnswer({ cube }: { cube?: BackgammonBoardCube }) {
 	const { backgammon } = useMessages().games;
 	if (!cube?.onTake || !cube.onPass) {
@@ -14,7 +21,7 @@ export function BackgammonCubeAnswer({ cube }: { cube?: BackgammonBoardCube }) {
 	return (
 		<div
 			data-testid="bg-cube-answer"
-			className="hidden justify-center gap-6 px-3 pb-3 portrait:max-lg:flex"
+			className={`hidden justify-center gap-6 px-3 pb-3 landscape:pb-1 ${CUBE_ANSWER_UNDER_BOARD}`}
 		>
 			<button
 				type="button"
