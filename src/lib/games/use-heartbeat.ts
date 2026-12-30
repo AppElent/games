@@ -11,8 +11,12 @@ import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 
 /**
- * Tells the others this tab's player is still here while the screen is open.
- * Browsers slow a hidden tab's timers, so it also says so on coming back.
+ * Tells the others this tab's player is still here while the screen is open
+ * and shown. A hidden tab sends nothing (browsers only slow its timer), so a
+ * player who has the room in a background tab counts as away, as on the phone:
+ * their phone gets the room-join and turn pushes, and others may hand their
+ * seat to autopilot. It beats once more on hiding, so away starts a full
+ * `SEAT_SILENT_AFTER_MS` after the tab was last seen, and again on coming back.
  */
 export function useHeartbeat(
 	/** The seat this tab holds; nothing is sent without one. */
@@ -28,7 +32,7 @@ export function useHeartbeat(
 			return;
 		}
 		const { id: guestId } = getOrCreateGuestIdentity();
-		const beat = () => {
+		const send = () => {
 			const sentAt = Date.now();
 			// A beat sent offline waits in a queue: its reply says nothing true
 			// about the clock.
@@ -39,15 +43,17 @@ export function useHeartbeat(
 				})
 				.catch(() => {});
 		};
-		const onVisible = () => {
-			if (document.visibilityState === "visible") beat();
+		const beat = () => {
+			if (document.visibilityState !== "hidden") send();
 		};
+		// Fired after the change, so a hidden tab sends its last beat here.
+		const onVisibility = () => send();
 		beat();
 		const timer = window.setInterval(beat, HEARTBEAT_MS);
-		document.addEventListener("visibilitychange", onVisible);
+		document.addEventListener("visibilitychange", onVisibility);
 		return () => {
 			window.clearInterval(timer);
-			document.removeEventListener("visibilitychange", onVisible);
+			document.removeEventListener("visibilitychange", onVisibility);
 		};
 	}, [participantId, isLoading, heartbeat]);
 }
