@@ -11,6 +11,7 @@ import {
 	ginLayoffOrder,
 	ginMeldMarks,
 	ginResultText,
+	ginScoreBreakdown,
 	ginTurn,
 	groupGinHand,
 	meldCardNames,
@@ -201,6 +202,7 @@ export function GinTable({
 	const bonuses = view.bonuses;
 	const handDone = view.phase === "handOver" || finished;
 	const result = view.result;
+	const breakdown = result ? ginScoreBreakdown(result, words) : null;
 	const best = Math.max(...view.totals);
 	const standings = view.totals
 		.map((total, seat) => ({ total, seat }))
@@ -542,22 +544,30 @@ export function GinTable({
 							<FeltText variant="body" style={styles.center}>
 								{ginResultText(result, words, table)}
 							</FeltText>
+							{breakdown ? (
+								<FeltText
+									variant="caption"
+									muted
+									style={styles.center}
+									testID="gin-score-breakdown"
+								>
+									{breakdown}
+								</FeltText>
+							) : null}
 							{result.shown.map((shown, seat) => (
 								// biome-ignore lint/suspicious/noArrayIndexKey: seats are fixed during a game.
 								<View key={seat} style={styles.revealed}>
-									<FeltText
-										variant="caption"
-										muted
-										numberOfLines={1}
-										style={styles.revealedName}
-									>
-										{seatName(cards, table, seat)}
+									<FeltText variant="caption" muted numberOfLines={1}>
+										{[
+											seatName(cards, table, seat),
+											plural(
+												locale,
+												result.deadwood[seat],
+												cards.gin.deadwoodPoints,
+											),
+										].join(" · ")}
 									</FeltText>
-									<ScrollView
-										horizontal
-										showsHorizontalScrollIndicator={false}
-										contentContainerStyle={styles.revealedCards}
-									>
+									<View style={styles.revealedCards}>
 										{shown.melds.map((meld) => (
 											<Fan
 												key={meld.join()}
@@ -578,7 +588,7 @@ export function GinTable({
 												)}
 											/>
 										) : null}
-									</ScrollView>
+									</View>
 								</View>
 							))}
 							{result.laidOff &&
@@ -739,9 +749,13 @@ const styles = StyleSheet.create({
 		minHeight: metrics.hitTarget,
 		marginTop: spacing.xs,
 	},
-	revealed: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-	revealedName: { width: 76 },
-	revealedCards: { alignItems: "center", gap: spacing.sm },
+	revealed: { gap: spacing.xs },
+	revealedCards: {
+		flexDirection: "row",
+		flexWrap: "wrap",
+		alignItems: "center",
+		gap: spacing.sm,
+	},
 	standing: {
 		flexDirection: "row",
 		justifyContent: "space-between",
