@@ -205,7 +205,7 @@ describe("the daily Sudoku reminder", () => {
 			).toBeNull();
 			expect(
 				screen.getByText(
-					"The daily puzzle reminder is off in Android's settings.",
+					"The daily Sudoku reminder is off in Android's settings.",
 				),
 			).toBeTruthy();
 			expect(

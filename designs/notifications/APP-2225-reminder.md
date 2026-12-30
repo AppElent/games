@@ -1,10 +1,12 @@
-# Daily puzzle reminder (APP-2225)
+# Daily Sudoku reminder (APP-2225)
 
 One opt-in daily reminder for the daily Sudoku, scheduled on the phone.
 
 - **Place.** Profile → Notifications, under the push switches. It shows for guests
   and on Android, where the push switches stay hidden (pushes are iOS only until
-  Firebase lands). Screens: `APP-2225/reminder-on.png`, `reminder-time.png`.
+  Firebase lands). The row, its notification title and the Android blocked notice
+  name Sudoku (APP-2337). Screens: `APP-2225/reminder-on.png`, `reminder-time.png`,
+  Dutch `APP-2337/reminder-nl.png`.
 - **Stored on the device.** `{on, hour, minute}` in the local store, default off
   at 08:00. No account field and no server job: a guest gets it too, and a phone
   reminds only its own player.

@@ -132,13 +132,13 @@ export const profile = {
 			notNow: "Niet nu",
 		},
 		reminder: {
-			label: "Herinnering dagpuzzel",
+			label: "Herinnering dagelijkse Sudoku",
 			hint: "Eén melding per dag, op het tijdstip dat je kiest",
 			time: "Tijdstip",
-			title: "Dagpuzzel",
+			title: "Dagelijkse Sudoku",
 			body: "De Sudoku van vandaag staat klaar.",
 			blocked:
-				"De herinnering voor de dagpuzzel staat uit in de instellingen van Android.",
+				"De herinnering voor de dagelijkse Sudoku staat uit in de instellingen van Android.",
 		},
 		push: {
 			turnTitle: "Jij bent aan de beurt",

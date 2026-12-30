@@ -129,12 +129,12 @@ export const profile = {
 			notNow: "Not now",
 		},
 		reminder: {
-			label: "Daily puzzle reminder",
+			label: "Daily Sudoku reminder",
 			hint: "One notification a day, at the time you choose",
 			time: "Time",
-			title: "Daily puzzle",
+			title: "Daily Sudoku",
 			body: "Today's Sudoku is ready.",
-			blocked: "The daily puzzle reminder is off in Android's settings.",
+			blocked: "The daily Sudoku reminder is off in Android's settings.",
 		},
 		push: {
 			turnTitle: "Your turn",
