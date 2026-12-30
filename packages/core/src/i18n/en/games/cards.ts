@@ -343,6 +343,10 @@ export const cards = {
 		discardHint: "Discard it to end your turn.",
 		knockHint: "Discard it, or knock with {deadwood} deadwood.",
 		ginHint: "Discard it and go gin!",
+		bigGinHint: "All eleven cards are in melds: go out with big gin.",
+		bigGin: "Big gin!",
+		knockLimitNote: "This hand: knock at {limit} or less",
+		ginOnlyNote: "Ace up: gin only this hand",
 		discardCard: "Discard",
 		knock: "Knock ({deadwood})",
 		goGin: "Go gin!",
@@ -369,6 +373,14 @@ export const cards = {
 		resultYouGin: {
 			one: "You go gin and score {count} point",
 			other: "You go gin and score {count} points",
+		},
+		resultBigGin: {
+			one: "{name} goes big gin and scores {count} point",
+			other: "{name} goes big gin and scores {count} points",
+		},
+		resultYouBigGin: {
+			one: "You go big gin and score {count} point",
+			other: "You go big gin and score {count} points",
 		},
 		resultKnock: {
 			one: "{name} knocks and scores {count} point",
@@ -516,6 +528,8 @@ export const cards = {
 		youKnock: "You knock!",
 		gin: "{name} goes gin!",
 		youGin: "You go gin!",
+		bigGin: "{name} goes big gin!",
+		youBigGin: "You go big gin!",
 		roundEnd: "{name} goes out. Round over!",
 		youRoundEnd: "You go out. Round over!",
 		roundEndInOne: "{name} goes out in one go. Double points!",
@@ -797,6 +811,10 @@ export const cards = {
 			knock:
 				"Knock when your unmatched cards (deadwood) total {limit} or less after your discard: your hand goes face up.",
 			gin: "Gin: no deadwood at all. You score your opponent's deadwood plus {bonus}, and they can't lay off.",
+			oklahoma:
+				"The first upcard sets each hand's knock limit: its value, 10 for a face card. An ace up means gin only.",
+			bigGin:
+				"Big gin: with all eleven cards in melds after drawing, go out without discarding and score your opponent's deadwood plus {bonus}.",
 			layoff:
 				"After a knock, the other player lays off unmatched cards on the knocker's sets and runs.",
 			score: "The knocker scores the difference in deadwood.",
@@ -1131,6 +1149,14 @@ export const cards = {
 				matchBonuses: {
 					label: "Match bonuses",
 					hint: "100 for the game, 25 per hand won, doubled in a shutout.",
+				},
+				oklahoma: {
+					label: "Oklahoma",
+					hint: "The first upcard sets the knock limit for the hand. An ace up means gin only.",
+				},
+				bigGin: {
+					label: "Big gin",
+					hint: "Eleven melded cards after drawing go out without a discard, for 31 instead of 25.",
 				},
 			},
 		},

@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing card games (Pesten, Mau-Mau, Jokeren, Eenentwintigen, Hartenjagen, Klaverjassen, Gin Rummy, Boerenbridge, Toepen), the card engine, its stored state, seat claims or card art.
-version: 1.12.0
+version: 1.13.0
 status: current
 ---
 
@@ -59,8 +59,8 @@ seat claims, read [the decision](../adr/0001-card-games-use-rule-families-and-co
   bot that has not opened goes out in one go whenever one lay-down can leave it
   a single card (`goOutPlan`), taking the discard for it when that helps. The new state
   fields are optional.
-- Gin Rummy (`gin`) has two house rules with engine support and one choice
-  every knock offers. `upcardPass` deals into an `upcard` phase: the non-dealer
+- Gin Rummy (`gin`) has four house rules with engine support (Oklahoma and big
+  gin are under [Gin](#gin-gin)) and one choice every knock offers. `upcardPass` deals into an `upcard` phase: the non-dealer
   takes the upcard (`takeDiscard`) or passes (`passUpcard`, a public `pass`
   event), then the dealer; the stock stays closed until someone took it or both
   passed (`cardsUpcardFirst`). After two passes the non-dealer must draw from the
@@ -71,7 +71,7 @@ seat claims, read [the decision](../adr/0001-card-games-use-rule-families-and-co
   apart in `bonuses` (`ginBonusRows` lists them); `totals` stay the hand points,
   so placement and the winner don't move. A knock may carry `melds`: the server
   checks they are valid, disjoint and in the hand (`cardsKnockMeldsInvalid`) and
-  within the knock limit; without them it lays the least deadwood. The tables
+  within the hand's knock limit; without them it lays the least deadwood. The tables
   knock with the best arrangement and offer "Choose melds" when
   `knockArrangements` finds more than one real choice (none for gin). The new
   state fields are optional.
@@ -101,6 +101,24 @@ seat claims, read [the decision](../adr/0001-card-games-use-rule-families-and-co
 - Web (`src/components/cards`) and mobile (`apps/mobile/src/features/cards`) draw the
   same card art from `packages/core/src/cards/art.ts` and derive the same table logic
   (names, hints, fresh cards, flights) from `packages/core/src/cards/table-view.ts`.
+
+## Gin (`gin`)
+
+- `knockLimit` is the most deadwood a knock may leave; `straightGin` sets it to 0, so
+  only gin goes out (refused with `cardsGinOnly`).
+- `oklahoma` (shares group `knockLimit` with `straightGin`): each deal stores its own
+  limit in the optional state field `knockLimit`, from the first upcard's points; an
+  ace stores 0. The view carries it (null without Oklahoma) and the tables show it
+  until someone knocks (`ginKnockLimitNote`). The bot reads the same limit.
+- `bigGinBonus` (house rule `bigGin`): with all eleven cards in melds after drawing, the
+  `bigGin` action goes out without a discard and scores the defender's deadwood plus
+  this bonus. The result and its `handEnd` event keep `kind: "gin"` with `big: true`
+  (and `knock.big`), so builds that predate big gin read it as a gin. Refusals:
+  `cardsNoBigGin`, `cardsNotBigGin`. The bot always takes it, and takes the discard
+  that completes it.
+- A build that predates Oklahoma offers a knock by the rules' limit; the server
+  refuses one over the hand's limit. That build shows `cardsKnockTooHigh` as is and
+  `cardsGinOnly` (ace up) as its generic error; the hand stays as it was.
 
 ## Trick-taking (`tricks`)
 

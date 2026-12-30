@@ -345,6 +345,10 @@ export const cards = {
 		discardHint: "Leg hem af om je beurt te beëindigen.",
 		knockHint: "Leg hem af, of klop met {deadwood} losse punten.",
 		ginHint: "Leg hem af en ga gin!",
+		bigGinHint: "Alle elf kaarten zitten in combinaties: ga uit met big gin.",
+		bigGin: "Big gin!",
+		knockLimitNote: "Deze ronde: kloppen met {limit} of minder",
+		ginOnlyNote: "Aas open: deze ronde alleen gin",
 		discardCard: "Afleggen",
 		knock: "Kloppen ({deadwood})",
 		goGin: "Gin!",
@@ -372,6 +376,14 @@ export const cards = {
 		resultYouGin: {
 			one: "Jij gaat gin en scoort {count} punt",
 			other: "Jij gaat gin en scoort {count} punten",
+		},
+		resultBigGin: {
+			one: "{name} gaat big gin en scoort {count} punt",
+			other: "{name} gaat big gin en scoort {count} punten",
+		},
+		resultYouBigGin: {
+			one: "Jij gaat big gin en scoort {count} punt",
+			other: "Jij gaat big gin en scoort {count} punten",
 		},
 		resultKnock: {
 			one: "{name} klopt en scoort {count} punt",
@@ -516,6 +528,8 @@ export const cards = {
 		youKnock: "Jij klopt!",
 		gin: "{name} gaat gin!",
 		youGin: "Jij gaat gin!",
+		bigGin: "{name} gaat big gin!",
+		youBigGin: "Jij gaat big gin!",
 		roundEnd: "{name} is uit. De ronde is voorbij!",
 		youRoundEnd: "Jij bent uit. De ronde is voorbij!",
 		roundEndInOne: "{name} is in één keer uit. Dubbele punten!",
@@ -807,6 +821,10 @@ export const cards = {
 			knock:
 				"Klop als je losse kaarten na het afleggen samen {limit} of minder tellen: je hand gaat open op tafel.",
 			gin: "Gin: helemaal geen losse kaarten. Je scoort de losse punten van je tegenstander plus {bonus}, en die mag niet aanleggen.",
+			oklahoma:
+				"De eerste open kaart bepaalt per ronde tot hoeveel je mag kloppen: de waarde, 10 voor een plaatje. Bij een aas mag alleen gin.",
+			bigGin:
+				"Big gin: zitten na het pakken alle elf kaarten in combinaties, dan ga je uit zonder af te leggen en scoor je de losse punten van je tegenstander plus {bonus}.",
 			layoff:
 				"Na een klop legt de ander losse kaarten aan bij de groepen en rijen van wie klopte.",
 			score: "Wie klopt, scoort het verschil in losse punten.",
@@ -1141,6 +1159,14 @@ export const cards = {
 				matchBonuses: {
 					label: "Partijbonussen",
 					hint: "100 voor de partij, 25 per gewonnen ronde, verdubbeld als de ander niets won.",
+				},
+				oklahoma: {
+					label: "Oklahoma",
+					hint: "De eerste open kaart bepaalt tot hoeveel je die ronde mag kloppen. Bij een aas mag alleen gin.",
+				},
+				bigGin: {
+					label: "Big gin",
+					hint: "Elf kaarten in combinaties na het pakken gaan uit zonder afleggen, voor 31 in plaats van 25.",
 				},
 			},
 		},

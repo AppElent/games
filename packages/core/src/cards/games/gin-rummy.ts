@@ -41,7 +41,7 @@ export const ginRummy = {
 	options: [
 		{ id: "shortMatch", patch: { targetScore: 50 } },
 		// Only gin ends a hand: nobody may knock with deadwood.
-		{ id: "straightGin", patch: { knockLimit: 0 } },
+		{ id: "straightGin", patch: { knockLimit: 0 }, group: "knockLimit" },
 		// The first upcard is offered to the non-dealer, then the dealer.
 		{ id: "upcardPass", patch: { upcardPass: true } },
 		// Game bonus, a box per hand won, and a shutout doubles.
@@ -49,5 +49,9 @@ export const ginRummy = {
 			id: "matchBonuses",
 			patch: { gameBonus: 100, boxBonus: 25, shutout: true },
 		},
+		// The first upcard sets each hand's knock limit; an ace up means gin only.
+		{ id: "oklahoma", patch: { oklahoma: true }, group: "knockLimit" },
+		// Eleven melded cards after drawing go out without a discard.
+		{ id: "bigGin", patch: { bigGinBonus: 31 } },
 	],
 } as const satisfies CardGameDefinition;

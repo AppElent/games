@@ -96,6 +96,9 @@ export const serverErrors = {
 	diceSpotOnOff: "Aan deze tafel speel je niet met precies goed.",
 	cardsKnockTooHigh:
 		"Kloppen mag met {limit} of minder; dit laat {deadwood} over.",
+	cardsGinOnly: "Deze ronde mag alleen gin; dit laat {deadwood} over.",
+	cardsNoBigGin: "Aan deze tafel wordt geen big gin gespeeld.",
+	cardsNotBigGin: "Voor big gin moeten alle elf kaarten in combinaties zitten.",
 	cardsAfterKnock: "Er is geklopt: alleen aanleggen kan nog.",
 	cardsNoUpcard: "De open kaart is niet meer te pakken.",
 	cardsUpcardFirst: "Pak eerst de open kaart of pas.",

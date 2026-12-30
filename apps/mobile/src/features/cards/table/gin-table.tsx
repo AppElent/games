@@ -7,6 +7,7 @@ import {
 	cardName,
 	ginBonusRows,
 	ginHint,
+	ginKnockLimitNote,
 	ginLayoffOrder,
 	ginMeldMarks,
 	ginResultText,
@@ -210,6 +211,7 @@ export function GinTable({
 		round: view.round,
 		target: view.targetScore,
 	});
+	const limitNote = ginKnockLimitNote(view, words);
 
 	const turnText = !live
 		? null
@@ -289,6 +291,15 @@ export function GinTable({
 							<FeltText variant="label" muted testID="cards-round">
 								{handLabel.toUpperCase()}
 							</FeltText>
+							{limitNote && view.knock === null ? (
+								<FeltText
+									variant="caption"
+									style={styles.limitNote}
+									testID="cards-knock-limit"
+								>
+									{limitNote}
+								</FeltText>
+							) : null}
 							{you !== null ? (
 								<Pressable
 									accessibilityRole="button"
@@ -389,8 +400,21 @@ export function GinTable({
 					<View style={styles.actions}>
 						{onAutopilot(table) ? null : (
 							<>
+								{turn.canBigGin ? (
+									<TableButton
+										label={cards.gin.bigGin}
+										disabled={controls.pending}
+										onPress={() => {
+											haptics.moveMade();
+											setSelected([]);
+											controls.act({ type: "bigGin" });
+										}}
+										testID="cards-big-gin"
+									/>
+								) : null}
 								{turn.canKnock ? (
 									<TableButton
+										ghost={turn.canBigGin}
 										label={
 											turn.gin
 												? cards.gin.goGin
@@ -684,6 +708,7 @@ const styles = StyleSheet.create({
 		paddingHorizontal: spacing.lg,
 	},
 	boardSide: { flexShrink: 1, alignItems: "flex-end", gap: spacing.sm },
+	limitNote: { textAlign: "right" },
 	sort: {
 		minHeight: metrics.hitTarget,
 		flexDirection: "row",
