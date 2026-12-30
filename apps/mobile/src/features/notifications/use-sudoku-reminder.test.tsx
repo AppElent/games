@@ -46,7 +46,7 @@ describe("SudokuReminderSync", () => {
 					new RegExp(`^${SUDOKU_REMINDER_ID}-\\d{4}-\\d{2}-\\d{2}$`),
 				),
 				content: expect.objectContaining({
-					title: "Daily puzzle",
+					title: "Daily Sudoku",
 					body: "Today's Sudoku is ready.",
 				}),
 			}),

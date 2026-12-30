@@ -125,7 +125,7 @@ the [mobile runbook](../runbooks/mobile.md).
   [the data model](../../designs/notifications/APP-1238-data-model.md); the web shows
   the same events as a count on the tab title and favicon.
 
-- **Daily puzzle reminder** (iOS and Android, guests too). Off by default; Profile →
+- **Daily Sudoku reminder** (iOS and Android, guests too). Off by default; Profile →
   Notifications turns it on and picks a local time (08:00 at first). The phone
   schedules it itself and keeps the choice on the device; the server never sends
   it. Both get one dated reminder per day for the next 60 days, and none for a

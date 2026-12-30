@@ -20,9 +20,9 @@ import {
 } from "./sudoku-reminder";
 
 const TEXT = {
-	title: "Daily puzzle",
+	title: "Daily Sudoku",
 	body: "Today's Sudoku is ready.",
-	channel: "Daily puzzle reminder",
+	channel: "Daily Sudoku reminder",
 };
 const at = (hour: number, minute = 0) => ({ on: true, hour, minute });
 
@@ -235,11 +235,14 @@ describe.each(["ios", "android"] as const)("syncSudokuReminder on %s", (os) => {
 			expect(item.content.data).toMatchObject({
 				reminder: { zone: currentTimeZone() },
 			});
-		await syncSudokuReminder(at(22), true, { ...TEXT, title: "Dagpuzzel" });
+		await syncSudokuReminder(at(22), true, {
+			...TEXT,
+			title: "Dagelijkse Sudoku",
+		});
 		expect(scheduled).toHaveLength(REMINDER_DAYS);
 		for (const item of scheduled)
 			expect(item.content.data).toMatchObject({
-				reminder: { title: "Dagpuzzel" },
+				reminder: { title: "Dagelijkse Sudoku" },
 			});
 	});
 
