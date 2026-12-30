@@ -358,6 +358,16 @@ describe("POST /clerk/webhook: a Clerk session that ended (APP-2328)", () => {
 		expect(await phones(t)).toEqual([]);
 	});
 
+	it("forgets a phone that registered again from a build that sends no session", async () => {
+		const t = setup();
+		await register(t, HOST_USER, "ExponentPushToken[host-a]", "sess_hostA");
+		// The same phone, back on a build from before APP-2328.
+		await register(t, HOST_USER, "ExponentPushToken[host-a]");
+		const body = sessionEvent("session.ended", HOST_USER, "sess_web");
+		expect((await post(t, body, signed(body))).status).toBe(200);
+		expect(await phones(t)).toEqual([]);
+	});
+
 	it("keeps a phone that moved to a new session since", async () => {
 		const t = setup();
 		await register(t, HOST_USER, "ExponentPushToken[host-a]", "sess_old");
