@@ -218,3 +218,14 @@ export function computerTakes(
 ) {
 	return raceLead(state, color) >= -0.12;
 }
+
+/**
+ * Wraps a backgammon seat mutation so every call says this client plays the
+ * cube. The server will refuse a cube game's seat calls without it: an
+ * installed phone that predates the cube could never answer a double.
+ */
+export function withCubeClient<Args extends object, Result>(
+	mutation: (args: Args & { supportsDoublingCube: true }) => Promise<Result>,
+) {
+	return (args: Args) => mutation({ ...args, supportsDoublingCube: true });
+}

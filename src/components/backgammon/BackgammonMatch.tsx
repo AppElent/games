@@ -9,6 +9,7 @@ import {
 import {
 	backgammonOutcome,
 	canOfferDouble,
+	withCubeClient,
 } from "@arcadeclub/core/backgammon-cube";
 import {
 	DEFAULT_ONLINE_OPTIONS,
@@ -58,12 +59,12 @@ export function BackgammonMatch({
 }) {
 	const { locale, messages } = useI18n();
 	const backgammon = messages.games.backgammon;
-	const rollDice = useMutation(api.backgammon.rollDice);
-	const offerDouble = useMutation(api.backgammon.offerDouble);
-	const answerDouble = useMutation(api.backgammon.answerDouble);
-	const applyMove = useMutation(api.backgammon.applyMove);
-	const endTurn = useMutation(api.backgammon.endTurn);
-	const rematch = useMutation(api.backgammon.rematch);
+	const rollDice = withCubeClient(useMutation(api.backgammon.rollDice));
+	const offerDouble = withCubeClient(useMutation(api.backgammon.offerDouble));
+	const answerDouble = withCubeClient(useMutation(api.backgammon.answerDouble));
+	const applyMove = withCubeClient(useMutation(api.backgammon.applyMove));
+	const endTurn = withCubeClient(useMutation(api.backgammon.endTurn));
+	const rematch = withCubeClient(useMutation(api.backgammon.rematch));
 	const {
 		participantId,
 		seat,

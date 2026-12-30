@@ -45,6 +45,16 @@ import {
 } from "./lib/hostedSession";
 import { scheduleTurnCheck } from "./lib/push";
 
+/**
+ * A backgammon seat call. Current clients say they play the doubling cube; the
+ * server accepts the flag now and will refuse a cube game's call without it
+ * once installed cube-capable phones send it too (APP-2322).
+ */
+const cubeSeatArgs = {
+	...seatArgs,
+	supportsDoublingCube: v.optional(v.boolean()),
+};
+
 /** Rolling and moving wait while a double is waiting for its answer. */
 function requireNoPendingDouble(state: Doc<"backgammonGameStates">) {
 	if (state.cube?.offeredBy) {
@@ -117,7 +127,7 @@ export const createState = mutation({
 });
 
 export const rollDice = mutation({
-	args: seatArgs,
+	args: cubeSeatArgs,
 	handler: async (ctx, args) => {
 		const { session, state } = await loadGame(
 			ctx,
@@ -154,7 +164,7 @@ export const rollDice = mutation({
 
 export const applyMove = mutation({
 	args: {
-		...seatArgs,
+		...cubeSeatArgs,
 		from: v.union(v.number(), v.literal("bar")),
 		to: v.union(v.number(), v.literal("off")),
 	},
@@ -200,7 +210,7 @@ export const applyMove = mutation({
 });
 
 export const endTurn = mutation({
-	args: seatArgs,
+	args: cubeSeatArgs,
 	handler: async (ctx, args) => {
 		const { state } = await loadGame(ctx, "backgammon", args.sessionId);
 		await requireOwnParticipant(ctx, args);
@@ -236,7 +246,7 @@ export const endTurn = mutation({
  * first roll (`phase: "active"`), so the opening roll is never doubled.
  */
 export const offerDouble = mutation({
-	args: seatArgs,
+	args: cubeSeatArgs,
 	returns: v.null(),
 	handler: async (ctx, args) => {
 		const { state } = await loadGame(ctx, "backgammon", args.sessionId);
@@ -276,7 +286,7 @@ export const offerDouble = mutation({
  * from a phone that was offline, is refused rather than settling a later one.
  */
 export const answerDouble = mutation({
-	args: { ...seatArgs, take: v.boolean(), offeredAt: v.number() },
+	args: { ...cubeSeatArgs, take: v.boolean(), offeredAt: v.number() },
 	returns: v.null(),
 	handler: async (ctx, args) => {
 		const { state } = await loadGame(ctx, "backgammon", args.sessionId);
@@ -317,7 +327,7 @@ export const answerDouble = mutation({
 });
 
 export const rematch = mutation({
-	args: seatArgs,
+	args: cubeSeatArgs,
 	handler: async (ctx, args) => {
 		const { state } = await loadGame(ctx, "backgammon", args.sessionId);
 		await requireOwnParticipant(ctx, args);

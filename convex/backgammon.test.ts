@@ -936,9 +936,11 @@ describe("doubling cube", () => {
 		return { sessionId, white, black: joined.participantId };
 	}
 
+	/** A seat call from a current client, which says it plays the cube. */
 	const seat = (sessionId: SessionId, participantId: ParticipantId) => ({
 		sessionId,
 		participantId,
+		...CUBE_CLIENT,
 	});
 
 	/** Answers the double waiting now, naming it as the clients do. */
@@ -1008,7 +1010,10 @@ describe("doubling cube", () => {
 			cubeValue: 2,
 			createdAt: T0 + 1000,
 		});
-		await expectCode(roll(t, sessionId, black), "answerDoubleFirst");
+		await expectCode(
+			t.mutation(api.backgammon.rollDice, seat(sessionId, black)),
+			"answerDoubleFirst",
+		);
 		await expectCode(
 			t.mutation(api.backgammon.endTurn, seat(sessionId, black)),
 			"answerDoubleFirst",
@@ -1031,7 +1036,7 @@ describe("doubling cube", () => {
 		expect(after.moves.at(-1)?.moveType).toBe("take");
 		// Black, who doubled, rolls now and may not double again.
 		fixRandom(DIE_ONE);
-		await roll(t, sessionId, black);
+		await t.mutation(api.backgammon.rollDice, seat(sessionId, black));
 		await arrange(t, after.state._id, {
 			activeColor: "white",
 			dice: [],
@@ -1181,6 +1186,126 @@ describe("doubling cube", () => {
 		expect((await bundle(t, plain.sessionId)).state.blackParticipantId).toBe(
 			plain.black,
 		);
+	});
+
+	describe("the cube flag on seat calls", () => {
+		type Match = Awaited<ReturnType<typeof cubeMatch>>;
+		type Client = { supportsDoublingCube?: boolean };
+
+		/** Every seat mutation, each from a moment it is allowed in. */
+		const calls: Record<
+			string,
+			{
+				prepare?: (t: T, match: Match) => Promise<unknown>;
+				call: (t: T, match: Match, client: Client) => Promise<unknown>;
+			}
+		> = {
+			rollDice: {
+				call: (t, { sessionId, black }, client) =>
+					t.mutation(api.backgammon.rollDice, {
+						sessionId,
+						participantId: black,
+						...client,
+					}),
+			},
+			applyMove: {
+				prepare: (t, { sessionId }) =>
+					arrangeWhiteOneMoveFromWinning(t, sessionId),
+				call: (t, { sessionId, white }, client) =>
+					t.mutation(api.backgammon.applyMove, {
+						sessionId,
+						participantId: white,
+						from: 1,
+						to: "off",
+						...client,
+					}),
+			},
+			endTurn: {
+				prepare: async (t, { sessionId }) => {
+					const { state } = await bundle(t, sessionId);
+					await arrange(t, state._id, { dice: [1, 2], usedDice: [1, 2] });
+				},
+				call: (t, { sessionId, black }, client) =>
+					t.mutation(api.backgammon.endTurn, {
+						sessionId,
+						participantId: black,
+						...client,
+					}),
+			},
+			offerDouble: {
+				call: (t, { sessionId, black }, client) =>
+					t.mutation(api.backgammon.offerDouble, {
+						sessionId,
+						participantId: black,
+						...client,
+					}),
+			},
+			answerDouble: {
+				prepare: (t, { sessionId, black }) =>
+					t.mutation(api.backgammon.offerDouble, seat(sessionId, black)),
+				call: async (t, { sessionId, white }, client) => {
+					const { state } = await bundle(t, sessionId);
+					return await t.mutation(api.backgammon.answerDouble, {
+						sessionId,
+						participantId: white,
+						take: true,
+						offeredAt: state.cube?.offeredAt ?? 0,
+						...client,
+					});
+				},
+			},
+			rematch: {
+				prepare: async (t, { sessionId, white, black }) => {
+					await t.mutation(api.backgammon.offerDouble, seat(sessionId, black));
+					await answer(t, sessionId, white, false);
+				},
+				call: (t, { sessionId, white }, client) =>
+					t.mutation(api.backgammon.rematch, {
+						sessionId,
+						participantId: white,
+						...client,
+					}),
+			},
+		};
+
+		for (const [name, { prepare, call }] of Object.entries(calls)) {
+			it(`plays ${name} in a cube game with the flag, and without it until installed phones send it`, async () => {
+				for (const client of [CUBE_CLIENT, {}]) {
+					const t = setup();
+					const match = await cubeMatch(t);
+					await prepare?.(t, match);
+					const before = await bundle(t, match.sessionId);
+					await call(t, match, client);
+					expect((await bundle(t, match.sessionId)).state).not.toEqual(
+						before.state,
+					);
+				}
+			});
+		}
+
+		it("accepts the flag in a game without the cube, which plays without it as before", async () => {
+			const t = setup();
+			const { sessionId, white, black } = await fullMatch(t);
+			await t.mutation(api.backgammon.rollDice, {
+				sessionId,
+				participantId: white,
+				...CUBE_CLIENT,
+			});
+			await expectCode(
+				t.mutation(api.backgammon.offerDouble, seat(sessionId, white)),
+				"cubeOff",
+			);
+			await arrangeWhiteOneMoveFromWinning(t, sessionId);
+			await t.mutation(api.backgammon.applyMove, {
+				sessionId,
+				participantId: white,
+				from: 1,
+				to: "off",
+				...CUBE_CLIENT,
+			});
+			await t.mutation(api.backgammon.rematch, seat(sessionId, black));
+			expect((await bundle(t, sessionId)).state.phase).not.toBe("finished");
+		});
 	});
 
 	it("starts a rematch with a fresh cube", async () => {
