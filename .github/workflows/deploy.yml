@@ -72,6 +72,16 @@ jobs:
       # (developer-home toolkit/standards/releases.md, "Android pause").
       ANDROID_ENABLED: ${{ vars.ANDROID_ENABLED }}
     steps:
+      # Only main publishes, also from a manual run.
+      # Expressions compare strings ignoring case, so an `if:` on
+      # github.ref would let a branch named `Main` through: check in the shell.
+      - name: Guard ref
+        run: |
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::Preview updates run from main only (got ${GITHUB_REF})."
+            exit 1
+          fi
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0 }
       - uses: ./.github/actions/setup
