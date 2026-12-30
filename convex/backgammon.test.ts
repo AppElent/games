@@ -1188,7 +1188,7 @@ describe("doubling cube", () => {
 		);
 	});
 
-	describe("a seat call from a client that predates the cube", () => {
+	describe("the cube flag on seat calls", () => {
 		type Match = Awaited<ReturnType<typeof cubeMatch>>;
 		type Client = { supportsDoublingCube?: boolean };
 
@@ -1269,72 +1269,19 @@ describe("doubling cube", () => {
 		};
 
 		for (const [name, { prepare, call }] of Object.entries(calls)) {
-			it(`refuses ${name} without the flag, changing nothing, and plays it with the flag`, async () => {
-				const t = setup();
-				const match = await cubeMatch(t);
-				await prepare?.(t, match);
-				const before = await bundle(t, match.sessionId);
-				await expectCode(call(t, match, {}), "updateToPlayCube");
-				await expectCode(
-					call(t, match, { supportsDoublingCube: false }),
-					"updateToPlayCube",
-				);
-				const after = await bundle(t, match.sessionId);
-				expect(after.state).toEqual(before.state);
-				expect(after.moves).toEqual(before.moves);
-				expect(after.session).toEqual(before.session);
-				await call(t, match, CUBE_CLIENT);
-				expect((await bundle(t, match.sessionId)).state).not.toEqual(
-					before.state,
-				);
+			it(`plays ${name} in a cube game with the flag, and without it until installed phones send it`, async () => {
+				for (const client of [CUBE_CLIENT, {}]) {
+					const t = setup();
+					const match = await cubeMatch(t);
+					await prepare?.(t, match);
+					const before = await bundle(t, match.sessionId);
+					await call(t, match, client);
+					expect((await bundle(t, match.sessionId)).state).not.toEqual(
+						before.state,
+					);
+				}
 			});
 		}
-
-		it("refuses moves from a phone whose remembered watcher id later took a seat on web", async () => {
-			const t = setup();
-			const { sessionId } = await signedInHost(t).mutation(
-				api.backgammon.create,
-				{ ...HOSTED, doublingCube: true },
-			);
-			const token = await shareTokenOf(t, sessionId);
-			const account = t.withIdentity({ subject: "user_joiner" });
-			const join = (guestId: string, options: object) =>
-				account.mutation(api.sessions.joinByToken, {
-					shareToken: token,
-					displayName: JOINER_NAME,
-					guestId,
-					...options,
-				});
-			// The old phone watches; the same account then takes the free seat on web.
-			const { participantId: watcher } = await join(guestIdOf("phone"), {
-				asSpectator: true,
-			});
-			const { participantId: player } = await join(
-				guestIdOf("web"),
-				CUBE_CLIENT,
-			);
-			expect(player).toBe(watcher);
-			const { state } = await bundle(t, sessionId);
-			expect(state.blackParticipantId).toBe(watcher);
-			await arrange(t, state._id, { phase: "active", activeColor: "black" });
-			const phone = {
-				sessionId,
-				participantId: watcher,
-				guestId: guestIdOf("phone"),
-			};
-			await expectCode(
-				account.mutation(api.backgammon.rollDice, phone),
-				"updateToPlayCube",
-			);
-			expect((await bundle(t, sessionId)).state.dice).toEqual([]);
-			await account.mutation(api.backgammon.rollDice, {
-				sessionId,
-				participantId: player,
-				guestId: guestIdOf("web"),
-				...CUBE_CLIENT,
-			});
-			expect((await bundle(t, sessionId)).state.dice).not.toEqual([]);
-		});
 
 		it("accepts the flag in a game without the cube, which plays without it as before", async () => {
 			const t = setup();

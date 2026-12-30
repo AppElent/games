@@ -46,27 +46,14 @@ import {
 import { scheduleTurnCheck } from "./lib/push";
 
 /**
- * A backgammon seat call: the client says it plays the doubling cube. Installed
- * phones that predate the cube leave the flag out.
+ * A backgammon seat call. Current clients say they play the doubling cube; the
+ * server accepts the flag now and will refuse a cube game's call without it
+ * once installed cube-capable phones send it too (APP-2322).
  */
 const cubeSeatArgs = {
 	...seatArgs,
 	supportsDoublingCube: v.optional(v.boolean()),
 };
-
-/**
- * Refuses a cube game's seat call from a client that predates the cube. Such a
- * phone has no Take or Pass, so it could never answer a double, even from a
- * seat it reached by remembering a watcher id that later became a player.
- */
-function requireCubeClient(
-	state: Doc<"backgammonGameStates">,
-	args: { supportsDoublingCube?: boolean },
-) {
-	if (state.cube && !args.supportsDoublingCube) {
-		throw gameError("updateToPlayCube");
-	}
-}
 
 /** Rolling and moving wait while a double is waiting for its answer. */
 function requireNoPendingDouble(state: Doc<"backgammonGameStates">) {
@@ -147,7 +134,6 @@ export const rollDice = mutation({
 			"backgammon",
 			args.sessionId,
 		);
-		requireCubeClient(state, args);
 		await requireOwnParticipant(ctx, args);
 		const color = requireTurn(BACKGAMMON_DUEL, state, args.participantId);
 		requireNoPendingDouble(state);
@@ -184,7 +170,6 @@ export const applyMove = mutation({
 	},
 	handler: async (ctx, args) => {
 		const { state } = await loadGame(ctx, "backgammon", args.sessionId);
-		requireCubeClient(state, args);
 		await requireOwnParticipant(ctx, args);
 		const color = requireTurn(BACKGAMMON_DUEL, state, args.participantId);
 		requireNoPendingDouble(state);
@@ -228,7 +213,6 @@ export const endTurn = mutation({
 	args: cubeSeatArgs,
 	handler: async (ctx, args) => {
 		const { state } = await loadGame(ctx, "backgammon", args.sessionId);
-		requireCubeClient(state, args);
 		await requireOwnParticipant(ctx, args);
 		const color = requireTurn(BACKGAMMON_DUEL, state, args.participantId);
 		requireNoPendingDouble(state);
@@ -266,7 +250,6 @@ export const offerDouble = mutation({
 	returns: v.null(),
 	handler: async (ctx, args) => {
 		const { state } = await loadGame(ctx, "backgammon", args.sessionId);
-		requireCubeClient(state, args);
 		await requireOwnParticipant(ctx, args);
 		const color = requireTurn(BACKGAMMON_DUEL, state, args.participantId);
 		const cube = rules(() =>
@@ -307,7 +290,6 @@ export const answerDouble = mutation({
 	returns: v.null(),
 	handler: async (ctx, args) => {
 		const { state } = await loadGame(ctx, "backgammon", args.sessionId);
-		requireCubeClient(state, args);
 		await requireOwnParticipant(ctx, args);
 		if (state.phase === "finished") {
 			throw gameError("gameAlreadyFinished");
@@ -348,7 +330,6 @@ export const rematch = mutation({
 	args: cubeSeatArgs,
 	handler: async (ctx, args) => {
 		const { state } = await loadGame(ctx, "backgammon", args.sessionId);
-		requireCubeClient(state, args);
 		await requireOwnParticipant(ctx, args);
 		await rematchDuel(ctx, BACKGAMMON_DUEL, state, args.participantId, () => {
 			const initialState = createInitialBackgammonState();

@@ -221,8 +221,8 @@ export function computerTakes(
 
 /**
  * Wraps a backgammon seat mutation so every call says this client plays the
- * cube. The server refuses a cube game's seat calls without it: an installed
- * phone that predates the cube could never answer a double.
+ * cube. The server will refuse a cube game's seat calls without it: an
+ * installed phone that predates the cube could never answer a double.
  */
 export function withCubeClient<Args extends object, Result>(
 	mutation: (args: Args & { supportsDoublingCube: true }) => Promise<Result>,

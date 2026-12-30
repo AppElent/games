@@ -1,6 +1,7 @@
 import { createInitialBackgammonState } from "@arcadeclub/core/backgammon";
 import { renderHook } from "@testing-library/react-native";
 import { useMutation } from "convex/react";
+import { getFunctionName } from "convex/server";
 import { useQuery } from "../../../convex/query-cache";
 import { useHeartbeat } from "../../sessions/room/use-heartbeat";
 import { useOnlineMatch } from "./use-online-match";
@@ -77,6 +78,13 @@ it("answers the offer the server shows now, as after a reconnect", async () => {
 });
 
 it("tells the server it plays the cube on every seat call", async () => {
+	const calls = new Map<string, jest.Mock>();
+	jest.mocked(useMutation).mockImplementation((ref) => {
+		const name = getFunctionName(ref);
+		const mock = calls.get(name) ?? jest.fn(async () => null);
+		calls.set(name, mock);
+		return mock as never;
+	});
 	jest.mocked(useQuery).mockReturnValue(bundleWith({ value: 1 }) as never);
 	const { result } = await renderHook(() => useOnlineMatch("s1"));
 	await result.current.roll();
@@ -86,10 +94,20 @@ it("tells the server it plays the cube on every seat call", async () => {
 	await result.current.play({
 		steps: [{ from: 1, to: 2, die: 1, dieIndex: 0 }],
 	});
-	expect(answerDouble).toHaveBeenCalledTimes(5);
-	for (const [args] of answerDouble.mock.calls as unknown as [object][]) {
-		expect(args).toMatchObject({ ...SEAT, supportsDoublingCube: true });
+	const flagged = { ...SEAT, supportsDoublingCube: true };
+	for (const name of [
+		"backgammon:rollDice",
+		"backgammon:offerDouble",
+		"backgammon:endTurn",
+		"backgammon:rematch",
+	]) {
+		expect(calls.get(name)).toHaveBeenCalledWith(flagged);
 	}
+	expect(calls.get("backgammon:applyMove")).toHaveBeenCalledWith({
+		...flagged,
+		from: 1,
+		to: 2,
+	});
 });
 
 it("sends no answer when no offer is waiting", async () => {
