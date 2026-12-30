@@ -11,24 +11,13 @@ import {
 	type TableNews,
 } from "@arcadeclub/core/table-announce";
 import { useEffect, useRef } from "react";
-import { AccessibilityInfo } from "react-native";
+import { speakQueued } from "../../ui/use-spoken-change";
 
 /** Real timers for the shared announcer. */
 const afterMs: Schedule = (run, ms) => {
 	const id = setTimeout(run, ms);
 	return () => clearTimeout(id);
 };
-
-/** Waits for whatever VoiceOver is saying to finish instead of cutting it off. */
-export function speakQueued(text: string) {
-	if (AccessibilityInfo.announceForAccessibilityWithOptions) {
-		AccessibilityInfo.announceForAccessibilityWithOptions(text, {
-			queue: true,
-		});
-	} else {
-		AccessibilityInfo.announceForAccessibility(text);
-	}
-}
 
 /**
  * Reads out each new move and turn change once the table settles. What is on

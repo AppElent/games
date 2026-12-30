@@ -17,6 +17,7 @@ import {
 	useThemedStyles,
 } from "../../../theme";
 import { AppText } from "../../../ui/text";
+import { useSpokenChange } from "../../../ui/use-spoken-change";
 import { DiceRow } from "../board/dice-row";
 
 const NARROW_WIDTH = 300;
@@ -42,6 +43,8 @@ export function TurnPanel({
 	children?: ReactNode;
 }) {
 	const styles = useThemedStyles(createStyles);
+	useSpokenChange(heading);
+	useSpokenChange(message);
 	const [narrow, setNarrow] = useState(false);
 	const window = useWindowDimensions();
 	const actionsFirst =

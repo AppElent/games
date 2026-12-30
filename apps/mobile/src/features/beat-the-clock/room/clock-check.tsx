@@ -9,6 +9,7 @@ import { spacing, type Tokens, useThemedStyles } from "../../../theme";
 import { Button } from "../../../ui/button";
 import { Card } from "../../../ui/card";
 import { AppText } from "../../../ui/text";
+import { useSpokenChange } from "../../../ui/use-spoken-change";
 import { type ClockScreenProps, useClockCopy, WordRow } from "./clock-bits";
 
 function useCheck({ bundle, now }: ClockScreenProps) {
@@ -50,8 +51,18 @@ function RefereeCheck(props: ClockScreenProps) {
 	const { locale, copy, teams } = useClockCopy();
 	const { state, turn, words, flags, done, left, gain, guessed, missed } =
 		useCheck(props);
+	const team = turn ? teams.team(turn.team) : "";
+	const verdict =
+		turn && done
+			? turn.autoConfirmed
+				? fmt(plural(locale, turn.gain ?? 0, copy.check.autoDone), { team })
+				: fmt(plural(locale, turn.gain ?? 0, copy.check.confirmedBy), {
+						team,
+						name: view.name(turn.confirmedBy),
+					})
+			: null;
+	useSpokenChange(verdict);
 	if (!turn) return null;
-	const team = teams.team(turn.team);
 	const busy = room.pending === "confirm";
 	return (
 		<>
@@ -100,18 +111,13 @@ function RefereeCheck(props: ClockScreenProps) {
 					<AppText variant="secondary">{missed.join(" · ")}</AppText>
 				</View>
 			) : null}
-			{done ? (
+			{verdict ? (
 				<AppText
 					variant="body"
 					style={s.centerText}
 					accessibilityLiveRegion="polite"
 				>
-					{turn.autoConfirmed
-						? fmt(plural(locale, turn.gain ?? 0, copy.check.autoDone), { team })
-						: fmt(plural(locale, turn.gain ?? 0, copy.check.confirmedBy), {
-								team,
-								name: view.name(turn.confirmedBy),
-							})}
+					{verdict}
 				</AppText>
 			) : (
 				<>

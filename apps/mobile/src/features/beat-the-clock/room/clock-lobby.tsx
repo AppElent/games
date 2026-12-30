@@ -10,6 +10,7 @@ import { radius, spacing, type Tokens, useThemedStyles } from "../../../theme";
 import { Button } from "../../../ui/button";
 import { Card } from "../../../ui/card";
 import { AppText } from "../../../ui/text";
+import { useSpokenChange } from "../../../ui/use-spoken-change";
 import { useRoomIdentity } from "../../party/components/room-identity";
 import { RoomInvite } from "../../party/components/room-invite";
 import { Avatar } from "../../profile/avatar/avatar";
@@ -37,6 +38,12 @@ export function ClockLobby(props: ClockScreenProps) {
 	const identity = useRoomIdentity(
 		bundle.participants.find((p) => p._id === bundle.viewerId),
 	);
+	const status = view.isHost
+		? null
+		: myTeam === undefined && !view.isWatcher
+			? copy.lobby.statusPick
+			: fmt(copy.lobby.statusWaiting, { host: hostName });
+	useSpokenChange(status);
 
 	return (
 		<>
@@ -140,9 +147,7 @@ export function ClockLobby(props: ClockScreenProps) {
 					style={styles.centerText}
 					accessibilityLiveRegion="polite"
 				>
-					{myTeam === undefined && !view.isWatcher
-						? copy.lobby.statusPick
-						: fmt(copy.lobby.statusWaiting, { host: hostName })}
+					{status}
 				</AppText>
 			)}
 			<AppText variant="caption" style={styles.centerText}>
@@ -157,6 +162,13 @@ export function ClockLate(props: ClockScreenProps) {
 	const { bundle, view } = props;
 	const { copy, teams } = useClockCopy();
 	const picked = view.myPendingTeam ?? view.myTeam;
+	const status =
+		picked === undefined
+			? copy.lobby.statusPick
+			: fmt(copy.lobby.statusLate, {
+					team: teams.team(bundle.state.turn?.team ?? 0),
+				});
+	useSpokenChange(status);
 	return (
 		<>
 			<View style={styles.gap}>
@@ -175,11 +187,7 @@ export function ClockLate(props: ClockScreenProps) {
 				style={styles.centerText}
 				accessibilityLiveRegion="polite"
 			>
-				{picked === undefined
-					? copy.lobby.statusPick
-					: fmt(copy.lobby.statusLate, {
-							team: teams.team(bundle.state.turn?.team ?? 0),
-						})}
+				{status}
 			</AppText>
 		</>
 	);

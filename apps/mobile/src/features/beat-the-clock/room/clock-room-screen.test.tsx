@@ -15,7 +15,7 @@ import { messages } from "@arcadeclub/core/messages";
 import { mulberry32 } from "@arcadeclub/core/random";
 import { act, fireEvent, screen } from "@testing-library/react-native";
 import { getFunctionName } from "convex/server";
-import { Alert } from "react-native";
+import { AccessibilityInfo, Alert } from "react-native";
 import { renderScreen } from "../../../../test/render-screen";
 import { takeReturnTarget } from "../../../auth/return-target";
 import { useQuery } from "../../../convex/query-cache";
@@ -124,7 +124,8 @@ function wordsFor(state: ClockState, viewer: string, describer: string) {
 		: null;
 }
 
-function openRoom(
+/** Answers the room's queries with this state, as this viewer sees it. */
+function serve(
 	state: ClockState,
 	viewer: string,
 	describer = "",
@@ -164,7 +165,20 @@ function openRoom(
 		participantId: viewer as never,
 		gameType: "beat-the-clock",
 	});
+}
+
+function openRoom(...args: Parameters<typeof serve>) {
+	serve(...args);
 	return renderScreen(<ClockRoomScreen sessionId="session-1" />);
+}
+
+/** Moves an open room on to a new state, as a fresh query answer would. */
+async function moveOn(
+	room: Awaited<ReturnType<typeof openRoom>>,
+	...args: Parameters<typeof serve>
+) {
+	serve(...args);
+	await room.rerender(<ClockRoomScreen sessionId="session-1" />);
 }
 
 const tray = () => screen.getAllByLabelText(/^React with/);
@@ -434,5 +448,60 @@ describe("ClockRoomScreen", () => {
 		await openRoom(over, "Ann");
 		expect(screen.getByTestId("clock-play-again")).toBeTruthy();
 		expectTrayOn();
+	});
+
+	describe("VoiceOver", () => {
+		let announce: jest.SpyInstance;
+		beforeEach(() => {
+			announce = jest
+				.spyOn(AccessibilityInfo, "announceForAccessibilityWithOptions")
+				.mockImplementation(() => {});
+		});
+		afterEach(() => announce.mockRestore());
+		const spoken = () => announce.mock.calls.map(([text]) => text);
+
+		it("lobby: reads the status line once when it changes, not on open", async () => {
+			let unpicked = createClockState({
+				...CLOCK_DEFAULTS,
+				packId: "pack",
+				locale: "en",
+			});
+			for (const [index, id] of PLAYERS.entries())
+				if (id !== "Bob") unpicked = pickTeam(unpicked, id, index < 2 ? 0 : 1);
+			const room = await openRoom(unpicked, "Bob");
+			expect(spoken()).toEqual([]);
+			await moveOn(room, lobby(), "Bob");
+			await moveOn(room, lobby(), "Bob");
+			expect(spoken()).toEqual([
+				copy.lobby.statusWaiting.replace("{host}", "Ann"),
+			]);
+			expect(announce).toHaveBeenCalledWith(expect.any(String), {
+				queue: true,
+			});
+		});
+
+		it("check: the verdict once, then the next turn as a new stage", async () => {
+			const live = describing();
+			const checking = send(live.state, live.describer, ago(3_000));
+			const room = await openRoom(checking, live.referee, live.describer);
+			expect(spoken()).toEqual([]);
+
+			const confirmed = confirm(checking, live.referee, Date.now());
+			await moveOn(room, confirmed, live.referee, live.describer);
+			await moveOn(room, confirmed, live.referee, live.describer);
+			expect(spoken()).toHaveLength(1);
+			expect(spoken()[0]).toContain(live.referee);
+		});
+
+		it("turn: the header's new turn is read out when the check opens", async () => {
+			const live = describing();
+			const room = await openRoom(live.state, live.referee, live.describer);
+			expect(spoken()).toEqual([]);
+			const checking = send(live.state, live.describer, Date.now());
+			await moveOn(room, checking, live.referee, live.describer);
+			expect(spoken()).toEqual([
+				copy.meta.check.replace("{turn}", String(checking.turnNumber)),
+			]);
+		});
 	});
 });

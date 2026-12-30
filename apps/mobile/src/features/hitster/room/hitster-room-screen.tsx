@@ -11,7 +11,7 @@ import {
 } from "@arcadeclub/core/hitster";
 import { useKeepAwake } from "expo-keep-awake";
 import { useEffect, useState } from "react";
-import { AccessibilityInfo, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { haptics } from "../../../feedback/haptics";
 import { fmt, plural, useI18n } from "../../../i18n";
 import { spacing, useTokens } from "../../../theme";
@@ -21,6 +21,7 @@ import { Notice } from "../../../ui/notice";
 import { Screen } from "../../../ui/screen";
 import { AppText } from "../../../ui/text";
 import { useResetOnChange } from "../../../ui/use-reset-on-change";
+import { useSpokenChange } from "../../../ui/use-spoken-change";
 import {
 	playsWithOthers,
 	useAskForPushOnStart,
@@ -173,6 +174,13 @@ function HitsterRoomLoaded({
 		: config.tokenCap > 0 && view.isPlaying
 			? plural(locale, view.myTokens, copy.bits.tokens.count)
 			: null;
+
+	// Who plays, and the reveal: each is a new stage of the game, read out on
+	// both platforms because the header has no live region.
+	useSpokenChange(live.phase === "lobby" ? null : status, {
+		liveRegion: false,
+	});
+	useSpokenChange(tokenLine);
 
 	const reacting = live.phase !== "lobby";
 	return (
@@ -444,15 +452,16 @@ function HitsterRoomLoaded({
 
 /**
  * Says where the active player is looking as it moves: the marker remounts in
- * each gap, so it cannot announce itself.
+ * each gap, so it cannot announce itself. It waits its turn behind the other
+ * announcements instead of cutting them off.
  */
 function useWatchedGapAnnouncement(
 	marker: { label: string; position: string } | undefined,
 ) {
-	const spoken = marker ? `${marker.label}, ${marker.position}` : undefined;
-	useEffect(() => {
-		if (spoken) AccessibilityInfo.announceForAccessibility(spoken);
-	}, [spoken]);
+	useSpokenChange(marker ? `${marker.label}, ${marker.position}` : null, {
+		onMount: true,
+		liveRegion: false,
+	});
 }
 
 const styles = StyleSheet.create({
