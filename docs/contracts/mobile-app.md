@@ -117,7 +117,9 @@ the [mobile runbook](../runbooks/mobile.md).
   requests), saved on the account. The token is registered for the signed-in account
   with the app's language, and released with the server's release key on
   sign-out (`push-provider.tsx`; sign-out waits a few seconds at most, and a
-  release that did not land is retried by `PushReleaseRetry`). A tap opens the room, joins
+  release that did not land is retried by `PushReleaseRetry`). It names its Clerk
+  session too, so a session ended elsewhere (another device, the account portal)
+  drops the phone on the server ([auth](auth.md)). A tap opens the room, joins
   an invite's room straight away (the join screen with the reason when the code
   no longer works), or opens Profile. The server rules are in
   [the data model](../../designs/notifications/APP-1238-data-model.md); the web shows

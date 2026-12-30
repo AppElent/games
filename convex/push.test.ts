@@ -264,6 +264,31 @@ describe("registerDevice and releaseDevice", () => {
 		expect(await tokensOf(t, BOB)).toEqual([HOST_TOKEN]);
 	});
 
+	it("labels the row with the phone's Clerk session, and refuses one that is not a session id", async () => {
+		const t = setup();
+		const call = (sessionId?: string) =>
+			as(t, HOST_USER).mutation(api.push.registerDevice, {
+				token: HOST_TOKEN,
+				platform: "ios",
+				locale: "en",
+				expectedUserId: HOST_USER,
+				sessionId,
+			});
+		const sessionOf = () =>
+			t.run(async (ctx) =>
+				(await ctx.db.query("pushTokens").collect()).map(
+					(row) => row.sessionId,
+				),
+			);
+		const key = (await call("sess_abc123")).releaseKey;
+		expect(await sessionOf()).toEqual(["sess_abc123"]);
+		// Signed in again on the same phone: the new session, the same key.
+		expect((await call("sess_def456")).releaseKey).toBe(key);
+		expect(await sessionOf()).toEqual(["sess_def456"]);
+		await expectCode(call("not a session"), "pushTokenInvalid");
+		expect(await sessionOf()).toEqual(["sess_def456"]);
+	});
+
 	it("keeps an account's newest ten phones", async () => {
 		const t = setup();
 		for (let phone = 0; phone < 12; phone++) {

@@ -207,6 +207,17 @@ every Convex call. The UI in `src/lib/auth` is copied from the shared
   (`convex/lib/clerkWebhook.ts`): missing headers get 400, a bad or stale signature
   401, an unset secret 500, all with no side effects. Other event types and repeat
   deliveries return 200 and do nothing. An open game does not hold back this purge.
+- The same route's `session.ended`, `session.removed` and `session.revoked` (APP-2328)
+  delete that account's push registrations (`pushTokens`) made under that Clerk
+  session (`push.forgetSession`), so a phone signed out on another device or revoked
+  in the account portal stops getting pushes even if the app never opens again. The
+  phone names its session when it registers (`push.registerDevice`'s `sessionId`;
+  the shared `convex` token carries none), and it only ever labels the caller's own
+  row. A row from a build that sent no session goes on any session end of its
+  account; a phone still signed in registers again when it next opens. A session
+  event without `data.id` or `data.user_id` gets 400; one that matches no rows, a
+  repeat, or another account's session id changes nothing. The Clerk endpoint must be
+  subscribed to these three events besides `user.deleted`.
 - "Download my data" on `/account` (`src/components/account/ExportData.tsx`) and the
   app's Profile run the same steps, `@arcadeclub/core/account-export`: every page of
   `account.exportMyData` (what each table exports: `convex/lib/accountExport.ts`),
