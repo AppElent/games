@@ -5,6 +5,7 @@ import { act, fireEvent, screen } from "@testing-library/react-native";
 import { useConvexConnectionState } from "convex/react";
 import { getFunctionName } from "convex/server";
 import {
+	AccessibilityInfo,
 	Alert,
 	PanResponder,
 	type PanResponderGestureState,
@@ -595,6 +596,76 @@ describe("HitsterRoomScreen", () => {
 				),
 			).toBeTruthy();
 		});
+		it("VoiceOver: the gap being watched, the next stage and the recap wait in one queue", async () => {
+			const queued = jest
+				.spyOn(AccessibilityInfo, "announceForAccessibilityWithOptions")
+				.mockImplementation(() => {});
+			const plain = jest
+				.spyOn(AccessibilityInfo, "announceForAccessibility")
+				.mockImplementation(() => {});
+			queued.mockClear();
+			plain.mockClear();
+			const turn = {
+				viewer: "Cy",
+				phase: "nowPlaying",
+				participants: players,
+				state: {
+					packId: pack.id,
+					activeIndex: 1,
+					roundStartedAt: 300,
+					timelines,
+					previewGap: {
+						participantId: "Bob",
+						turnStartedAt: 300,
+						dropIndex: 1,
+					},
+				},
+			};
+			const view = await openRoom(turn);
+			const said = () => queued.mock.calls.map(([text]) => text as string);
+			expect(said()).toHaveLength(1);
+			expect(said()[0]).toContain(
+				messages.en.games.hitster.bits.timeline.lookingHere.replace(
+					"{name}",
+					"Bob",
+				),
+			);
+
+			serveRoom({
+				...turn,
+				phase: "reveal",
+				state: {
+					...turn.state,
+					previewGap: undefined,
+					timelines: [
+						timelines[0],
+						{ participantId: "Bob", cardIds: [second.id, third.id] },
+						timelines[2],
+					],
+					lastRecap: {
+						roundNumber: 1,
+						cardId: third.id,
+						activeParticipantId: "Bob",
+						placementCorrect: true,
+						cardWonByParticipantId: "Bob",
+						tokenChanges: [],
+						stealResults: [],
+					},
+				},
+			});
+			await view.rerender(<HitsterRoomScreen sessionId="session-1" />);
+			const [, ...reveal] = said();
+			expect(reveal).toHaveLength(2);
+			expect(reveal).toContain(stage.statusRevealed.replace("{round}", "1"));
+			const recapSpoken = reveal.find((text) => text.includes(third.title));
+			expect(recapSpoken).toContain(recap.wonByName.replace("{name}", "Bob"));
+			expect(plain).not.toHaveBeenCalled();
+			for (const call of queued.mock.calls)
+				expect(call[1]).toEqual({ queue: true });
+			queued.mockRestore();
+			plain.mockRestore();
+		});
+
 		it("reveal: the song, who won it and the standings", async () => {
 			await openRoom({
 				viewer: "Cy",

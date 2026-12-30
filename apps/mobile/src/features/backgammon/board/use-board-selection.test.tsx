@@ -137,14 +137,16 @@ describe("dragging a checker", () => {
 		expect(played()).toEqual(["checkerLifted", "checkerHit"]);
 	});
 
-	it("rejects an illegal drop with a sentence, read out, until the next press", async () => {
+	it("rejects an illegal drop with a sentence, until the next press", async () => {
+		// The turn panel reads the sentence out; the hook itself stays quiet,
+		// so TalkBack doesn't hear it twice (APP-979).
 		const announce = jest.spyOn(AccessibilityInfo, "announceForAccessibility");
 		const { result, onPlan } = await setup(rolled([5, 3]));
 		await act(() => void result.current.liftChecker(8));
 		await act(() => void result.current.dropChecker(1));
 		expect(onPlan).not.toHaveBeenCalled();
 		expect(result.current.notice).toBe("Point 1 is blocked.");
-		expect(announce).toHaveBeenCalledWith("Point 1 is blocked.");
+		expect(announce).not.toHaveBeenCalled();
 		await act(() => void result.current.liftChecker(8));
 		expect(result.current.notice).toBeNull();
 		await act(() => void result.current.dropChecker(4));

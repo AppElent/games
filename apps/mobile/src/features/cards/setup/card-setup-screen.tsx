@@ -23,8 +23,7 @@ import {
 import { gameErrorMessage } from "@arcadeclub/core/errors";
 import { initialHouseRules, setHouseRule } from "@arcadeclub/core/table-engine";
 import { useRouter } from "expo-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Platform } from "react-native";
+import { useCallback, useMemo, useState } from "react";
 import { haptics } from "../../../feedback/haptics";
 import { playerCount, plural, useI18n } from "../../../i18n";
 import { Button } from "../../../ui/button";
@@ -33,6 +32,7 @@ import { ChoiceList } from "../../../ui/choice-list";
 import { Notice } from "../../../ui/notice";
 import { SwitchRow } from "../../../ui/switch-row";
 import { AppText } from "../../../ui/text";
+import { useSpokenChange } from "../../../ui/use-spoken-change";
 import { onlineSessionHref } from "../../play/app-games";
 import { GameScreen } from "../../play/game-header";
 import { OnlineScreenFrame } from "../../sessions/components/online-screen-frame";
@@ -44,7 +44,6 @@ import {
 	SetupSection,
 	StrengthField,
 } from "../../table/setup-fields";
-import { speakQueued } from "../../table/use-table-announcer";
 import { PlayingCard } from "../deck/playing-card";
 import { RulesSheet } from "../deck/rules-sheet";
 import { useCardWords } from "../deck/use-card-words";
@@ -248,17 +247,4 @@ function Setup({
 			/>
 		</>
 	);
-}
-
-/**
- * Reads out a line when it changes, not when the screen opens. Android hears
- * it through the live region; iOS has none, so VoiceOver is told directly.
- */
-function useSpokenChange(text: string | null) {
-	const shown = useRef(text);
-	useEffect(() => {
-		if (text === shown.current) return;
-		shown.current = text;
-		if (text !== null && Platform.OS === "ios") speakQueued(text);
-	}, [text]);
 }

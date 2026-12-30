@@ -1,7 +1,7 @@
 import { createInitialBackgammonState } from "@arcadeclub/core/backgammon";
 import { messages } from "@arcadeclub/core/messages";
 import { fireEvent, screen } from "@testing-library/react-native";
-import { Dimensions } from "react-native";
+import { AccessibilityInfo, Dimensions } from "react-native";
 import { renderScreen } from "../../../../test/render-screen";
 import { MatchPanel } from "./match-panel";
 
@@ -102,5 +102,22 @@ describe("match panel actions on a landscape phone", () => {
 		screenOf(430, 932, 2);
 		await renderScreen(panel({ value: 1, onDouble: jest.fn() }, true, HINT));
 		expect(actionsBeforeMessage()).toBe(false);
+	});
+});
+
+describe("match panel with VoiceOver", () => {
+	it("reads a new message on iOS once, and not the one it opens with", async () => {
+		const announce = jest
+			.spyOn(AccessibilityInfo, "announceForAccessibilityWithOptions")
+			.mockImplementation(() => {});
+		announce.mockClear();
+		const view = await renderScreen(panel(undefined, true, null));
+		expect(announce).not.toHaveBeenCalled();
+		await view.rerender(panel(undefined, true, "Point 1 is blocked."));
+		await view.rerender(panel(undefined, true, "Point 1 is blocked."));
+		expect(announce.mock.calls).toEqual([
+			["Point 1 is blocked.", { queue: true }],
+		]);
+		announce.mockRestore();
 	});
 });

@@ -20,6 +20,7 @@ import { Card } from "../../../ui/card";
 import { Notice } from "../../../ui/notice";
 import { Screen } from "../../../ui/screen";
 import { AppText } from "../../../ui/text";
+import { useSpokenChange } from "../../../ui/use-spoken-change";
 import {
 	playsWithOthers,
 	useAskForPushOnStart,
@@ -107,6 +108,38 @@ function ClockRoomLoaded({
 	const hostName = view.name(session.hostParticipantId);
 	const running = state.phase === "describing" || state.phase === "timeUp";
 
+	const notice =
+		view.noticeActive && state.notice && state.phase === "ready"
+			? state.notice.kind === "skipped"
+				? fmt(copy.turn.skipped, {
+						host: hostName,
+						team: teams.team(state.turn?.team ?? 0),
+					})
+				: fmt(copy.turn.skippedShort, {
+						team: teams.team(state.notice.team),
+					})
+			: null;
+	useSpokenChange(notice);
+	// The header names the turn, the check and the round's end: each is a new
+	// stage of the game, read out on both platforms because the header has no
+	// live region. The lobby's settings and a plain score screen, which still
+	// names the turn just checked, stay quiet.
+	const stage = clockMeta(state, view.screen, copy);
+	const quietStage =
+		state.phase === "lobby" ||
+		(view.screen === "score" && state.roundOutcome === "none");
+	useSpokenChange(quietStage ? null : stage, { liveRegion: false });
+	// The clock stands still while paused, so the time in it doesn't tick.
+	const pausedBody = state.paused
+		? running
+			? fmt(copy.paused.body, {
+					host: hostName,
+					time: clockTime(secondsLeft(state, now)),
+				})
+			: fmt(copy.paused.bodyNoClock, { host: hostName })
+		: null;
+	useSpokenChange(pausedBody && `${copy.paused.title}. ${pausedBody}`);
+
 	const reacting = state.phase !== "lobby";
 	// The describer can't react while holding the words, and needs the whole
 	// screen for them and End turn early, so their tray steps aside (APP-2243).
@@ -148,7 +181,7 @@ function ClockRoomLoaded({
 							(p) => p._id === (state.turn?.describerId ?? bundle.viewerId),
 						)}
 						detail={[
-							clockMeta(state, view.screen, copy),
+							stage,
 							session.joinCode && (!view.isHost || reacting)
 								? fmt(copy.roomCode, { code: session.joinCode })
 								: null,
@@ -162,35 +195,21 @@ function ClockRoomLoaded({
 							viewerId={bundle.viewerId}
 						/>
 					)}
-					{view.noticeActive && state.notice && state.phase === "ready" ? (
+					{notice ? (
 						<AppText
 							variant="secondary"
 							tone="default"
 							style={s.note}
 							accessibilityLiveRegion="polite"
 						>
-							{state.notice.kind === "skipped"
-								? fmt(copy.turn.skipped, {
-										host: hostName,
-										team: teams.team(state.turn?.team ?? 0),
-									})
-								: fmt(copy.turn.skippedShort, {
-										team: teams.team(state.notice.team),
-									})}
+							{notice}
 						</AppText>
 					) : null}
-					{state.paused ? (
+					{pausedBody ? (
 						<Card>
 							<View style={s.gap} accessibilityLiveRegion="polite">
 								<AppText variant="title">{copy.paused.title}</AppText>
-								<AppText variant="secondary">
-									{running
-										? fmt(copy.paused.body, {
-												host: hostName,
-												time: clockTime(secondsLeft(state, now)),
-											})
-										: fmt(copy.paused.bodyNoClock, { host: hostName })}
-								</AppText>
+								<AppText variant="secondary">{pausedBody}</AppText>
 								{view.isHost ? (
 									<Button
 										label={copy.menu.resume}

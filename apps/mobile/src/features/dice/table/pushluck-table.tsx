@@ -32,6 +32,7 @@ import { Card } from "../../../ui/card";
 import { Notice } from "../../../ui/notice";
 import { Screen } from "../../../ui/screen";
 import { AppText } from "../../../ui/text";
+import { useSpokenChange } from "../../../ui/use-spoken-change";
 import { usePresenceNow } from "../../sessions/room/use-presence-now";
 import { useTableAnnouncer } from "../../table/use-table-announcer";
 import { DiceRulesSheet } from "../rules/dice-rules-sheet";
@@ -183,6 +184,7 @@ function PushTray({
 						name: diceSeatName(dice, table, view.turn),
 					});
 	useTableAnnouncer(news, turnText);
+	useSpokenChange(problem);
 
 	return (
 		<Card>
