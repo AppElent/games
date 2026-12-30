@@ -113,7 +113,7 @@ it("sends nothing without a seat, and stops on unmount", async () => {
 	rerender({ seat: SEAT });
 	expect(convex.beat).toHaveBeenCalledTimes(1);
 	unmount();
-	await show("hidden");
 	await act(async () => vi.advanceTimersByTime(HEARTBEAT_MS));
+	await show("visible");
 	expect(convex.beat).toHaveBeenCalledTimes(1);
 });
