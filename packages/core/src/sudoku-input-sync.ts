@@ -8,7 +8,11 @@
  * - At sign-in (no mark for this account yet), the device offers its settings
  *   with `claim` (a change already waiting for that account, if any): the
  *   server keeps them only when the account has none, and returns the
- *   account's settings either way, which the device takes.
+ *   account's settings either way, which the device takes. A claim carries a
+ *   token too, so a device whose claim answer was lost recognises its own
+ *   claim and still sends a change made meanwhile (APP-2341).
+ * - When the account has no settings although the device claimed for it (its
+ *   Arcade Club data was deleted), the device claims again.
  * - A change while signed in is kept locally first and copied into the mark
  *   as pending, then sent with `set`. A pending change survives an app kill
  *   and a sign-out, and goes out on the next run for its account, so a change
@@ -68,14 +72,16 @@ export type SudokuInputSyncStorage = {
 
 export type SudokuInputCloud = {
 	/**
-	 * Saves `settings` unless the account has some; returns the account's.
-	 * Both calls name the account, so the server refuses one that reaches it
-	 * after a switch to another account.
+	 * Saves `settings` with `token` unless the account has some; returns the
+	 * account's, with the token of the claim or change saved last. Both calls
+	 * name the account, so the server refuses one that reaches it after a
+	 * switch to another account.
 	 */
 	claim(
 		settings: SudokuInputSettings,
+		token: string,
 		userId: string,
-	): Promise<SudokuInputAccount>;
+	): Promise<SudokuInputAccount & { token?: string }>;
 	/**
 	 * Saves a change made on revision `base` if the account is still at it,
 	 * keeping `token` with it; otherwise (`applied: false`) returns the
@@ -164,6 +170,8 @@ export function createSudokuInputSettingsStore(
 	let again = false;
 	type Active = { userId: string; cloud: SudokuInputCloud };
 	let latest: Active | null = null;
+	/** The claim on its way, whose token a change made meanwhile remembers. */
+	let claiming: { userId: string; token: string } | null = null;
 
 	function put(next: SudokuInputSettings) {
 		if (sameSudokuInputSettings(settings, next)) return;
@@ -228,14 +236,33 @@ export function createSudokuInputSettingsStore(
 		// A change already waiting for this account was made before the device
 		// knew its settings: it is what the device offers, never a guest's.
 		const waiting = markOf(userId)?.pending;
-		const account = await cloud.claim(waiting?.settings ?? settings, userId);
+		// The claim carries the waiting change's token, or a new one. A change
+		// made while it is on its way remembers that token as sent, so the next
+		// run recognises this claim if its answer is lost.
+		const token = waiting?.token ?? newToken();
+		claiming = { userId, token };
+		let account: SudokuInputAccount & { token?: string };
+		try {
+			account = await cloud.claim(waiting?.settings ?? settings, token, userId);
+		} finally {
+			claiming = null;
+		}
 		// The player signed out or switched account during the claim: the
 		// answer is stale, and the next sign-in claims again.
 		if (latest?.userId !== userId) return;
 		const now = markOf(userId);
-		if (now?.pending && now.pending.id !== waiting?.id) {
-			// A change made during the claim is newer than what the account
-			// holds: it goes out next, on the revision the claim returned.
+		// The account holds a claim this device sent earlier whose answer was
+		// lost: a change waiting here that is not that claim came after it.
+		const mine =
+			account.token !== undefined && (now?.sent ?? []).includes(account.token);
+		if (
+			now?.pending &&
+			(now.pending.id !== waiting?.id ||
+				(mine && now.pending.token !== account.token))
+		) {
+			// A change made during the claim, or during an earlier claim whose
+			// answer was lost, is newer than what the account holds: it goes out
+			// next, on the revision the claim returned.
 			setMark({
 				account: userId,
 				known: account.revision,
@@ -275,6 +302,10 @@ export function createSudokuInputSettingsStore(
 			// takes the mark.
 			const mine = markOf(userId);
 			const known = mine?.known ?? 0;
+			let sent = mine?.sent;
+			if (claiming?.userId === userId && !sent?.includes(claiming.token)) {
+				sent = [...(sent ?? []), claiming.token].slice(-SENT_KEPT);
+			}
 			setMark({
 				account: userId,
 				known,
@@ -284,20 +315,27 @@ export function createSudokuInputSettingsStore(
 					id: (mine?.pending?.id ?? 0) + 1,
 					token: newToken(),
 				},
-				...(mine?.sent ? { sent: mine.sent } : {}),
+				...(sent ? { sent } : {}),
 			});
 		},
 		/**
 		 * The account's settings as the server reports them (null when it has
 		 * none). Taken unless this device has not claimed for the account yet
-		 * or holds a change still on its way.
+		 * or holds a change still on its way. Returns true when the account has
+		 * none although this device claimed for it, as after its Arcade Club
+		 * data was deleted: the mark is then unclaimed again, and `sync` claims
+		 * with this device's settings.
 		 */
-		applyAccount(account: SudokuInputAccount | null, userId: string) {
-			if (!account) return;
+		applyAccount(account: SudokuInputAccount | null, userId: string): boolean {
 			const mine = markOf(userId);
-			if (!mine || mine.known === 0 || mine.pending) return;
+			if (!mine || mine.known === 0 || mine.pending) return false;
+			if (!account) {
+				setMark({ account: userId, known: 0 });
+				return true;
+			}
 			setMark({ account: userId, known: account.revision });
 			put(normalizeSudokuInputSettings(account.settings));
+			return false;
 		},
 		/**
 		 * Who is signed in now (null: nobody). Call it as soon as that changes,

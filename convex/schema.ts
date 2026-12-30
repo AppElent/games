@@ -626,8 +626,9 @@ export default defineSchema({
 		// another device's, such as an offline one or a replay after a lost
 		// answer, does not replace it.
 		revision: v.number(),
-		// The device's token for the change saved last (none after a claim), so
-		// a device whose answer was lost knows the change was its own.
+		// The device's token for the claim or change saved last (none from a
+		// claim by a build before APP-2341), so a device whose answer was lost
+		// knows the claim or change was its own.
 		token: v.optional(v.string()),
 		updatedAt: v.number(),
 	}).index("by_user", ["userId"]),

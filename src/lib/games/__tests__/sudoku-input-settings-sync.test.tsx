@@ -134,8 +134,33 @@ describe("Sudoku input settings on the web", () => {
 		expect(backend.calls).toEqual([
 			{
 				name: "sudokuSettings:claimInputSettings",
-				args: { settings: TOP_RIGHT, expectedSubject: "user_eric" },
+				args: {
+					settings: TOP_RIGHT,
+					token: expect.any(String),
+					expectedSubject: "user_eric",
+				},
 			},
+		]);
+	});
+
+	it("claims again once the account's Arcade Club data was deleted", async () => {
+		mod.saveSudokuInputSettings(TOP_RIGHT);
+		backend.userId = "user_eric";
+		const { rerender } = render(<mod.SudokuInputSettingsSync />);
+		await waitFor(() =>
+			expect(backend.account).toEqual({ settings: TOP_RIGHT, revision: 1 }),
+		);
+		// The live query shows the claimed row, then none once it is deleted
+		// from the account portal.
+		rerender(<mod.SudokuInputSettingsSync />);
+		backend.account = null;
+		rerender(<mod.SudokuInputSettingsSync />);
+		await waitFor(() =>
+			expect(backend.account).toEqual({ settings: TOP_RIGHT, revision: 1 }),
+		);
+		expect(backend.calls.map((call) => call.name)).toEqual([
+			"sudokuSettings:claimInputSettings",
+			"sudokuSettings:claimInputSettings",
 		]);
 	});
 
