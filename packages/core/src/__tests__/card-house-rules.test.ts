@@ -13,7 +13,12 @@ import {
 } from "../cards/engine";
 import type { GinState } from "../cards/gin";
 import { buildMeld } from "../cards/melds";
-import type { RummyRules, RummyState } from "../cards/rummy";
+import {
+	discardPlan,
+	everyMeld,
+	type RummyRules,
+	type RummyState,
+} from "../cards/rummy";
 import type { SheddingRules, SheddingState } from "../cards/shedding";
 import {
 	houseRuleLabel,
@@ -1403,6 +1408,145 @@ describe("jokeren: rare legal lines the planner finds", () => {
 			discard: ["S7#0"],
 		});
 		expect(botTurn(options, start).roundWinner).toBe(0);
+	});
+
+	it("opens, then makes two swaps to lay the card it took (APP-2350)", () => {
+		const start = state(
+			options,
+			[
+				"C2#0",
+				"C2#1",
+				"H4#0",
+				"H4#1",
+				"D6#0",
+				"D6#1",
+				"S10#0",
+				"HQ#0",
+				"DQ#0",
+				"CK#0",
+				"CJ#0",
+				"CQ#0",
+				"C8#0",
+			],
+			{
+				melds: [
+					meld(["HJ#0", "JK#0", "HK#0"], 1),
+					meld(["DJ#0", "JK#1", "DK#0"], 2),
+				],
+				nextMeldId: 3,
+				discard: ["S7#0"],
+			},
+		);
+		const took = act("jokeren", options, start, 0, { type: "takeDiscard" });
+		expect(discardPlan(jokerenRules, took, 0, took.hands[0], "S7#0")).toEqual({
+			melds: [["CJ#0", "CQ#0", "CK#0"]],
+			swaps: [{ meldId: 1, card: "HQ#0" }],
+		});
+		const opened = act("jokeren", options, took, 0, {
+			type: "layDown",
+			melds: [["CJ#0", "CQ#0", "CK#0"]],
+			swaps: [{ meldId: 1, card: "HQ#0" }],
+		});
+		expect(
+			discardPlan(jokerenRules, opened, 0, opened.hands[0], "S7#0"),
+		).toEqual({ swaps: [{ meldId: 2, card: "DQ#0" }] });
+		const swapped = act("jokeren", options, opened, 0, {
+			type: "layDown",
+			swaps: [{ meldId: 2, card: "DQ#0" }],
+		});
+		const laid = act("jokeren", options, swapped, 0, {
+			type: "layDown",
+			melds: [["S7#0", "JK#0", "JK#1", "S10#0"]],
+		});
+		expect(laid.discardUsed).toBe(true);
+		expect(botTurn(options, start).turn).toBe(1);
+	});
+
+	it("lists runs where two spare jokers stand in for real cards (APP-2350)", () => {
+		// Either joker will do, so they are compared by face.
+		const faces = (hand: string[]) =>
+			everyMeld(hand, jokerenRules).map((shape) =>
+				shape.cards.join(" ").replace(/JK#\d/g, "JK"),
+			);
+		const listed = faces(["H3#0", "H4#0", "H5#0", "H6#0", "JK#0", "JK#1"]);
+		expect(listed).toContain("H3#0 JK JK H6#0");
+		expect(listed).toContain("H3#0 JK H5#0 JK");
+		// A run keeps the two real cards a meld needs.
+		expect(faces(["H3#0", "H4#0", "JK#0", "JK#1"])).not.toContain("H3#0 JK JK");
+	});
+
+	it("opens with a run of two jokers when the real cards make sets (APP-2350)", () => {
+		const opts = ["discardMustBeUsed", "openAt40"];
+		const start = state(
+			opts,
+			[
+				"H3#0",
+				"H4#0",
+				"H5#0",
+				"H6#0",
+				"JK#0",
+				"JK#1",
+				"S4#0",
+				"C4#0",
+				"S5#0",
+				"C5#0",
+				"D9#0",
+				"C10#0",
+				"SA#0",
+			],
+			{ discard: ["D5#0"] },
+		);
+		const took = act("jokeren", opts, start, 0, { type: "takeDiscard" });
+		expect(
+			discardPlan(jokerenRules, took, 0, took.hands[0], "D5#0"),
+		).not.toBeNull();
+		const laid = act("jokeren", opts, took, 0, {
+			type: "layDown",
+			melds: [
+				["H3#0", "JK#0", "JK#1", "H6#0"],
+				["H4#0", "S4#0", "C4#0"],
+				["H5#0", "S5#0", "C5#0", "D5#0"],
+			],
+		});
+		expect(laid.opened[0]).toBe(true);
+		expect(laid.discardUsed).toBe(true);
+	});
+
+	it("refuses a take within the test time budget after a full search (APP-2350)", () => {
+		// Four jokers, two of them on the table where held cards could swap
+		// them, and no legal line: every opening and swap order is tried.
+		const start = state(
+			options,
+			[
+				"JK#0",
+				"JK#1",
+				"S8#1",
+				"S4#1",
+				"D8#0",
+				"D7#1",
+				"S6#0",
+				"C8#0",
+				"C6#0",
+				"D4#1",
+				"S6#1",
+				"S7#1",
+				"D6#0",
+			],
+			{
+				melds: [
+					meld(["H4#1", "H5#1", "H6#1"], 1),
+					meld(["C6#1", "C7#1", "JK#3"], 2),
+					meld(["D5#1", "D6#1", "JK#2"], 3),
+				],
+				nextMeldId: 4,
+				discard: ["H5#0"],
+			},
+		);
+		const hand = [...start.hands[0], "H5#0"];
+		expect(discardPlan(jokerenRules, start, 0, hand, "H5#0")).toBeNull();
+		expect(() =>
+			act("jokeren", options, start, 0, { type: "takeDiscard" }),
+		).toThrow();
 	});
 
 	it("takes a card a preparatory swap makes a run for (6)", () => {

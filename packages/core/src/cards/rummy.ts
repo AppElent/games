@@ -576,7 +576,7 @@ function candidateMelds(hand: readonly CardId[], rules: RummyRules) {
  * its faces: searches take the cards with `takeByFace`, so the second copy of
  * a card in a two-deck game can make its own meld.
  */
-function everyMeld(hand: readonly CardId[], rules: RummyRules) {
+export function everyMeld(hand: readonly CardId[], rules: RummyRules) {
 	const seen = new Set<string>();
 	const found: MeldShape[] = [];
 	const add = (cards: CardId[]) => {
@@ -651,14 +651,10 @@ function everyMeld(hand: readonly CardId[], rules: RummyRules) {
 				}
 				if (cards.length >= rules.minMeldSize && real >= rules.minNaturals) {
 					add([...cards]);
-					// A spare joker may also stand in for one real card that
-					// another meld needs.
-					if (wild < jokers.length && real > rules.minNaturals) {
-						for (const [at, used] of cards.entries()) {
-							if (!isJoker(used)) {
-								add(replaced(cards, at, jokers[wild]));
-							}
-						}
+					// Spare jokers may also stand in for real cards another meld
+					// needs.
+					for (const swapped of standIns(cards, jokers.slice(wild), rules)) {
+						add(swapped);
 					}
 				}
 			}
@@ -732,6 +728,43 @@ function takeByFace(
 		left.splice(index, 1);
 	}
 	return { taken, left };
+}
+
+/** The most real cards spare jokers replace in one run candidate, so the search stays bounded. */
+const MAX_STAND_INS = 2;
+
+/**
+ * `cards` with up to `MAX_STAND_INS` of its real cards, never `fixed`, swapped
+ * for `spare` jokers, keeping the fewest real cards a meld needs: the run
+ * leaves those cards free for another meld.
+ */
+function standIns(
+	cards: readonly CardId[],
+	spare: readonly CardId[],
+	rules: MeldRules,
+	fixed: CardId | null = null,
+): CardId[][] {
+	const real = cards.flatMap((used, at) =>
+		isJoker(used) || used === fixed ? [] : [at],
+	);
+	const naturals = cards.filter((used) => !isJoker(used)).length;
+	const most = Math.min(
+		MAX_STAND_INS,
+		spare.length,
+		naturals - rules.minNaturals,
+	);
+	const found: CardId[][] = [];
+	for (let count = 1; count <= most; count += 1) {
+		for (const picked of combinations(real, count)) {
+			found.push(
+				cards.map((used, at) => {
+					const slot = picked.indexOf(at);
+					return slot < 0 ? used : spare[slot];
+				}),
+			);
+		}
+	}
+	return found;
 }
 
 /** Every legal meld with `card` in it, from `card` plus `others`. */
@@ -811,13 +844,9 @@ function meldsWith(card: CardId, others: readonly CardId[], rules: MeldRules) {
 				}
 				if (fits) {
 					keep(cards);
-					// A spare joker may also stand in for one real card.
-					if (spare.length > 0) {
-						for (const [at, used] of cards.entries()) {
-							if (!isJoker(used) && used !== card) {
-								keep(replaced(cards, at, spare[0]));
-							}
-						}
+					// Spare jokers may also stand in for real cards.
+					for (const swapped of standIns(cards, spare, rules, card)) {
+						keep(swapped);
 					}
 				}
 			}
@@ -965,7 +994,46 @@ export function discardPlan(
 	hand: readonly CardId[],
 	card: CardId,
 ): RummyLayDown | null {
-	const direct = directPlan(rules, state, seat, hand, card);
+	return planWithSwaps(rules, state, seat, hand, card, new Set());
+}
+
+/**
+ * `discardPlan`, skipping the hands and tables in `failed`: swaps in another
+ * order reach the same hand and table, so each is searched once.
+ */
+function planWithSwaps(
+	rules: RummyRules,
+	state: RummyState,
+	seat: number,
+	hand: readonly CardId[],
+	card: CardId,
+	failed: Set<string>,
+): RummyLayDown | null {
+	const key = [
+		state.opened[seat],
+		[...hand].sort().join(" "),
+		...state.melds.map((meld) => meld.cards.join(" ")),
+	].join("|");
+	if (failed.has(key)) {
+		return null;
+	}
+	const plan = searchSwaps(rules, state, seat, hand, card, failed);
+	if (!plan) {
+		failed.add(key);
+	}
+	return plan;
+}
+
+/** The search behind `planWithSwaps`. */
+function searchSwaps(
+	rules: RummyRules,
+	state: RummyState,
+	seat: number,
+	hand: readonly CardId[],
+	card: CardId,
+	failed: Set<string>,
+): RummyLayDown | null {
+	const direct = directPlan(rules, state, seat, hand, card, failed);
 	// A lay-down without a new meld only counts for a player who has opened.
 	if (direct || !state.opened[seat]) {
 		return direct;
@@ -981,7 +1049,8 @@ export function discardPlan(
 			after.push(swapped.joker);
 			const melds = replaced(state.melds, index, swapped.meld);
 			// Each swap takes a joker off the table, so this ends.
-			if (discardPlan(rules, { ...state, melds }, seat, after, card)) {
+			const next = { ...state, melds };
+			if (planWithSwaps(rules, next, seat, after, card, failed)) {
 				return { swaps: [{ meldId: meld.id, card: held }] };
 			}
 		}
@@ -996,6 +1065,7 @@ function directPlan(
 	seat: number,
 	hand: readonly CardId[],
 	card: CardId,
+	failed: Set<string>,
 ): RummyLayDown | null {
 	const opened = state.opened[seat];
 	const others = [...hand];
@@ -1030,13 +1100,14 @@ function directPlan(
 		const onTable = tableUse(state, [...rest, card], card);
 		return onTable
 			? { melds, ...onTable }
-			: swapAfterOpening(rules, state, seat, melds, rest, card);
+			: swapAfterOpening(rules, state, seat, melds, rest, card, failed);
 	});
 }
 
 /**
- * An opening of `melds` plus one swap of a card from `rest` for a joker, after
- * which the opened seat can still lay `card`; null when no swap does it.
+ * An opening of `melds` plus a swap of a card from `rest` for a joker, after
+ * which the opened seat can still lay `card`, if need be after more swaps
+ * (those follow, as in `discardPlan`); null when no swap does it.
  */
 function swapAfterOpening(
 	rules: RummyRules,
@@ -1045,6 +1116,7 @@ function swapAfterOpening(
 	melds: CardId[][],
 	rest: readonly CardId[],
 	card: CardId,
+	failed: Set<string>,
 ): RummyLayDown | null {
 	const built = melds.map((cards, index) => {
 		const meld = buildMeld(cards, rules) as MeldShape;
@@ -1064,8 +1136,16 @@ function swapAfterOpening(
 			}
 			const after = rest.filter((kept) => kept !== held);
 			const next = { ...opened, melds: replaced(table, index, swapped.meld) };
+			// Each swap takes a joker off the table, so this ends.
 			if (
-				directPlan(rules, next, seat, [...after, swapped.joker, card], card)
+				planWithSwaps(
+					rules,
+					next,
+					seat,
+					[...after, swapped.joker, card],
+					card,
+					failed,
+				)
 			) {
 				return { melds, swaps: [{ meldId: meld.id, card: held }] };
 			}

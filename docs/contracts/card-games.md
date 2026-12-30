@@ -47,10 +47,11 @@ seat claims, read [the decision](../adr/0001-card-games-use-rule-families-and-co
   `roundEnd` caption (`inOne`) say so. `discardMustBeUsed` lets a seat take the top
   discard only when `discardPlan` finds a way to lay it this turn: a new meld with it
   (with the opening points if the seat has not opened), or, once open, a place on the
-  table, if need be after swapping another held card for a joker there first,
+  table, if need be after swapping other held cards for jokers there first,
   refused with `cardsDiscardMustBeUsed`. Openings are searched over every legal
-  meld in the hand, either copy of a card alike, and an opening may carry such a
-  swap. Other lay-downs may come first, but
+  meld in the hand, either copy of a card alike, with up to two spare jokers
+  standing in for real cards of a run, and an opening may be followed by such
+  swaps. Other lay-downs may come first, but
   none may leave the card without such a way (`cardsKeepDiscardUsable`), and the turn
   cannot end on a discard until it is laid (`cardsUseDiscardFirst`, `discardUsed`;
   the view's `discardToUse`). It shares the `discard` group with `stockOnly`. Bots
