@@ -90,6 +90,28 @@ describe("sudoku input settings sync on the phone", () => {
 		await waitFor(() => expect(result.current[0]).toEqual(CYCLE_OFF));
 	});
 
+	it("claims again once the account's Arcade Club data was deleted", async () => {
+		// The store lives for the app run: another account claims afresh.
+		mockBackend.userId = "user_deleted";
+		const { rerender } = await renderHook(() => useSudokuInputSettingsSync());
+		await waitFor(() => expect(mockBackend.account).not.toBeNull());
+		// The live query shows the claimed row, then none once it is deleted
+		// from the account portal.
+		await rerender({});
+		mockBackend.account = null;
+		await rerender({});
+		await waitFor(() =>
+			expect(mockBackend.account).toEqual({
+				settings: DEFAULT_SUDOKU_INPUT_SETTINGS,
+				revision: 1,
+			}),
+		);
+		expect(mockBackend.calls).toEqual([
+			"sudokuSettings:claimInputSettings",
+			"sudokuSettings:claimInputSettings",
+		]);
+	});
+
 	it("sends an offline change once the phone is back online", async () => {
 		// The store lives for the app run: another account claims afresh.
 		mockBackend.userId = "user_phone";

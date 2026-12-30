@@ -32,9 +32,10 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
-function claim(t: T, settings: SudokuInputSettings) {
+function claim(t: T, settings: SudokuInputSettings, token?: string) {
 	return player(t).mutation(api.sudokuSettings.claimInputSettings, {
 		settings,
+		...(token === undefined ? {} : { token }),
 		expectedSubject: HOST_USER,
 	});
 }
@@ -88,6 +89,20 @@ describe("claimInputSettings", () => {
 			revision: NOW,
 		});
 		expect(await rows(t)).toHaveLength(1);
+	});
+
+	it("keeps the claim's token, so a lost answer is recognised", async () => {
+		const t = setup();
+		expect(await claim(t, CUSTOM, "claim-1")).toEqual({
+			settings: CUSTOM,
+			revision: NOW,
+			token: "claim-1",
+		});
+		expect(await claim(t, DEFAULT_SUDOKU_INPUT_SETTINGS, "claim-2")).toEqual({
+			settings: CUSTOM,
+			revision: NOW,
+			token: "claim-1",
+		});
 	});
 
 	it("refuses a guest and a call meant for another account", async () => {

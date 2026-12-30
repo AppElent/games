@@ -1,7 +1,7 @@
 ---
 type: decision
 description: Read before changing how Sudoku input settings sync to the account, or adding another write that must survive having no signal.
-version: 1.0.0
+version: 1.1.0
 status: accepted
 date: 2026-12-29
 ---
@@ -38,7 +38,11 @@ The shared store, `@arcadeclub/core/sudoku-input-sync`, used by web and phone:
 - **Sign-in:** a change made before the device's claim for the account
   answered is what the claim offers, never settings a guest chose afterwards.
   If the account already has settings, they win, as they do at any sign-in. A
-  change made while the claim is on its way goes out after it.
+  change made while the claim is on its way goes out after it. The claim
+  carries a token too, which the row keeps when the claim creates it, so a
+  change made while a claim answer was lost still goes out after a restart
+  (APP-2341). When the account reports no settings although the device claimed
+  for it, as after its Arcade Club data was deleted, the device claims again.
 - **Auth:** both calls carry `expectedSubject`, so the server refuses an entry
   for any other account. The device learns of a sign-out or account switch as
   soon as Clerk does; an answer still on its way for the old account then

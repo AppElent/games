@@ -57,28 +57,45 @@ export const inputSettings = query({
 	},
 });
 
+function tokenOf(row: Doc<"sudokuInputSettings">) {
+	return row.token === undefined ? {} : { token: row.token };
+}
+
 /**
- * At sign-in: keeps this device's settings when the account has none yet,
- * and returns the account's settings, which the device then uses.
+ * At sign-in: keeps this device's settings, with the claim's `token`, when
+ * the account has none yet, and returns the account's settings, which the
+ * device then uses, with the token of the claim or change saved last, so a
+ * device whose claim answer was lost recognises its own claim (APP-2341).
+ * Builds from before that send no token.
  */
 export const claimInputSettings = mutation({
 	args: {
 		settings: sudokuInputSettingsValidator,
+		token: v.optional(v.string()),
 		expectedSubject: v.string(),
 	},
-	returns: accountValidator,
-	handler: async (ctx, { settings, expectedSubject }) => {
+	returns: v.object({
+		settings: sudokuInputSettingsValidator,
+		revision: v.number(),
+		token: v.optional(v.string()),
+	}),
+	handler: async (ctx, { settings, token, expectedSubject }) => {
 		const userId = await requireExpectedUserId(ctx, expectedSubject);
 		const row = await rowOf(ctx, userId);
-		if (row) return accountOf(row);
+		if (row) return { ...accountOf(row), ...tokenOf(row) };
 		const now = Date.now();
 		await ctx.db.insert("sudokuInputSettings", {
 			userId,
 			...settings,
 			revision: now,
+			...(token === undefined ? {} : { token }),
 			updatedAt: now,
 		});
-		return { settings, revision: now };
+		return {
+			settings,
+			revision: now,
+			...(token === undefined ? {} : { token }),
+		};
 	},
 });
 
@@ -118,11 +135,7 @@ export const setInputSettings = mutation({
 			return { applied: true, settings, revision: now, token };
 		}
 		if (row.revision !== base) {
-			return {
-				applied: false,
-				...accountOf(row),
-				...(row.token === undefined ? {} : { token: row.token }),
-			};
+			return { applied: false, ...accountOf(row), ...tokenOf(row) };
 		}
 		const revision = row.revision + 1;
 		await ctx.db.patch(row._id, {

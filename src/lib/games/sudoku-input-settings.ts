@@ -66,9 +66,10 @@ function useCloud(): SudokuInputCloud {
 	const convex = useConvex();
 	return useMemo(
 		() => ({
-			claim: (settings, expectedSubject) =>
+			claim: (settings, token, expectedSubject) =>
 				convex.mutation(api.sudokuSettings.claimInputSettings, {
 					settings,
+					token,
 					expectedSubject,
 				}),
 			set: (settings, base, token, expectedSubject) =>
@@ -122,9 +123,13 @@ export function SudokuInputSettingsSync() {
 
 	useEffect(() => {
 		if (account && accountSettings !== undefined) {
-			sudokuInputSettingsStore().applyAccount(accountSettings, account);
+			// The account has no settings although this browser claimed for it
+			// (its Arcade Club data was deleted): claim again.
+			if (sudokuInputSettingsStore().applyAccount(accountSettings, account)) {
+				syncNow(account, cloud);
+			}
 		}
-	}, [account, accountSettings]);
+	}, [account, accountSettings, cloud]);
 
 	return null;
 }
