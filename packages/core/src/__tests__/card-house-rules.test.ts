@@ -1459,7 +1459,16 @@ describe("jokeren: rare legal lines the planner finds", () => {
 			melds: [["S7#0", "JK#0", "JK#1", "S10#0"]],
 		});
 		expect(laid.discardUsed).toBe(true);
-		expect(botTurn(options, start).turn).toBe(1);
+		expect(botMove(game, options, start, [0], mulberry32(5))?.action).toEqual({
+			type: "takeDiscard",
+		});
+		const end = botTurn(options, start);
+		expect(end.turn).toBe(1);
+		expect(
+			end.melds.some(
+				(laid) => laid.cards.includes("S7#0") && laid.cards.includes("S10#0"),
+			),
+		).toBe(true);
 	});
 
 	it("lists runs where two spare jokers stand in for real cards (APP-2350)", () => {
@@ -1475,8 +1484,10 @@ describe("jokeren: rare legal lines the planner finds", () => {
 		expect(faces(["H3#0", "H4#0", "JK#0", "JK#1"])).not.toContain("H3#0 JK JK");
 	});
 
-	it("opens with a run of two jokers when the real cards make sets (APP-2350)", () => {
-		const opts = ["discardMustBeUsed", "openAt40"];
+	it("goes out in one go with a run of two jokers between two sets (APP-2350)", () => {
+		// Both sets need their two real cards, so only H3 JK JK H6 leaves the
+		// hearts free for them.
+		const opts = ["discardMustBeUsed", "openAt40", "outInOne"];
 		const start = state(
 			opts,
 			[
@@ -1486,30 +1497,23 @@ describe("jokeren: rare legal lines the planner finds", () => {
 				"H6#0",
 				"JK#0",
 				"JK#1",
-				"S4#0",
-				"C4#0",
-				"S5#0",
-				"C5#0",
-				"D9#0",
+				"JK#2",
+				"JK#3",
+				"D5#0",
+				"C9#0",
 				"C10#0",
-				"SA#0",
+				"CJ#0",
+				"SK#0",
 			],
-			{ discard: ["D5#0"] },
+			{ discard: ["S4#0"], turnsPlayed: 2 },
 		);
-		const took = act("jokeren", opts, start, 0, { type: "takeDiscard" });
-		expect(
-			discardPlan(jokerenRules, took, 0, took.hands[0], "D5#0"),
-		).not.toBeNull();
-		const laid = act("jokeren", opts, took, 0, {
-			type: "layDown",
-			melds: [
-				["H3#0", "JK#0", "JK#1", "H6#0"],
-				["H4#0", "S4#0", "C4#0"],
-				["H5#0", "S5#0", "C5#0", "D5#0"],
-			],
+		expect(botMove(game, opts, start, [0], mulberry32(5))?.action).toEqual({
+			type: "takeDiscard",
 		});
-		expect(laid.opened[0]).toBe(true);
-		expect(laid.discardUsed).toBe(true);
+		const end = botTurn(opts, start);
+		expect(end.phase).toBe("roundOver");
+		expect(end.roundWinner).toBe(0);
+		expect(end.roundMultiplier).toBe(2);
 	});
 
 	it("refuses a take within the test time budget after a full search (APP-2350)", () => {
