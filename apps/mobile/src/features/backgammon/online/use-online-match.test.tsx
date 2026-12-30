@@ -72,7 +72,24 @@ it("answers the offer the server shows now, as after a reconnect", async () => {
 		...SEAT,
 		take: false,
 		offeredAt: 4242,
+		supportsDoublingCube: true,
 	});
+});
+
+it("tells the server it plays the cube on every seat call", async () => {
+	jest.mocked(useQuery).mockReturnValue(bundleWith({ value: 1 }) as never);
+	const { result } = await renderHook(() => useOnlineMatch("s1"));
+	await result.current.roll();
+	await result.current.double();
+	await result.current.endTurn();
+	await result.current.rematch();
+	await result.current.play({
+		steps: [{ from: 1, to: 2, die: 1, dieIndex: 0 }],
+	});
+	expect(answerDouble).toHaveBeenCalledTimes(5);
+	for (const [args] of answerDouble.mock.calls as unknown as [object][]) {
+		expect(args).toMatchObject({ ...SEAT, supportsDoublingCube: true });
+	}
 });
 
 it("sends no answer when no offer is waiting", async () => {

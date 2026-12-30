@@ -90,7 +90,11 @@ skill.
   get round this: a spectator join that would hand back the account's player seat
   raises `updateToPlayCube` too. Watchers, other games and
   backgammon without the cube ignore the flag (`needsCubeUpdate` in
-  `convex/lib/duel.ts`).
+  `convex/lib/duel.ts`). Every backgammon seat mutation (`rollDice`, `applyMove`,
+  `endTurn`, `offerDouble`, `answerDouble`, `rematch`) takes the flag too, sent by
+  `withCubeClient` on web and phone, and refuses a cube game's call without it
+  with `updateToPlayCube`. That covers an old phone that still holds a watcher id
+  its account later turned into a player seat on web.
 - A seat carries the player's avatar and hue (`playerProfiles`, through
   `profile.save`), copied in by `insertParticipant`. Saving a new avatar patches
   the player's open seats; a finished game keeps the avatar it was played with.

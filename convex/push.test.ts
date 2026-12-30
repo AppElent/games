@@ -405,6 +405,7 @@ describe("turn pushes", () => {
 		await signedInHost(t).mutation(api.backgammon.offerDouble, {
 			sessionId,
 			participantId: white,
+			supportsDoublingCube: true,
 		});
 		await wait(t, PUSH_AWAY_MS + 1_000);
 		expect((await sentPushes(t)).map((push) => push.to)).toEqual([BOB_TOKEN]);

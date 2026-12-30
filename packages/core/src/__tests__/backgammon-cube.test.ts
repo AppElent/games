@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
 	type BackgammonPoint,
 	type BackgammonTurnState,
@@ -15,6 +15,7 @@ import {
 	computerWantsToDouble,
 	doubleBlock,
 	offerDouble,
+	withCubeClient,
 } from "../backgammon-cube";
 import {
 	canDoubleLocal,
@@ -347,5 +348,17 @@ describe("local match with the cube", () => {
 		});
 		behind = reduceLocalMatch(behind, { type: "double" }, 1);
 		expect(isComputerTurn(behind)).toBe(false);
+	});
+});
+
+describe("withCubeClient", () => {
+	it("sends every seat call with the cube flag and returns its result", async () => {
+		const mutation = vi.fn(async (args: object) => args);
+		const seat = { sessionId: "s", participantId: "p" };
+		await expect(withCubeClient(mutation)(seat)).resolves.toEqual({
+			...seat,
+			supportsDoublingCube: true,
+		});
+		expect(mutation).toHaveBeenCalledTimes(1);
 	});
 });

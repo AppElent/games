@@ -14,6 +14,7 @@ import {
 	shouldAutoEndTurn,
 	toTurnState,
 } from "@arcadeclub/core/backgammon";
+import { withCubeClient } from "@arcadeclub/core/backgammon-cube";
 import { duelTurn, seatOf } from "@arcadeclub/core/duel";
 import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -44,12 +45,12 @@ export function useOnlineMatch(sessionId: string) {
 	);
 	// A closed match is no seat to keep warm.
 	useHeartbeat(closed ? undefined : session.own);
-	const rollDice = useMutation(api.backgammon.rollDice);
-	const applyMove = useMutation(api.backgammon.applyMove);
-	const endTurnMutation = useMutation(api.backgammon.endTurn);
-	const rematchMutation = useMutation(api.backgammon.rematch);
-	const offerDouble = useMutation(api.backgammon.offerDouble);
-	const answerDouble = useMutation(api.backgammon.answerDouble);
+	const rollDice = withCubeClient(useMutation(api.backgammon.rollDice));
+	const applyMove = withCubeClient(useMutation(api.backgammon.applyMove));
+	const endTurnMutation = withCubeClient(useMutation(api.backgammon.endTurn));
+	const rematchMutation = withCubeClient(useMutation(api.backgammon.rematch));
+	const offerDouble = withCubeClient(useMutation(api.backgammon.offerDouble));
+	const answerDouble = withCubeClient(useMutation(api.backgammon.answerDouble));
 
 	const live = useMemo<LiveMatch | null>(() => {
 		const state = bundle?.state;
