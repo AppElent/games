@@ -1805,7 +1805,7 @@ export function ginTurn({
 	// knock offers a choice of melds.
 	const arrangements =
 		knockHand && canKnock && knockDeadwood > 0
-			? knockArrangements(knockHand, rules)
+			? knockArrangements(knockHand, rules, limit)
 			: [];
 	// With eleven cards the count that matters is what the best discard leaves;
 	// while laying off, it's what the hand would leave to score now.

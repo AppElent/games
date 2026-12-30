@@ -1720,6 +1720,20 @@ describe("gin rummy: oklahoma", () => {
 		).toBe("cardsKnockTooHigh");
 	});
 
+	it("offers only meld choices within this hand's limit", () => {
+		const hand = "H2 H3 H4 H5 S7 S8 S9 S10 SJ DA CK";
+		const choices = ginTurn({
+			view: viewGin(rules, state(4, hand), 0),
+			rules,
+			you: 0,
+			selected: ["CK#0"],
+		}).arrangements;
+		expect(choices.length).toBeGreaterThan(1);
+		for (const choice of choices) {
+			expect(choice.points).toBeLessThanOrEqual(4);
+		}
+	});
+
 	it("cannot be on together with straight gin", () => {
 		expect(toggleHouseRule(game.options, ["straightGin"], "oklahoma")).toEqual([
 			"oklahoma",
