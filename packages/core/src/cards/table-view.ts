@@ -26,6 +26,7 @@ import type { CardEvent } from "./events";
 import {
 	arrangeHand,
 	bestDiscard,
+	canBigGin,
 	fitLayoff,
 	type GinBonuses,
 	type GinHandResult,
@@ -380,7 +381,7 @@ export function cardTilt(id: CardId) {
 
 /** How a gin hand ended, for the ticker and the hand result. */
 export function ginResultText(
-	outcome: Pick<GinHandResult, "winner" | "kind" | "points">,
+	outcome: Pick<GinHandResult, "winner" | "kind" | "points" | "big">,
 	{ cards, fmt, countOf }: CardWords,
 	table: TableSeats,
 ): string {
@@ -391,11 +392,15 @@ export function ginResultText(
 	const forms =
 		outcome.winner === table.you
 			? {
-					gin: g.resultYouGin,
+					gin: outcome.big ? g.resultYouBigGin : g.resultYouGin,
 					knock: g.resultYouKnock,
 					undercut: g.resultYouUndercut,
 				}
-			: { gin: g.resultGin, knock: g.resultKnock, undercut: g.resultUndercut };
+			: {
+					gin: outcome.big ? g.resultBigGin : g.resultGin,
+					knock: g.resultKnock,
+					undercut: g.resultUndercut,
+				};
 	return fmt(countOf(outcome.points, forms[outcome.kind]), {
 		name: seatName(cards, table, outcome.winner),
 	});
@@ -506,6 +511,11 @@ export function describeEvent(
 				: fmt(e.discard, { card, name: name(event.seat) });
 		}
 		case "knock":
+			if (event.big) {
+				return mine(event.seat)
+					? e.youBigGin
+					: fmt(e.bigGin, { name: name(event.seat) });
+			}
 			if (event.gin) {
 				return mine(event.seat)
 					? e.youGin
@@ -1789,12 +1799,13 @@ export function ginTurn({
 		? view.hand.filter((card) => card !== singleCard)
 		: null;
 	const knockDeadwood = knockHand ? arrangeHand(knockHand, rules).points : null;
-	const canKnock = knockDeadwood !== null && knockDeadwood <= rules.knockLimit;
+	const limit = view.knockLimit ?? rules.knockLimit;
+	const canKnock = knockDeadwood !== null && knockDeadwood <= limit;
 	// Gin lays everything down and nothing can be laid off, so only a real
 	// knock offers a choice of melds.
 	const arrangements =
 		knockHand && canKnock && knockDeadwood > 0
-			? knockArrangements(knockHand, rules)
+			? knockArrangements(knockHand, rules, limit)
 			: [];
 	// With eleven cards the count that matters is what the best discard leaves;
 	// while laying off, it's what the hand would leave to score now.
@@ -1819,7 +1830,8 @@ export function ginTurn({
 		/** The ways to lay the knock open, best first; one or none means no choice. */
 		arrangements,
 		gin: canKnock && knockDeadwood === 0,
-		knockPossible: playing && deadwood !== null && deadwood <= rules.knockLimit,
+		knockPossible: playing && deadwood !== null && deadwood <= limit,
+		canBigGin: playing && canBigGin(view.hand, rules),
 		deadwood,
 		deciding,
 		canTakeDiscard:
@@ -1870,6 +1882,52 @@ export function ginBonusRows(
 	];
 }
 
+/** This hand's Oklahoma knock limit for the table, or null without Oklahoma. */
+export function ginKnockLimitNote(
+	view: Pick<GinView, "knockLimit">,
+	{ cards, fmt }: Pick<CardWords, "cards" | "fmt">,
+) {
+	// A server from before Oklahoma sends no limit at all.
+	if (view.knockLimit === null || view.knockLimit === undefined) {
+		return null;
+	}
+	return view.knockLimit === 0
+		? cards.gin.ginOnlyNote
+		: fmt(cards.gin.knockLimitNote, { limit: view.knockLimit });
+}
+
+/** The rules sheet's turn lines for a gin game, house rules included. */
+export function ginTurnRules(
+	rules: GinRules,
+	r: CardMessages["rules"]["gin"],
+	format: CardWords["fmt"],
+) {
+	return [
+		...(rules.upcardPass ? [r.upcard] : []),
+		r.turnDraw,
+		r.turnDiscard,
+		...(rules.oklahoma
+			? [r.oklahoma]
+			: [format(r.knock, { limit: rules.knockLimit })]),
+		format(r.gin, { bonus: rules.ginBonus }),
+		...(rules.bigGinBonus === undefined
+			? []
+			: [format(r.bigGin, { bonus: rules.bigGinBonus })]),
+		r.layoff,
+		r.score,
+		format(r.undercut, { bonus: rules.undercutBonus }),
+		format(r.void, { count: rules.stockFloor }),
+		...(rules.gameBonus
+			? [
+					format(r.bonuses, {
+						game: rules.gameBonus,
+						box: rules.boxBonus ?? 0,
+					}),
+				]
+			: []),
+	];
+}
+
 /** What to do now on a gin turn; null when it isn't this player's turn. */
 export function ginHint(
 	turn: GinTurn,
@@ -1908,6 +1966,9 @@ export function ginHint(
 		return cards.gin.oneCard;
 	}
 	if (turn.singleCard === null) {
+		if (turn.canBigGin) {
+			return cards.gin.bigGinHint;
+		}
 		return turn.knockPossible ? cards.gin.canKnockHint : cards.gin.pickDiscard;
 	}
 	if (turn.gin) {

@@ -11,7 +11,13 @@ import {
 	getCardGame,
 	resolvedRules,
 } from "../cards/engine";
-import type { GinState } from "../cards/gin";
+import {
+	arrangeHand,
+	type GinRules,
+	type GinState,
+	oklahomaLimit,
+	viewGin,
+} from "../cards/gin";
 import { buildMeld } from "../cards/melds";
 import {
 	discardPlan,
@@ -21,6 +27,11 @@ import {
 } from "../cards/rummy";
 import type { SheddingRules, SheddingState } from "../cards/shedding";
 import {
+	ginHint,
+	ginKnockLimitNote,
+	ginResultText,
+	ginTurn,
+	ginTurnRules,
 	houseRuleLabel,
 	houseRuleSwitches,
 	specialCardSwitch,
@@ -40,6 +51,8 @@ import {
 const fmt = (template: string, params: Record<string, string | number>) =>
 	template.replace(/\{(\w+)\}/g, (_, key: string) => String(params[key]));
 const words = { cards: en.games.cards, fmt };
+const countOf = (count: number, forms: { one: string; other: string }) =>
+	(count === 1 ? forms.one : forms.other).replace("{count}", String(count));
 
 function act<S extends CardGameState>(
 	gameId: string,
@@ -600,7 +613,7 @@ describe("gin rummy: straight gin", () => {
 					knock,
 				),
 			),
-		).toBe("cardsKnockTooHigh");
+		).toBe("cardsGinOnly");
 		const gin = act(
 			"gin-rummy",
 			["straightGin"],
@@ -1574,5 +1587,289 @@ describe("jokeren: rare legal lines the planner finds", () => {
 				.roundWinner,
 		).toBe(0);
 		expect(botTurn(options, start).roundWinner).toBe(0);
+	});
+});
+
+describe("gin rummy: oklahoma", () => {
+	const ids = (faces: string) => faces.split(" ").map((face) => `${face}#0`);
+	const game = getCardGame("gin-rummy");
+	const rules = resolvedRules(game, ["oklahoma"], 2).rules as GinRules;
+	const state = (knockLimit: number, hand: string) =>
+		dealt<GinState>("gin-rummy", ["oklahoma"], 2, {
+			hands: [ids(hand), ids("S5 H8 DQ C3 C4 HK SK DK C7 H2")],
+			discard: ids("C5"),
+			turn: 0,
+			phase: "play",
+			knockLimit,
+		});
+	const twoDeadwood = "S2 S3 S4 H5 H6 H7 D8 D9 D10 C2 CK";
+	const knock: CardAction = { type: "knock", card: "CK#0" };
+
+	it("takes the knock limit from the upcard: its points, gin only on an ace", () => {
+		expect(oklahomaLimit("D4#0", rules)).toBe(4);
+		expect(oklahomaLimit("H10#0", rules)).toBe(10);
+		expect(oklahomaLimit("SK#0", rules)).toBe(10);
+		expect(oklahomaLimit("CA#0", rules)).toBe(0);
+		for (const seed of [1, 2, 3, 4, 5, 6]) {
+			const hand = createCardGame(
+				game,
+				["oklahoma"],
+				2,
+				mulberry32(seed),
+			) as GinState;
+			expect(hand.knockLimit).toBe(oklahomaLimit(hand.discard[0], rules));
+		}
+	});
+
+	it("leaves the knock limit alone without the switch", () => {
+		const plain = createCardGame(game, [], 2, mulberry32(1)) as GinState;
+		expect(plain.knockLimit).toBeUndefined();
+		expect(viewGin(rules, plain, 0).knockLimit).toBeNull();
+	});
+
+	it("allows a knock within this hand's limit and refuses one over it", () => {
+		expect(
+			act("gin-rummy", ["oklahoma"], state(4, twoDeadwood), 0, knock).phase,
+		).toBe("layoff");
+		expect(
+			codeOf(() =>
+				act("gin-rummy", ["oklahoma"], state(1, twoDeadwood), 0, knock),
+			),
+		).toBe("cardsKnockTooHigh");
+	});
+
+	it("allows only gin under an ace", () => {
+		expect(
+			codeOf(() =>
+				act("gin-rummy", ["oklahoma"], state(0, twoDeadwood), 0, knock),
+			),
+		).toBe("cardsGinOnly");
+		const gin = act(
+			"gin-rummy",
+			["oklahoma"],
+			state(0, "S2 S3 S4 H5 H6 H7 D8 D9 D10 DJ CK"),
+			0,
+			knock,
+		);
+		expect(gin.knock).toEqual({ seat: 0, gin: true });
+	});
+
+	it("keeps the computer within this hand's limit", () => {
+		const move = (limit: number) =>
+			botMove(game, ["oklahoma"], state(limit, twoDeadwood), [0], mulberry32(1))
+				?.action.type;
+		expect(move(4)).toBe("knock");
+		expect(move(1)).toBe("discard");
+		expect(move(0)).toBe("discard");
+	});
+
+	it("shows no limit for a view from a server before Oklahoma", () => {
+		const { knockLimit: _dropped, ...legacy } = viewGin(
+			rules,
+			state(4, twoDeadwood),
+			0,
+		);
+		expect(ginKnockLimitNote(legacy as never, words)).toBeNull();
+	});
+
+	it("tells the table this hand's limit", () => {
+		const view = (limit: number) =>
+			viewGin(rules, state(limit, twoDeadwood), 0);
+		expect(ginKnockLimitNote(view(4), words)).toBe(
+			"This hand: knock at 4 or less",
+		);
+		expect(ginKnockLimitNote(view(0), words)).toBe(
+			"Ace up: gin only this hand",
+		);
+		const turn = (limit: number) =>
+			ginTurn({ view: view(limit), rules, you: 0, selected: ["CK#0"] });
+		expect(turn(4).canKnock).toBe(true);
+		expect(turn(1).canKnock).toBe(false);
+		expect(ginTurnRules(rules, en.games.cards.rules.gin, fmt)).toContain(
+			en.games.cards.rules.gin.oklahoma,
+		);
+	});
+
+	it("keeps the upcard's limit through an upcard pass", () => {
+		const options = ["oklahoma", "upcardPass"];
+		for (const seed of [1, 2, 3]) {
+			let hand = createCardGame(game, options, 2, mulberry32(seed)) as GinState;
+			const limit = oklahomaLimit(hand.discard[0], rules);
+			expect(hand.phase).toBe("upcard");
+			expect(hand.knockLimit).toBe(limit);
+			hand = act("gin-rummy", options, hand, hand.turn, { type: "passUpcard" });
+			hand = act("gin-rummy", options, hand, hand.turn, { type: "passUpcard" });
+			expect(hand.phase).toBe("draw");
+			expect(viewGin(rules, hand, 0).knockLimit).toBe(limit);
+		}
+	});
+
+	it("checks chosen melds against this hand's limit", () => {
+		const chosen: CardAction = {
+			type: "knock",
+			card: "CK#0",
+			melds: [ids("S2 S3 S4"), ids("H5 H6 H7"), ids("D8 D9 D10")],
+		};
+		expect(
+			act("gin-rummy", ["oklahoma"], state(4, twoDeadwood), 0, chosen).phase,
+		).toBe("layoff");
+		expect(
+			codeOf(() =>
+				act("gin-rummy", ["oklahoma"], state(1, twoDeadwood), 0, chosen),
+			),
+		).toBe("cardsKnockTooHigh");
+	});
+
+	it("offers only meld choices within this hand's limit", () => {
+		const hand = "H2 H3 H4 H5 S7 S8 S9 S10 SJ DA CK";
+		const choices = ginTurn({
+			view: viewGin(rules, state(4, hand), 0),
+			rules,
+			you: 0,
+			selected: ["CK#0"],
+		}).arrangements;
+		expect(choices.length).toBeGreaterThan(1);
+		for (const choice of choices) {
+			expect(choice.points).toBeLessThanOrEqual(4);
+		}
+	});
+
+	it("cannot be on together with straight gin", () => {
+		expect(toggleHouseRule(game.options, ["straightGin"], "oklahoma")).toEqual([
+			"oklahoma",
+		]);
+		expect(
+			codeOf(() =>
+				normalizeHouseRules(game.options, ["straightGin", "oklahoma"]),
+			),
+		).toBe("cardsOptionsClash");
+	});
+});
+
+describe("gin rummy: big gin", () => {
+	const ids = (faces: string) => faces.split(" ").map((face) => `${face}#0`);
+	const game = getCardGame("gin-rummy");
+	const rules = resolvedRules(game, ["bigGin"], 2).rules as GinRules;
+	const opponent = "S5 H8 DQ C3 C4 HK SK DK C7 H2";
+	const state = (options: string[], hand: string) =>
+		dealt<GinState>("gin-rummy", options, 2, {
+			hands: [ids(hand), ids(opponent)],
+			discard: ids("C5"),
+			turn: 0,
+			phase: "play",
+		});
+	const eleven = "S2 S3 S4 H4 H5 H6 H7 D8 D9 D10 DJ";
+	const bigGin: CardAction = { type: "bigGin" };
+
+	it("goes out without a discard and scores the bigger bonus", () => {
+		const out = act(
+			"gin-rummy",
+			["bigGin"],
+			state(["bigGin"], eleven),
+			0,
+			bigGin,
+		);
+		const defence = arrangeHand(ids(opponent), rules).points;
+		expect(out.knock).toEqual({ seat: 0, gin: true, big: true });
+		expect(out.discard).toEqual(ids("C5"));
+		// Kind stays "gin" with a flag, so builds from before big gin still read it.
+		expect(out.result).toMatchObject({
+			kind: "gin",
+			big: true,
+			winner: 0,
+			points: defence + 31,
+		});
+		expect(out.events.at(-1)).toMatchObject({
+			type: "handEnd",
+			kind: "gin",
+			big: true,
+		});
+		const table = {
+			you: 0,
+			seats: [
+				{ botIndex: null, name: "Eric" },
+				{ botIndex: 0, name: null },
+			],
+		};
+		expect(
+			ginResultText(
+				out.result as NonNullable<GinState["result"]>,
+				{ ...words, countOf },
+				table as never,
+			),
+		).toBe(`You go big gin and score ${defence + 31} points`);
+	});
+
+	it("is refused without the switch or with deadwood", () => {
+		expect(
+			codeOf(() => act("gin-rummy", [], state([], eleven), 0, bigGin)),
+		).toBe("cardsNoBigGin");
+		expect(
+			codeOf(() =>
+				act(
+					"gin-rummy",
+					["bigGin"],
+					state(["bigGin"], "S2 S3 S4 H5 H6 H7 D8 D9 D10 C2 CK"),
+					0,
+					bigGin,
+				),
+			),
+		).toBe("cardsNotBigGin");
+	});
+
+	it("has the computer take the discard that completes big gin", () => {
+		const drawing = dealt<GinState>("gin-rummy", ["bigGin"], 2, {
+			hands: [ids("S2 S3 S4 H4 H5 H6 H7 D8 D9 D10"), ids(opponent)],
+			discard: ids("DJ"),
+			turn: 0,
+			phase: "draw",
+		});
+		expect(
+			botMove(game, ["bigGin"], drawing, [0], mulberry32(1))?.action.type,
+		).toBe("takeDiscard");
+	});
+
+	it("leaves a passed upcard for the stock, even for big gin", () => {
+		const options = ["bigGin", "upcardPass"];
+		const passed = dealt<GinState>("gin-rummy", options, 2, {
+			hands: [ids("S2 S3 S4 H4 H5 H6 H7 D8 D9 D10"), ids(opponent)],
+			discard: ids("DJ"),
+			turn: 0,
+			phase: "draw",
+			upcardPassed: [0, 1],
+		});
+		expect(
+			botMove(game, options, passed, [0], mulberry32(1))?.action.type,
+		).toBe("drawStock");
+		const offered = { ...passed, phase: "upcard" as const, upcardPassed: [] };
+		expect(
+			botMove(game, options, offered, [0], mulberry32(1))?.action.type,
+		).toBe("takeDiscard");
+	});
+
+	it("lets the computer take big gin", () => {
+		expect(
+			botMove(game, ["bigGin"], state(["bigGin"], eleven), [0], mulberry32(1))
+				?.action,
+		).toEqual(bigGin);
+		expect(
+			botMove(game, [], state([], eleven), [0], mulberry32(1))?.action.type,
+		).toBe("knock");
+	});
+
+	it("offers big gin on the table and says so", () => {
+		const view = viewGin(rules, state(["bigGin"], eleven), 0);
+		const turn = ginTurn({ view, rules, you: 0, selected: [] });
+		expect(turn.canBigGin).toBe(true);
+		expect(
+			ginHint(turn, view, {
+				...words,
+				serverErrors: en.serverErrors,
+				knocker: "",
+			}),
+		).toBe(en.games.cards.gin.bigGinHint);
+		expect(ginTurnRules(rules, en.games.cards.rules.gin, fmt)).toContain(
+			fmt(en.games.cards.rules.gin.bigGin, { bonus: 31 }),
+		);
 	});
 });

@@ -31,7 +31,7 @@ export type CardEvent = { seq: number } & (
 	| { type: "layoff"; seat: number; meldId: number; cards: CardId[] }
 	| { type: "swap"; seat: number; meldId: number; card: CardId }
 	| { type: "discard"; seat: number; card: CardId }
-	| { type: "knock"; seat: number; gin: boolean }
+	| { type: "knock"; seat: number; gin: boolean; big?: true }
 	/** `inOne`: the winner went out in one turn, for a multiplied score. */
 	| { type: "roundEnd"; winner: number | null; round: number; inOne?: boolean }
 	| { type: "passReady"; seat: number }
@@ -68,6 +68,8 @@ export type CardEvent = { seq: number } & (
 			winner: number;
 			kind: "knock" | "gin" | "undercut";
 			points: number;
+			/** A big gin; `kind` stays "gin" so older builds still read it. */
+			big?: true;
 	  }
 	| { type: "win"; seats: number[] }
 	| { type: "stake"; seat: number; amount: number }

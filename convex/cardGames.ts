@@ -62,6 +62,7 @@ const cardActionValidator = v.union(
 		cards: v.array(v.string()),
 	}),
 	v.object({ type: v.literal("finishLayoff") }),
+	v.object({ type: v.literal("bigGin") }),
 );
 
 // Arguments are a validator and core is dependency-free, so this cannot be

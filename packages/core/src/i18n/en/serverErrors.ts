@@ -92,6 +92,9 @@ export const serverErrors = {
 	diceSpotOnOff: "This table doesn't play spot on.",
 	cardsKnockTooHigh:
 		"You can knock with {limit} or less; this leaves {deadwood}.",
+	cardsGinOnly: "Only gin goes out this hand; this leaves {deadwood}.",
+	cardsNoBigGin: "Big gin isn't played at this table.",
+	cardsNotBigGin: "Big gin needs all eleven cards in melds.",
 	cardsAfterKnock: "Someone knocked: only laying off is left.",
 	cardsNoKnock: "Nobody has knocked yet.",
 	cardsNoUpcard: "The upcard is no longer on offer.",

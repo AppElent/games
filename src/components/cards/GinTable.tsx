@@ -10,6 +10,7 @@ import type { Meld } from "@arcadeclub/core/cards/melds";
 import {
 	ginBonusRows,
 	ginHint,
+	ginKnockLimitNote,
 	ginLayoffOrder,
 	ginMeldMarks,
 	ginResultText,
@@ -289,6 +290,7 @@ export function GinTable({
 		round: view.round,
 		target: view.targetScore,
 	});
+	const limitNote = ginKnockLimitNote(view, words);
 
 	return (
 		<TableFrame
@@ -380,7 +382,15 @@ export function GinTable({
 					/>
 					<div className="meld-area">
 						{view.knock === null ? (
-							<p className="meld-empty">{handLabel}</p>
+							<p className="meld-empty">
+								{handLabel}
+								{limitNote ? (
+									<>
+										<br />
+										<span data-testid="gin-knock-limit">{limitNote}</span>
+									</>
+								) : null}
+							</p>
 						) : null}
 						{view.melds.map((meld) => {
 							const order = ginLayoffOrder(turn, meld);
@@ -452,9 +462,21 @@ export function GinTable({
 							{fmt(cards.gin.deadwood, { points: turn.deadwood })}
 						</span>
 					) : null}
-					{turn.canKnock ? (
+					{turn.canBigGin ? (
 						<ActionButton
 							className="btn-gold"
+							pending={controls.pending}
+							onClick={() => {
+								setSelected([]);
+								controls.act({ type: "bigGin" });
+							}}
+						>
+							{cards.gin.bigGin}
+						</ActionButton>
+					) : null}
+					{turn.canKnock ? (
+						<ActionButton
+							className={turn.canBigGin ? "btn-ghost" : "btn-gold"}
 							pending={controls.pending}
 							onClick={() => finishTurn("knock")}
 						>

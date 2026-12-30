@@ -6,6 +6,7 @@ import {
 } from "@arcadeclub/core/cards/engine";
 import type { CardPower } from "@arcadeclub/core/cards/shedding";
 import {
+	ginTurnRules,
 	powerEffect,
 	tricksRuleLines,
 	tricksRuleSections,
@@ -170,27 +171,7 @@ export function RulesSheet({
 						</p>
 					</Section>
 					<Section heading={r.turnHeading}>
-						<Lines
-							lines={[
-								...(resolved.rules.upcardPass ? [r.gin.upcard] : []),
-								r.gin.turnDraw,
-								r.gin.turnDiscard,
-								fmt(r.gin.knock, { limit: resolved.rules.knockLimit }),
-								fmt(r.gin.gin, { bonus: resolved.rules.ginBonus }),
-								r.gin.layoff,
-								r.gin.score,
-								fmt(r.gin.undercut, { bonus: resolved.rules.undercutBonus }),
-								fmt(r.gin.void, { count: resolved.rules.stockFloor }),
-								...(resolved.rules.gameBonus
-									? [
-											fmt(r.gin.bonuses, {
-												game: resolved.rules.gameBonus,
-												box: resolved.rules.boxBonus ?? 0,
-											}),
-										]
-									: []),
-							]}
-						/>
+						<Lines lines={ginTurnRules(resolved.rules, r.gin, fmt)} />
 					</Section>
 					<Section heading={r.meldsHeading}>
 						<Lines lines={[r.gin.set, r.gin.run]} />
