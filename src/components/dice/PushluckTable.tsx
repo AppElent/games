@@ -1,6 +1,7 @@
 import type { PushluckGame } from "@arcadeclub/core/dice/engine";
 import type { PushluckView } from "@arcadeclub/core/dice/pushluck";
 import {
+	diceNewsSince,
 	diceSeatName,
 	lastBust,
 	latestNews,
@@ -16,6 +17,7 @@ import { Toast } from "#/components/games/Toast";
 import { Avatar } from "#/components/profile/Avatar";
 import { ActionButton, FOCUS_HOME } from "#/components/table/ActionButton";
 import { TableAnnouncer } from "#/components/table/TableAnnouncer";
+import { useHeardSeq } from "#/components/table/useHeardSeq";
 import { usePresenceNow } from "#/lib/games/use-presence-now";
 import { fmt, plural, useI18n, useMessages } from "#/lib/i18n";
 import { DicePage } from "./Chrome";
@@ -49,7 +51,13 @@ export function PushluckTable({
 	const words = dice.pushluck.table;
 	const text = dice.games[game.id];
 	const [rulesOpen, setRulesOpen] = useState(false);
-	const news = latestNews({ dice, fmt, locale }, table, view.events);
+	const heardSeq = useHeardSeq(view.events);
+	const news = diceNewsSince(
+		{ dice, fmt, locale },
+		table,
+		view.events,
+		heardSeq,
+	);
 	const num = (value: number) => value.toLocaleString(locale);
 
 	return (

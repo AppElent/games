@@ -4,7 +4,7 @@
  * which cards cross the table. No drawing and no framework.
  */
 import type { Messages } from "../i18n/en";
-import type { TableNews } from "../table-announce";
+import { newsSince, type TableNews } from "../table-announce";
 import type { BankView } from "./bank";
 import {
 	type CardId,
@@ -756,24 +756,16 @@ export function cardNewsSince(
 	words: CardWords,
 	table: TableSeats,
 ): TableNews | null {
-	const latest = events.at(-1);
-	if (!latest) {
-		return null;
-	}
-	const unheard =
-		heardSeq === null ? events : events.filter((event) => event.seq > heardSeq);
-	const followsOn =
-		heardSeq === null ||
-		(unheard.length > 0 && unheard[0].seq === heardSeq + 1);
-	const text = followsOn
-		? unheard
-				.map((event) => describeEvent(event, words, table))
+	return newsSince(
+		events,
+		heardSeq,
+		(unheard) =>
+			unheard
+				.map((index) => describeEvent(events[index], words, table))
 				.filter(Boolean)
-				.join(" ")
-		: latest.seq === heardSeq
-			? ""
-			: latestEventText(events, words, table);
-	return text ? { seq: latest.seq, text } : null;
+				.join(" "),
+		() => latestEventText(events, words, table),
+	);
 }
 
 /** What to do now on a shedding turn; null when it isn't this player's turn. */

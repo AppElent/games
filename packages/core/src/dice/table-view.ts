@@ -5,6 +5,7 @@
  */
 import type { Messages } from "../i18n/en";
 import { fmt as fill, plural } from "../i18n/format";
+import { joinSentences, newsSince, type TableNews } from "../table-announce";
 import {
 	type Bid,
 	type BiddingView,
@@ -244,68 +245,39 @@ function mexenNews(
 	}
 }
 
+type DiceWords = { dice: DiceMessages; fmt: Fmt; locale?: string };
+
 /**
- * The latest thing that happened as a sentence for a screen reader's live
- * region, so a player who cannot see the dice hears every roll, filled box,
- * bust and bank. `seq` tells two identical rolls apart, so clients announce
- * both. A Mexen move that ends a turn or a round logs several events at once
- * (a kept throw, a throw-off, a loss), so those are read out together. Points
- * are written for `locale` (10,000 or 10.000).
+ * One roll, filled box, bust, bank or final-round call in words; null for an
+ * event that says nothing on its own (hot dice, told with the roll after it,
+ * and the win, which the end panel shows).
  */
-export function latestNews(
-	{ dice, fmt, locale }: { dice: DiceMessages; fmt: Fmt; locale?: string },
+function moveNews(
+	{ dice, fmt, locale }: DiceWords,
 	table: TableSeats,
 	events: readonly DiceEvent[],
-): { seq: number; text: string } | null {
-	const told: string[] = [];
-	let toldSeq: number | null = null;
-	for (let index = events.length - 1; index >= 0; index -= 1) {
-		const event = events[index];
-		if (event.type === "win" && told.length === 0) {
-			continue;
-		}
-		const line = mexenNews({ dice, fmt }, table, event);
-		if (line === null) {
-			break;
-		}
-		told.unshift(line);
-		toldSeq ??= events[events.length - 1].seq;
-	}
-	if (toldSeq !== null) {
-		return { seq: toldSeq, text: told.join(". ") };
-	}
+	index: number,
+): string | null {
+	const event = events[index];
 	const words = dice.pushluck.table;
 	const num = (value: number) => value.toLocaleString(locale);
-	for (let index = events.length - 1; index >= 0; index -= 1) {
-		const event = events[index];
-		if (event.type === "bust") {
-			return {
-				seq: event.seq,
-				text: fmt(event.lost > 0 ? words.lastBust : words.lastBustEmpty, {
-					name: diceSeatName(dice, table, event.seat),
-					points: num(event.lost),
-				}),
-			};
-		}
-		if (event.type === "bank") {
-			return {
-				seq: event.seq,
-				text: fmt(words.lastBank, {
-					name: diceSeatName(dice, table, event.seat),
-					points: num(event.points),
-					total: num(event.total),
-				}),
-			};
-		}
-		if (event.type === "finalRound") {
-			return {
-				seq: event.seq,
-				text: fmt(words.lastFinalRound, {
-					name: diceSeatName(dice, table, event.seat),
-				}),
-			};
-		}
-		if (event.type === "roll") {
+	switch (event.type) {
+		case "bust":
+			return fmt(event.lost > 0 ? words.lastBust : words.lastBustEmpty, {
+				name: diceSeatName(dice, table, event.seat),
+				points: num(event.lost),
+			});
+		case "bank":
+			return fmt(words.lastBank, {
+				name: diceSeatName(dice, table, event.seat),
+				points: num(event.points),
+				total: num(event.total),
+			});
+		case "finalRound":
+			return fmt(words.lastFinalRound, {
+				name: diceSeatName(dice, table, event.seat),
+			});
+		case "roll": {
 			const name = diceSeatName(dice, table, event.seat);
 			const rolled = fmt(dice.table.lastRolled, {
 				name,
@@ -313,26 +285,86 @@ export function latestNews(
 			});
 			// Hot dice and its fresh roll come from one move, so they are read out together.
 			const before = events[index - 1];
-			return {
-				seq: event.seq,
-				text:
-					before?.type === "hotDice"
-						? `${fmt(words.lastHotDice, { name, points: num(before.points) })}. ${rolled}`
-						: rolled,
-			};
+			return before?.type === "hotDice"
+				? joinSentences([
+						fmt(words.lastHotDice, { name, points: num(before.points) }),
+						rolled,
+					])
+				: rolled;
 		}
-		if (event.type === "score") {
-			return {
-				seq: event.seq,
-				text: fmt(dice.table.lastScored, {
-					name: diceSeatName(dice, table, event.seat),
-					points: event.points + event.bonus,
-					category: dice.categories[event.category as ScoreCategory],
-				}),
-			};
+		case "score":
+			return fmt(dice.table.lastScored, {
+				name: diceSeatName(dice, table, event.seat),
+				points: event.points + event.bonus,
+				category: dice.categories[event.category as ScoreCategory],
+			});
+		default:
+			return null;
+	}
+}
+
+/**
+ * The latest thing that happened as a sentence, for the push-your-luck
+ * table's line and for a screen reader after a gap. `seq` tells two identical
+ * rolls apart. A Mexen move that ends a turn or a round logs several events
+ * at once (a kept throw, a throw-off, a loss), so those are read out
+ * together. Points are written for `locale` (10,000 or 10.000).
+ */
+export function latestNews(
+	words: DiceWords,
+	table: TableSeats,
+	events: readonly DiceEvent[],
+): { seq: number; text: string } | null {
+	const told: string[] = [];
+	for (let index = events.length - 1; index >= 0; index -= 1) {
+		const event = events[index];
+		if (event.type === "win" && told.length === 0) {
+			continue;
+		}
+		const line = mexenNews(words, table, event);
+		if (line === null) {
+			break;
+		}
+		told.unshift(line);
+	}
+	if (told.length > 0) {
+		return { seq: events[events.length - 1].seq, text: joinSentences(told) };
+	}
+	for (let index = events.length - 1; index >= 0; index -= 1) {
+		const text = moveNews(words, table, events, index);
+		if (text !== null) {
+			return { seq: events[index].seq, text };
 		}
 	}
 	return null;
+}
+
+/**
+ * The news for a screen reader's live region: every event after `heardSeq`,
+ * in order, so a player who cannot see the dice hears their own score as well
+ * as the computer's roll that lands with it. After a gap or a rematch, only
+ * the latest move.
+ */
+export function diceNewsSince(
+	words: DiceWords,
+	table: TableSeats,
+	events: readonly DiceEvent[],
+	heardSeq: number | null,
+): TableNews {
+	return newsSince(
+		events,
+		heardSeq,
+		(unheard) =>
+			joinSentences(
+				unheard.flatMap(
+					(index) =>
+						mexenNews(words, table, events[index]) ??
+						moveNews(words, table, events, index) ??
+						[],
+				),
+			),
+		() => latestNews(words, table, events)?.text ?? "",
+	);
 }
 
 /** Each seat's score as the family keeps it. */
@@ -511,7 +543,7 @@ export function bidText({ dice, locale }: BidWords, bid: Bid) {
 export function revealSentences(
 	words: BidWords,
 	table: TableSeats,
-	reveal: Reveal,
+	reveal: Omit<Reveal, "cups">,
 ): string[] {
 	const { dice, locale } = words;
 	const name = (seat: number) => diceSeatName(dice, table, seat);
@@ -529,43 +561,86 @@ export function revealSentences(
 	];
 }
 
+type BiddingNewsView = Pick<BiddingView, "events" | "phase" | "yourDice">;
+
 /**
- * The latest bid or call as a sentence for a screen reader's live region;
- * `seq` tells two identical bids apart. A call reads out the whole reveal,
- * then the viewer's freshly rolled cup when the game goes on.
+ * A bid or call in words. A call reads out the whole reveal, then, for the
+ * latest call while the game goes on, the viewer's freshly rolled cup.
  */
+function bidNews(
+	words: BidWords,
+	table: TableSeats,
+	view: BiddingNewsView,
+	index: number,
+): string | null {
+	const event = view.events[index];
+	if (event.type === "bid") {
+		return fill(words.dice.bidding.lastBid, {
+			name: diceSeatName(words.dice, table, event.seat),
+			bid: bidText(words, event),
+		});
+	}
+	if (event.type !== "call") {
+		return null;
+	}
+	const latestCall = !view.events
+		.slice(index + 1)
+		.some((later) => later.type === "call");
+	const cup =
+		latestCall && view.phase === "playing" && view.yourDice.length > 0
+			? [
+					fill(words.dice.bidding.yourDiceLabel, {
+						dice: view.yourDice.join(", "),
+					}),
+				]
+			: [];
+	return [
+		...revealSentences(words, table, {
+			call: event.call,
+			caller: event.seat,
+			bid: { seat: event.bidder, quantity: event.quantity, face: event.face },
+			count: event.count,
+			losers: event.losers,
+		}),
+		...cup,
+	].join(" ");
+}
+
+/** The latest bid or call as a sentence; `seq` tells two identical bids apart. */
 export function biddingNews(
 	words: BidWords,
 	table: TableSeats,
-	view: Pick<BiddingView, "events" | "reveal" | "phase" | "yourDice">,
+	view: BiddingNewsView,
 ): { seq: number; text: string } | null {
 	for (let index = view.events.length - 1; index >= 0; index -= 1) {
-		const event = view.events[index];
-		if (event.type === "bid") {
-			return {
-				seq: event.seq,
-				text: fill(words.dice.bidding.lastBid, {
-					name: diceSeatName(words.dice, table, event.seat),
-					bid: bidText(words, event),
-				}),
-			};
-		}
-		if (event.type === "call" && view.reveal) {
-			const cup =
-				view.phase === "playing" && view.yourDice.length > 0
-					? [
-							fill(words.dice.bidding.yourDiceLabel, {
-								dice: view.yourDice.join(", "),
-							}),
-						]
-					: [];
-			return {
-				seq: event.seq,
-				text: [...revealSentences(words, table, view.reveal), ...cup].join(" "),
-			};
+		const text = bidNews(words, table, view, index);
+		if (text !== null) {
+			return { seq: view.events[index].seq, text };
 		}
 	}
 	return null;
+}
+
+/**
+ * The news for a screen reader's live region: every bid and call after
+ * `heardSeq`, in order, so a call and the computer's opening bid that land
+ * together are both said. After a gap or a rematch, only the latest.
+ */
+export function biddingNewsSince(
+	words: BidWords,
+	table: TableSeats,
+	view: BiddingNewsView,
+	heardSeq: number | null,
+): TableNews {
+	return newsSince(
+		view.events,
+		heardSeq,
+		(unheard) =>
+			joinSentences(
+				unheard.flatMap((index) => bidNews(words, table, view, index) ?? []),
+			),
+		() => biddingNews(words, table, view)?.text ?? "",
+	);
 }
 
 /** The winner first, then whoever lasted longest; ties in seat order. */

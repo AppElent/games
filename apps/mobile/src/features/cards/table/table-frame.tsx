@@ -22,6 +22,7 @@ import { Icon } from "../../../ui/icon";
 import { Toast } from "../../../ui/toast";
 import { ReconnectingBanner } from "../../sessions/room/reconnecting-banner";
 import { useBotStrengthLabel } from "../../table/bot-strength-label";
+import { useHeardSeq } from "../../table/use-heard-seq";
 import { useTableAnnouncer } from "../../table/use-table-announcer";
 import { Felt } from "../deck/felt";
 import { RulesSheet } from "../deck/rules-sheet";
@@ -136,17 +137,9 @@ export function TableFrame({
 	const [rulesOpen, setRulesOpen] = useState(false);
 	const wasMine = useRef(mine);
 	const words = useCardWords();
-	const latestSeq = events.at(-1)?.seq ?? null;
-	// Everything since the last news, so a move's side effects are all said.
-	const heardSeq = useRef(latestSeq);
-	useEffect(() => {
-		heardSeq.current = latestSeq;
-	}, [latestSeq]);
+	const heardSeq = useHeardSeq(events);
 	// Kept here, not on the turn line, so the suit picker covering it cannot reset it.
-	useTableAnnouncer(
-		cardNewsSince(events, heardSeq.current, words, table),
-		turn,
-	);
+	useTableAnnouncer(cardNewsSince(events, heardSeq, words, table), turn);
 	const strength = useBotStrengthLabel(
 		(CARD_BOT_STRENGTH_GAMES as readonly string[]).includes(game.id),
 		table,

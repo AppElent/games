@@ -6,6 +6,7 @@ import { yatzySituations } from "@arcadeclub/core/coach";
 import { diceRules, type ScoresheetGame } from "@arcadeclub/core/dice/engine";
 import type { ScoresheetView } from "@arcadeclub/core/dice/scoresheet";
 import {
+	diceNewsSince,
 	diceSeatName,
 	latestNews,
 	standings,
@@ -44,6 +45,7 @@ import { AppText } from "../../../ui/text";
 import { CoachTip } from "../../coach/coach-tip";
 import { useCoach } from "../../coach/use-coach";
 import { usePresenceNow } from "../../sessions/room/use-presence-now";
+import { useHeardSeq } from "../../table/use-heard-seq";
 import { useTableAnnouncer } from "../../table/use-table-announcer";
 import { DiceRulesSheet } from "../rules/dice-rules-sheet";
 import { DiceEndPanel } from "./dice-end-panel";
@@ -83,7 +85,9 @@ export function ScoresheetTable({
 	const text = dice.games[game.id];
 	const [rulesOpen, setRulesOpen] = useState(false);
 	const openRules = useCallback(() => setRulesOpen(true), []);
+	const heardSeq = useHeardSeq(view.events);
 	const news = latestNews({ dice, fmt }, table, view.events);
+	const spoken = diceNewsSince({ dice, fmt }, table, view.events, heardSeq);
 
 	// First-game tips: the player's first Yatzy game, with or without the computer.
 	const you = table.you;
@@ -118,7 +122,7 @@ export function ScoresheetTable({
 						controls={controls}
 					/>
 				) : null}
-				<DiceTray table={table} view={view} controls={controls} news={news} />
+				<DiceTray table={table} view={view} controls={controls} news={spoken} />
 				{coached ? (
 					<CoachTip
 						text={tipText}

@@ -369,6 +369,75 @@ describe("Yatzy on the phone", () => {
 		);
 	});
 
+	it("speaks your score and the computer's roll that arrive together", async () => {
+		const random = mulberry32(7);
+		const dealt = DICE_ENGINE.create("yatzy", options, 2, random, 0);
+		const rolled = DICE_ENGINE.apply(
+			"yatzy",
+			options,
+			dealt,
+			0,
+			{ type: "roll", keep: [] },
+			random,
+		);
+		const showing = (state: typeof rolled) =>
+			jest
+				.mocked(useQuery)
+				.mockReturnValue(
+					tableOf(
+						"yatzy",
+						options,
+						DICE_ENGINE.view("yatzy", options, state, 0),
+					),
+				);
+		showing(rolled);
+		const { rerender } = await renderScreen(
+			<DiceTableScreen sessionId="session-1" />,
+		);
+		await settle();
+
+		const scored = DICE_ENGINE.apply(
+			"yatzy",
+			options,
+			rolled,
+			0,
+			{ type: "score", category: "chance" },
+			random,
+		);
+		// One subscription update carries the score and the computer's first roll.
+		const botRolled = DICE_ENGINE.apply(
+			"yatzy",
+			options,
+			scored,
+			1,
+			{ type: "roll", keep: [] },
+			random,
+		);
+		showing(botRolled);
+		await rerender(<DiceTableScreen sessionId="session-1" />);
+		await settle();
+
+		const dice = messages.en.games.dice;
+		const [scoreEvent, rollEvent] = botRolled.events.slice(-2);
+		if (scoreEvent.type !== "score" || rollEvent.type !== "roll") {
+			throw new Error("expected a score, then a roll");
+		}
+		const scoreLine = fmt(dice.table.lastScored, {
+			name: dice.table.you,
+			points: scoreEvent.points + scoreEvent.bonus,
+			category: dice.categories.chance,
+		});
+		const rollLine = fmt(dice.table.lastRolled, {
+			name: dice.bots.bot0,
+			dice: rollEvent.dice.join(", "),
+		});
+		const turn = String(screen.getByTestId("dice-turn").props.children);
+		expect(announce).toHaveBeenCalledTimes(1);
+		expect(announce.mock.calls[0][0]).toBe(
+			`${scoreLine}. ${rollLine}. ${turn}.`,
+		);
+	});
+
 	it("names one point in the singular in Dutch", () => {
 		const scoreFor = messages.nl.games.dice.table.scoreFor;
 		expect(fmt(plural("nl", 1, scoreFor), { category: "Enen" })).toBe(

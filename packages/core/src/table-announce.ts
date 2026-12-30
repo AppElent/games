@@ -7,6 +7,47 @@
 export type TableNews = { seq: number; text: string } | null;
 
 /**
+ * The news since `heardSeq`, the latest event the client already passed on.
+ * One update can carry several moves (your score and the computer's first
+ * roll), so `tell` gets the index of every unheard event, in order, and each
+ * is said. When the run does not follow on from what was heard (a reconnect
+ * skipped events, or a rematch restarted the count), only `latest` is said,
+ * not a backlog.
+ */
+export function newsSince<E extends { seq: number }>(
+	events: readonly E[],
+	heardSeq: number | null,
+	tell: (unheard: readonly number[]) => string,
+	latest: () => string,
+): TableNews {
+	const last = events.at(-1);
+	if (!last) {
+		return null;
+	}
+	const unheard = events.flatMap((event, index) =>
+		heardSeq === null || event.seq > heardSeq ? [index] : [],
+	);
+	const followsOn =
+		heardSeq === null ||
+		(unheard.length > 0 && events[unheard[0]].seq === heardSeq + 1);
+	const text = followsOn
+		? tell(unheard)
+		: last.seq === heardSeq
+			? ""
+			: latest();
+	return text ? { seq: last.seq, text } : null;
+}
+
+/** Lines said one after another, a full stop between those without one. */
+export function joinSentences(lines: readonly string[]): string {
+	return lines
+		.map((line, index) =>
+			index < lines.length - 1 && !/[.!?…]$/.test(line) ? `${line}.` : line,
+		)
+		.join(" ");
+}
+
+/**
  * How long the table stays quiet before speaking. Computer moves that land
  * closer together than this (Yatzy's three rolls) are read out together.
  */

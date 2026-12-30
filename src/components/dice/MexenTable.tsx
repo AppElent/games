@@ -1,6 +1,7 @@
 import type { MexenGame } from "@arcadeclub/core/dice/engine";
 import type { MexenView } from "@arcadeclub/core/dice/mexen";
 import {
+	diceNewsSince,
 	diceSeatName,
 	latestNews,
 	mexenLivesPerRow,
@@ -18,6 +19,7 @@ import { Avatar } from "#/components/profile/Avatar";
 import { ActionButton, FOCUS_HOME } from "#/components/table/ActionButton";
 import { Sheet } from "#/components/table/Chrome";
 import { TableAnnouncer } from "#/components/table/TableAnnouncer";
+import { useHeardSeq } from "#/components/table/useHeardSeq";
 import { useBotStrengthLabel } from "#/lib/games/bot-strength-label";
 import { usePresenceNow } from "#/lib/games/use-presence-now";
 import { fmt, plural, useI18n, useMessages } from "#/lib/i18n";
@@ -41,7 +43,9 @@ export function MexenTable({ game, table, view, controls }: Props) {
 	const text = dice.games[game.id];
 	const [rulesOpen, setRulesOpen] = useState(false);
 	const strength = useBotStrengthLabel(true, table);
+	const heardSeq = useHeardSeq(view.events);
 	const news = latestNews({ dice, fmt }, table, view.events);
+	const spoken = diceNewsSince({ dice, fmt }, table, view.events, heardSeq);
 	const you = table.you;
 	const standingValue = (seat: number) =>
 		view.scoring === "lives"
@@ -93,7 +97,13 @@ export function MexenTable({ game, table, view, controls }: Props) {
 				</p>
 			) : null}
 			<div className="dice-layout">
-				<MexenTray table={table} view={view} controls={controls} news={news} />
+				<MexenTray
+					table={table}
+					view={view}
+					controls={controls}
+					news={news}
+					spoken={spoken}
+				/>
 				<MexenSeats table={table} view={view} controls={controls} />
 			</div>
 			{controls.error ? (
@@ -126,7 +136,8 @@ function MexenTray({
 	view,
 	controls,
 	news,
-}: Omit<Props, "game"> & { news: TableNews }) {
+	spoken,
+}: Omit<Props, "game"> & { news: TableNews; spoken: TableNews }) {
 	const { locale } = useI18n();
 	const dice = useMessages().games.dice;
 	const words = dice.mexen;
@@ -179,7 +190,7 @@ function MexenTray({
 			<p className="dice-status" data-mine={mine} tabIndex={-1} {...FOCUS_HOME}>
 				{turnText}
 			</p>
-			<TableAnnouncer news={news} turn={turnText} />
+			<TableAnnouncer news={spoken} turn={turnText} />
 			{hint ? <p className="dice-hint">{hint}</p> : null}
 			{shown.length === 0 ? (
 				<p className="dice-empty">{dice.table.noDice}</p>

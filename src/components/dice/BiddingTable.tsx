@@ -7,7 +7,7 @@ import {
 } from "@arcadeclub/core/dice/bidding";
 import type { BiddingGame } from "@arcadeclub/core/dice/engine";
 import {
-	biddingNews,
+	biddingNewsSince,
 	biddingStandings,
 	biddingStep,
 	bidText,
@@ -22,6 +22,7 @@ import { Toast } from "#/components/games/Toast";
 import { Avatar } from "#/components/profile/Avatar";
 import { ActionButton, FOCUS_HOME } from "#/components/table/ActionButton";
 import { TableAnnouncer } from "#/components/table/TableAnnouncer";
+import { useHeardSeq } from "#/components/table/useHeardSeq";
 import { usePresenceNow } from "#/lib/games/use-presence-now";
 import { fmt, plural, useI18n, useMessages } from "#/lib/i18n";
 import { DicePage } from "./Chrome";
@@ -52,7 +53,8 @@ export function BiddingTable({ game, table, view, controls }: Props) {
 	const dice = useMessages().games.dice;
 	const text = dice.games[game.id];
 	const [rulesOpen, setRulesOpen] = useState(false);
-	const news = biddingNews({ dice, locale }, table, view);
+	const heardSeq = useHeardSeq(view.events);
+	const news = biddingNewsSince({ dice, locale }, table, view, heardSeq);
 
 	return (
 		<DicePage
