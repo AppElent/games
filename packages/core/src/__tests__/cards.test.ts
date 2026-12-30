@@ -1145,6 +1145,22 @@ describe("full games between computer players", () => {
 		60_000,
 	);
 
+	it.each([
+		[["outInOne"], 2],
+		[["outInOne", "openAt40"], 3],
+		[["discardMustBeUsed", "openAt40"], 4],
+	] as const)(
+		"jokeren bots never stall with %j, %i seats",
+		(options, seats) => {
+			for (let seed = 1; seed <= 60; seed += 1) {
+				expect(
+					playOut(getCardGame("jokeren"), [...options], seats, seed).phase,
+				).toBe("finished");
+			}
+		},
+		60_000,
+	);
+
 	// A throwing bot move freezes a live table for good, so play plenty of matches.
 	it.each([2, 3, 4])(
 		"jokeren bots never make an illegal move with %i seats",

@@ -569,17 +569,114 @@ function candidateMelds(hand: readonly CardId[], rules: RummyRules) {
 	return found.sort((a, b) => meldPoints(b, rules) - meldPoints(a, rules));
 }
 
+/**
+ * Every legal meld in `hand`, best first: every set and every window of a
+ * suit, so a stray card of the suit cannot hide a run (a high-ace run past a
+ * five), plus the contiguous windows from both ends. Each is listed once by
+ * its faces: searches take the cards with `takeByFace`, so the second copy of
+ * a card in a two-deck game can make its own meld.
+ */
+function everyMeld(hand: readonly CardId[], rules: RummyRules) {
+	const seen = new Set<string>();
+	const found: MeldShape[] = [];
+	const add = (cards: CardId[]) => {
+		const key = cards.map(cardFace).sort().join(" ");
+		const shape = seen.has(key) ? null : buildMeld(cards, rules);
+		seen.add(key);
+		if (shape) {
+			found.push(shape);
+		}
+	};
+	for (const shape of [
+		...candidateMelds(hand, rules),
+		...candidateMelds([...hand].reverse(), rules),
+	]) {
+		add(shape.cards);
+	}
+	const jokers = hand.filter(isJoker);
+	const faces = new Set<string>();
+	const naturals = hand.filter((card) => {
+		const face = cardFace(card);
+		if (isJoker(card) || faces.has(face)) {
+			return false;
+		}
+		faces.add(face);
+		return true;
+	});
+	// Sets: some of each rank, jokers making up the rest.
+	for (const rank of RANKS) {
+		const ofRank = naturals.filter((card) => parseCard(card).rank === rank);
+		for (let real = rules.minNaturals; real <= ofRank.length; real += 1) {
+			for (const picked of combinations(ofRank, real)) {
+				for (
+					let wild = 0;
+					wild <= jokers.length && real + wild <= SUITS.length;
+					wild += 1
+				) {
+					if (real + wild >= rules.minMeldSize) {
+						add([...picked, ...jokers.slice(0, wild)]);
+					}
+				}
+			}
+		}
+	}
+	// Runs: every window of positions, jokers in the gaps and at either end.
+	for (const suit of SUITS) {
+		const byPosition = new Map<number, CardId>();
+		for (const card of naturals) {
+			const parsed = parseCard(card);
+			if (!parsed.joker && parsed.suit === suit) {
+				const position = RANKS.indexOf(parsed.rank) + 1;
+				byPosition.set(position, card);
+				if (position === 1) {
+					byPosition.set(14, card);
+				}
+			}
+		}
+		for (let low = 1; low <= 14; low += 1) {
+			const cards: CardId[] = [];
+			let real = 0;
+			let wild = 0;
+			for (let high = low; high <= Math.min(14, low + 12); high += 1) {
+				const natural = byPosition.get(high);
+				// A low and a high ace are the same card.
+				if (natural && !cards.includes(natural)) {
+					cards.push(natural);
+					real += 1;
+				} else if (wild < jokers.length) {
+					cards.push(jokers[wild]);
+					wild += 1;
+				} else {
+					break;
+				}
+				if (cards.length >= rules.minMeldSize && real >= rules.minNaturals) {
+					add([...cards]);
+					// A spare joker may also stand in for one real card that
+					// another meld needs.
+					if (wild < jokers.length && real > rules.minNaturals) {
+						for (const [at, used] of cards.entries()) {
+							if (!isJoker(used)) {
+								add(replaced(cards, at, jokers[wild]));
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	return found.sort((a, b) => meldPoints(b, rules) - meldPoints(a, rules));
+}
+
 /** Greedy non-overlapping melds, never spending the last card in hand. */
 export function findMelds(hand: readonly CardId[], rules: RummyRules) {
 	const remaining = [...hand];
 	const chosen: MeldShape[] = [];
-	for (const shape of candidateMelds(hand, rules)) {
-		const free = shape.cards.every((card) => remaining.includes(card));
-		if (free && remaining.length - shape.cards.length >= 1) {
-			for (const card of shape.cards) {
-				removeCard(remaining, card);
-			}
-			chosen.push(shape);
+	for (const shape of everyMeld(hand, rules)) {
+		const found = takeByFace(remaining, shape.cards);
+		const built = found && buildMeld(found.taken, rules);
+		if (found && built && found.left.length >= 1) {
+			remaining.splice(0, remaining.length, ...found.left);
+			chosen.push(built);
 		}
 	}
 	return chosen;
@@ -603,6 +700,38 @@ function combinations<T>(pool: readonly T[], size: number): T[][] {
 			...rest,
 		]),
 	);
+}
+
+/**
+ * `cards` taken out of `pool` by face, so either copy of a card in a two-deck
+ * game, or any joker, will do: the cards taken, in `cards`' order, and what is
+ * left. `prefer`, the card that must be laid, goes first for its face. Null
+ * when `pool` lacks one.
+ */
+function takeByFace(
+	pool: readonly CardId[],
+	cards: readonly CardId[],
+	prefer: CardId | null = null,
+) {
+	const left = [...pool];
+	const taken: CardId[] = [];
+	for (const card of cards) {
+		const preferred =
+			prefer !== null && cardFace(prefer) === cardFace(card)
+				? left.indexOf(prefer)
+				: -1;
+		const exact = preferred >= 0 ? preferred : left.indexOf(card);
+		const index =
+			exact >= 0
+				? exact
+				: left.findIndex((held) => cardFace(held) === cardFace(card));
+		if (index < 0) {
+			return null;
+		}
+		taken.push(left[index]);
+		left.splice(index, 1);
+	}
+	return { taken, left };
 }
 
 /** Every legal meld with `card` in it, from `card` plus `others`. */
@@ -682,6 +811,14 @@ function meldsWith(card: CardId, others: readonly CardId[], rules: MeldRules) {
 				}
 				if (fits) {
 					keep(cards);
+					// A spare joker may also stand in for one real card.
+					if (spare.length > 0) {
+						for (const [at, used] of cards.entries()) {
+							if (!isJoker(used) && used !== card) {
+								keep(replaced(cards, at, spare[0]));
+							}
+						}
+					}
 				}
 			}
 		}
@@ -689,16 +826,9 @@ function meldsWith(card: CardId, others: readonly CardId[], rules: MeldRules) {
 	return found.sort((a, b) => meldPoints(b, rules) - meldPoints(a, rules));
 }
 
-/**
- * Melds from `hand` for an opening: the usual ones, plus three of each four.
- * Searched from both ends too, so the second copy of a card in a two-deck
- * game can make its own meld.
- */
+/** Melds from `hand` for an opening: every legal one, plus three of each four. */
 function openingCandidates(hand: readonly CardId[], rules: RummyRules) {
-	const shapes = [
-		...candidateMelds(hand, rules),
-		...candidateMelds([...hand].reverse(), rules),
-	];
+	const shapes = everyMeld(hand, rules);
 	const smaller = shapes.flatMap((shape) =>
 		shape.kind === "set" && shape.cards.length > rules.minMeldSize
 			? shape.cards
@@ -748,17 +878,15 @@ function searchOpening<T>(
 			index += 1
 		) {
 			const shape = candidates[index];
-			if (!shape.cards.every((card) => rest.includes(card))) {
+			const picked = takeByFace(rest, shape.cards);
+			if (!picked) {
 				continue;
 			}
-			const left = [...rest];
-			for (const card of shape.cards) {
-				removeCard(left, card);
-			}
+			// The same index again: a second copy may make the meld twice.
 			const found = visit(
-				index + 1,
-				[...chosen, shape.cards],
-				left,
+				index,
+				[...chosen, picked.taken],
+				picked.left,
 				total + meldPoints(shape, rules),
 			);
 			if (found) {
@@ -823,12 +951,46 @@ function tableUse(
 /**
  * A lay-down that puts `card` into a meld this turn, from `hand` (which holds
  * it), or null when none is found: a new meld with it, or, once open, a place
- * on the table. A player who has not opened needs the opening points in the
- * same lay-down. Under `discardMustBeUsed` the discard may be taken only when
- * this finds one, and no lay-down may leave it without one, so the taker can
- * always finish the turn.
+ * on the table, if need be after swapping other held cards for jokers there
+ * (the first swap is the lay-down returned; the rest follow). A
+ * player who has not opened needs the opening points in the same lay-down.
+ * Under `discardMustBeUsed` the discard may be taken only when this finds one,
+ * and no lay-down may leave it without one, so the taker can always finish
+ * the turn.
  */
 export function discardPlan(
+	rules: RummyRules,
+	state: RummyState,
+	seat: number,
+	hand: readonly CardId[],
+	card: CardId,
+): RummyLayDown | null {
+	const direct = directPlan(rules, state, seat, hand, card);
+	// A lay-down without a new meld only counts for a player who has opened.
+	if (direct || !state.opened[seat]) {
+		return direct;
+	}
+	for (const [index, meld] of state.melds.entries()) {
+		for (const held of new Set(hand)) {
+			const swapped = held === card ? null : swapJoker(meld, held);
+			if (!swapped) {
+				continue;
+			}
+			const after = [...hand];
+			removeCard(after, held);
+			after.push(swapped.joker);
+			const melds = replaced(state.melds, index, swapped.meld);
+			// Each swap takes a joker off the table, so this ends.
+			if (discardPlan(rules, { ...state, melds }, seat, after, card)) {
+				return { swaps: [{ meldId: meld.id, card: held }] };
+			}
+		}
+	}
+	return null;
+}
+
+/** `discardPlan` without a swap first. */
+function directPlan(
 	rules: RummyRules,
 	state: RummyState,
 	seat: number,
@@ -862,11 +1024,54 @@ export function discardPlan(
 	if (opened) {
 		return tableUse(state, hand, card);
 	}
-	// Open from the rest of the hand, then lay the card on the table.
+	// Open from the rest of the hand, then lay the card on the table, or swap
+	// a held card for a joker in the same lay-down to use the card with next.
 	return searchOpening(rules, others, [], 0, (melds, rest) => {
 		const onTable = tableUse(state, [...rest, card], card);
-		return onTable ? { melds, ...onTable } : null;
+		return onTable
+			? { melds, ...onTable }
+			: swapAfterOpening(rules, state, seat, melds, rest, card);
 	});
+}
+
+/**
+ * An opening of `melds` plus one swap of a card from `rest` for a joker, after
+ * which the opened seat can still lay `card`; null when no swap does it.
+ */
+function swapAfterOpening(
+	rules: RummyRules,
+	state: RummyState,
+	seat: number,
+	melds: CardId[][],
+	rest: readonly CardId[],
+	card: CardId,
+): RummyLayDown | null {
+	const built = melds.map((cards, index) => {
+		const meld = buildMeld(cards, rules) as MeldShape;
+		return { ...meld, id: state.nextMeldId + index };
+	});
+	const table = [...state.melds, ...built];
+	const opened = {
+		...state,
+		opened: state.opened.map((was, other) => was || other === seat),
+		nextMeldId: state.nextMeldId + built.length,
+	};
+	for (const [index, meld] of table.entries()) {
+		for (const held of new Set(rest)) {
+			const swapped = swapJoker(meld, held);
+			if (!swapped) {
+				continue;
+			}
+			const after = rest.filter((kept) => kept !== held);
+			const next = { ...opened, melds: replaced(table, index, swapped.meld) };
+			if (
+				directPlan(rules, next, seat, [...after, swapped.joker, card], card)
+			) {
+				return { melds, swaps: [{ meldId: meld.id, card: held }] };
+			}
+		}
+	}
+	return null;
 }
 
 /** Bots keep their cards for this many rounds of turns, so nobody is rushed out. */
@@ -905,18 +1110,7 @@ function meldsToLay(rules: RummyRules, state: RummyState, seat: number) {
 		(sum, shape) => sum + meldPoints(shape, rules),
 		0,
 	);
-	// Going out in one turn pays extra: no point waiting for it.
-	const left =
-		state.hands[seat].length -
-		melds.reduce((sum, shape) => sum + shape.cards.length, 0);
-	if (
-		rules.outInOneMultiplier > 1 &&
-		left === 1 &&
-		points >= rules.openingPoints &&
-		leavesEnough(state, left)
-	) {
-		return melds;
-	}
+	// Going out in one go is `goOutPlan`'s, tried before this.
 	const patient = state.turnsPlayed < state.hands.length * BOT_PATIENCE_ROUNDS;
 	if (patient || points < rules.openingPoints) {
 		return [];
@@ -933,41 +1127,205 @@ function meldsToLay(rules: RummyRules, state: RummyState, seat: number) {
 	return opening;
 }
 
+/** `list` with the item at `index` replaced. */
+function replaced<T>(list: readonly T[], index: number, item: T) {
+	return list.map((other, at) => (at === index ? item : other));
+}
+
+/** Search budgets for going out, so a bot's move stays quick. */
+const OUT_SEARCH_LIMIT = 2000;
+const LAY_OFF_SEARCH_LIMIT = 200;
+
 /**
- * Every meld in hand plus the taken card on the table, when that leaves one
- * card to discard: going out in one go pays extra, so a bot takes it.
+ * Swaps and additions that put all of `rest` but one card on `table`, or null
+ * when the search finds none. Swaps come first, as in `applyLayDown`, and a
+ * swapped-out joker can go on in turn. `mustUse` may not be the card left.
  */
-function outWithTakenCard(
+function layOff(
+	table: readonly Meld[],
+	rest: readonly CardId[],
+	mustUse: CardId | null,
+): Required<Pick<RummyLayDown, "additions" | "swaps">> | null {
+	// A card no table meld could ever take stays in hand: two of them, and
+	// there is no going out.
+	const stuck = rest.filter((card) => {
+		const parsed = parseCard(card);
+		return (
+			!parsed.joker &&
+			!table.some((meld) =>
+				meld.kind === "set"
+					? meld.rank === parsed.rank
+					: meld.suit === parsed.suit,
+			)
+		);
+	});
+	if (stuck.length > 1) {
+		return null;
+	}
+	let budget = LAY_OFF_SEARCH_LIMIT;
+	type Step = Required<Pick<RummyLayDown, "additions" | "swaps">>;
+	const visit = (melds: Meld[], left: CardId[], done: Step): Step | null => {
+		budget -= 1;
+		if (left.length === 1) {
+			return left[0] === mustUse ? null : done;
+		}
+		// The taken card and a copy of it play the same, but only one may stay.
+		const key = (card: CardId) => (card === mustUse ? card : cardFace(card));
+		const moves: Array<() => Step | null> = [];
+		for (const [index, meld] of melds.entries()) {
+			const seen = new Set<string>();
+			for (const card of left) {
+				if (seen.has(key(card))) {
+					continue;
+				}
+				seen.add(key(card));
+				const after = left.filter((held) => held !== card);
+				const swapped = done.additions.length ? null : swapJoker(meld, card);
+				if (swapped) {
+					moves.push(() =>
+						visit(
+							replaced(melds, index, swapped.meld),
+							[...after, swapped.joker],
+							{
+								...done,
+								swaps: [...done.swaps, { meldId: meld.id, card }],
+							},
+						),
+					);
+				}
+				const extended = extendMeld(meld, card);
+				if (extended) {
+					moves.push(() =>
+						visit(replaced(melds, index, extended), after, {
+							...done,
+							additions: [
+								...done.additions,
+								{ meldId: meld.id, cards: [card] },
+							],
+						}),
+					);
+				}
+			}
+		}
+		for (const move of moves) {
+			if (budget <= 0) {
+				return null;
+			}
+			const found = move();
+			if (found) {
+				return found;
+			}
+		}
+		return null;
+	};
+	return visit([...table], [...rest], { swaps: [], additions: [] });
+}
+
+/**
+ * One lay-down that leaves a single card to discard, so `seat` goes out this
+ * turn: new melds from `hand` (with the opening points if it has not opened),
+ * then the rest on the table. `taken`, when given, must be among the cards
+ * laid. Null when the search finds none.
+ */
+function goOutPlan(
 	rules: RummyRules,
 	state: RummyState,
 	seat: number,
-	taken: CardId,
+	hand: readonly CardId[],
+	taken: CardId | null,
 ): RummyLayDown | null {
-	if (rules.outInOneMultiplier <= 1 || state.opened[seat]) {
+	if (!leavesEnough(state, 1)) {
 		return null;
 	}
-	const rest = [...state.hands[seat]];
-	removeCard(rest, taken);
-	const melds = findMelds(rest, rules);
-	const points = melds.reduce(
-		(sum, shape) => sum + meldPoints(shape, rules),
-		0,
-	);
-	for (const shape of melds) {
-		for (const card of shape.cards) {
-			removeCard(rest, card);
+	const opened = state.opened[seat];
+	const candidates = everyMeld(hand, rules);
+	// Cards no meld in hand takes and no table meld could: more than one, and
+	// the last discard can't take them all.
+	const stuck = hand.filter((card) => {
+		const parsed = parseCard(card);
+		return (
+			!parsed.joker &&
+			!candidates.some((shape) =>
+				shape.cards.some((used) => cardFace(used) === cardFace(card)),
+			) &&
+			!state.melds.some((meld) =>
+				meld.kind === "set"
+					? meld.rank === parsed.rank
+					: meld.suit === parsed.suit,
+			)
+		);
+	});
+	if (stuck.length > 1) {
+		return null;
+	}
+	let budget = OUT_SEARCH_LIMIT;
+	// `chosen` holds the cards as submitted and the meld `applyLayDown` builds
+	// from them, so a recovered joker is the one it really gives back.
+	type Chosen = { cards: CardId[]; meld: MeldShape };
+	const finish = (chosen: Chosen[], rest: CardId[]) => {
+		const table = [
+			...state.melds,
+			...chosen.map(({ meld }, index) => ({
+				...meld,
+				id: state.nextMeldId + index,
+			})),
+		];
+		const off = layOff(
+			table,
+			rest,
+			taken !== null && rest.includes(taken) ? taken : null,
+		);
+		const melds = chosen.map(({ cards }) => cards);
+		return off && melds.length + off.swaps.length + off.additions.length > 0
+			? { melds, ...off }
+			: null;
+	};
+	const visit = (
+		from: number,
+		chosen: Chosen[],
+		rest: CardId[],
+		points: number,
+	): RummyLayDown | null => {
+		budget -= 1;
+		if (opened || (chosen.length > 0 && points >= rules.openingPoints)) {
+			const plan = finish(chosen, rest);
+			if (plan) {
+				return plan;
+			}
 		}
-	}
-	if (melds.length === 0 || points < rules.openingPoints) {
+		for (
+			let index = from;
+			index < candidates.length && budget > 0;
+			index += 1
+		) {
+			const picked = takeByFace(rest, candidates[index].cards, taken);
+			const meld = picked && buildMeld(picked.taken, rules);
+			// The last card is the discard, so a meld never takes it.
+			if (!picked || !meld || picked.left.length === 0) {
+				continue;
+			}
+			// The same index again: a second copy may make the meld twice.
+			const found = visit(
+				index,
+				[...chosen, { cards: picked.taken, meld }],
+				picked.left,
+				points + meldPoints(meld, rules),
+			);
+			if (found) {
+				return found;
+			}
+		}
 		return null;
-	}
-	const onTable = tableUse(state, [...rest, taken], taken);
-	// A swap takes a joker back into hand, so only additions shrink it.
-	const laid =
-		onTable?.additions?.reduce((sum, add) => sum + add.cards.length, 0) ?? 0;
-	return onTable && rest.length + 1 - laid === 1
-		? { melds: melds.map((shape) => shape.cards), ...onTable }
-		: null;
+	};
+	return visit(0, [], [...hand], 0);
+}
+
+/**
+ * Going out in one go pays extra, so a bot that has not opened does it as soon
+ * as it can, however patient it otherwise is. Once open it keeps its pace.
+ */
+function wantsOut(rules: RummyRules, state: RummyState, seat: number) {
+	return !state.opened[seat] && rules.outInOneMultiplier > 1;
 }
 
 /** At most one lay-down a turn: new melds, joker swaps and one added card. */
@@ -985,13 +1343,16 @@ function botLayDown(
 	if (hasLaidThisTurn(state, seat)) {
 		return null;
 	}
+	const out = wantsOut(rules, state, seat)
+		? goOutPlan(rules, state, seat, hand, taken)
+		: null;
+	if (out) {
+		return out;
+	}
 	const laying = meldsToLay(rules, state, seat);
 	// The taken card goes in now, unless the usual lay-down already uses it.
 	if (taken && !laying.some((shape) => shape.cards.includes(taken))) {
-		return (
-			outWithTakenCard(rules, state, seat, taken) ??
-			discardPlan(rules, state, seat, hand, taken)
-		);
+		return discardPlan(rules, state, seat, hand, taken);
 	}
 	const opened = state.opened[seat];
 	const remaining = [...state.hands[seat]];
@@ -1077,8 +1438,21 @@ function discardHelps(rules: RummyRules, state: RummyState, seat: number) {
 		return false;
 	}
 	const hand = state.hands[seat];
+	const withTop = [...hand, top];
+	if (
+		rules.discardMustBeUsed &&
+		!discardPlan(rules, state, seat, withTop, top)
+	) {
+		return false;
+	}
+	if (
+		wantsOut(rules, state, seat) &&
+		goOutPlan(rules, state, seat, withTop, top)
+	) {
+		return true;
+	}
 	if (rules.discardMustBeUsed) {
-		return discardPlan(rules, state, seat, [...hand, top], top) !== null;
+		return true;
 	}
 	const before = findMelds(hand, rules);
 	const after = findMelds([...hand, top], rules);
