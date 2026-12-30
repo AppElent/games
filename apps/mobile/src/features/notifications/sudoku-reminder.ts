@@ -10,15 +10,16 @@
  * a new time, a new language or a new time zone never leaves a second one
  * behind. It touches only its own notifications.
  *
- * iOS gets one repeating wall-clock trigger, which follows daylight saving
- * and the phone's time zone by itself. Android's repeating trigger is an
- * absolute alarm that, after a trip west, fires at the old zone's time and
- * then again at the new one's the same day; so Android gets one dated
- * notification per day for the next `ANDROID_DAYS` days instead, topped up on
- * every sync. It remembers when each came due (`STORAGE_KEYS.sudokuReminderDue`)
- * and schedules none for a day that had one, so travel or a new time never
- * brings a second the same day. Each scheduled reminder records the time zone it was made in,
- * and one made in another zone is made again.
+ * Both platforms get one dated notification per day for the next
+ * `REMINDER_DAYS` days, topped up on every sync (APP-2336). A repeating trigger
+ * can't skip a day: on iOS a time picked after today's reminder went off would
+ * fire again today, and Android's repeating alarm fires twice the day after a
+ * trip west. The phone remembers when each came due
+ * (`STORAGE_KEYS.sudokuReminderDue`) and schedules none for a day that had one,
+ * so travel or a new time never brings a second the same day. Each scheduled
+ * reminder records the time zone it was made in, and one made in another zone
+ * is made again. iOS keeps at most 64 pending local notifications per app;
+ * this is the app's only kind, so `REMINDER_DAYS` stays under that.
  */
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
@@ -33,11 +34,11 @@ export const DEFAULT_SUDOKU_REMINDER: SudokuReminder = {
 	minute: 0,
 };
 
-/** iOS's one identifier for it; Android's dated ones start with it. */
+/** What its dated identifiers start with; the one iOS used to repeat had it alone. */
 export const SUDOKU_REMINDER_ID = "arcade-sudoku-daily-reminder";
 
-/** How many days ahead Android has its reminders scheduled. */
-export const ANDROID_DAYS = 60;
+/** How many days ahead its reminders are scheduled; under iOS's 64 pending. */
+export const REMINDER_DAYS = 60;
 
 const DATED_ID = new RegExp(`^${SUDOKU_REMINDER_ID}-\\d{4}-\\d{2}-\\d{2}$`);
 
@@ -181,11 +182,11 @@ function day(date: Date) {
 type Wanted = {
 	identifier: string;
 	trigger: Notifications.SchedulableNotificationTriggerInput;
-	/** Android's: when it is due. */
-	at?: number;
+	/** When it is due, in ms. */
+	at: number;
 };
 
-/** One of Android's scheduled reminders, and when it is or was due, in ms. */
+/** One scheduled reminder, and when it is or was due, in ms. */
 type Due = { id: string; at: number };
 
 function parseDue(value: unknown): Due[] | null {
@@ -224,19 +225,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** The notifications the choice asks for, from `now` on, skipping `spent` days. */
 function wanted(stamp: Stamp, now: Date, spent: Set<string>): Wanted[] {
-	if (Platform.OS !== "android")
-		return [
-			{
-				identifier: SUDOKU_REMINDER_ID,
-				trigger: {
-					type: Notifications.SchedulableTriggerInputTypes.DAILY,
-					hour: stamp.hour,
-					minute: stamp.minute,
-				},
-			},
-		];
 	const days: Wanted[] = [];
-	for (let offset = 0; days.length < ANDROID_DAYS; offset++) {
+	for (let offset = 0; days.length < REMINDER_DAYS; offset++) {
 		const at = new Date(
 			now.getFullYear(),
 			now.getMonth(),
@@ -277,21 +267,19 @@ async function sync(
 				}
 			: null;
 	const now = Date.now();
-	const android = Platform.OS === "android";
 	const pending = new Set(scheduled.map((request) => request.identifier));
 	const matches = (request: Notifications.NotificationRequest) =>
 		stamp !== null &&
 		!broken.has(request.identifier) &&
 		sameStamp(stampOf(request), stamp);
-	const record = android
-		? readDue().filter((entry) => entry.at > now - 2 * DAY_MS)
-		: [];
+	const record = readDue().filter((entry) => entry.at > now - 2 * DAY_MS);
 	// Came due and left the schedule: it went off.
 	const delivered = record.filter(
 		(entry) => entry.at <= now && !pending.has(entry.id),
 	);
 	// Came due but still waiting: Android may hold an inexact alarm back a
-	// little. Kept while it still matches; it will go off.
+	// little, and iOS may not have dropped it yet. Kept while it still
+	// matches; it will go off.
 	const late = record.filter(
 		(entry) =>
 			entry.at <= now &&
@@ -303,6 +291,17 @@ async function sync(
 	const spent = new Set(
 		[...delivered, ...late].map((entry) => day(new Date(entry.at))),
 	);
+	// The repeating reminder from before APP-2336 left no record: if its time
+	// has passed today, it went off today.
+	const repeating = scheduled.find(
+		(request) => request.identifier === SUDOKU_REMINDER_ID,
+	);
+	const legacy = repeating ? stampOf(repeating) : null;
+	if (legacy) {
+		const today = new Date(now);
+		today.setHours(legacy.hour, legacy.minute, 0, 0);
+		if (today.getTime() <= now) spent.add(day(today));
+	}
 	const want = stamp ? wanted(stamp, new Date(now), spent) : [];
 	const kept = new Set(late.map((entry) => entry.id));
 	for (const item of want)
@@ -318,23 +317,16 @@ async function sync(
 		if (kept.has(request.identifier)) continue;
 		await Notifications.cancelScheduledNotificationAsync(request.identifier);
 		broken.delete(request.identifier);
-		if (android) {
-			saved = saved.filter((entry) => entry.id !== request.identifier);
-			saveDue(saved);
-		}
-	}
-	const entryOf = (item: Wanted): Due => ({
-		id: item.identifier,
-		at: item.at ?? 0,
-	});
-	if (android) {
-		saved = [
-			...delivered,
-			...late,
-			...want.filter((item) => kept.has(item.identifier)).map(entryOf),
-		];
+		saved = saved.filter((entry) => entry.id !== request.identifier);
 		saveDue(saved);
 	}
+	const entryOf = (item: Wanted): Due => ({ id: item.identifier, at: item.at });
+	saved = [
+		...delivered,
+		...late,
+		...want.filter((item) => kept.has(item.identifier)).map(entryOf),
+	];
+	saveDue(saved);
 	if (!stamp) return { blocked: false };
 	await createSudokuReminderChannel(text.channel);
 	for (const item of want) {
@@ -357,10 +349,8 @@ async function sync(
 			).catch(() => broken.add(item.identifier));
 			throw error;
 		}
-		if (android) {
-			saved = [...saved, entryOf(item)];
-			saveDue(saved);
-		}
+		saved = [...saved, entryOf(item)];
+		saveDue(saved);
 	}
 	if (Platform.OS !== "android") return { blocked: false };
 	const channel = await Notifications.getNotificationChannelAsync(
