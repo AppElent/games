@@ -1,7 +1,7 @@
 ---
 type: runbook
 description: Read when deploying Arcade Club, or changing the CI, deploy, preview or mobile build workflows.
-version: 4.1.0
+version: 4.2.0
 ---
 
 # Deploy

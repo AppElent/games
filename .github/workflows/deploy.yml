@@ -141,6 +141,11 @@ jobs:
               echo "Mobile preview update: \`ota-preview\` is already at \`${old:0:7}\`, which includes this commit." >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
+            # Only forward: a diverged or unknown history needs a person.
+            if [[ "$status" != ahead ]]; then
+              echo "::error::ota-preview is at $old, which $TAG_COMMIT does not descend from (compare: \"$status\")."
+              exit 1
+            fi
             gh api -X PATCH "repos/$REPO/git/refs/tags/ota-preview" -f sha="$TAG_COMMIT" -F force=true > /dev/null
           elif [[ "${lookup%%$'\n'*}" =~ ^HTTP/[0-9.]+\ 404 ]]; then
             gh api -X POST "repos/$REPO/git/refs" -f ref=refs/tags/ota-preview -f sha="$TAG_COMMIT" > /dev/null

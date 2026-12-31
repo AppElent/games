@@ -47,11 +47,15 @@ describe("preview publish job", () => {
 	it("can only read the repository and keeps no git credential", () => {
 		const job = jobs["mobile-update"];
 		expect(job).toMatch(/\n {4}permissions: \{ contents: read \}\n/);
-		expect(step("mobile-update", "actions/checkout")).toMatch(
-			/persist-credentials: false/,
-		);
+		const checkout = step("mobile-update", "actions/checkout");
+		expect(checkout).toMatch(/persist-credentials: false/);
+		// The gate diffs against ota-preview and checks ancestry locally.
+		expect(checkout).toMatch(/fetch-depth: 0/);
 		expect(job).not.toMatch(/: write\b|github\.token/);
 		expect(job).toContain("tag: $" + "{{ steps.publish.outputs.tag }}");
+		expect(step("mobile-update", "Publish preview update")).toMatch(
+			/\n {8}id: publish\n/,
+		);
 	});
 });
 
@@ -67,6 +71,9 @@ describe("preview tag job", () => {
 		expect(steps("mobile-update-tag").map((s) => s.name)).toEqual([
 			"Move ota-preview tag",
 		]);
+		expect(job).toContain(
+			"TAG_COMMIT: $" + "{{ needs.mobile-update.outputs.tag }}",
+		);
 	});
 
 	it("is the only job that can write", () => {
@@ -182,6 +189,16 @@ describe("preview tag job script", () => {
 			expect(result.code).toBe(0);
 			expect(result.writes).toEqual([]);
 			expect(result.summary).toContain("already at `ccccccc`");
+		},
+	);
+
+	it.each(["diverged", ""])(
+		"refuses a history it does not descend from (compare: %j)",
+		(status) => {
+			const result = tagJob({ FAKE_COMPARE: status });
+			expect(result.code).not.toBe(0);
+			expect(result.writes).toEqual([]);
+			expect(result.out).toContain("does not descend from");
 		},
 	);
 
