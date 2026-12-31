@@ -1,7 +1,7 @@
 ---
 type: runbook
 description: Read when deploying Arcade Club, or changing the CI, deploy, preview or mobile build workflows.
-version: 4.1.0
+version: 4.2.0
 ---
 
 # Deploy
@@ -97,6 +97,8 @@ Project facts for the [deployments](../standards/deployments.md),
   gets the sha through `EXPO_PUBLIC_GIT_COMMIT`).
 - Tags: `ota-preview` (moved by `deploy.yml`), `ota-production` (moved by the daily
   job and by a hotfix publish), and `v<version>` on the commit of each store build. Web deploys need no tags.
+  Each `ota-*` tag moves in its own job: the job that installs and publishes can only
+  read the repository.
 - A red smoke check leaves the new Convex functions and Worker live; nothing rolls
   back on its own. Roll back the Worker with `pnpm exec wrangler rollback` (production
   is the top-level `games` Worker; add `--env staging` for staging), then revert on

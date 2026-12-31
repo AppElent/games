@@ -64,8 +64,11 @@ jobs:
   mobile-update:
     needs: production
     runs-on: ubuntu-latest
-    # Moves the ota-preview tag after publishing.
-    permissions: { contents: write }
+    # Read only: this job installs and runs the dependencies. The
+    # mobile-update-tag job moves ota-preview (APP-2375).
+    permissions: { contents: read }
+    outputs:
+      tag: ${{ steps.publish.outputs.tag }}
     # Secrets sit on the steps that use them, never here.
     env:
       # Android is paused until this repository variable is `true`
@@ -83,7 +86,7 @@ jobs:
           fi
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { fetch-depth: 0 }
+        with: { fetch-depth: 0, persist-credentials: false }
       - uses: ./.github/actions/setup
       - uses: ./.github/actions/require-expo-token
         env:
@@ -96,8 +99,58 @@ jobs:
           EXPO_TOKEN: ${{ secrets.PREVIEW_EXPO_TOKEN }}
         run: node apps/mobile/scripts/ci-publish-update.mjs gate preview
       - name: Publish preview update
+        id: publish
         if: steps.gate.outputs.publish == 'true'
         env:
           EXPO_TOKEN: ${{ secrets.PREVIEW_EXPO_TOKEN }}
           SENTRY_AUTH_TOKEN: ${{ secrets.PREVIEW_SENTRY_AUTH_TOKEN }}
         run: node apps/mobile/scripts/ci-publish-update.mjs publish preview
+
+  # Its own job, so its runner never ran the dependencies: nothing an install
+  # script left behind (a git hook, $GITHUB_ENV, a changed script) runs with
+  # the write token. The publish job's `tag` output is that code talking, so
+  # this job only moves the tag to the commit this run built, and never back
+  # to an older one (APP-2375).
+  mobile-update-tag:
+    needs: mobile-update
+    if: ${{ needs.mobile-update.outputs.tag != '' }}
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - name: Move ota-preview tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG_COMMIT: ${{ needs.mobile-update.outputs.tag }}
+        run: |
+          if [[ "$GITHUB_REF" != refs/heads/main ]]; then
+            echo "::error::Preview tags move from main only (got ${GITHUB_REF})."
+            exit 1
+          fi
+          if [[ "$TAG_COMMIT" != "$GITHUB_SHA" ]]; then
+            echo "::error::The publish job asked for tag \"$TAG_COMMIT\", not this run's commit $GITHUB_SHA."
+            exit 1
+          fi
+          # PATCH when the tag exists, POST only when it is missing: any other
+          # lookup failure stops here instead of trying to create it.
+          # --include puts the status line first, also on an error.
+          if lookup=$(gh api --include --silent "repos/$REPO/git/ref/tags/ota-preview" 2>&1); then
+            old=$(gh api "repos/$REPO/git/ref/tags/ota-preview" --jq .object.sha)
+            status=$(gh api "repos/$REPO/compare/$old...$TAG_COMMIT?per_page=1" --jq .status)
+            if [[ "$status" == behind || "$status" == identical ]]; then
+              echo "Mobile preview update: \`ota-preview\` is already at \`${old:0:7}\`, which includes this commit." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            # Only forward: a diverged or unknown history needs a person.
+            if [[ "$status" != ahead ]]; then
+              echo "::error::ota-preview is at $old, which $TAG_COMMIT does not descend from (compare: \"$status\")."
+              exit 1
+            fi
+            gh api -X PATCH "repos/$REPO/git/refs/tags/ota-preview" -f sha="$TAG_COMMIT" -F force=true > /dev/null
+          elif [[ "${lookup%%$'\n'*}" =~ ^HTTP/[0-9.]+\ 404 ]]; then
+            gh api -X POST "repos/$REPO/git/refs" -f ref=refs/tags/ota-preview -f sha="$TAG_COMMIT" > /dev/null
+          else
+            echo "::error::Cannot look up the ota-preview tag: ${lookup%%$'\n'*}"
+            exit 1
+          fi
+          echo "Mobile preview update: moved \`ota-preview\` to \`${TAG_COMMIT:0:7}\`." >> "$GITHUB_STEP_SUMMARY"
