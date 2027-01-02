@@ -12,7 +12,7 @@ vi.mock("convex/react", () => ({
 	useConvexAuth: () => ({ isLoading: false, isAuthenticated: authenticated }),
 	useMutation: () => invite,
 	useQuery: (ref: never) =>
-		getFunctionName(ref) === "friends:overview"
+		getFunctionName(ref) === "friends:list"
 			? {
 					friends: [
 						{
@@ -20,7 +20,6 @@ vi.mock("convex/react", () => ({
 							name: "Bo",
 							avatar: null,
 							hue: null,
-							room: null,
 						},
 					],
 				}

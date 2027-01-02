@@ -27,8 +27,9 @@ import { ErrorNotice } from "../beat-the-clock/ClockBits";
 import { AddFriendDialog, useFriendLink } from "./AddFriendDialog";
 import { Avatar } from "./Avatar";
 
-type Friends = NonNullable<FunctionReturnType<typeof api.friends.overview>>;
+type Friends = NonNullable<FunctionReturnType<typeof api.friends.list>>;
 type Invites = FunctionReturnType<typeof api.friends.invites>;
+type Live = FunctionReturnType<typeof api.friends.live>[number];
 
 /** Blocked players fetched per page (the server allows up to 50). */
 const BLOCKS_PAGE = 50;
@@ -39,7 +40,9 @@ const SECONDARY =
 	"min-h-11 shrink-0 rounded-full px-3 text-sm font-bold text-[var(--club-muted)] hover:text-[var(--club-text)] disabled:opacity-45";
 
 export function FriendsSection() {
-	const friends = useQuery(api.friends.overview, {});
+	const friends = useQuery(api.friends.list, {});
+	// Apart from the list, which friends' heartbeats would re-run.
+	const live = useQuery(api.friends.live, {});
 	const invites = useQuery(api.friends.invites, {});
 	const messages = useMessages();
 	const copy = messages.profile.friends;
@@ -85,6 +88,7 @@ export function FriendsSection() {
 						<FriendRow
 							key={friend.playerId}
 							friend={friend}
+							live={live?.find((row) => row.playerId === friend.playerId)}
 							onError={setError}
 						/>
 					))}
@@ -222,17 +226,19 @@ function OutgoingRow({
 
 function FriendRow({
 	friend,
+	live,
 	onError,
 }: {
 	friend: Friends["friends"][number];
+	live: Live | undefined;
 	onError: (message: string) => void;
 }) {
 	const messages = useMessages();
 	const copy = messages.profile.friends;
 	const now = usePresenceNow();
-	const room = liveFriendRoom(friend.room, now);
+	const room = liveFriendRoom(live?.room ?? null, now);
 	const invite = friendRoomInvite(room);
-	const turn = friend.yourTurn;
+	const turn = live?.yourTurn ?? null;
 	return (
 		// Rows are their own stacking contexts: lift this one over the cards
 		// below while its menu is open.

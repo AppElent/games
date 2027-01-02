@@ -6,14 +6,19 @@ import {
 	FRIEND_CODE_TRIES_PER_HOUR,
 	INVITES_PER_HOUR,
 } from "@arcadeclub/core/friends";
+import { runToCompletion } from "@convex-dev/migrations";
+import migrationsComponent from "@convex-dev/migrations/test";
 import type { FunctionReturnType } from "convex/server";
 import { describe, expect, it, vi } from "vitest";
-import { api, internal } from "./_generated/api";
+import { api, components, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
+import { finishSession, reopenSession } from "./lib/gameSession";
+import { recordPlayedGame } from "./lib/playedGames";
 import {
 	advance,
 	expectCode,
 	freezeClock,
+	guestIdOf,
 	type SessionId,
 	setup,
 	type T,
@@ -53,9 +58,21 @@ async function request(t: T, from: string, to: string) {
 }
 
 async function overview(t: T, subject: string) {
-	const result = await as(t, subject).query(api.friends.overview, {});
+	const result = await as(t, subject).query(api.friends.list, {});
 	if (!result) throw new Error("signed out");
 	return result;
+}
+
+/** What `viewer` sees live about their friend `friend` (`friends.live`). */
+async function liveOf(t: T, viewer: string, friend: string) {
+	const playerId = await playerIdOf(t, friend);
+	const rows = await as(t, viewer).query(api.friends.live, {});
+	return rows.find((row) => row.playerId === playerId) ?? null;
+}
+
+/** The open room `viewer` sees for their friend `friend`, or null. */
+async function roomOf(t: T, viewer: string, friend: string) {
+	return (await liveOf(t, viewer, friend))?.room ?? null;
 }
 
 /** Every block `subject` placed, newest first, read a page at a time. */
@@ -162,6 +179,8 @@ async function room(
 			});
 		}
 		await ctx.db.patch(sessionId, { hostParticipantId: seats[host] });
+		// As `finishSession` does.
+		if (options.status === "completed") await recordPlayedGame(ctx, sessionId);
 		return { sessionId: sessionId as SessionId, seats };
 	});
 }
@@ -412,22 +431,21 @@ describe("friend requests", () => {
 		const t = setup();
 		await befriend(t, ANN, BOB);
 		const { sessionId } = await room(t, BOB);
-		const [friend] = (await overview(t, ANN)).friends;
-		expect(friend.room).toEqual(
+		expect(await roomOf(t, ANN, BOB)).toEqual(
 			expect.objectContaining({
 				gameType: "hitster",
 				joinCode: expect.any(String),
 			}),
 		);
 		await t.run((ctx) => ctx.db.patch(sessionId, { status: "active" }));
-		expect((await overview(t, ANN)).friends[0].room?.joinCode).toBeNull();
+		expect((await roomOf(t, ANN, BOB))?.joinCode).toBeNull();
 	});
 
 	it("shows a room in every game played with others, a quiz or a match too", async () => {
 		const t = setup();
 		await befriend(t, ANN, BOB);
 		await room(t, BOB, { gameType: "live-quiz" });
-		expect((await overview(t, ANN)).friends[0].room).toMatchObject({
+		expect(await roomOf(t, ANN, BOB)).toMatchObject({
 			gameType: "live-quiz",
 			joinCode: expect.any(String),
 		});
@@ -442,7 +460,7 @@ describe("friend requests", () => {
 			timeControl: "untimed",
 			hostColor: "white",
 		});
-		expect((await overview(t, ANN)).friends[0].room).toMatchObject({
+		expect(await roomOf(t, ANN, BOB)).toMatchObject({
 			gameType: "chess",
 			joinCode: null,
 			shareToken,
@@ -452,7 +470,7 @@ describe("friend requests", () => {
 			shareToken: shareToken ?? "",
 			displayName: "Cat",
 		});
-		expect((await overview(t, ANN)).friends[0].room).toMatchObject({
+		expect(await roomOf(t, ANN, BOB)).toMatchObject({
 			gameType: "chess",
 			shareToken: null,
 		});
@@ -462,7 +480,7 @@ describe("friend requests", () => {
 		const t = setup();
 		await befriend(t, ANN, BOB);
 		await room(t, BOB, { gameType: "sudoku" });
-		expect((await overview(t, ANN)).friends[0].room).toBeNull();
+		expect(await roomOf(t, ANN, BOB)).toBeNull();
 	});
 });
 
@@ -890,7 +908,7 @@ describe("invites", () => {
 			const count = () => as(t, ANN).query(api.friends.pendingCount, {});
 			expect(await count()).toBe(2);
 			expect(await as(t, CAT).query(api.friends.pendingCount, {})).toBe(0);
-			expect((await overview(t, ANN)).friends[0].room?.variant).toBe(gameId);
+			expect((await roomOf(t, ANN, BOB))?.variant).toBe(gameId);
 			const [invite] = await as(t, ANN).query(api.friends.invites, {});
 			expect(invite.variant).toBe(gameId);
 			await as(t, ANN).mutation(api.friends.dismissInvite, {
@@ -1153,12 +1171,13 @@ describe("recent players", () => {
 		});
 		advance(60_000);
 		// The room joined first finishes last.
-		await t.run((ctx) =>
-			ctx.db.patch(early.sessionId, {
+		await t.run(async (ctx) => {
+			await ctx.db.patch(early.sessionId, {
 				status: "completed",
 				endedAt: Date.now(),
-			}),
-		);
+			});
+			await recordPlayedGame(ctx, early.sessionId);
+		});
 		await t.run(async (ctx) => {
 			const kicked = await ctx.db
 				.query("sessionParticipants")
@@ -1171,6 +1190,371 @@ describe("recent players", () => {
 				(r) => r.name,
 			),
 		).toEqual(["Bob", "Cat"]);
+	});
+});
+
+/** A Connect Four game `red` hosts against `yellow`, in play. */
+async function duel(t: T, red: string, yellow: string) {
+	const game = await room(t, red, {
+		status: "active",
+		gameType: "connect-four",
+		players: [{ userId: yellow }],
+	});
+	const stateId = await t.run((ctx) =>
+		ctx.db.insert("connectFourStates", {
+			sessionId: game.sessionId,
+			phase: "active",
+			redParticipantId: game.seats[red],
+			yellowParticipantId: game.seats[yellow],
+			board: createConnectFourBoard(),
+			activeColor: "red",
+			createdAt: Date.now(),
+			updatedAt: Date.now(),
+		}),
+	);
+	return { ...game, stateId };
+}
+
+/** Ends a game the way every game does (`finishSession`). */
+async function finish(t: T, game: Awaited<ReturnType<typeof duel>>) {
+	// Past the frozen clock, which convex-test moves on by a microsecond for
+	// each row written in the same millisecond.
+	advance(1_000);
+	await t.run((ctx) =>
+		finishSession(
+			ctx,
+			{ _id: game.stateId, sessionId: game.sessionId },
+			{ phase: "finished" },
+			{ now: Date.now(), winners: [] },
+		),
+	);
+}
+
+const recentNames = async (t: T, subject: string) =>
+	(await as(t, subject).query(api.friends.recentPlayers, {})).map(
+		(row) => row.name,
+	);
+
+describe("invites to rooms that ended", () => {
+	it("deletes a room's invites when it finishes or is called off", async () => {
+		const t = setup();
+		await befriend(t, ANN, BOB);
+		await befriend(t, ANN, CAT);
+		const game = await duel(t, ANN, CAT);
+		const lobby = await room(t, ANN);
+		for (const sessionId of [game.sessionId, lobby.sessionId]) {
+			await as(t, ANN).mutation(api.friends.invite, {
+				sessionId,
+				playerId: await playerIdOf(t, BOB),
+			});
+		}
+		const invites = () => t.run((ctx) => ctx.db.query("roomInvites").collect());
+		expect(await invites()).toHaveLength(2);
+		await finish(t, game);
+		expect((await invites()).map((row) => row.sessionId)).toEqual([
+			lobby.sessionId,
+		]);
+		await as(t, ANN).mutation(api.sessions.cancel, {
+			sessionId: lobby.sessionId,
+			hostParticipantId: lobby.seats[ANN],
+		});
+		expect(await invites()).toEqual([]);
+	});
+
+	it("keeps an open room's invite however many invites to ended rooms are newer", async () => {
+		const t = setup();
+		await befriend(t, ANN, BOB);
+		const open = await room(t, ANN);
+		await as(t, ANN).mutation(api.friends.invite, {
+			sessionId: open.sessionId,
+			playerId: await playerIdOf(t, BOB),
+		});
+		// More than the 200 invites the list reads, past the hourly limit.
+		for (let i = 0; i < 205; i += 1) {
+			advance(1_000);
+			const lobby = await room(t, CAT);
+			await t.run((ctx) =>
+				ctx.db.insert("roomInvites", {
+					sessionId: lobby.sessionId,
+					fromUserId: CAT,
+					toUserId: BOB,
+					createdAt: Date.now(),
+				}),
+			);
+			await as(t, CAT).mutation(api.sessions.cancel, {
+				sessionId: lobby.sessionId,
+				hostParticipantId: lobby.seats[CAT],
+			});
+		}
+		const shown = await as(t, BOB).query(api.friends.invites, {});
+		expect(shown.map((invite) => invite.from.name)).toEqual(["Ann"]);
+		expect(await as(t, BOB).query(api.friends.pendingCount, {})).toBe(1);
+	});
+
+	it("deletes a big room's invites in more than one go", async () => {
+		const t = setup();
+		const lobby = await room(t, ANN);
+		await t.run(async (ctx) => {
+			for (let i = 0; i < 150; i += 1) {
+				await ctx.db.insert("roomInvites", {
+					sessionId: lobby.sessionId,
+					fromUserId: ANN,
+					toUserId: `user_${i}`,
+					createdAt: Date.now(),
+				});
+			}
+		});
+		await as(t, ANN).mutation(api.sessions.cancel, {
+			sessionId: lobby.sessionId,
+			hostParticipantId: lobby.seats[ANN],
+		});
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+		expect(await t.run((ctx) => ctx.db.query("roomInvites").collect())).toEqual(
+			[],
+		);
+	});
+
+	it("keeps an invite sent after Play again while the last game's are still being deleted", async () => {
+		const t = setup();
+		await befriend(t, ANN, BOB);
+		const game = await duel(t, ANN, CAT);
+		await t.run(async (ctx) => {
+			for (let i = 0; i < 150; i += 1) {
+				await ctx.db.insert("roomInvites", {
+					sessionId: game.sessionId,
+					fromUserId: ANN,
+					toUserId: `user_${i}`,
+					createdAt: Date.now(),
+				});
+			}
+		});
+		await finish(t, game);
+		// Play again before the scheduled call deletes the rest.
+		advance(1_000);
+		await t.run((ctx) => reopenSession(ctx, game.sessionId));
+		await as(t, ANN).mutation(api.friends.invite, {
+			sessionId: game.sessionId,
+			playerId: await playerIdOf(t, BOB),
+		});
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+		expect(
+			(await t.run((ctx) => ctx.db.query("roomInvites").collect())).map(
+				(row) => row.toUserId,
+			),
+		).toEqual([BOB]);
+	});
+
+	it("forgets invites to a room that never ends after the retention window", async () => {
+		const t = setup();
+		await befriend(t, ANN, BOB);
+		const stale = await room(t, ANN);
+		await as(t, ANN).mutation(api.friends.invite, {
+			sessionId: stale.sessionId,
+			playerId: await playerIdOf(t, BOB),
+		});
+		advance(29 * 24 * 60 * 60_000);
+		const newer = await room(t, ANN);
+		await as(t, ANN).mutation(api.friends.invite, {
+			sessionId: newer.sessionId,
+			playerId: await playerIdOf(t, BOB),
+		});
+		advance(2 * 24 * 60 * 60_000);
+		await t.mutation(internal.friends.pruneOldInvites, {});
+		expect(
+			(await t.run((ctx) => ctx.db.query("roomInvites").collect())).map(
+				(row) => row.sessionId,
+			),
+		).toEqual([newer.sessionId]);
+	});
+});
+
+describe("recent players' record", () => {
+	it("finds the latest finished game after hundreds of newer seats", async () => {
+		const t = setup();
+		const long = await duel(t, ANN, BOB);
+		// Ann takes 300+ seats in solo games while the long game goes on.
+		for (let i = 0; i < 310; i += 1)
+			await room(t, ANN, { status: "completed" });
+		expect(await recentNames(t, ANN)).toEqual([]);
+		await finish(t, long);
+		expect(await recentNames(t, ANN)).toEqual(["Bob"]);
+		expect(await recentNames(t, BOB)).toEqual(["Ann"]);
+	});
+
+	it("keeps the last opponent through Play again, for the list and invites", async () => {
+		const t = setup();
+		const game = await duel(t, ANN, BOB);
+		await finish(t, game);
+		await t.run((ctx) => reopenSession(ctx, game.sessionId));
+		expect(await recentNames(t, ANN)).toEqual(["Bob"]);
+		const [bob] = await as(t, ANN).query(api.friends.recentPlayers, {});
+		const next = await room(t, ANN);
+		expect(
+			await as(t, ANN).mutation(api.friends.invite, {
+				sessionId: next.sessionId,
+				seatId: bob.seatId,
+			}),
+		).toBe("sent");
+	});
+
+	it("moves a rematch's players to its finish and leaves who sat it out", async () => {
+		const t = setup();
+		const first = await room(t, ANN, {
+			status: "active",
+			gameType: "connect-four",
+			players: [{ userId: BOB }, { userId: CAT }],
+		});
+		const game = { ...(await duel(t, ANN, DAN)), ...first };
+		await finish(t, game);
+		advance(60_000);
+		const other = await duel(t, ANN, DAN);
+		await finish(t, other);
+		expect(await recentNames(t, ANN)).toEqual(["Dan", "Bob", "Cat"]);
+		advance(60_000);
+		await t.run((ctx) => reopenSession(ctx, first.sessionId));
+		// Cat sits the rematch out.
+		await t.run((ctx) =>
+			ctx.db.patch(first.seats[CAT], { kickedAt: Date.now() }),
+		);
+		await finish(t, game);
+		expect(await recentNames(t, ANN)).toEqual(["Bob", "Dan"]);
+		const rows = await t.run((ctx) =>
+			ctx.db
+				.query("playedGames")
+				.withIndex("by_session", (q) => q.eq("sessionId", first.sessionId))
+				.collect(),
+		);
+		const ended = Object.fromEntries(
+			rows.map((row) => [row.userId, row.endedAt]),
+		);
+		expect(ended[ANN]).toBe(ended[BOB]);
+		expect(ended[CAT]).toBeLessThan(ended[ANN] ?? 0);
+	});
+
+	it("still lists a game finished before the record, before the backfill reaches it", async () => {
+		const t = setup();
+		const recorded = await duel(t, ANN, CAT);
+		await finish(t, recorded);
+		advance(60_000);
+		const game = await duel(t, ANN, BOB);
+		// Finished before this deploy: no record yet.
+		await t.run((ctx) =>
+			ctx.db.patch(game.sessionId, {
+				status: "completed",
+				endedAt: Date.now(),
+			}),
+		);
+		expect(await recentNames(t, ANN)).toEqual(["Cat", "Bob"]);
+		const bob = (await as(t, ANN).query(api.friends.recentPlayers, {}))[1];
+		const next = await room(t, ANN);
+		expect(
+			await as(t, ANN).mutation(api.friends.invite, {
+				sessionId: next.sessionId,
+				seatId: bob.seatId,
+			}),
+		).toBe("sent");
+	});
+
+	it("adds a guest who signs in and claims their seat in a finished game", async () => {
+		const t = setup();
+		const guestId = guestIdOf("recent-guest");
+		const game = await duel(t, ANN, BOB);
+		await t.run((ctx) =>
+			ctx.db.patch(game.seats[BOB], { userId: undefined, guestId }),
+		);
+		await finish(t, game);
+		expect(await recentNames(t, ANN)).toEqual([]);
+		await as(t, BOB).mutation(api.profile.claimGuest, {
+			expectedSubject: BOB,
+			guestId,
+			cursor: null,
+		});
+		await t.finishAllScheduledFunctions(vi.runAllTimers);
+		expect(await recentNames(t, ANN)).toEqual(["Bob"]);
+		expect(await recentNames(t, BOB)).toEqual(["Ann"]);
+	});
+});
+
+describe("backfill", () => {
+	it("records games finished before the record, deletes invites to ended rooms, and changes nothing the second time", async () => {
+		const t = setup();
+		migrationsComponent.register(t);
+		await befriend(t, ANN, BOB);
+		const game = await duel(t, ANN, BOB);
+		const open = await room(t, ANN);
+		for (const sessionId of [game.sessionId, open.sessionId]) {
+			await as(t, ANN).mutation(api.friends.invite, {
+				sessionId,
+				playerId: await playerIdOf(t, BOB),
+			});
+		}
+		// Finished before this deploy: no record, its invite left behind.
+		await t.run((ctx) =>
+			ctx.db.patch(game.sessionId, {
+				status: "completed",
+				endedAt: Date.now(),
+			}),
+		);
+		// Listed from the seats until the backfill records it.
+		expect(await recentNames(t, ANN)).toEqual(["Bob"]);
+		const snapshot = () =>
+			t.run(async (ctx) => ({
+				played: (await ctx.db.query("playedGames").collect()).map(
+					({ userId, sessionId, seatId, players, endedAt }) => ({
+						userId,
+						sessionId,
+						seatId,
+						players,
+						endedAt,
+					}),
+				),
+				invites: (await ctx.db.query("roomInvites").collect()).map(
+					(row) => row.sessionId,
+				),
+			}));
+		const run = () =>
+			t.run(async (ctx) => {
+				for (const migration of [
+					internal.migrations.backfillPlayedGames,
+					internal.migrations.deleteEndedRoomInvites,
+				]) {
+					// From the start each time, so the second run reads every row again.
+					await runToCompletion(ctx, components.migrations, migration, {
+						cursor: null,
+					});
+				}
+			});
+		await run();
+		const after = await snapshot();
+		expect(after.played.map((row) => row.userId).sort()).toEqual([ANN, BOB]);
+		expect(after.invites).toEqual([open.sessionId]);
+		expect(await recentNames(t, ANN)).toEqual(["Bob"]);
+		await run();
+		expect(await snapshot()).toEqual(after);
+	});
+});
+
+describe("overview for older phone builds", () => {
+	it("still gives each friend's room and turn with the list", async () => {
+		const t = setup();
+		await befriend(t, ANN, BOB);
+		const lobby = await room(t, BOB);
+		const result = await as(t, ANN).query(api.friends.overview, {});
+		const joinCode = await t.run(
+			async (ctx) => (await ctx.db.get(lobby.sessionId))?.joinCode,
+		);
+		expect(result?.friends).toEqual([
+			expect.objectContaining({
+				name: "Bob",
+				room: expect.objectContaining({ joinCode }),
+				yourTurn: null,
+			}),
+		]);
+		expect(await liveOf(t, ANN, BOB)).toEqual({
+			playerId: await playerIdOf(t, BOB),
+			room: result?.friends[0]?.room,
+			yourTurn: null,
+		});
 	});
 });
 
@@ -1188,8 +1572,7 @@ describe("friends' rooms", () => {
 		const joinCode = await t.run(
 			async (ctx) => (await ctx.db.get(lobby.sessionId))?.joinCode,
 		);
-		const [friend] = (await overview(t, ANN)).friends;
-		expect(friend.room?.joinCode).toBe(joinCode);
+		expect((await roomOf(t, ANN, BOB))?.joinCode).toBe(joinCode);
 	});
 });
 
@@ -1227,8 +1610,13 @@ describe("your turn", () => {
 		return { sessionId, tableId, patchGame };
 	}
 
-	const turnOf = async (t: T, subject: string) =>
-		(await overview(t, subject)).friends.map((friend) => friend.yourTurn);
+	const turnOf = async (t: T, subject: string) => {
+		const live = await as(t, subject).query(api.friends.live, {});
+		return (await overview(t, subject)).friends.map(
+			(friend) =>
+				live.find((row) => row.playerId === friend.playerId)?.yourTurn ?? null,
+		);
+	};
 
 	it("shows the table on the friend's row while it waits on you, and only then", async () => {
 		const t = setup();
@@ -1424,7 +1812,9 @@ describe("signed out", () => {
 			t.mutation(api.friends.unblock, { blockId }),
 		];
 		for (const change of changes) await expectCode(change, "signInRequired");
+		expect(await t.query(api.friends.list, {})).toBeNull();
 		expect(await t.query(api.friends.overview, {})).toBeNull();
+		expect(await t.query(api.friends.live, {})).toEqual([]);
 		expect(await t.query(api.friends.recentPlayers, {})).toEqual([]);
 		expect(await t.query(api.friends.invites, {})).toEqual([]);
 		expect(
@@ -1452,6 +1842,17 @@ describe("account data", () => {
 		await as(t, CAT).mutation(api.friends.block, {
 			playerId: await playerIdOf(t, ANN),
 		});
+		await finish(t, await duel(t, BOB, ANN));
+		const playedByAnn = await t.run(
+			async (ctx) =>
+				(
+					await ctx.db
+						.query("playedGames")
+						.withIndex("by_user_ended", (q) => q.eq("userId", ANN))
+						.collect()
+				).length,
+		);
+		expect(playedByAnn).toBe(1);
 
 		const exported = await collectAccountExport((cursor) =>
 			as(t, ANN).query(api.account.exportMyData, { cursor }),
@@ -1476,6 +1877,9 @@ describe("account data", () => {
 				const mentionsAnn = (row: Record<string, unknown>) =>
 					Object.values(row).includes(ANN);
 				return {
+					played: (await ctx.db.query("playedGames").collect()).filter(
+						mentionsAnn,
+					).length,
 					links: (await ctx.db.query("friendLinks").collect()).filter(
 						mentionsAnn,
 					),
@@ -1492,12 +1896,15 @@ describe("account data", () => {
 		// Ann keeps her sign-in, so Cat's block on her stays, and so do her
 		// tries of the last hour, until they no longer count.
 		expect(await left()).toEqual({
+			played: 0,
 			links: [],
 			invites: [],
 			blocks: 1,
 			tries: 2,
 		});
 		expect((await overview(t, BOB)).friends).toEqual([]);
+		// Bob's record of the game keeps Ann's seat, which no longer names her.
+		expect(await recentNames(t, BOB)).toEqual([]);
 		expect(await request(t, ANN, CAT)).toBe("unknown");
 
 		advance(2 * 60 * 60_000);
@@ -1507,6 +1914,7 @@ describe("account data", () => {
 		// Once her Clerk user is gone, the block on her goes too.
 		await t.mutation(internal.account.purgeDeletedUser, { userId: ANN });
 		expect(await left()).toEqual({
+			played: 0,
 			links: [],
 			invites: [],
 			blocks: 0,

@@ -15,7 +15,9 @@ import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { getOptionalUserId } from "./auth";
 import { gameError } from "./errors";
 import { trackGuestHost } from "./guestRooms";
+import { recordPlayedGame } from "./playedGames";
 import { avatarFields, findProfile, seatOwner } from "./profiles";
+import { deleteRoomInvites } from "./roomInvites";
 
 type ReadCtx = QueryCtx | MutationCtx;
 type SessionId = Id<"gameSessions">;
@@ -334,7 +336,8 @@ export async function startSession(
 
 /**
  * Writes a game's terminal state and completes its session together, so neither
- * can happen without the other. Winners may include an empty seat.
+ * can happen without the other. Winners may include an empty seat. Records who
+ * played it for recent players and deletes the room's invites.
  */
 export async function finishSession<T extends StateTable>(
 	ctx: MutationCtx,
@@ -351,11 +354,14 @@ export async function finishSession<T extends StateTable>(
 		participantCount: active.length,
 		winnerParticipantIds: outcome.winners.filter((id) => id !== undefined),
 	});
+	await recordPlayedGame(ctx, state.sessionId);
+	await deleteRoomInvites(ctx, state.sessionId);
 }
 
 /**
- * Calls off a game that has not started. It then refuses joins and starts and
- * leaves every player's Continue list. Cancelling twice changes nothing.
+ * Calls off a game that has not started. It then refuses joins and starts,
+ * leaves every player's Continue list and loses its invites. Cancelling twice
+ * changes nothing.
  */
 export async function cancelSession(
 	ctx: MutationCtx,
@@ -373,6 +379,7 @@ export async function cancelSession(
 		endedAt: now,
 		completedReason: "cancelled",
 	});
+	await deleteRoomInvites(ctx, session._id);
 }
 
 /**

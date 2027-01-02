@@ -172,6 +172,10 @@ skill.
 - A watcher joins with `asSpectator` and sees no game actions.
 - Play again keeps the room: the game's mutation deals anew to everyone still in it and
   calls `reopenSession`, so the session, code and seats stay the same.
+- Finishing a session (`finishSession`) records who played it for each account in
+  `playedGames`, which recent players read, and Play again leaves that record alone.
+  Finishing, cancelling or idling out a room deletes its invites
+  ([data model](../../designs/profile/APP-1233-data-model.md), APP-2153).
 
 ### Web client
 

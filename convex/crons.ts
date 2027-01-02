@@ -38,4 +38,13 @@ crons.interval(
 	viaScheduler(internal.guestRooms.expire, {}),
 );
 
+// Forgets invites to rooms that never ended; ending a room deletes its own
+// (APP-2153).
+crons.daily(
+	"prune old room invites",
+	{ hourUTC: 4, minuteUTC: 0 },
+	internal.jobFailures.runCron,
+	viaScheduler(internal.friends.pruneOldInvites, {}),
+);
+
 export default crons;

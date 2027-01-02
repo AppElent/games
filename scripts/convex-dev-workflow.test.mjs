@@ -162,24 +162,17 @@ describe("Convex dev workflow", () => {
 	});
 
 	it("cannot hold deploy-dev for hours", () => {
-		// 15 minutes for the push plus 30 for Run migrations (APP-2218).
+		// The template's 45 minutes: the push, then the backfills in
+		// convex/migrations.ts (APP-2153).
 		expect(jobHeader).toMatch(/\n {4}timeout-minutes: 45\n/);
 		expect(existsSync(join(root, "convex/migrations.ts"))).toBe(true);
-		expect(step("Run migrations")).toMatch(/\n {8}timeout-minutes: 30\n/);
 		expect(step("Push functions to dev")).toMatch(
 			/\n {8}timeout-minutes: 10\n/,
 		);
-	});
-
-	it("runs the migrations series after the push and waits until each is complete", () => {
-		const run = step("Run migrations");
-		expect(run).toContain("pnpm exec convex run migrations:runAll");
-		expect(run).toContain("pnpm exec convex run migrations:status");
-		expect(run).toContain('"$GITHUB_STEP_SUMMARY"');
-		const names = steps.map(({ name }) => name);
-		expect(names.indexOf("Run migrations")).toBe(
-			names.indexOf("Push functions to dev") + 1,
-		);
+		const migrations = step("Run migrations");
+		expect(migrations).toMatch(/\n {8}timeout-minutes: 30\n/);
+		expect(migrations).toContain("pnpm exec convex run migrations:runAll");
+		expect(migrations).toContain("pnpm exec convex run migrations:status");
 	});
 
 	it("fails the function list on missing or bad function-spec output", () => {

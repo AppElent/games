@@ -139,8 +139,9 @@ jobs:
       # MIGRATION_TIMEOUT, fails the run and names it; the next run resumes where it
       # stopped. Run it for the newest commit on main: the stale re-run guard
       # fails a re-run of an older commit. A status that lists another series than the first read means
-      # another deploy changed the backend, and fails the run too. Leave the step out while the app has no convex/migrations.ts.
-      # Staging has its own backend (blessed-blackbird-8), so it runs them too.
+      # another deploy changed the backend, and fails the run too.
+      # Staging has its own Convex deployment (docs/runbooks/deploy.md), so it
+      # runs the series too.
       - name: Run migrations
         timeout-minutes: 30
         env:
@@ -259,8 +260,6 @@ jobs:
               exit 1
             fi
           done
-
-      # A build for the wrong env would replace another environment's Worker.
 
       # A build for the wrong env would replace another environment's Worker.
       - name: Guard Worker name

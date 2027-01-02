@@ -237,6 +237,28 @@ All rules live in `convex/friends.ts`; the shared numbers and code helpers in
   nothing (`inRoom`); someone removed from it is refused (`inviteRemoved`). The
   list shows undismissed invites to unlocked rooms still open that the recipient
   has no seat in; a locked room's invite shows again once it is unlocked.
+  An invite lives only as long as its room (APP-2153): finishing, cancelling or
+  idling out a room (`finishSession`, `cancelSession`, `guestRooms.expire`)
+  deletes its invites, dismissed ones too (`lib/roomInvites.ts`, 100 a call, the
+  rest in a scheduled call), so Play again starts with none and the host may
+  invite again. A daily cron deletes invites older than 30 days, those to rooms
+  that never end. The `deleteEndedRoomInvites` migration removed the ones left
+  from before.
+- **`playedGames` (APP-2153):** `userId`, `sessionId`, `seatId` (the account's
+  seat), `players` (the account seats that played, `profile.playedSeats`, at
+  most 50; guests are left out, and a guest who claims a finished seat at
+  sign-in is added then), `endedAt`;
+  indexes `by_user_ended` and `by_session`. `finishSession` writes one row per
+  account that played the game, only when at least two accounts did, so solo
+  games and games with guests alone write none. Finishing the same session again
+  (a rematch) replaces its players' rows; one who sat the rematch out keeps the
+  earlier row. Play again leaves the rows alone, so the last opponent stays a
+  recent player. The `backfillPlayedGames` migration recorded every game
+  finished before; until APP-2299 retires it, recent players are topped up from
+  the account's latest 300 seats as before, so nobody drops out while the
+  backfill runs. Deleted with the account (`owned`); not exported, since it is
+  derived from the seats and sessions the export holds. Others' rows keep the
+  deleted account's seat id, which is anonymised and so no longer listed.
 - **`inviteSends` (new):** `userId`, `at`; index `by_user_at`. One row per invite
   sent, apart from `roomInvites` so dismissing or blocking frees no quota; the
   11th in an hour throws `inviteTooMany`. Pruned after a day, like the tries.
@@ -251,18 +273,21 @@ All rules live in `convex/friends.ts`; the shared numbers and code helpers in
   code writes one row before it is checked, and a wrong code returns `unknown`
   and a full list `full` instead of throwing, so the try is kept; the 11th in an hour throws
   `friendCodeTooMany`. Rows older than a day are pruned by the same mutation.
-- **Derived, not stored:** a friend's room is the open seat, among their latest
-  10, they were last seen at (Join only for an unlocked lobby, its code; the
+- **Derived, not stored:** what is live about a friend, their room and the
+  game shared with them that waits on the caller, is `friends.live`, apart from
+  `friends.list` so a heartbeat at a seat it reads re-runs only it;
+  `friends.overview` still gives both with the list for phone builds from
+  before the split (retired by APP-2299). A friend's room is the open seat,
+  among their latest 10, they were last seen at (Join only for an unlocked lobby, its code; the
   clients hide it once the seat's `lastSeen` goes silent). Only games whose
   screens send heartbeats count (`GAMES_WITH_HEARTBEAT`); in the other games
   `lastSeen` is only the most recent join or rejoin. Recent players come
-  from the account's latest 300 seats, their finished games sorted by when they
-  ended (a game joined early can finish last), skipping solo games: the 20
+  from the account's latest 100 `playedGames` rows (at most 1,000 seats read),
+  latest finish first: the 20
   latest people on those games' rosters (`profile.playedSeats`, the results
   page's: a card or dice table's unseated joiner only watched), and an invite by
   seat must name one of them. These are the people who played (`seatPlayed`, not
-  removed during the game) and were not removed afterwards. Someone who played
-  300 games alone since has no recent players. Friends' daily times come from their `sudokuDailyResults`
+  removed during the game) and were not removed afterwards. Friends' daily times come from their `sudokuDailyResults`
   row, only for unblocked friends with sharing on, a profile and the friendship
   on both sides (an account part way through deleting its data shares nothing),
   and only once the caller's own row for that date is solved. Only solves the
@@ -274,7 +299,9 @@ All rules live in `convex/friends.ts`; the shared numbers and code helpers in
 - **Caps:** every list reads at most 200 links per state, so a request or accept
   that would pass 200 friends, sent or received requests is refused (`full` from
   `sendRequest`, so the try counts; `friendListFull` from `respond`). The invite
-  list reads up to 200 undismissed invites to find 20 still open.
+  list reads up to 200 undismissed invites to find 20 still open; ending a room
+  deletes its invites, so only locked rooms, rooms the recipient sits in and
+  blocked hosts are skipped.
 - **Export and deletion:** all five tables are `owned` by `userId` and deleted
   with the account; deletion also removes the other side's mirror rows (an
   optional `mirror` index on the `owned` treatment: `by_other`, `by_blocked`,

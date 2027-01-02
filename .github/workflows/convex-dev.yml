@@ -3,8 +3,7 @@
 # add the second workspace package the functions import (@arcadeclub/chess;
 # both packages are source exports, so no build step runs before
 # `convex deploy`) and the shared setup action, which replaces the template's
-# pnpm and Node steps. The Run migrations step runs the convex/migrations.ts
-# series (APP-2218).
+# pnpm and Node steps.
 # The `dev` GitHub Environment holds a Convex dev deploy key as
 # CONVEX_DEPLOY_KEY, written by `pnpm env:apply dev --only github`.
 #
@@ -46,7 +45,6 @@ jobs:
   push-dev:
     runs-on: ubuntu-latest
     # A hung run would hold deploy-dev, and every later merge, for up to 6 hours.
-    # 15 minutes for the push plus 30 for Run migrations.
     timeout-minutes: 45
     environment: dev
     permissions: { contents: read }
@@ -107,7 +105,7 @@ jobs:
       # MIGRATION_TIMEOUT, fails the run and names it; the next run resumes where it
       # stopped. Run it for the newest commit on main: the stale re-run guard
       # fails a re-run of an older commit. A status that lists another series than the first read means
-      # another deploy changed the backend, and fails the run too. Leave the step out while the app has no convex/migrations.ts.
+      # another deploy changed the backend, and fails the run too.
       - name: Run migrations
         timeout-minutes: 30
         env:
@@ -226,12 +224,6 @@ jobs:
               exit 1
             fi
           done
-
-      # Lists the functions now on dev in the run summary, so the run shows that
-      # dev matches main without anyone reading the deployment by hand.
-      # `shell: bash` adds pipefail, and each value is computed on its own line,
-      # so bad function-spec output fails the step instead of leaving an empty
-      # summary. An HTTP action has no identifier, so its route is listed.
 
       # Lists the functions now on dev in the run summary, so the run shows that
       # dev matches main without anyone reading the deployment by hand.

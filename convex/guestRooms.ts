@@ -19,6 +19,7 @@ import {
 	guestHostingFullUntil,
 	isOpenGuestRoomOf,
 } from "./lib/guestRooms";
+import { deleteRoomInvites } from "./lib/roomInvites";
 import { literals } from "./lib/validators";
 
 /** Rooms the sweep reads per run; it schedules itself for the rest. */
@@ -115,6 +116,7 @@ export const expire = internalMutation({
 					endedAt: now,
 					completedReason: "abandoned",
 				});
+				await deleteRoomInvites(ctx, session._id);
 			}
 		}
 	},
