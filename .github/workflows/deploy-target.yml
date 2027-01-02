@@ -153,12 +153,22 @@ jobs:
           out="$RUNNER_TEMP/migrations.json"
           before="$RUNNER_TEMP/migrations-before.json"
           err="$RUNNER_TEMP/migrations.err"
-          # The CLI's own error for a failed call (auth, missing function),
-          # never a return value: those stay in $out or /dev/null.
+          # Why a call failed, from the CLI's stderr. Only lines that match
+          # known CLI and transport errors (auth, deploy key, missing function,
+          # network) are shown: stderr also carries server logs and thrown
+          # exceptions, which may hold user data.
           cli_error() {
-            echo "::group::convex run error"
-            tail -n 20 "$err"
-            echo "::endgroup::"
+            local safe
+            safe=$(grep -aiE -m 5 \
+              'unauthori[sz]ed|forbidden|permission|deploy key|BadDeployKey|InvalidDeploymentName|Could not find (public |internal )?function|fetch failed|ECONN|ENOTFOUND|ETIMEDOUT|timed out|HTTP [0-9]{3}|status code [0-9]{3}' \
+              "$err" | cut -c1-300 || true)
+            if [ -n "$safe" ]; then
+              echo "::group::convex run error"
+              echo "$safe"
+              echo "::endgroup::"
+            else
+              echo "The CLI's error matched no known pattern and stays hidden ($(wc -l < "$err") lines)."
+            fi
           }
           status() {
             if ! pnpm exec convex run migrations:status > "$out" 2> "$err"; then
