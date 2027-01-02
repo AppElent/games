@@ -40,7 +40,9 @@
 // - Publish only for the platforms where a finished EAS build or an earlier
 //   update on the channel has the runtime fingerprint. Otherwise publish
 //   nothing and say in the run summary that a build is due. Never fail for
-//   that reason.
+//   that reason. Production also accepts the runtime a store release's `v*`
+//   tag records (see releasedRuntimeTag), because EAS never sees a build made
+//   on the Mac (APP-2260).
 //
 // `preview` publishes this checkout (HEAD), after deploy.yml shipped the
 // production backend it calls.
@@ -197,6 +199,34 @@ function lastPublished() {
 		`refs/tags/${tag}^{commit}`,
 	);
 	return found.status === 0 ? found.stdout.trim() : null;
+}
+
+/**
+ * The `v*` store-release tag that records `runtime` for `platform`, or `null`.
+ * release-tag.mjs writes the record as a line `runtime <platform> <hash>` in
+ * an annotated tag on the build's commit. Only annotated tags count (a
+ * lightweight tag's contents are the commit message), and only when the tagged
+ * commit is on main and older than `commit`, the one being published, so a
+ * tag on a side branch or on a later commit proves nothing.
+ */
+function releasedRuntimeTag(platform, runtime, commit) {
+	const line = `runtime ${platform} ${runtime}`;
+	const tags = git(
+		"tag",
+		"--list",
+		"v[0-9]*",
+		"--sort=-v:refname",
+		"--format=%(objecttype) %(refname:strip=2)",
+	).stdout.trim();
+	for (const entry of tags ? tags.split("\n") : []) {
+		const [type, name] = entry.split(" ");
+		if (type !== "tag") continue;
+		const contents = git("tag", "--list", name, "--format=%(contents)").stdout;
+		if (!contents.split("\n").some((text) => text.trim() === line)) continue;
+		const tagged = gitOrExit("rev-parse", `${name}^{commit}`);
+		if (isAncestor(tagged, "HEAD") && isAncestor(tagged, commit)) return name;
+	}
+	return null;
 }
 
 /** Whether a finished build or an earlier update on the channel has `runtime`. */
@@ -411,13 +441,20 @@ function stopIfUnchanged(commit, refuse) {
 	}
 }
 
-/** Platforms with a build or update on the channel for `root`'s runtime. */
-function loadablePlatforms(root) {
+/**
+ * Platforms with a build or update on the channel for `root`'s runtime, or,
+ * on production, a store-release tag that records it for `commit`.
+ */
+function loadablePlatforms(root, commit) {
 	return PLATFORMS.filter((platform) => {
 		const runtime = fingerprint(channel, platform, root).hash;
-		const known = runtimeKnown(platform, runtime);
+		const release =
+			channel === "production"
+				? releasedRuntimeTag(platform, runtime, commit)
+				: null;
+		const known = release !== null || runtimeKnown(platform, runtime);
 		summary(
-			`- ${platform}: runtime \`${runtime.slice(0, 12)}\` ${known ? "is on the channel" : "has no build or update yet"}`,
+			`- ${platform}: runtime \`${runtime.slice(0, 12)}\` ${release ? `is the store release \`${release}\`` : known ? "is on the channel" : "has no build or update yet"}`,
 		);
 		return known;
 	});
@@ -479,7 +516,7 @@ function retryMapsUpload(root) {
 function gatePreview() {
 	const head = gitOrExit("rev-parse", "HEAD");
 	stopIfUnchanged(head, skip);
-	const loadable = loadablePlatforms(appRoot);
+	const loadable = loadablePlatforms(appRoot, head);
 	if (loadable.length === 0) {
 		skip(
 			"Mobile preview update: **rebuild due.** No preview build has this runtime, so no installed app would load an update. Build `preview-internal`, install it, then publish once by hand.",
@@ -593,12 +630,13 @@ function installFromGate() {
 /** Production: the gated platforms an installed build can load the worktree on. */
 function checkFromGate() {
 	const state = readState();
-	const loadable = loadablePlatforms(join(state.root, "apps/mobile")).filter(
-		(platform) => state.eligible.includes(platform),
-	);
+	const loadable = loadablePlatforms(
+		join(state.root, "apps/mobile"),
+		state.commit,
+	).filter((platform) => state.eligible.includes(platform));
 	if (loadable.length === 0) {
 		(state.ref ? fail : skip)(
-			"Mobile production update: **store build due.** No production build has this runtime, so no installed app would load an update. Propose a store release on a decision card.",
+			"Mobile production update: **store build due.** No production build or store-release tag has this runtime, so no installed app would load an update. Propose a store release on a decision card; once it is released, tag it with `pnpm mobile:release-tag`.",
 		);
 	}
 	proceed({ ...state, platforms: loadable });

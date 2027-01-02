@@ -190,6 +190,7 @@ beforeEach(async () => {
 		"scripts/install-env.mjs",
 		"scripts/ota-message.mjs",
 		"scripts/publish-update.mjs",
+		"scripts/release-tag.mjs",
 		"src/updates/ota-label.mjs",
 	]) {
 		cpSync(join(mobileRoot, file), join(repo, "apps/mobile", file));
@@ -452,6 +453,80 @@ describe("daily gate", () => {
 		shipped("preview", commit("after the store build"), "p2");
 		const resumed = await gateSteps();
 		expect(resumed).toMatchObject({ code: 0, output: "publish=true" });
+	});
+});
+
+describe("store-release tag", () => {
+	const RUNTIME = "7e2107530f6b318755a3b31be904964f68580dce";
+
+	/** A clean local production build of a native change, as `pnpm builds` records it. */
+	function localStoreBuild() {
+		write(
+			"apps/mobile/app.json",
+			readFileSync(join(repo, "apps/mobile/app.json"), "utf8").replace(
+				'"1.0.0"',
+				'"1.1.0"',
+			),
+		);
+		const gitCommit = commit("native change", RUNTIME);
+		git("push", "-q", "origin", "main");
+		const record = join(dir, "1.1.0(12).json");
+		writeFileSync(
+			record,
+			JSON.stringify({
+				profile: "production",
+				channel: "production",
+				platform: "ios",
+				version: "1.1.0",
+				buildNumber: "12",
+				fingerprint: RUNTIME,
+				gitCommit,
+				gitDirty: false,
+			}),
+		);
+		return { gitCommit, record };
+	}
+
+	const releaseTag = (record) =>
+		execFileSync("node", ["apps/mobile/scripts/release-tag.mjs", record], {
+			cwd: repo,
+			encoding: "utf8",
+		});
+
+	it("publishes for the runtime the release tag records", async () => {
+		const { gitCommit, record } = localStoreBuild();
+		shipped("preview", commit("after the release"), "p2");
+		const before = await gateSteps();
+		expect(before.summary).toContain("store build due");
+
+		expect(releaseTag(record)).toContain("git push origin v1.1.0");
+		expect(git("rev-parse", "v1.1.0^{commit}")).toBe(gitCommit);
+		const after = await gateSteps();
+		expect(after).toMatchObject({ code: 0, output: "publish=true" });
+		expect(after.summary).toContain("is the store release `v1.1.0`");
+	});
+
+	it("refuses to tag a build from a commit origin/main does not have", () => {
+		const { record } = localStoreBuild();
+		const side = JSON.parse(readFileSync(record, "utf8"));
+		side.gitCommit = commit("unpushed");
+		writeFileSync(record, JSON.stringify(side));
+		expect(() => releaseTag(record)).toThrow(/not on origin\/main/);
+		expect(git("tag", "--list", "v1.1.0")).toBe("");
+	});
+
+	it("ignores a runtime line off main or outside an annotated tag", async () => {
+		const { gitCommit } = localStoreBuild();
+		const line = `runtime ios ${RUNTIME}`;
+		git("switch", "-q", "--detach", gitCommit);
+		git("tag", "-a", "v1.0.1", "-m", line, commit("side branch"));
+		git("switch", "-q", "main");
+		git("commit", "-q", "--allow-empty", "-m", line);
+		git("tag", "v1.1.0");
+		shipped("preview", commit("after the release"), "p2");
+		const result = await gateSteps();
+		expect(result).toMatchObject({ code: 0, output: "publish=false" });
+		expect(result.summary).toContain("store build due");
 	});
 });
 
