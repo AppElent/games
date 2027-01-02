@@ -202,12 +202,17 @@ function lastPublished() {
 }
 
 /**
- * The `v*` store-release tag that records `runtime` for `platform`, or `null`.
+ * The store-release tag that records `runtime` for `platform`, or `null`.
  * release-tag.mjs writes the record as a line `runtime <platform> <hash>` in
- * an annotated tag on the build's commit. Only annotated tags count (a
- * lightweight tag's contents are the commit message), and only when the tagged
- * commit is on main and older than `commit`, the one being published, so a
- * tag on a side branch or on a later commit proves nothing.
+ * an annotated `v<version>` tag on the build's commit. It counts only when
+ * the tag is annotated (a lightweight tag's contents are the commit
+ * message), named exactly for the version the tagged commit's app.json has,
+ * and on a commit that is on main and at or before `commit`, the one being
+ * published: a tag on a side branch or on a later commit proves nothing.
+ *
+ * Anyone who can push a tag can claim a runtime this way: Eric accepted that
+ * (APP-2260), the same trust as a hotfix ref. A false claim publishes the
+ * soaked commit for a runtime no installed app has, so nobody loads it.
  */
 function releasedRuntimeTag(platform, runtime, commit) {
 	const line = `runtime ${platform} ${runtime}`;
@@ -224,7 +229,11 @@ function releasedRuntimeTag(platform, runtime, commit) {
 		const contents = git("tag", "--list", name, "--format=%(contents)").stdout;
 		if (!contents.split("\n").some((text) => text.trim() === line)) continue;
 		const tagged = gitOrExit("rev-parse", `${name}^{commit}`);
-		if (isAncestor(tagged, "HEAD") && isAncestor(tagged, commit)) return name;
+		if (!isAncestor(tagged, "HEAD") || !isAncestor(tagged, commit)) continue;
+		const app = git("show", `${tagged}:apps/mobile/app.json`);
+		const version =
+			app.status === 0 ? JSON.parse(app.stdout).expo?.version : null;
+		if (name === `v${version}`) return name;
 	}
 	return null;
 }

@@ -1,7 +1,7 @@
 ---
 type: runbook
 description: Read when running, verifying or building the Arcade Club mobile app (apps/mobile).
-version: 2.5.0
+version: 2.6.0
 ---
 
 # Mobile app
@@ -214,7 +214,9 @@ a skipped "Publish … update" step in the Actions run:
   `origin/main`, or a version that doesn't match that commit's `app.json`. It writes
   an annotated `v<version>` tag on the build's commit with the line
   `runtime <platform> <fingerprint>`, and the daily run accepts that runtime when the
-  tag's commit is on `main` and older than the candidate (APP-2260). From then on,
+  tag is named for the version in that commit's `app.json`, and the commit is on `main`
+  and at or before the candidate (APP-2260). Anyone who can push tags can make that
+  claim; Eric accepted that, as for a hotfix ref. From then on,
   the next soaked commit with that runtime publishes. Push the tag only after the
   release: it opens production updates for that runtime. A cloud build needs no
   record, because EAS already knows it; tag it `v<version>` by hand. The release PR sets `expo.version` to the next

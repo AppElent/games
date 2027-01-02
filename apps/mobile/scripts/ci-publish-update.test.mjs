@@ -515,14 +515,63 @@ describe("store-release tag", () => {
 		expect(git("tag", "--list", "v1.1.0")).toBe("");
 	});
 
-	it("ignores a runtime line off main or outside an annotated tag", async () => {
+	const line = `runtime ios ${RUNTIME}`;
+
+	it("publishes a hotfix of a tagged release", async () => {
+		const { record } = localStoreBuild();
+		releaseTag(record);
+		const result = await gateHotfix(pushHotfix("v1.1.0"));
+		expect(result).toMatchObject({ code: 0, output: "publish=true" });
+		expect(result.summary).toContain("is the store release `v1.1.0`");
+	});
+
+	it("ignores a tag that is not on main, even on the hotfix's history", async () => {
 		const { gitCommit } = localStoreBuild();
-		const line = `runtime ios ${RUNTIME}`;
 		git("switch", "-q", "--detach", gitCommit);
-		git("tag", "-a", "v1.0.1", "-m", line, commit("side branch"));
+		write(
+			"apps/mobile/app.json",
+			readFileSync(join(repo, "apps/mobile/app.json"), "utf8").replace(
+				'"1.1.0"',
+				'"1.1.1"',
+			),
+		);
+		git("tag", "-a", "v1.1.1", "-m", line, commit("off main"));
+		git("push", "-q", "--force", "origin", `HEAD:refs/heads/${RELEASE}`);
+		const sha = commit("hotfix");
+		git("push", "-q", "--force", "origin", `HEAD:refs/heads/${RELEASE}`);
 		git("switch", "-q", "main");
-		git("commit", "-q", "--allow-empty", "-m", line);
-		git("tag", "v1.1.0");
+		const result = await gateHotfix(sha);
+		expect(result).toMatchObject({ code: 1, output: "publish=false" });
+		expect(result.summary).toContain("store build due");
+	});
+
+	it("ignores a tag on a commit after the candidate", async () => {
+		localStoreBuild();
+		shipped("preview", commit("after the release"), "p2");
+		git("tag", "-a", "v1.1.0", "-m", line, commit("later"));
+		const result = await gateSteps();
+		expect(result.output).not.toContain("publish=true");
+	});
+
+	it.each([
+		[
+			"a lightweight tag",
+			() => {
+				git("commit", "-q", "--allow-empty", "-m", line);
+				git("tag", "v1.1.0");
+			},
+		],
+		[
+			"a name that is not a version",
+			() => git("tag", "-a", "v1-test", "-m", line),
+		],
+		[
+			"a version app.json does not have",
+			() => git("tag", "-a", "v1.2.0", "-m", line),
+		],
+	])("ignores %s", async (_, tag) => {
+		localStoreBuild();
+		tag();
 		shipped("preview", commit("after the release"), "p2");
 		const result = await gateSteps();
 		expect(result).toMatchObject({ code: 0, output: "publish=false" });
