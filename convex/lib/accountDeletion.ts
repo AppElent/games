@@ -5,17 +5,13 @@
  * results point at it. A session nobody else ever joined is the account's
  * alone and goes entirely. Shared catalogs (sample quiz sets) are untouched.
  */
-import {
-	GAME_SESSION_POLICY,
-	type SessionGameType,
-} from "@arcadeclub/core/games";
 import type { NamedTableInfo, Query } from "convex/server";
 import { internal } from "../_generated/api";
 import type { DataModel, Doc, Id, TableNames } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { requireExpectedUserId } from "./auth";
 import { gameError } from "./errors";
-import { findGameState, listParticipants } from "./gameSession";
+import { lastActivityAt, listParticipants } from "./gameSession";
 
 export type Db = QueryCtx["db"];
 type SessionId = Id<"gameSessions">;
@@ -133,6 +129,29 @@ const DELETION: { [T in TableNames]: Treatment<T> } = {
 	inviteSends: {
 		owned: (db, userId, fate) => rateRows(db, "inviteSends", userId, fate),
 	},
+	// Push notifications (APP-1238): the account's phones stop getting pushes.
+	pushTokens: {
+		owned: (db, userId) =>
+			db
+				.query("pushTokens")
+				.withIndex("by_user", (q) => q.eq("userId", userId)),
+	},
+	pushEndedSessions: {
+		excluded:
+			"A Clerk session that ended, kept five minutes so its phone cannot register again (convex/push.ts `forgetSession`); `push.sweepEndedSession` deletes it then.",
+	},
+	pushSettings: {
+		owned: (db, userId) =>
+			db
+				.query("pushSettings")
+				.withIndex("by_user", (q) => q.eq("userId", userId)),
+	},
+	pushSends: {
+		owned: (db, userId) =>
+			db
+				.query("pushSends")
+				.withIndex("by_user_at", (q) => q.eq("userId", userId)),
+	},
 	contentDrafts: {
 		owned: (db, userId) =>
 			db
@@ -175,6 +194,12 @@ const DELETION: { [T in TableNames]: Treatment<T> } = {
 			db
 				.query("sudokuStates")
 				.withIndex("by_session", (q) => q.eq("sessionId", sessionId)),
+	},
+	sudokuInputSettings: {
+		owned: (db, userId) =>
+			db
+				.query("sudokuInputSettings")
+				.withIndex("by_user", (q) => q.eq("userId", userId)),
 	},
 	sudokuDailyResults: {
 		owned: (db, userId) =>
@@ -234,6 +259,10 @@ const DELETION: { [T in TableNames]: Treatment<T> } = {
 				.query("bluffDiceStates")
 				.withIndex("by_session", (q) => q.eq("sessionId", sessionId)),
 	},
+	guestRooms: {
+		excluded:
+			"Keyed by a guest id, never an account. A claimed room is the account's through its seat and `hostUserId`; the hourly sweep deletes the row (convex/guestRooms.ts).",
+	},
 	jobFailureCursor: {
 		excluded:
 			"Job-failure bookkeeping (convex/jobFailures.ts), no account data.",
@@ -263,12 +292,6 @@ export const DELETED_PLAYER_NAME = "—";
 export const ACTIVE_GAME_WINDOW_MINUTES = 30;
 const ACTIVE_GAME_WINDOW_MS = ACTIVE_GAME_WINDOW_MINUTES * 60_000;
 
-function isSessionGame(
-	gameType: Doc<"gameSessions">["gameType"],
-): gameType is SessionGameType {
-	return gameType in GAME_SESSION_POLICY;
-}
-
 /**
  * Whether the account holds a seat in a game other players are in right now:
  * open, and played, joined or started within the window. Deleting then would
@@ -293,15 +316,7 @@ export async function inActiveGame(
 				participant.role !== "watcher",
 		);
 		if (others.length === 0) continue;
-		const state = isSessionGame(session.gameType)
-			? await findGameState(ctx, session.gameType, session._id)
-			: null;
-		const lastActivity = Math.max(
-			session._creationTime,
-			session.startedAt ?? 0,
-			state && "updatedAt" in state ? state.updatedAt : 0,
-			...others.map((participant) => participant.lastSeen),
-		);
+		const lastActivity = await lastActivityAt(ctx, session, others);
 		if (now - lastActivity < ACTIVE_GAME_WINDOW_MS) return true;
 	}
 	return false;

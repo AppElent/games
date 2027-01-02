@@ -1,7 +1,7 @@
 ---
 type: runbook
 description: Read when deploying Arcade Club, or changing the CI, deploy, preview or mobile build workflows.
-version: 4.0.0
+version: 4.2.0
 ---
 
 # Deploy
@@ -49,6 +49,21 @@ Project facts for the [deployments](../standards/deployments.md),
   the fallback for a failed run: start a new run on `main` ("Run workflow"), or run
   `pnpm deploy:dev` locally. Don't re-run an older run: its stale re-run guard
   fails it, because it would put older functions on dev.
+- `worker-dev.yml`: CI keeps the `games-dev` Worker
+  (`https://games-dev.appelent.workers.dev`) on `main`, for agents checking a merged
+  change on a deployed URL. Every shipping push to `main` (the paths `deploy.yml`
+  ignores are skipped) builds with `CLOUDFLARE_ENV=dev` against the `dev` GitHub
+  Environment's values and runs `wrangler deploy`. `Check dev services` fails the
+  run unless the Clerk key is `pk_test_` and `VITE_CONVEX_URL` is
+  `zany-parakeet-507`; `Guard Worker name` fails any build that is not `games-dev`,
+  so it can never replace `games-staging` or `games`; the smoke check needs
+  `/version` to report the commit, this build's `deployedAt` and
+  `zany-parakeet-507`, and `/` to answer 200. Only `Deploy Worker` gets
+  the Cloudflare token. Its own concurrency group (`deploy-dev-worker`) keeps it
+  apart from `deploy.yml` and `convex-dev.yml`, so the dev Worker can run a few
+  minutes ahead of dev Convex. Every run publishes `main`'s head when it starts,
+  so a re-run of an older run still ends on the latest `main`. A failed run shows
+  red on `main`; start a new run on `main`, or run `pnpm deploy:dev`.
 - `mobile-update-production.yml`: once a day (05:30 UTC) publishes the production
   app's OTA update; see [mobile](mobile.md#over-the-air-updates).
 - `preview.yml`: per-PR Convex and Worker preview, opt-in with the `preview:web`
@@ -82,6 +97,8 @@ Project facts for the [deployments](../standards/deployments.md),
   gets the sha through `EXPO_PUBLIC_GIT_COMMIT`).
 - Tags: `ota-preview` (moved by `deploy.yml`), `ota-production` (moved by the daily
   job and by a hotfix publish), and `v<version>` on the commit of each store build. Web deploys need no tags.
+  Each `ota-*` tag moves in its own job: the job that installs and publishes can only
+  read the repository.
 - A red smoke check leaves the new Convex functions and Worker live; nothing rolls
   back on its own. Roll back the Worker with `pnpm exec wrangler rollback` (production
   is the top-level `games` Worker; add `--env staging` for staging), then revert on
@@ -90,7 +107,9 @@ Project facts for the [deployments](../standards/deployments.md),
   update with `eas update:rollback` on the channel, then fix forward.
 - Don't re-run an old Deploy run: a re-run fails on purpose when a newer commit on
   `main` has its own push run of `deploy.yml`, because it would put older code back on
-  staging or production. Re-run that newer run, or use "Run workflow" on `main`. A
+  staging or production. It also fails when GitHub lists no push runs of `deploy.yml`
+  on `main` or the listing fails, since freshness cannot be checked then. Re-run that
+  newer run, or use "Run workflow" on `main`. A
   failed deploy can still be retried after commits that only touch `paths-ignore`
   (`docs/`, `designs/`, root Markdown), since those start no run. Both callers in `deploy.yml`
   must grant `actions: read`, or GitHub rejects the whole Deploy run; if the guard

@@ -4,12 +4,15 @@ import {
 	type CardGameDefinition,
 } from "@arcadeclub/core/cards/engine";
 import type { CardEvent } from "@arcadeclub/core/cards/events";
-import { latestEventText } from "@arcadeclub/core/cards/table-view";
+import {
+	cardNewsSince,
+	latestEventText,
+} from "@arcadeclub/core/cards/table-view";
 import { useAuth } from "@clerk/expo";
 import { Stack, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { AccessibilityInfo, Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { haptics } from "../../../feedback/haptics";
@@ -19,6 +22,8 @@ import { Icon } from "../../../ui/icon";
 import { Toast } from "../../../ui/toast";
 import { ReconnectingBanner } from "../../sessions/room/reconnecting-banner";
 import { useBotStrengthLabel } from "../../table/bot-strength-label";
+import { useHeardSeq } from "../../table/use-heard-seq";
+import { useTableAnnouncer } from "../../table/use-table-announcer";
 import { Felt } from "../deck/felt";
 import { RulesSheet } from "../deck/rules-sheet";
 import { useCardWords } from "../deck/use-card-words";
@@ -64,7 +69,7 @@ function HeaderActions({ actions }: { actions: readonly HeaderAction[] }) {
 	);
 }
 
-/** The latest thing that happened, read out to screen readers as it happens. */
+/** The latest thing that happened; `TableFrame` reads it out. */
 export function EventTicker({
 	events,
 	table,
@@ -74,9 +79,6 @@ export function EventTicker({
 }) {
 	const words = useCardWords();
 	const text = latestEventText(events, words, table);
-	useEffect(() => {
-		if (text) AccessibilityInfo.announceForAccessibility(text);
-	}, [text]);
 	return (
 		<FeltText
 			variant="caption"
@@ -94,6 +96,8 @@ export function TableFrame({
 	game,
 	table,
 	name,
+	turn,
+	events,
 	mine,
 	zones,
 	seats,
@@ -109,6 +113,9 @@ export function TableFrame({
 	game: CardGameDefinition;
 	table: CardTableBundle;
 	name: string;
+	/** Whose turn it is as the turn line shows it, or null when no one has it. */
+	turn: string | null;
+	events: readonly CardEvent[];
 	mine: boolean;
 	zones: CardZones;
 	seats: ReactNode;
@@ -129,6 +136,10 @@ export function TableFrame({
 	const insets = useSafeAreaInsets();
 	const [rulesOpen, setRulesOpen] = useState(false);
 	const wasMine = useRef(mine);
+	const words = useCardWords();
+	const heardSeq = useHeardSeq(events);
+	// Kept here, not on the turn line, so the suit picker covering it cannot reset it.
+	useTableAnnouncer(cardNewsSince(events, heardSeq, words, table), turn);
 	const strength = useBotStrengthLabel(
 		(CARD_BOT_STRENGTH_GAMES as readonly string[]).includes(game.id),
 		table,

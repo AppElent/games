@@ -41,6 +41,9 @@ export const cards = {
 		openRoom: "Open a room",
 		creating: "Shuffling...",
 		couldNotCreate: "Could not set up the table",
+		matchLength: "{rounds} rounds, up to {cards} cards each.",
+		matchLengthRange:
+			"From {fewest} rounds at {max} players to {most} at {min}.",
 		rulesButton: "How to play",
 		youFallback: "You",
 	},
@@ -132,6 +135,8 @@ export const cards = {
 	rummy: {
 		drawHint: "Draw from the stock or take the top discard.",
 		drawStockHint: "Draw from the stock.",
+		drawUseHint:
+			"Draw from the stock, or take the top discard to lay it in a meld this turn.",
 		selectHint: "Tap cards to select, then lay them down or discard one.",
 		discardHint: "Finish your turn by discarding a card.",
 		stagedHint: "Lay these down together, or take them back to discard.",
@@ -164,6 +169,7 @@ export const cards = {
 		roundWinner: "{name} went out",
 		roundYouOut: "You went out",
 		roundNoWinner: "Nobody went out",
+		roundInOne: "Out in one go: everyone else's points count double.",
 		nextRound: "Deal round {round}",
 		waitingNextRound: "Waiting for a player to deal the next round.",
 		seeResult: "See the final result",
@@ -241,6 +247,10 @@ export const cards = {
 		stayButton: "Stay in",
 		foldButton: "Fold",
 		swapButton: "New hand",
+		lookButton: "Look at cards",
+		hiddenCard: "Face-down card",
+		showFourButton: "Show four of a kind",
+		witteWasButton: "Witte was",
 		stakePill: "Stake {stake}",
 		knockAnswer: {
 			one: "The stake is now {stake}. Stay in, or fold and take {count} point.",
@@ -254,6 +264,12 @@ export const cards = {
 		},
 		knockWaiting: "Waiting for everyone to answer the knock.",
 		swapHint: "Your hand may be swapped for new cards.",
+		lookHint: "Your cards are face down. Look at them, or knock blind first.",
+		fourHint: "Four of a kind: show them to win this round.",
+		blindNote: "Blind",
+		witteWasFalseNote: "False witte was ({cards})",
+		fourWon: "{name} wins with four of a kind ({cards})",
+		youFourWon: "You win with four of a kind ({cards})",
 		foldedHint: "You folded. Wait for the next round.",
 		outHint: "You're out. Watch the others play on.",
 		knockedNote: "Knocked",
@@ -296,6 +312,7 @@ export const cards = {
 		voidTrump: "No {suit} left: play a trump.",
 		voidOvertrump: "No {suit} left: play a higher trump.",
 		voidNoUndertrump: "No {suit} left: any card but a lower trump.",
+		voidCleanFirstTrick: "No {suit} left: no penalty cards on the first trick.",
 		overtrump: "Trumps led: play a higher trump.",
 		roem: "Roem +{points}",
 		roemKinds: {
@@ -326,6 +343,10 @@ export const cards = {
 		discardHint: "Discard it to end your turn.",
 		knockHint: "Discard it, or knock with {deadwood} deadwood.",
 		ginHint: "Discard it and go gin!",
+		bigGinHint: "All eleven cards are in melds: go out with big gin.",
+		bigGin: "Big gin!",
+		knockLimitNote: "This hand: knock at {limit} or less",
+		ginOnlyNote: "Ace up: gin only this hand",
 		discardCard: "Discard",
 		knock: "Knock ({deadwood})",
 		goGin: "Go gin!",
@@ -353,6 +374,14 @@ export const cards = {
 			one: "You go gin and score {count} point",
 			other: "You go gin and score {count} points",
 		},
+		resultBigGin: {
+			one: "{name} goes big gin and scores {count} point",
+			other: "{name} goes big gin and scores {count} points",
+		},
+		resultYouBigGin: {
+			one: "You go big gin and score {count} point",
+			other: "You go big gin and score {count} points",
+		},
 		resultKnock: {
 			one: "{name} knocks and scores {count} point",
 			other: "{name} knocks and scores {count} points",
@@ -369,6 +398,14 @@ export const cards = {
 			one: "You undercut and score {count} point",
 			other: "You undercut and score {count} points",
 		},
+		ginBreakdown: {
+			one: "{deadwood} deadwood + {bonus} gin bonus = {count} point",
+			other: "{deadwood} deadwood + {bonus} gin bonus = {count} points",
+		},
+		bigGinBreakdown: {
+			one: "{deadwood} deadwood + {bonus} big gin bonus = {count} point",
+			other: "{deadwood} deadwood + {bonus} big gin bonus = {count} points",
+		},
 		resultVoid: "The stock ran low: nobody scores this hand.",
 		deadwoodPoints: {
 			one: "{count} deadwood point",
@@ -379,6 +416,32 @@ export const cards = {
 		firstTo: "First to {target} points wins.",
 		noScores: "Scores appear after the first hand.",
 		scoreTotal: "Total",
+		upcardHint: "Take the upcard or pass.",
+		upcardPassedHint: "You both passed the upcard: draw from the stock.",
+		passUpcard: "Pass",
+		upcardPassedNote: "Passed",
+		chooseMelds: "Choose melds",
+		chooseMeldsHint:
+			"Lay your hand open another way. Keeping a card out of a run can stop your opponent laying off on it, though it may cost you deadwood.",
+		arrangement: {
+			one: "Option {n}: {count} deadwood point",
+			other: "Option {n}: {count} deadwood points",
+		},
+		knockWithMelds: "Knock with these melds",
+		deadwoodLabel: "Deadwood",
+		bonusHeading: "Match bonuses",
+		handPointsRow: "Hand points",
+		handPointsTotal: {
+			one: "{count} hand point",
+			other: "{count} hand points",
+		},
+		gameBonusRow: "Game bonus",
+		boxBonusRow: {
+			one: "Box bonus ({count} hand)",
+			other: "Box bonus ({count} hands)",
+		},
+		shutoutRow: "Shutout: doubled",
+		finalTotalRow: "Final score",
 	},
 	suits: { S: "spades", H: "hearts", D: "diamonds", C: "clubs" },
 	ranks: {
@@ -473,8 +536,12 @@ export const cards = {
 		youKnock: "You knock!",
 		gin: "{name} goes gin!",
 		youGin: "You go gin!",
+		bigGin: "{name} goes big gin!",
+		youBigGin: "You go big gin!",
 		roundEnd: "{name} goes out. Round over!",
 		youRoundEnd: "You go out. Round over!",
+		roundEndInOne: "{name} goes out in one go. Double points!",
+		youRoundEndInOne: "You go out in one go. Double points!",
 		roundEndNobody: "The round is called off.",
 		win: "{name} wins!",
 		passReady: "{name} has picked cards to pass.",
@@ -522,6 +589,20 @@ export const cards = {
 		},
 		swapHand: "{name} swaps for a new hand.",
 		youSwapHand: "You swap for a new hand.",
+		blindRaise: "{name} knocks blind: the stake is now {stake}.",
+		youBlindRaise: "You knock blind: the stake is now {stake}.",
+		fourOfAKind: "{name} shows four of a kind ({cards}) and wins the round.",
+		youFourOfAKind: "You show four of a kind ({cards}) and win the round.",
+		witteWas: "{name} shows witte was ({cards}): everyone gets new cards.",
+		youWitteWas: "You show witte was ({cards}): everyone gets new cards.",
+		witteWasFalse: {
+			one: "{name} claims witte was, but it isn't ({cards}): {count} point.",
+			other: "{name} claims witte was, but it isn't ({cards}): {count} points.",
+		},
+		youWitteWasFalse: {
+			one: "You claim witte was, but it isn't ({cards}): {count} point.",
+			other: "You claim witte was, but it isn't ({cards}): {count} points.",
+		},
 		dealWon: "{name} wins the round.",
 		youDealWon: "You win the round.",
 		out: "{name} is out.",
@@ -604,11 +685,15 @@ export const cards = {
 			goal: "Get rid of your cards by laying down sets and runs. Everyone else scores what's left in their hand; the lowest total after {rounds} rounds wins.",
 			turnDraw: "Draw from the stock or take the top discard.",
 			turnDrawStock: "Draw from the stock.",
+			turnDrawUse:
+				"Draw from the stock, or take the top discard only if you lay it in a meld that same turn.",
 			turnLay:
 				"Lay down sets and runs, add to any on the table, or swap a joker for the card it stands for.",
 			turnDiscard:
 				"End by discarding one card. Discarding your last card ends the round.",
 			noEarlyOut: "Nobody goes out before everyone has had a turn.",
+			outInOne:
+				"Lay down your whole hand in one turn without having opened before, and everyone else's penalty points count double.",
 			opening:
 				"Your first lay-down must total at least {points} points in one turn. Until then you can't touch the table.",
 			set: "Set: {min} or 4 cards of the same rank, all different suits.",
@@ -648,6 +733,8 @@ export const cards = {
 			breaking:
 				"Nobody leads {suit} until one has been played, unless they hold nothing else.",
 			breakingAlso: "Playing the {card} breaks them too.",
+			cleanFirstTrick:
+				"On the first trick, a player who can't follow suit may not play a penalty card, unless they hold nothing else.",
 			pointSuit: {
 				one: "Every card in {suit}: {count} point",
 				other: "Every card in {suit}: {count} points",
@@ -694,6 +781,12 @@ export const cards = {
 			lastLife:
 				"While someone is one point from out, every round starts at a stake of 2.",
 			swap: "A hand of only {ranks} may be swapped for new cards before the first card is played.",
+			fourOfAKind:
+				"Dealt four cards of one rank? Show them before the first card is played and you win the round.",
+			blindKnock:
+				"Cards are dealt face down. You may knock before you look, but you must look before you play.",
+			witteWas:
+				"A hand of only {ranks} may be shown before anyone knocks or plays: everyone gets new cards. A false claim costs 1 point.",
 			goalHigh:
 				"Score the most points. The game ends when someone reaches {target}; the highest total wins.",
 			goalLastHigh:
@@ -726,6 +819,10 @@ export const cards = {
 			knock:
 				"Knock when your unmatched cards (deadwood) total {limit} or less after your discard: your hand goes face up.",
 			gin: "Gin: no deadwood at all. You score your opponent's deadwood plus {bonus}, and they can't lay off.",
+			oklahoma:
+				"The first upcard sets each hand's knock limit: its value, 10 for a face card. An ace up means gin only.",
+			bigGin:
+				"Big gin: with all eleven cards in melds after drawing, go out without discarding and score your opponent's deadwood plus {bonus}.",
 			layoff:
 				"After a knock, the other player lays off unmatched cards on the knocker's sets and runs.",
 			score: "The knocker scores the difference in deadwood.",
@@ -735,6 +832,10 @@ export const cards = {
 			set: "Set: 3 or 4 cards of the same rank.",
 			run: "Run: 3 or more cards of one suit in order. The ace is always low: A-2-3, never Q-K-A.",
 			points: "Deadwood counts ace 1, 2-10 their face value, J Q K {face}.",
+			upcard:
+				"The first upcard: the non-dealer may take it or pass, then the dealer. If both pass, the non-dealer draws from the stock.",
+			bonuses:
+				"At the end of the match the winner gets {game} points, each player {box} per hand won, and a winner whose opponent won no hand doubles their score.",
 		},
 	},
 	games: {
@@ -867,6 +968,14 @@ export const cards = {
 					label: "Open with any meld",
 					hint: "The first lay-down needs no minimum points.",
 				},
+				discardMustBeUsed: {
+					label: "Use the discard",
+					hint: "Take the top discard only to lay it in a meld that turn.",
+				},
+				outInOne: {
+					label: "Out in one go counts double",
+					hint: "Lay your whole hand in one turn without having opened, and the others score double.",
+				},
 			},
 		},
 		eenentwintigen: {
@@ -929,6 +1038,10 @@ export const cards = {
 					label: "No shooting the moon",
 					hint: "Taking every point card still counts against you.",
 				},
+				cleanFirstTrick: {
+					label: "No penalty cards on the first trick",
+					hint: "Can't follow on the first trick? No hearts or queen of spades, unless that's all you have.",
+				},
 			},
 		},
 		toepen: {
@@ -943,8 +1056,8 @@ export const cards = {
 					hint: "Play until 15 penalty points instead of 10.",
 				},
 				vuileWas: {
-					label: "Vuile was",
-					hint: "A hand of only jacks, queens, kings and aces may be swapped for a new one.",
+					label: "Swap a witte was",
+					hint: "Swap your own hand of only jacks, queens, kings and aces for new cards from the stock. The others keep their cards.",
 				},
 				armoede: {
 					label: "Armoede",
@@ -953,6 +1066,18 @@ export const cards = {
 				lastLife: {
 					label: "Last life",
 					hint: "While someone is one point from out, every round starts at a stake of 2.",
+				},
+				fourOfAKind: {
+					label: "Four of a kind",
+					hint: "Four cards of one rank win the round straight away.",
+				},
+				blindKnock: {
+					label: "Blind knock",
+					hint: "Cards come face down: knock before you look, if you dare.",
+				},
+				witteWas: {
+					label: "Witte was",
+					hint: "Show a hand of only jacks, queens, kings and aces and everyone gets new cards. A false claim costs a point.",
 				},
 			},
 		},
@@ -1024,6 +1149,22 @@ export const cards = {
 				straightGin: {
 					label: "Straight gin",
 					hint: "Nobody may knock: only gin ends a hand.",
+				},
+				upcardPass: {
+					label: "Pass the first upcard",
+					hint: "Take the first upcard or pass before anyone draws from the stock.",
+				},
+				matchBonuses: {
+					label: "Match bonuses",
+					hint: "100 for the game, 25 per hand won, doubled in a shutout.",
+				},
+				oklahoma: {
+					label: "Oklahoma",
+					hint: "The first upcard sets the knock limit for the hand. An ace up means gin only.",
+				},
+				bigGin: {
+					label: "Big gin",
+					hint: "Eleven melded cards after drawing go out without a discard, for a 31-point bonus instead of 25.",
 				},
 			},
 		},

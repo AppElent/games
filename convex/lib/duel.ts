@@ -18,7 +18,7 @@ import {
 import type { GameErrorCode } from "@arcadeclub/core/errors";
 import type { SessionGameType } from "@arcadeclub/core/games";
 import type { Doc, Id } from "../_generated/dataModel";
-import type { MutationCtx } from "../_generated/server";
+import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { gameError } from "./errors";
 import {
 	findGameState,
@@ -250,28 +250,57 @@ async function swapSeats<Seat extends string>(
 	} as SeatColumns<Seat>;
 }
 
+/** What the joining client can play; installed builds that predate a feature leave it out. */
+export type JoinClient = { supportsDoublingCube?: boolean };
+
+/**
+ * Whether this session is a backgammon game with the doubling cube that the
+ * client cannot play: an installed phone that predates the cube has no Take
+ * or Pass, so it could never answer a double.
+ */
+export async function needsCubeUpdate(
+	ctx: QueryCtx | MutationCtx,
+	sessionId: Id<"gameSessions">,
+	client: JoinClient,
+) {
+	if (client.supportsDoublingCube) {
+		return false;
+	}
+	const row = await findGameState(ctx, "backgammon", sessionId);
+	return Boolean(row?.cube);
+}
+
 /**
  * Puts a share-link joiner in the first free seat, or among the watchers when
- * both are taken. A player coming back keeps their seat. A session whose state
- * does not exist yet seats nobody.
+ * both are taken. A player coming back keeps their seat, once their client can
+ * play the game. A session whose state does not exist yet seats nobody.
  */
 export async function seatChallenger<Seat extends string>(
 	ctx: MutationCtx,
 	duel: Duel<Seat>,
 	session: Doc<"gameSessions">,
 	participantId: ParticipantId,
+	client: JoinClient = {},
 ) {
 	const row = await findGameState(ctx, duel.gameType, session._id);
 	if (!row) {
 		return;
 	}
 	const state = row as unknown as SeatColumns<Seat>;
-	if (seatOf(duel, state, participantId)) {
+	const seated = seatOf(duel, state, participantId);
+	const seat = seated
+		? undefined
+		: duel.seats.find((candidate) => !occupant(state, candidate));
+	if (!seated && !seat) {
+		await ctx.db.patch(participantId, { role: "watcher", seat: undefined });
 		return;
 	}
-	const seat = duel.seats.find((candidate) => !occupant(state, candidate));
+	// An installed phone that predates the cube could never answer a double,
+	// not even from a seat its account already holds.
+	if ((row as { cube?: unknown }).cube && !client.supportsDoublingCube) {
+		throw gameError("updateToPlayCube");
+	}
 	if (!seat) {
-		await ctx.db.patch(participantId, { role: "watcher", seat: undefined });
 		return;
 	}
 	// A joiner who first watched a full table plays once a seat frees up.

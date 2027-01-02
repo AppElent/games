@@ -92,9 +92,47 @@ export function recentResult(
 	me: MeMessages,
 	result: "won" | "lost" | "solved" | "finished" | "hosted",
 	seconds: number | null,
+	placement?: { position: number; count: number },
 ): string {
+	if (placement) {
+		const n = placement.position;
+		const digit = n % 100 >= 11 && n % 100 <= 13 ? 0 : n % 10;
+		const key =
+			digit === 1
+				? "first"
+				: digit === 2
+					? "second"
+					: digit === 3
+						? "third"
+						: "other";
+		return fmt(me.result[key], placement);
+	}
 	if (result === "solved" && seconds !== null) {
 		return fmt(me.result.solved, { time: formatElapsed(seconds) });
 	}
 	return result === "solved" ? me.result.finished : me.result[result];
+}
+
+/** Match the live rotation order. Former players may only have a played record. */
+export function resultGroups<P extends { participantId: string | null }>(
+	players: P[],
+	teams: string[][] | undefined,
+	names: readonly string[],
+	unknownTeam: string,
+) {
+	if (!teams) return [{ title: null, players }];
+	const remaining = new Map(
+		players.map((player) => [player.participantId, player]),
+	);
+	const groups = teams.map((ids, team) => ({
+		title: names[team] ?? unknownTeam,
+		players: ids.flatMap((id) => {
+			const player = remaining.get(id);
+			remaining.delete(id);
+			return player ? [player] : [];
+		}),
+	}));
+	if (remaining.size)
+		groups.push({ title: unknownTeam, players: [...remaining.values()] });
+	return groups;
 }

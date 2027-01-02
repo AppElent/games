@@ -12,6 +12,10 @@
  *
  * There is no signed-in shell: guests play everything except
  * hosting online rooms, so `(auth)` is a modal stack over the tabs.
+ *
+ * Push notifications and the daily Sudoku reminder (`features/notifications`)
+ * sit just inside the router, which they read and drive, and never ask
+ * anything at launch.
  */
 // First, so a crash while the rest of the app loads is still reported.
 import "../src/observability/init";
@@ -38,7 +42,13 @@ import { publishableKey } from "../src/auth/config";
 import { takeReturnTarget } from "../src/auth/return-target";
 import { AppConvexProvider } from "../src/convex/provider";
 import { AppQueryCacheProvider } from "../src/convex/query-cache";
+import { PushProvider } from "../src/features/notifications/push-provider";
+import { PushReleaseRetry } from "../src/features/notifications/push-release-retry";
+import { PushTapLinks } from "../src/features/notifications/push-tap-links";
+import { SudokuReminderSync } from "../src/features/notifications/use-sudoku-reminder";
 import { useGuestClaim } from "../src/features/profile/avatar/use-guest-claim";
+import { useForgetProfileOnLeave } from "../src/features/profile/home/use-forget-profile-on-leave";
+import { useSudokuInputSettingsSync } from "../src/features/sudoku/grid/use-sudoku-input-settings";
 import { useSudokuCloudSync } from "../src/features/sudoku/saves/use-sudoku-cloud-sync";
 import { LocaleProvider } from "../src/i18n";
 import { sentryEnabled } from "../src/observability/init";
@@ -129,9 +139,13 @@ function ThemedRoot() {
 	);
 }
 
-/** A sign-in or sign-out drops every retained subscription. */
+/**
+ * A sign-in or sign-out drops every retained subscription; leaving an account
+ * also drops its kept profile, however the sign-out came.
+ */
 function ScopedQueryCache({ children }: { children: ReactNode }) {
 	const { userId } = useAuth();
+	useForgetProfileOnLeave(userId);
 	return (
 		<AppQueryCacheProvider scope={userId ?? "guest"}>
 			{children}
@@ -146,6 +160,7 @@ function RootNavigator({ windowReady }: { windowReady: boolean }) {
 	const ready = isLoaded && windowReady;
 	useNavigationBreadcrumbs();
 	useSudokuCloudSync();
+	useSudokuInputSettingsSync();
 	useGuestClaim();
 
 	// A sign-in that was asked to come back (`auth/return-target`) rebuilt the
@@ -164,13 +179,18 @@ function RootNavigator({ windowReady }: { windowReady: boolean }) {
 	if (!ready) return null;
 
 	return (
-		<Stack screenOptions={headerOptions(colors)}>
-			<Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-			<Stack.Screen
-				name="(auth)"
-				options={{ headerShown: false, presentation: "modal" }}
-			/>
-			<Stack.Screen name="scan" options={{ presentation: "modal" }} />
-		</Stack>
+		<PushProvider>
+			<PushTapLinks />
+			<PushReleaseRetry />
+			<SudokuReminderSync />
+			<Stack screenOptions={headerOptions(colors)}>
+				<Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+				<Stack.Screen
+					name="(auth)"
+					options={{ headerShown: false, presentation: "modal" }}
+				/>
+				<Stack.Screen name="scan" options={{ presentation: "modal" }} />
+			</Stack>
+		</PushProvider>
 	);
 }

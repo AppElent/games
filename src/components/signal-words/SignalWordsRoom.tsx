@@ -13,6 +13,7 @@ import {
 	RoomPlayAgain,
 	RoomStartButton,
 } from "#/components/games/RoomFrame";
+import { useRoomPresence } from "#/lib/games/use-room-presence";
 import { useSeatAction } from "#/lib/games/use-seat-action";
 import { fmt, plural, useI18n } from "#/lib/i18n";
 import { api } from "../../../convex/_generated/api";
@@ -48,9 +49,10 @@ export function SignalWordsRoom({
 	const submitGuess = useMutation(api.signalWords.submitGuess);
 	const pass = useMutation(api.signalWords.pass);
 	const rematch = useMutation(api.signalWords.rematch);
-	const { participantId, seat, seatAction, error } = useSeatAction(
+	const { participantId, refused, seat, seatAction, error } = useSeatAction(
 		bundle.session._id,
 	);
+	useRoomPresence(bundle.participants, participantId, { refused });
 	const [clue, setClue] = useState("");
 	const [count, setCount] = useState(2);
 

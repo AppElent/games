@@ -5,7 +5,11 @@
  * `games.cards.games` in both locales. A game that fits no family needs a new
  * family module and a table component, not a new backend.
  */
-import { moveAtStrength, tableBotStrength } from "../bot-strength";
+import {
+	type BotStrength,
+	moveAtStrength,
+	tableBotStrength,
+} from "../bot-strength";
 import { GameRuleError } from "../errors";
 import type { Rng } from "../random";
 import {
@@ -371,6 +375,7 @@ type FamilyModule<F extends Family> = {
 		state: FamilyTypes[F]["state"],
 		bots: readonly number[],
 		random: Rng,
+		strength: BotStrength,
 	) => BotMove<FamilyTypes[F]["action"]> | null;
 	/** A random legal move of the same kind as the bot's, for a weaker bot. */
 	wild: (
@@ -501,9 +506,10 @@ export function botMove(
 ): BotMove<CardAction> | null {
 	const family = familyOf(game.family);
 	const rules = rulesFor(game, options, seatsOf(state));
+	const strength = tableBotStrength(options);
 	return moveAtStrength(
-		family.bot(rules, state, bots, random),
-		tableBotStrength(options),
+		family.bot(rules, state, bots, random, strength),
+		strength,
 		random,
 		(move) => {
 			const action = family.wild(rules, state, move, random);
@@ -544,6 +550,53 @@ export function familyRules<F extends Family>(
 	return resolved.family === family ? (resolved.rules as RulesOf[F]) : null;
 }
 
+/** `TableEngine.waitingOn` for every card family. */
+export function cardsWaitingOn(state: CardGameState): number[] {
+	switch (state.family) {
+		case "shedding":
+			return state.phase === "playing" ? [state.turn] : [];
+		case "rummy":
+			return state.phase === "draw" || state.phase === "play"
+				? [state.turn]
+				: [];
+		case "gin":
+			return state.phase === "upcard" ||
+				state.phase === "draw" ||
+				state.phase === "play" ||
+				state.phase === "layoff"
+				? [state.turn]
+				: [];
+		case "bank":
+			if (state.phase === "stake") return seatsWhere(state.stakes, isNull);
+			return state.phase === "play" ? [state.turn] : [];
+		case "tricks":
+			switch (state.phase) {
+				case "trump":
+				case "bidding":
+				case "playing":
+					return [state.turn];
+				case "passing":
+					return seatsWhere(state.passing, isNull);
+				case "knocking": {
+					const knock = state.knock;
+					return knock
+						? knock.asked.filter((seat) => knock.answers[seat] === null)
+						: [];
+				}
+				default:
+					return [];
+			}
+	}
+}
+
+function isNull(value: unknown) {
+	return value === null;
+}
+
+function seatsWhere<T>(values: readonly T[], test: (value: T) => boolean) {
+	return values.flatMap((value, seat) => (test(value) ? [seat] : []));
+}
+
 /** The card games as the Convex table module plays them. */
 export const CARD_ENGINE: TableEngine<CardGameState, CardAction, CardView> = {
 	players: (gameId) => getCardGame(gameId).players,
@@ -558,6 +611,7 @@ export const CARD_ENGINE: TableEngine<CardGameState, CardAction, CardView> = {
 	view: (gameId, options, state, seat) =>
 		viewCardGame(getCardGame(gameId), options, state, seat),
 	nextStarter,
+	waitingOn: cardsWaitingOn,
 	outcome: (state) => ({
 		finished: state.phase === "finished",
 		winners: state.winners,

@@ -180,6 +180,9 @@ export const common = {
 		heading: "Log in om te hosten",
 		body: "Je hebt een account nodig om een spel te starten. Je spelers kunnen meedoen met een code of link — zij hebben geen account nodig.",
 		signIn: "Inloggen",
+		fullHeading: "Log in om meteen te hosten",
+		fullBody:
+			"Er hosten nu veel gasten tegelijk. Met een account start je meteen een kamer, en je spelers doen nog steeds mee zonder account.",
 	},
 	participants: {
 		heading: "Spelers",
@@ -214,6 +217,19 @@ export const common = {
 		makeHostTitle: "{name} host maken?",
 		makeHostBody: "{name} krijgt de kamerbediening en jij niet meer.",
 		makeHostConfirm: "Host maken",
+	},
+	/** A host's way out of a room nobody has started yet (APP-2243). */
+	lobbyExit: {
+		close: "Kamer sluiten",
+		closeHint: "Niemand kan dan nog meedoen.",
+		closeTitle: "Deze kamer sluiten?",
+		closeBody:
+			"Niemand kan nog meedoen en de kamer verdwijnt bij iedereen uit Verder spelen.",
+		closeConfirm: "Kamer sluiten",
+		keep: "Laten staan",
+		closing: "Sluiten…",
+		signIn: "Inloggen",
+		signInHint: "Deze kamer blijft open en gaat over naar je account.",
 	},
 	joinPanel: {
 		subtitle:
@@ -253,6 +269,7 @@ export const common = {
 		kicker: "Resultaten",
 		participants: { one: "{count} deelnemer", other: "{count} deelnemers" },
 		durationMinutes: "{count} min",
+		unknownTeam: "Team onbekend",
 		winnersAnnouncement: "{names} gewonnen",
 		scoreboard: "Scorebord",
 		players: "Spelers",

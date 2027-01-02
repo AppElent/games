@@ -16,6 +16,7 @@ import {
 } from "@arcadeclub/core/cards/engine";
 import {
 	houseRuleSwitches,
+	matchLength,
 	specialCardSwitch,
 	specialCards,
 } from "@arcadeclub/core/cards/table-view";
@@ -31,6 +32,7 @@ import { ChoiceList } from "../../../ui/choice-list";
 import { Notice } from "../../../ui/notice";
 import { SwitchRow } from "../../../ui/switch-row";
 import { AppText } from "../../../ui/text";
+import { useSpokenChange } from "../../../ui/use-spoken-change";
 import { onlineSessionHref } from "../../play/app-games";
 import { GameScreen } from "../../play/game-header";
 import { OnlineScreenFrame } from "../../sessions/components/online-screen-frame";
@@ -90,6 +92,8 @@ function Setup({
 	const seats = solo ? opponents + 1 : null;
 	const houseRules = houseRuleSwitches(words, game, seats);
 	const special = useMemo(() => specialCards(words, game), [words, game]);
+	const length = matchLength(words, game, options, seats);
+	useSpokenChange(length);
 	const toggle = (id: string, on: boolean) =>
 		setOptions((current) => setHouseRule(game.options, current, id, on));
 
@@ -200,6 +204,15 @@ function Setup({
 					onChange={toggle}
 					testPrefix="cards"
 				/>
+				{length ? (
+					<AppText
+						variant="caption"
+						accessibilityLiveRegion="polite"
+						testID="cards-match-length"
+					>
+						{length}
+					</AppText>
+				) : null}
 				<Notice
 					message={
 						hosting.error

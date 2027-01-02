@@ -4,6 +4,7 @@
  * which cards cross the table. No drawing and no framework.
  */
 import type { Messages } from "../i18n/en";
+import { newsSince, type TableNews } from "../table-announce";
 import type { BankView } from "./bank";
 import {
 	type CardId,
@@ -16,6 +17,7 @@ import {
 import {
 	addedCardOptions,
 	type CardGameDefinition,
+	familyRules,
 	generalOptions,
 	houseRuleApplies,
 	plainCardOption,
@@ -24,10 +26,13 @@ import type { CardEvent } from "./events";
 import {
 	arrangeHand,
 	bestDiscard,
+	canBigGin,
 	fitLayoff,
+	type GinBonuses,
 	type GinHandResult,
 	type GinRules,
 	type GinView,
+	knockArrangements,
 } from "./gin";
 import {
 	buildMeld,
@@ -40,7 +45,13 @@ import {
 } from "./melds";
 import type { RummyRules, RummyView } from "./rummy";
 import type { CardPower, SheddingRules, SheddingView } from "./shedding";
-import { rankIndex, type TricksRules, type TricksView } from "./tricks";
+import {
+	dealsInMatch,
+	handSizeFor,
+	rankIndex,
+	type TricksRules,
+	type TricksView,
+} from "./tricks";
 
 export type CardMessages = Messages["games"]["cards"];
 
@@ -241,6 +252,64 @@ export function houseRuleLabel(
 	});
 }
 
+/** Schedules whose hand size follows the deck and the table. */
+const GROWING = new Set<TricksRules["schedule"]>(["up", "down", "upDown"]);
+
+/** Rounds and the biggest hand at this table size, for a game whose hands grow and shrink. */
+function scheduleLength(
+	game: CardGameDefinition,
+	options: readonly string[],
+	seats: number,
+) {
+	const rules = familyRules(game, options, seats, "tricks");
+	if (!rules || rules.deals !== undefined || !GROWING.has(rules.schedule)) {
+		return null;
+	}
+	const rounds = dealsInMatch(rules, seats) ?? 0;
+	const sizes = Array.from(
+		{ length: rounds },
+		(_, index) => handSizeFor(rules, seats, index + 1) ?? 0,
+	);
+	return { rounds, cards: Math.max(...sizes) };
+}
+
+/**
+ * How long a match runs where the hand size follows the table, such as
+ * Boerenbridge: "33 rounds, up to 17 cards each" at three players. While
+ * friends are still joining, the range from the most players to the fewest.
+ * Null for a game whose length does not depend on the table.
+ */
+export function matchLength(
+	{ cards, fmt }: Pick<CardWords, "cards" | "fmt">,
+	game: CardGameDefinition,
+	options: readonly string[],
+	seats: number | null,
+) {
+	if (seats !== null) {
+		const at = scheduleLength(game, options, seats);
+		return at && fmt(cards.setup.matchLength, at);
+	}
+	const fewest = scheduleLength(game, options, game.players.max);
+	const most = scheduleLength(game, options, game.players.min);
+	if (
+		fewest &&
+		most &&
+		fewest.rounds === most.rounds &&
+		fewest.cards === most.cards
+	) {
+		// A capped hand can make every table size play the same match.
+		return fmt(cards.setup.matchLength, most);
+	}
+	return fewest && most
+		? fmt(cards.setup.matchLengthRange, {
+				fewest: fewest.rounds,
+				most: most.rounds,
+				max: game.players.max,
+				min: game.players.min,
+			})
+		: null;
+}
+
 /** The other seats in the order play reaches them, so the table reads clockwise. */
 export function opponentOrder(table: TableSeats): number[] {
 	const count = table.seats.length;
@@ -312,7 +381,7 @@ export function cardTilt(id: CardId) {
 
 /** How a gin hand ended, for the ticker and the hand result. */
 export function ginResultText(
-	outcome: Pick<GinHandResult, "winner" | "kind" | "points">,
+	outcome: Pick<GinHandResult, "winner" | "kind" | "points" | "big">,
 	{ cards, fmt, countOf }: CardWords,
 	table: TableSeats,
 ): string {
@@ -323,14 +392,47 @@ export function ginResultText(
 	const forms =
 		outcome.winner === table.you
 			? {
-					gin: g.resultYouGin,
+					gin: outcome.big ? g.resultYouBigGin : g.resultYouGin,
 					knock: g.resultYouKnock,
 					undercut: g.resultYouUndercut,
 				}
-			: { gin: g.resultGin, knock: g.resultKnock, undercut: g.resultUndercut };
+			: {
+					gin: outcome.big ? g.resultBigGin : g.resultGin,
+					knock: g.resultKnock,
+					undercut: g.resultUndercut,
+				};
 	return fmt(countOf(outcome.points, forms[outcome.kind]), {
 		name: seatName(cards, table, outcome.winner),
 	});
+}
+
+/**
+ * Where a gin score comes from: the opponent's deadwood plus the gin or big gin
+ * bonus. Null for any other outcome. The bonus is read off the result, so a
+ * hand scored under any house rule breaks down the same way.
+ */
+export function ginScoreBreakdown(
+	outcome: Pick<
+		GinHandResult,
+		"winner" | "kind" | "points" | "big" | "deadwood"
+	>,
+	{ cards, fmt, countOf }: CardWords,
+): string | null {
+	if (outcome.kind !== "gin" || outcome.winner === null) {
+		return null;
+	}
+	const deadwood = outcome.deadwood.reduce(
+		(sum, points, seat) => (seat === outcome.winner ? sum : sum + points),
+		0,
+	);
+	const bonus = outcome.points - deadwood;
+	if (bonus <= 0) {
+		return null;
+	}
+	const forms = outcome.big
+		? cards.gin.bigGinBreakdown
+		: cards.gin.ginBreakdown;
+	return fmt(countOf(outcome.points, forms), { deadwood, bonus });
 }
 
 /** One sentence for the ticker; screen readers hear it through a live region. */
@@ -438,6 +540,11 @@ export function describeEvent(
 				: fmt(e.discard, { card, name: name(event.seat) });
 		}
 		case "knock":
+			if (event.big) {
+				return mine(event.seat)
+					? e.youBigGin
+					: fmt(e.bigGin, { name: name(event.seat) });
+			}
 			if (event.gin) {
 				return mine(event.seat)
 					? e.youGin
@@ -449,11 +556,17 @@ export function describeEvent(
 		case "handEnd":
 			return ginResultText(event, words, table);
 		case "roundEnd":
-			return event.winner === null
-				? e.roundEndNobody
-				: mine(event.winner)
-					? e.youRoundEnd
-					: fmt(e.roundEnd, { name: name(event.winner) });
+			if (event.winner === null) {
+				return e.roundEndNobody;
+			}
+			if (event.inOne) {
+				return mine(event.winner)
+					? e.youRoundEndInOne
+					: fmt(e.roundEndInOne, { name: name(event.winner) });
+			}
+			return mine(event.winner)
+				? e.youRoundEnd
+				: fmt(e.roundEnd, { name: name(event.winner) });
 		case "passReady":
 			return mine(event.seat)
 				? e.youPassReady
@@ -483,6 +596,11 @@ export function describeEvent(
 			if (event.seat === null) {
 				return fmt(e.lastLifeRaise, { stake: event.stake });
 			}
+			if (event.blind) {
+				return mine(event.seat)
+					? fmt(e.youBlindRaise, { stake: event.stake })
+					: fmt(e.blindRaise, { stake: event.stake, name: name(event.seat) });
+			}
 			return mine(event.seat)
 				? fmt(e.youRaise, { stake: event.stake })
 				: fmt(e.raise, { stake: event.stake, name: name(event.seat) });
@@ -498,6 +616,27 @@ export function describeEvent(
 			return mine(event.seat)
 				? e.youSwapHand
 				: fmt(e.swapHand, { name: name(event.seat) });
+		case "fourOfAKind": {
+			const shown = faceUpCards(cards, event.cards).text;
+			return mine(event.seat)
+				? fmt(e.youFourOfAKind, { cards: shown })
+				: fmt(e.fourOfAKind, { cards: shown, name: name(event.seat) });
+		}
+		case "witteWas": {
+			const shown = faceUpCards(cards, event.cards).text;
+			if (event.valid) {
+				return mine(event.seat)
+					? fmt(e.youWitteWas, { cards: shown })
+					: fmt(e.witteWas, { cards: shown, name: name(event.seat) });
+			}
+			const cost = event.cost ?? 0;
+			return mine(event.seat)
+				? fmt(countOf(cost, e.youWitteWasFalse), { cards: shown })
+				: fmt(countOf(cost, e.witteWasFalse), {
+						cards: shown,
+						name: name(event.seat),
+					});
+		}
 		case "dealWon":
 			return mine(event.seat)
 				? e.youDealWon
@@ -593,6 +732,35 @@ const FOLLOWS_A_PLAY: ReadonlySet<CardEvent["type"]> = new Set([
 	"trickWon",
 ]);
 
+/** What a shown hand sets off at once: a fresh deal, or the deal's end. */
+const FOLLOWS_A_SHOWN_HAND: ReadonlySet<CardEvent["type"]> = new Set([
+	"deal",
+	"dealWon",
+	"out",
+	"win",
+]);
+
+/**
+ * The shown hand (four of a kind, or a true witte was) that set off the
+ * latest events, so its cards stay on the table's line after the redeal or
+ * the deal's end lands.
+ */
+function shownHandBefore(events: readonly CardEvent[]) {
+	for (let index = events.length - 2; index >= 0; index -= 1) {
+		const event = events[index];
+		if (event.type === "fourOfAKind") {
+			return event;
+		}
+		if (event.type === "witteWas") {
+			return event.valid ? event : null;
+		}
+		if (!FOLLOWS_A_SHOWN_HAND.has(event.type)) {
+			return null;
+		}
+	}
+	return null;
+}
+
 /** The latest thing that happened, as the table's one line of narration. */
 export function latestEventText(
 	events: readonly CardEvent[],
@@ -605,11 +773,38 @@ export function latestEventText(
 	}
 	const before = FOLLOWS_A_PLAY.has(latest.type)
 		? events.slice(-3, -1).find((event) => event.type === "play")
-		: null;
+		: FOLLOWS_A_SHOWN_HAND.has(latest.type)
+			? shownHandBefore(events)
+			: null;
 	return [before, latest]
 		.filter((event) => event != null)
 		.map((event) => describeEvent(event, words, table))
 		.join(" ");
+}
+
+/**
+ * The news for screen readers: everything after `heardSeq`, in order. One move
+ * can set off several events (an ace played with a last-card call reverses and
+ * goes again), and each is said; what was heard before is not said again. When
+ * the run does not follow on from what was heard (a reconnect skipped events, or
+ * a rematch restarted the count), only the latest move is said, not a backlog.
+ */
+export function cardNewsSince(
+	events: readonly CardEvent[],
+	heardSeq: number | null,
+	words: CardWords,
+	table: TableSeats,
+): TableNews | null {
+	return newsSince(
+		events,
+		heardSeq,
+		(unheard) =>
+			unheard
+				.map((index) => describeEvent(events[index], words, table))
+				.filter(Boolean)
+				.join(" "),
+		() => latestEventText(events, words, table),
+	);
 }
 
 /** What to do now on a shedding turn; null when it isn't this player's turn. */
@@ -733,23 +928,34 @@ export function tricksScoreRows(
 	};
 }
 
-/** The final order, best first, by team in a team game. */
+/**
+ * The final order, best first, by team in a team game. Seat by seat, the
+ * match's winners lead: in a last-standing match the winner can end on the
+ * same total as a seat that went out.
+ */
 export function tricksStandings(
-	view: TricksScoreView,
+	view: TricksScoreView & Pick<TricksView, "winners">,
 	table: TableSeats,
 	cards: CardMessages,
 	highest: boolean,
 ) {
 	const rows = tricksScoreRows(view, table, cards);
+	const bySeat = !isTeamGame(view) && view.winners.length > 0;
 	const best = highest ? Math.max(...rows.totals) : Math.min(...rows.totals);
+	const won = (row: number) =>
+		bySeat ? view.winners.includes(row) : rows.totals[row] === best;
 	return rows.labels
 		.map((label, row) => ({
 			row,
 			label,
 			total: rows.totals[row],
-			best: rows.totals[row] === best,
+			best: won(row),
 		}))
-		.sort((a, b) => (highest ? b.total - a.total : a.total - b.total));
+		.sort(
+			(a, b) =>
+				Number(b.best) - Number(a.best) ||
+				(highest ? b.total - a.total : a.total - b.total),
+		);
 }
 
 /** The end screen's headline. */
@@ -842,7 +1048,10 @@ export function tricksHint(
 	view: TricksView,
 	you: number | null,
 	{ cards, fmt, countOf }: Pick<CardWords, "cards" | "fmt" | "countOf">,
-	rules: Pick<TricksRules, "firstLead" | "breaking" | "mustTrump">,
+	rules: Pick<
+		TricksRules,
+		"firstLead" | "breaking" | "mustTrump" | "cleanFirstTrick"
+	>,
 ) {
 	const t = cards.tricks;
 	if (you === null) {
@@ -864,6 +1073,12 @@ export function tricksHint(
 	}
 	if (view.folded[you] && view.phase === "playing") {
 		return t.foldedHint;
+	}
+	if (view.canLook) {
+		return t.lookHint;
+	}
+	if (view.canShowFour) {
+		return t.fourHint;
 	}
 	if (view.canSwap && view.turn !== you) {
 		return t.swapHint;
@@ -923,6 +1138,14 @@ export function tricksHint(
 				}
 			}
 		}
+		// Without must-trump, the only reason a void seat is held back.
+		if (
+			!following &&
+			rules.cleanFirstTrick &&
+			view.legal.length < view.hand.length
+		) {
+			return fmt(t.voidCleanFirstTrick, { suit });
+		}
 		return fmt(following ? t.follow : t.void, { suit });
 	}
 	const opening = rules.firstLead;
@@ -975,6 +1198,8 @@ export function tricksSeatNote(
 		| "teams"
 		| "trumpPassed"
 		| "maker"
+		| "looked"
+		| "shown"
 	>,
 	seat: number,
 	{ cards, fmt }: Pick<CardWords, "cards" | "fmt">,
@@ -1000,7 +1225,15 @@ export function tricksSeatNote(
 						? knock.answers[seat] === "stay"
 							? t.stayedNote
 							: t.decidingNote
-						: null;
+						: view.shown?.seat === seat &&
+								view.shown.claim === "witteWas" &&
+								!view.shown.valid
+							? fmt(t.witteWasFalseNote, {
+									cards: faceUpCards(cards, view.shown.cards).text,
+								})
+							: !view.looked[seat] && view.phase === "playing"
+								? t.blindNote
+								: null;
 		return status ? `${points} · ${status}` : points;
 	}
 	if (view.phase === "trump" && view.trumpPassed[seat]) {
@@ -1128,6 +1361,11 @@ export function tricksRuleLines(
 					...(rules.swapHands ?? []).map((set) =>
 						fmt(r.swap, { ranks: ranks(set) }),
 					),
+					...(rules.fourOfAKind ? [r.fourOfAKind] : []),
+					...(rules.blindKnock ? [r.blindKnock] : []),
+					...((rules.witteWas ?? []).length > 0
+						? [fmt(r.witteWas, { ranks: ranks(rules.witteWas ?? []) })]
+						: []),
 				]
 			: [],
 		trump: called
@@ -1144,6 +1382,7 @@ export function tricksRuleLines(
 						...(rules.mustTrump === "unlessPartnerWins" ? [r.partnerWins] : []),
 					]
 				: [r.follow]),
+			...(rules.cleanFirstTrick ? [r.cleanFirstTrick] : []),
 			rules.trumpChoice === "none" && !called ? r.trick : r.trickTrump,
 			...(lastTrick ? [r.lastTrickOnly] : []),
 			...(trumpRanks
@@ -1223,7 +1462,10 @@ export function openTrickSlots(
 	).length;
 }
 
-/** The stake buttons this seat gets now: knock, answer a knock, or swap its hand. */
+/**
+ * The stake buttons this seat gets now: knock, answer a knock, swap its hand,
+ * look at a hand dealt face down, or show four of a kind or witte was.
+ */
 export function tricksChoices(view: TricksView, you: number | null) {
 	const knock = view.knock;
 	return {
@@ -1234,7 +1476,39 @@ export function tricksChoices(view: TricksView, you: number | null) {
 			knock?.asked.includes(you) === true &&
 			knock.answers[you] === null,
 		swap: view.canSwap,
+		look: view.canLook,
+		four: view.canShowFour,
+		witteWas: view.canShowWitteWas,
 	};
+}
+
+/** Ids for a hand dealt face down, one per card, drawn as card backs. */
+export function hiddenHand(count: number): CardId[] {
+	return Array.from({ length: count }, (_, index) => `hidden-${index}`);
+}
+
+/** Who won the deal, for the round's result; four of a kind says so. Null when nobody did. */
+export function tricksDealWinnerLine(
+	view: Pick<TricksView, "dealWinner" | "shown">,
+	table: TableSeats,
+	{ cards, fmt }: Pick<CardWords, "cards" | "fmt">,
+) {
+	const t = cards.tricks;
+	const winner = view.dealWinner;
+	if (winner === null) {
+		return null;
+	}
+	const four =
+		view.shown?.claim === "fourOfAKind" && view.shown.seat === winner
+			? faceUpCards(cards, view.shown.cards).text
+			: null;
+	if (winner === table.you) {
+		return four ? fmt(t.youFourWon, { cards: four }) : t.youDealWinner;
+	}
+	return fmt(four ? t.fourWon : t.dealWinner, {
+		name: seatName(cards, table, winner),
+		...(four ? { cards: four } : {}),
+	});
 }
 
 /** How the match is won, for the scores sheet. */
@@ -1269,24 +1543,30 @@ export function tricksRuleSections(
 	);
 }
 
-/** Everything a rummy turn allows, given what this player has selected and set aside. */
+/**
+ * Everything a rummy turn allows, given what this player has selected and set aside.
+ * On `autopilot` the turn is still `mine`, but the bot makes every move.
+ */
 export function rummyTurn({
 	view,
 	rules,
 	you,
 	selected,
 	staged,
+	autopilot = false,
 }: {
 	view: RummyView;
 	rules: RummyRules;
 	you: number | null;
 	selected: readonly CardId[];
 	staged: readonly (readonly CardId[])[];
+	autopilot?: boolean;
 }) {
 	const live = view.phase === "draw" || view.phase === "play";
 	const mine = live && view.turn === you;
-	const drawing = mine && view.phase === "draw";
-	const playing = mine && view.phase === "play";
+	const moving = mine && !autopilot;
+	const drawing = moving && view.phase === "draw";
+	const playing = moving && view.phase === "play";
 	const opened = you !== null && view.opened[you];
 	const stagedFlat = staged.flat();
 	const inHand = view.hand.filter((card) => !stagedFlat.includes(card));
@@ -1321,8 +1601,15 @@ export function rummyTurn({
 		singleCard !== null &&
 		singleCard === view.takenDiscard &&
 		view.hand.length > 1;
+	// Under `discardMustBeUsed` the turn can't end until the taken card is laid.
+	// Older servers leave it out.
+	const mustUseDiscard = playing && view.discardToUse != null;
 	const canDiscard =
-		playing && singleCard !== null && staged.length === 0 && !cantReturn;
+		playing &&
+		singleCard !== null &&
+		staged.length === 0 &&
+		!cantReturn &&
+		!mustUseDiscard;
 	return {
 		live,
 		mine,
@@ -1340,6 +1627,7 @@ export function rummyTurn({
 		canOpenNow,
 		singleCard,
 		cantReturn,
+		mustUseDiscard,
 		canDiscard,
 		canTakeDiscard: drawing && rules.takeFromDiscard && view.top !== null,
 	};
@@ -1452,9 +1740,12 @@ export function rummyHint(
 ) {
 	const { cards, fmt } = messages.words;
 	if (turn.drawing) {
-		return rules.takeFromDiscard
-			? cards.rummy.drawHint
-			: cards.rummy.drawStockHint;
+		if (!rules.takeFromDiscard) {
+			return cards.rummy.drawStockHint;
+		}
+		return rules.discardMustBeUsed
+			? cards.rummy.drawUseHint
+			: cards.rummy.drawHint;
 	}
 	if (!turn.playing) {
 		return null;
@@ -1468,6 +1759,11 @@ export function rummyHint(
 	}
 	if (turn.cantReturn) {
 		return messages.serverErrors.cardsCannotReturnDiscard;
+	}
+	if (turn.mustUseDiscard && turn.selection.length === 0) {
+		return staged.length > 0
+			? stagedNote()
+			: messages.serverErrors.cardsUseDiscardFirst;
 	}
 	if (turn.selection.length === 0) {
 		return staged.length > 0 ? stagedNote() : cards.rummy.selectHint;
@@ -1484,44 +1780,68 @@ export function rummyHint(
 	if (!turn.opened && turn.shape !== null) {
 		return fmt(cards.rummy.openingNeeded, { needed: rules.openingPoints });
 	}
-	return staged.length > 0 ? stagedNote() : cards.rummy.discardHint;
+	if (staged.length > 0) {
+		return stagedNote();
+	}
+	return turn.mustUseDiscard
+		? messages.serverErrors.cardsUseDiscardFirst
+		: cards.rummy.discardHint;
 }
 
-/** Everything a gin turn allows, given what this player has selected. */
+/**
+ * Everything a gin turn allows, given what this player has selected.
+ * On `autopilot` the turn is still `mine`, but the bot makes every move.
+ */
 export function ginTurn({
 	view,
 	rules,
 	you,
 	selected,
+	autopilot = false,
 }: {
 	view: GinView;
 	rules: GinRules;
 	you: number | null;
 	selected: readonly CardId[];
+	autopilot?: boolean;
 }) {
 	const live =
-		view.phase === "draw" || view.phase === "play" || view.phase === "layoff";
+		view.phase === "upcard" ||
+		view.phase === "draw" ||
+		view.phase === "play" ||
+		view.phase === "layoff";
 	const mine = live && view.turn === you;
-	const drawing = mine && view.phase === "draw";
-	const playing = mine && view.phase === "play";
-	const layingOff = mine && view.phase === "layoff";
+	const moving = mine && !autopilot;
+	const deciding = moving && view.phase === "upcard";
+	const drawing = moving && view.phase === "draw";
+	// Both passed the first upcard: the stock is the only way to start.
+	const upcardRefused =
+		view.upcardPassed.length > 0 &&
+		view.upcardPassed.length === view.handCounts.length;
+	const playing = moving && view.phase === "play";
+	const layingOff = moving && view.phase === "layoff";
 	const selection = selected.filter((card) => view.hand.includes(card));
 	const singleCard = selection.length === 1 ? selection[0] : null;
 	const cantReturn = singleCard !== null && singleCard === view.takenDiscard;
 	const canDiscard = playing && singleCard !== null && !cantReturn;
-	const knockDeadwood = canDiscard
-		? arrangeHand(
-				view.hand.filter((card) => card !== singleCard),
-				rules,
-			).points
+	const knockHand = canDiscard
+		? view.hand.filter((card) => card !== singleCard)
 		: null;
-	const canKnock = knockDeadwood !== null && knockDeadwood <= rules.knockLimit;
+	const knockDeadwood = knockHand ? arrangeHand(knockHand, rules).points : null;
+	const limit = view.knockLimit ?? rules.knockLimit;
+	const canKnock = knockDeadwood !== null && knockDeadwood <= limit;
+	// Gin lays everything down and nothing can be laid off, so only a real
+	// knock offers a choice of melds.
+	const arrangements =
+		knockHand && canKnock && knockDeadwood > 0
+			? knockArrangements(knockHand, rules, limit)
+			: [];
 	// With eleven cards the count that matters is what the best discard leaves;
 	// while laying off, it's what the hand would leave to score now.
 	const deadwood =
 		you === null || !live
 			? null
-			: playing
+			: mine && view.phase === "play"
 				? (bestDiscard(view.hand, rules, view.takenDiscard)?.points ?? 0)
 				: arrangeHand(view.hand, rules).points;
 	return {
@@ -1536,10 +1856,16 @@ export function ginTurn({
 		canDiscard,
 		knockDeadwood,
 		canKnock,
+		/** The ways to lay the knock open, best first; one or none means no choice. */
+		arrangements,
 		gin: canKnock && knockDeadwood === 0,
-		knockPossible: playing && deadwood !== null && deadwood <= rules.knockLimit,
+		knockPossible: playing && deadwood !== null && deadwood <= limit,
+		canBigGin: playing && canBigGin(view.hand, rules),
 		deadwood,
-		canTakeDiscard: drawing && view.top !== null,
+		deciding,
+		canTakeDiscard:
+			(deciding || (drawing && !upcardRefused)) && view.top !== null,
+		canPassUpcard: deciding,
 	};
 }
 
@@ -1551,6 +1877,84 @@ export function ginLayoffOrder(turn: GinTurn, meld: Meld) {
 		return null;
 	}
 	return fitLayoff(meld, turn.selection)?.order ?? null;
+}
+
+/**
+ * One seat's match-end lines when the table plays match bonuses: the hand
+ * points, each bonus it earned, then the final score (`final`).
+ */
+export function ginBonusRows(
+	bonuses: GinBonuses,
+	handPoints: number,
+	seat: number,
+	{ cards, countOf }: Pick<CardWords, "cards" | "countOf">,
+): Array<{ label: string; value: string; final?: boolean }> {
+	const g = cards.gin;
+	const plus = (points: number) => `+${points}`;
+	return [
+		{ label: g.handPointsRow, value: String(handPoints) },
+		...(bonuses.game[seat] > 0
+			? [{ label: g.gameBonusRow, value: plus(bonuses.game[seat]) }]
+			: []),
+		...(bonuses.box[seat] > 0
+			? [
+					{
+						label: countOf(bonuses.handsWon[seat], g.boxBonusRow),
+						value: plus(bonuses.box[seat]),
+					},
+				]
+			: []),
+		...(bonuses.shutout[seat] > 0
+			? [{ label: g.shutoutRow, value: plus(bonuses.shutout[seat]) }]
+			: []),
+		{ label: g.finalTotalRow, value: String(bonuses.total[seat]), final: true },
+	];
+}
+
+/** This hand's Oklahoma knock limit for the table, or null without Oklahoma. */
+export function ginKnockLimitNote(
+	view: Pick<GinView, "knockLimit">,
+	{ cards, fmt }: Pick<CardWords, "cards" | "fmt">,
+) {
+	// A server from before Oklahoma sends no limit at all.
+	if (view.knockLimit === null || view.knockLimit === undefined) {
+		return null;
+	}
+	return view.knockLimit === 0
+		? cards.gin.ginOnlyNote
+		: fmt(cards.gin.knockLimitNote, { limit: view.knockLimit });
+}
+
+/** The rules sheet's turn lines for a gin game, house rules included. */
+export function ginTurnRules(
+	rules: GinRules,
+	r: CardMessages["rules"]["gin"],
+	format: CardWords["fmt"],
+) {
+	return [
+		...(rules.upcardPass ? [r.upcard] : []),
+		r.turnDraw,
+		r.turnDiscard,
+		...(rules.oklahoma
+			? [r.oklahoma]
+			: [format(r.knock, { limit: rules.knockLimit })]),
+		format(r.gin, { bonus: rules.ginBonus }),
+		...(rules.bigGinBonus === undefined
+			? []
+			: [format(r.bigGin, { bonus: rules.bigGinBonus })]),
+		r.layoff,
+		r.score,
+		format(r.undercut, { bonus: rules.undercutBonus }),
+		format(r.void, { count: rules.stockFloor }),
+		...(rules.gameBonus
+			? [
+					format(r.bonuses, {
+						game: rules.gameBonus,
+						box: rules.boxBonus ?? 0,
+					}),
+				]
+			: []),
+	];
 }
 
 /** What to do now on a gin turn; null when it isn't this player's turn. */
@@ -1565,8 +1969,13 @@ export function ginHint(
 	}: Pick<CardWords, "cards" | "fmt"> &
 		Pick<Messages, "serverErrors"> & { knocker: string },
 ) {
+	if (turn.deciding) {
+		return cards.gin.upcardHint;
+	}
 	if (turn.drawing) {
-		return cards.gin.drawHint;
+		return turn.canTakeDiscard
+			? cards.gin.drawHint
+			: cards.gin.upcardPassedHint;
 	}
 	if (turn.layingOff) {
 		if (turn.selection.length === 0) {
@@ -1586,6 +1995,9 @@ export function ginHint(
 		return cards.gin.oneCard;
 	}
 	if (turn.singleCard === null) {
+		if (turn.canBigGin) {
+			return cards.gin.bigGinHint;
+		}
 		return turn.knockPossible ? cards.gin.canKnockHint : cards.gin.pickDiscard;
 	}
 	if (turn.gin) {

@@ -241,11 +241,11 @@
 
 /* Touch screens keep :hover after a tap, so it only means something with a pointer. */
 @media (hover: hover) {
-	.btn-gold:hover:not(:disabled) {
+	.btn-gold:hover:not(:disabled, [aria-disabled="true"]) {
 		background: linear-gradient(180deg, #f8e0a0, #e2b65b);
 	}
 
-	.btn-ghost:hover:not(:disabled) {
+	.btn-ghost:hover:not(:disabled, [aria-disabled="true"]) {
 		background: rgba(0, 0, 0, 0.42);
 	}
 
@@ -254,13 +254,15 @@
 	}
 }
 
-.btn-gold:active:not(:disabled),
-.btn-ghost:active:not(:disabled) {
+.btn-gold:active:not(:disabled, [aria-disabled="true"]),
+.btn-ghost:active:not(:disabled, [aria-disabled="true"]) {
 	transform: translateY(1px);
 }
 
 .btn-gold:disabled,
-.btn-ghost:disabled {
+.btn-gold[aria-disabled="true"],
+.btn-ghost:disabled,
+.btn-ghost[aria-disabled="true"] {
 	opacity: 0.5;
 	cursor: not-allowed;
 }
@@ -808,7 +810,8 @@ button.pile {
 	cursor: pointer;
 }
 
-button.pile:disabled {
+button.pile:disabled,
+button.pile[aria-disabled="true"] {
 	cursor: default;
 }
 
@@ -1470,6 +1473,12 @@ button.meld[data-target="true"] {
 	background: rgba(230, 192, 106, 0.16);
 	animation: chip-pulse 1.2s ease-in-out infinite;
 	cursor: pointer;
+}
+
+/* While the move is on its way. */
+button.meld[aria-disabled="true"] {
+	animation: none;
+	cursor: default;
 }
 
 .staged {

@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing how online games create, join, seat, start, finish or reopen a session, or how a game route renders.
-version: 1.7.0
+version: 1.12.0
 status: current
 ---
 
@@ -41,10 +41,35 @@ skill.
   (share link). Both admit a `sessionParticipants` row via `convex/lib/join.ts`, whose
   `ON_JOIN` map holds each game's hook (seating a challenger, claiming a card seat), so
   `convex/sessions.ts` names no game.
+- A room admits at most `MAX_ROOM_PARTICIPANTS` (50, `@arcadeclub/core/sessions`)
+  participant rows, players and spectators together and kicked rows included;
+  `admitParticipant` answers a newcomer past it with `roomFull` on both routes
+  (APP-2292). An identity that already has a row reclaims it at the cap. Joins
+  per guest id are not rate limited: made-up guest ids would defeat that, while
+  the cap bounds what one room costs.
 - Participants are signed-in users (`userId`) or guests (`guestId`, generated
   client-side). Hosting or joining signed out needs the `guest_<uuid>` every client
   makes (`requireGuestProof`, else `guestIdInvalid`). Read identity with `getOptionalUserId`/`requireUserId` from
   `convex/lib/auth.ts`.
+- Hosting a room needs an account (`signInToHost`), except the games whose
+  `GAME_SESSION_POLICY` entry sets `guestHost` (Beat the Clock, Music
+  Timeline), which a guest hosts with their guest id within the guest limits
+  in `@arcadeclub/core/guest-hosting` (APP-1285,
+  [data model](../../designs/guest-hosting/APP-1285-data-model.md)): one open
+  room per guest (`guestRoomOpen`) and `GUEST_ROOMS_PER_HOUR` new guest rooms
+  across everyone (`guestHostingFull`), both counted in `guestRooms`. The
+  hourly `guestRooms.expire` cancels a guest room with no sign of play for
+  `GUEST_ROOM_IDLE_MS` (`completedReason: "abandoned"`), and a cancelled
+  room takes no more moves (`requireNotCancelled`). The host seat, not
+  `hostUserId`, makes an open guest room: handing a room to a guest or
+  reopening it with Play again tracks it too (`trackGuestHost`), and the
+  legacy `sessions.create` refuses a guest outside solo games. Neither a
+  handover nor Play again counts toward the cap. Handing a room of another
+  game to a signed-out player is unchanged and unlimited. Signing in
+  mid-session hands the room to the account through `profile.claimGuest`, and
+  no limit applies from then on. Signed out, `guestRooms.hosting` tells the
+  party landing pages and room settings (web `HostGate`, phone
+  `useHostSession`) to show "Sign in to host right now" while the cap is full.
 - Participant ids are public, so every call acting for a seat takes `seatArgs` and
   proves the seat is the caller's with `requireOwnParticipant` (or `requireHost`) from
   `convex/lib/gameSession.ts`: the same account, or for a guest, the same guest id.
@@ -57,6 +82,21 @@ skill.
   and another account's seat left in the tab never stands in for it. A guest's seat
   is only ever the one its client holds. Web (`useSeat`) and mobile
   (`useSeatedSession`) both use it.
+- Every current client sends `supportsDoublingCube: true` to `sessions.ownSeat` and
+  `sessions.joinByToken`. A client that leaves it out (an installed phone build from
+  before the cube) gets no player's seat back from either in a backgammon game with
+  the cube: `ownSeat` answers null and a join or rejoin raises `updateToPlayCube`, so
+  it never sits at a board where it cannot answer a double. Asking to watch does not
+  get round this: a spectator join that would hand back the account's player seat
+  raises `updateToPlayCube` too. Watchers, other games and
+  backgammon without the cube ignore the flag (`needsCubeUpdate` in
+  `convex/lib/duel.ts`). Every backgammon seat mutation (`rollDice`, `applyMove`,
+  `endTurn`, `offerDouble`, `answerDouble`, `rematch`) accepts the flag too, and
+  current web and phone clients send it through `withCubeClient`. The server does
+  not refuse a call without it yet: installed cube-capable phones leave it out on
+  those calls until their update arrives. Once they send it, a cube game's call
+  without it raises `updateToPlayCube` (APP-2322), which shuts out an old phone that
+  still holds a watcher id its account later turned into a player seat on web.
 - A seat carries the player's avatar and hue (`playerProfiles`, through
   `profile.save`), copied in by `insertParticipant`. Saving a new avatar patches
   the player's open seats; a finished game keeps the avatar it was played with.
@@ -72,11 +112,20 @@ skill.
 
 ### Presence and host controls
 
-- An open Beat the Clock or Music Timeline room and every card and dice table send
-  `sessions.heartbeat`, only for a seat the server confirmed. Others see a player as
-  away once `lastSeen` is older than `SEAT_SILENT_AFTER_MS`. "Away" is worked out from
-  `lastSeen` on each client and never stored; the rule and its timings are in
-  `@arcadeclub/core/presence`.
+- Every open screen of a game played with others online (`GAMES_WITH_HEARTBEAT`: rooms,
+  card and dice tables, and two-seat matches) sends `sessions.heartbeat` for the seat
+  it holds, unless the host removed it; the server takes it only from the seat's owner. On web a room screen gets it from `useRoomPresence` and a
+  two-seat match from `useDuel`; on the phone from `useHeartbeat`. Only a screen in front
+  sends it, and only while connected: a hidden web tab and a backgrounded phone app
+  send nothing, so that player counts as away everywhere `lastSeen` is read (pushes,
+  "Away", the autopilot guard, friends' rooms). That keeps `lastSeen`
+  fresh, which the friends list reads to show a friend's open room. A friend's open
+  lobby comes with its join code, or a two-seat game's share link while its second
+  seat is free, so the friend row offers Join.
+- In a Beat the Clock or Music Timeline room and at every card and dice table, others
+  see a player as away once `lastSeen` is older than `SEAT_SILENT_AFTER_MS`. "Away" is
+  worked out from `lastSeen` on each client and never stored; the rule and its timings
+  are in `@arcadeclub/core/presence`.
 - Those screens show "Reconnecting…" while the Convex connection is down for more than
   a second.
 - The host can lock, rename, remove a player and hand over hosting through
@@ -138,5 +187,5 @@ skill.
 ## Acceptance
 
 - `convex/sessions.test.ts` and each `convex/<game>.test.ts` cover create, join and
-  seat checks; `src/lib/games/__tests__/{seat,use-host-session,use-game-action,catalog}`
+  seat checks; `convex/guestRooms.test.ts` covers guest hosting and its limits; `src/lib/games/__tests__/{seat,use-host-session,use-game-action,catalog}`
   cover the web client.

@@ -442,6 +442,302 @@ describe("swapping a hand", () => {
 	});
 });
 
+describe("four of a kind (vier gelijke)", () => {
+	const FOUR = ["S9#0", "H9#0", "D9#0", "C9#0"];
+	const opts = ["fourOfAKind"];
+
+	it("wins the round at once: everyone else still in loses the stake", () => {
+		const state = dealt([HANDS[0], FOUR, HANDS[2]], {}, opts);
+		expect(view(state, 1, opts).canShowFour).toBe(true);
+		const shown = act(state, 1, { type: "showFour" }, opts);
+		expect(shown.phase).toBe("roundOver");
+		expect(shown.dealWinner).toBe(1);
+		expect(shown.scores.at(-1)).toEqual([1, 0, 1]);
+		expect(shown.shown).toEqual({
+			seat: 1,
+			cards: FOUR,
+			claim: "fourOfAKind",
+			valid: true,
+		});
+		expect(shown.events.map((event) => event.type)).toContain("fourOfAKind");
+	});
+
+	it("wins at the knocked stake, during a knock too", () => {
+		const knocked = act(
+			dealt([HANDS[0], FOUR, HANDS[2]], {}, opts),
+			0,
+			{
+				type: "knock",
+			},
+			opts,
+		);
+		const shown = act(knocked, 1, { type: "showFour" }, opts);
+		expect(shown.scores.at(-1)).toEqual([2, 0, 2]);
+	});
+
+	it("refuses a hand that isn't four of a kind, after the first card, and without the rule", () => {
+		const state = dealt([HANDS[0], FOUR, HANDS[2]], {}, opts);
+		expect(view(state, 0, opts).canShowFour).toBe(false);
+		expectRule(
+			() => act(state, 0, { type: "showFour" }, opts),
+			"cardsNotFourOfAKind",
+		);
+		const played = act(state, 0, { type: "play", card: "S10#0" }, opts);
+		expectRule(
+			() => act(played, 1, { type: "showFour" }, opts),
+			"cardsSwapTooLate",
+		);
+		expectRule(
+			() => act(dealt([HANDS[0], FOUR, HANDS[2]]), 1, { type: "showFour" }),
+			"cardsWrongAction",
+		);
+	});
+});
+
+describe("blind knock (blind toepen)", () => {
+	const opts = ["blindKnock"];
+
+	it("deals face down: the view hides your hand until you look", () => {
+		const state = dealt(HANDS, {}, opts);
+		const blind = view(state, 0, opts);
+		expect(blind.hand).toEqual([]);
+		expect(blind.legal).toEqual([]);
+		expect(blind.canLook).toBe(true);
+		expect(blind.looked).toEqual([false, false, false]);
+		const looked = act(state, 0, { type: "look" }, opts);
+		expect(view(looked, 0, opts).hand).toEqual(HANDS[0]);
+		expect(view(looked, 0, opts).looked).toEqual([true, false, false]);
+		expectRule(
+			() => act(looked, 0, { type: "look" }, opts),
+			"cardsAlreadyLooked",
+		);
+	});
+
+	it("lets a seat knock before looking, raising the stake as a normal knock", () => {
+		const knocked = act(dealt(HANDS, {}, opts), 1, { type: "knock" }, opts);
+		expect(knocked.stake).toBe(2);
+		expect(knocked.phase).toBe("knocking");
+		expect(knocked.knock?.asked).toEqual([2, 0]);
+		expect(knocked.events.at(-1)).toMatchObject({
+			type: "raise",
+			seat: 1,
+			stake: 2,
+			blind: true,
+		});
+		// A knock after looking is a normal one.
+		const looked = act(dealt(HANDS, {}, opts), 1, { type: "look" }, opts);
+		const open = act(looked, 1, { type: "knock" }, opts);
+		expect(open.events.at(-1)).not.toHaveProperty("blind");
+	});
+
+	it("refuses play, swaps and claims before looking, and look without the rule", () => {
+		const all = ["blindKnock", "vuileWas", "fourOfAKind", "witteWas"];
+		const state = dealt(
+			[["SJ#0", "HQ#0", "DK#0", "CA#0"], ...HANDS.slice(1)],
+			{},
+			all,
+		);
+		expectRule(
+			() => act(state, 0, { type: "play", card: "SJ#0" }, all),
+			"cardsLookFirst",
+		);
+		expectRule(
+			() => act(state, 0, { type: "swapHand" }, all),
+			"cardsLookFirst",
+		);
+		expectRule(
+			() => act(state, 0, { type: "showWitteWas", hand: state.hands[0] }, all),
+			"cardsLookFirst",
+		);
+		// Hidden cards leak nothing: no swap or claim is offered.
+		expect(view(state, 0, all)).toMatchObject({
+			canSwap: false,
+			canShowWitteWas: false,
+			canShowFour: false,
+		});
+		expectRule(
+			() => act(dealt(HANDS), 0, { type: "look" }),
+			"cardsWrongAction",
+		);
+	});
+
+	it("plays exactly as before without the rule", () => {
+		const state = dealt(HANDS);
+		expect(state.looked).toBeUndefined();
+		expect(view(state, 0).hand).toEqual(HANDS[0]);
+		expect(view(state, 0).canLook).toBe(false);
+	});
+});
+
+describe("witte was", () => {
+	const WHITE = ["SJ#0", "HQ#0", "DK#0", "CA#0"];
+	const opts = ["witteWas"];
+
+	it("deals everyone again on a true claim, at the same round and dealer", () => {
+		const state = dealt([WHITE, ...HANDS.slice(1)], {}, opts);
+		expect(view(state, 0, opts).canShowWitteWas).toBe(true);
+		const redealt = act(
+			state,
+			0,
+			{ type: "showWitteWas", hand: state.hands[0] },
+			opts,
+		);
+		expect(redealt.round).toBe(state.round);
+		expect(redealt.dealer).toBe(state.dealer);
+		expect(redealt.phase).toBe("playing");
+		expect(redealt.hands.every((hand) => hand.length === 4)).toBe(true);
+		expect(redealt.hands[0]).not.toEqual(WHITE);
+		expect(redealt.scores).toEqual([]);
+		const claim = redealt.events.find((event) => event.type === "witteWas");
+		expect(claim).toMatchObject({ seat: 0, cards: WHITE, valid: true });
+	});
+
+	it("shows a false claim and costs a point at the end of the round", () => {
+		const state = dealt(HANDS, {}, opts);
+		const claimed = act(
+			state,
+			0,
+			{ type: "showWitteWas", hand: state.hands[0] },
+			opts,
+		);
+		expect(claimed.hands).toEqual(HANDS);
+		expect(claimed.paid).toEqual([1, 0, 0]);
+		expect(claimed.shown).toMatchObject({ seat: 0, valid: false });
+		expect(claimed.events.at(-1)).toMatchObject({
+			type: "witteWas",
+			valid: false,
+			cost: 1,
+		});
+		expectRule(
+			() =>
+				act(claimed, 0, { type: "showWitteWas", hand: claimed.hands[0] }, opts),
+			"cardsAlreadyShown",
+		);
+		// Seat 2 takes the last trick; seat 0 loses the stake plus the false claim.
+		const done = playAll(claimed, [
+			["S10#0", "S9#0", "S8#0"],
+			["SJ#0", "SQ#0", "SK#0"],
+			["H7#0", "HA#0", "HQ#0"],
+			["D10#0", "DK#0", "D8#0"],
+		]);
+		expect(done.scores.at(-1)).toEqual([2, 1, 0]);
+	});
+
+	it("refuses a claim after a knock or the first card, and without the rule", () => {
+		const state = dealt([WHITE, ...HANDS.slice(1)], {}, opts);
+		const knocked = act(state, 1, { type: "knock" }, opts);
+		expectRule(
+			() => act(knocked, 0, { type: "showWitteWas", hand: WHITE }, opts),
+			"cardsWitteWasTooLate",
+		);
+		const played = act(state, 0, { type: "play", card: "SJ#0" }, opts);
+		expectRule(
+			() =>
+				act(played, 1, { type: "showWitteWas", hand: played.hands[1] }, opts),
+			"cardsSwapTooLate",
+		);
+		expectRule(
+			() =>
+				act(dealt([WHITE, ...HANDS.slice(1)]), 0, {
+					type: "showWitteWas",
+					hand: WHITE,
+				}),
+			"cardsWrongAction",
+		);
+	});
+});
+
+describe("hand rules together", () => {
+	const SEVENS = ["S7#0", "H7#0", "D7#0", "C7#0"];
+	const WHITE = ["SJ#0", "HQ#0", "DK#0", "CA#0"];
+	const all = ["fourOfAKind", "witteWas"];
+
+	it("refuses a claim made against a hand that has since been redealt", () => {
+		const state = dealt([WHITE, ...HANDS.slice(1)], {}, all);
+		expectRule(
+			() => act(state, 0, { type: "showWitteWas", hand: HANDS[0] }, all),
+			"cardsHandChanged",
+		);
+		expectRule(
+			() =>
+				act(
+					state,
+					0,
+					{ type: "showWitteWas", hand: Array(4).fill(WHITE[0]) },
+					all,
+				),
+			"cardsHandChanged",
+		);
+		// After a blind redeal, the old hand is still the wrong one.
+		const blind = ["blindKnock", ...all];
+		const unseen = dealt([WHITE, ...HANDS.slice(1)], {}, blind);
+		expectRule(
+			() => act(unseen, 0, { type: "showWitteWas", hand: HANDS[0] }, blind),
+			"cardsHandChanged",
+		);
+	});
+
+	it("allows one witte was claim a deal: after a false one, no more", () => {
+		const state = dealt([HANDS[0], WHITE, HANDS[2]], {}, all);
+		const claimed = act(
+			state,
+			0,
+			{ type: "showWitteWas", hand: HANDS[0] },
+			all,
+		);
+		expectRule(
+			() => act(claimed, 1, { type: "showWitteWas", hand: WHITE }, all),
+			"cardsAlreadyShown",
+		);
+		expect(view(claimed, 1, all).canShowWitteWas).toBe(false);
+	});
+
+	it("refuses witte was once the stake has gone up, even by a last-life raise", () => {
+		const state = dealt([WHITE, ...HANDS.slice(1)], { stake: 2 }, all);
+		expectRule(
+			() => act(state, 0, { type: "showWitteWas", hand: WHITE }, all),
+			"cardsWitteWasTooLate",
+		);
+	});
+
+	it("keeps the deal's winner in when a penalty would put everyone out", () => {
+		const state = dealt(
+			[SEVENS, ["S8#0", "H9#0", "DQ#0", "CK#0"]],
+			{ scores: [[9, 9]], stake: 1 },
+			all,
+		);
+		const falseClaim = act(
+			state,
+			0,
+			{ type: "showWitteWas", hand: SEVENS },
+			all,
+		);
+		expect(falseClaim.paid).toEqual([1, 0]);
+		const done = act(falseClaim, 0, { type: "showFour" }, all);
+		expect(done.phase).toBe("finished");
+		expect(done.out).toEqual([false, true]);
+		expect(done.winners).toEqual([0]);
+	});
+
+	it("bots show four of a kind and look at their cards before answering a knock", () => {
+		const options = ["fourOfAKind", "blindKnock"];
+		const rules = rulesWith(options);
+		const nines = ["S9#0", "H9#0", "D9#0", "C9#0"];
+		const state = dealt([HANDS[0], nines, HANDS[2]], {}, options);
+		const looked = { ...state, looked: [true, true, true] };
+		const knocked = act(looked, 0, { type: "knock" }, options);
+		expect(botTricksMove(rules, knocked, [1], () => 0.5)).toMatchObject({
+			seat: 1,
+			action: { type: "showFour" },
+		});
+		const blind = { ...knocked, looked: [true, true, false] };
+		expect(botTricksMove(rules, blind, [2], () => 0.5)).toMatchObject({
+			seat: 2,
+			action: { type: "look" },
+		});
+	});
+});
+
 describe("views stay private", () => {
 	it("shows only your own hand, never the stock or folded cards", () => {
 		const options = ["vuileWas"];
@@ -564,6 +860,51 @@ describe("the computer player", () => {
 		);
 	});
 
+	it("shows four of a kind and a true witte was, never a false one", () => {
+		const options = ["fourOfAKind", "witteWas"];
+		const rules = rulesWith(options);
+		const four = dealt(
+			[HANDS[0], ["S9#0", "H9#0", "D9#0", "C9#0"]],
+			{},
+			options,
+		);
+		expect(botTricksMove(rules, four, [1], () => 0.5)).toMatchObject({
+			seat: 1,
+			action: { type: "showFour" },
+		});
+		const white = dealt(
+			[HANDS[0], ["SJ#0", "HQ#0", "DK#0", "CA#0"]],
+			{},
+			options,
+		);
+		expect(botTricksMove(rules, white, [1], () => 0.5)).toMatchObject({
+			seat: 1,
+			action: { type: "showWitteWas", hand: white.hands[1] },
+		});
+		expect(
+			botTricksMove(rules, dealt(HANDS, {}, options), [0, 1, 2], () => 0.5)
+				?.action.type,
+		).toBe("play");
+	});
+
+	it("looks at its cards, and now and then knocks blind on its turn first", () => {
+		const options = ["blindKnock"];
+		const rules = rulesWith(options);
+		const state = dealt(HANDS, {}, options);
+		expect(botTricksMove(rules, state, [0], () => 0.5)).toMatchObject({
+			seat: 0,
+			action: { type: "look" },
+		});
+		expect(botTricksMove(rules, state, [0], () => 0)).toMatchObject({
+			seat: 0,
+			action: { type: "knock" },
+		});
+		expect(botTricksMove(rules, state, [2], () => 0)).toMatchObject({
+			seat: 2,
+			action: { type: "look" },
+		});
+	});
+
 	it("answers a knock for each computer seat, and waits for people", () => {
 		const state = act(dealt(HANDS), 0, { type: "knock" });
 		expect(botMove(game, [], state, [2])?.seat).toBe(2);
@@ -585,7 +926,15 @@ describe("the computer player", () => {
 	it.each([2, 3, 4, 5, 6, 7, 8])(
 		"finishes whole matches with %i seats and every house rule, over many seeds",
 		(seats) => {
-			const options = ["vuileWas", "armoede", "lastLife", "outAt15"];
+			const options = [
+				"vuileWas",
+				"armoede",
+				"lastLife",
+				"outAt15",
+				"fourOfAKind",
+				"blindKnock",
+				"witteWas",
+			];
 			for (const set of [[], options]) {
 				for (let seed = 1; seed <= 15; seed += 1) {
 					const random = mulberry32(seed * 101 + seats);

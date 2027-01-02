@@ -6,13 +6,16 @@
 import {
 	type BackgammonColor,
 	type BackgammonMovePlan,
-	getBackgammonWinner,
 	rollBackgammonDice,
 } from "@arcadeclub/core/backgammon";
 import {
+	canDoubleLocal,
+	canToggleCube,
 	isComputerTurn,
 	LOCAL_OPTION_KEYS,
+	localMatchOutcome,
 } from "@arcadeclub/core/backgammon-local";
+import { cubeResultMessage } from "@arcadeclub/core/backgammon-messages";
 import { backgammonSituations } from "@arcadeclub/core/coach";
 import { useState } from "react";
 import { fmt, useI18n } from "../../../i18n";
@@ -36,13 +39,20 @@ import { useLocalMatch } from "./use-local-match";
 const PLAYER: BackgammonColor = "white";
 
 export function LocalGameScreen({ mode = "local" }: { mode?: LocalMatchMode }) {
-	const { t } = useI18n();
+	const { t, locale } = useI18n();
 	const copy = t.games.backgammon;
 	const { match, dispatch, restartKeepingOptions } = useLocalMatch(mode);
 	const [rulesOpen, setRulesOpen] = useState(false);
-	const { state, options, computer } = match;
-	const winner = getBackgammonWinner(state.off);
+	const { state, options, computer, cube } = match;
+	const outcome = localMatchOutcome(match);
+	const winner = outcome?.winner ?? null;
 	const computerToMove = isComputerTurn(match);
+	const pending = cube?.offeredBy;
+	const playerActs = !winner && !computerToMove;
+	const names = {
+		white: colorLabel(copy, "white"),
+		black: colorLabel(copy, "black"),
+	};
 	const coach = useCoach(
 		"backgammon",
 		computer ? `backgammon:${match.startedAt ?? 0}` : null,
@@ -55,7 +65,7 @@ export function LocalGameScreen({ mode = "local" }: { mode?: LocalMatchMode }) {
 	};
 	const selection = useBoardSelection({
 		state,
-		interactive: !winner && !computerToMove,
+		interactive: playerActs && !pending,
 		autoCombine: options.autoCombine,
 		onPlan,
 	});
@@ -63,15 +73,31 @@ export function LocalGameScreen({ mode = "local" }: { mode?: LocalMatchMode }) {
 	const hint = turnHint(state, selection.selected);
 	const playMessage =
 		selection.notice ?? (hint ? copy.board[TURN_HINT_MESSAGE[hint]] : null);
-	const message = !computer
-		? playMessage
-		: winner
-			? winner === PLAYER
-				? copy.computer.youWon
-				: copy.computer.computerWon
-			: computerToMove
-				? copy.computer.thinking
-				: playMessage;
+	const cubeMessage =
+		cube && outcome
+			? cubeResultMessage(locale, copy.cube, outcome, names)
+			: cube && pending
+				? computer
+					? pending === computer.color
+						? fmt(copy.cube.computerOffered, { value: cube.value * 2 })
+						: copy.cube.computerThinking
+					: fmt(copy.cube.offered, {
+							color: names[pending],
+							value: cube.value * 2,
+							other: names[pending === "white" ? "black" : "white"],
+						})
+				: null;
+	const message = cubeMessage
+		? cubeMessage
+		: !computer
+			? playMessage
+			: winner
+				? winner === PLAYER
+					? copy.computer.youWon
+					: copy.computer.computerWon
+				: computerToMove
+					? copy.computer.thinking
+					: playMessage;
 
 	return (
 		<BoardScreen
@@ -109,12 +135,31 @@ export function LocalGameScreen({ mode = "local" }: { mode?: LocalMatchMode }) {
 					}
 				}
 				heading={
-					state.activeColor === "white"
+					(pending ? pending !== "white" : state.activeColor === "white")
 						? copy.board.whiteToMove
 						: copy.board.blackToMove
 				}
 				message={message}
-				canAct={!computerToMove}
+				canAct={playerActs && !pending}
+				cube={
+					cube && {
+						value: cube.value,
+						owner: cube.owner,
+						offeredBy: cube.offeredBy,
+						onDouble:
+							playerActs && canDoubleLocal(match)
+								? () => dispatch({ type: "double" })
+								: undefined,
+						onTake:
+							playerActs && pending
+								? () => dispatch({ type: "take", dice: rollBackgammonDice() })
+								: undefined,
+						onPass:
+							playerActs && pending
+								? () => dispatch({ type: "pass" })
+								: undefined,
+					}
+				}
 				onRoll={() => dispatch({ type: "roll", dice: rollBackgammonDice() })}
 				onEndTurn={() =>
 					dispatch({ type: "endTurn", dice: rollBackgammonDice() })
@@ -151,6 +196,7 @@ export function LocalGameScreen({ mode = "local" }: { mode?: LocalMatchMode }) {
 			<OptionsPanel
 				options={options}
 				keys={LOCAL_OPTION_KEYS}
+				locked={canToggleCube(match) && !winner ? [] : ["doublingCube"]}
 				onChange={(key, value) =>
 					dispatch({
 						type: "setOption",

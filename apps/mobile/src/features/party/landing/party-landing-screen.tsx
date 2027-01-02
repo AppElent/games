@@ -1,7 +1,8 @@
 /**
  * A party game's front door (Music Timeline, Beat the Clock): what the game
  * is, how a night goes in three steps, and the way in. A guest's main action
- * is joining with a code, with log in to host beside it; a signed-in player's
+ * is joining with a code, with host a room beside it (or sign in, while too
+ * many guests host: APP-1285); a signed-in player's
  * is hosting a room (its settings live at `<game>/new`), with join beside it. Built to fit
  * an iPhone SE without scrolling at the default text size
  * (designs/party-night/landing_final.md).
@@ -14,6 +15,7 @@ import { radius, spacing, useTokens } from "../../../theme";
 import { Button } from "../../../ui/button";
 import { AppText } from "../../../ui/text";
 import { GameScreen } from "../../play/game-header";
+import { useGuestHosting } from "../../sessions/host/use-guest-hosting";
 import { useBackendAuthReady } from "../../sessions/use-backend-auth-ready";
 import { PartyRulesSheet } from "./party-rules-sheet";
 
@@ -29,6 +31,7 @@ export function PartyLandingScreen({ id }: { id: PartyGame }) {
 	const { t } = useI18n();
 	const tokens = useTokens();
 	const auth = useBackendAuthReady();
+	const guests = useGuestHosting(id, auth.isSignedIn);
 	const copy = t.party.landing;
 	const game = id === "hitster" ? copy.hitster : copy.beatTheClock;
 	const [rulesOpen, setRulesOpen] = useState(false);
@@ -68,12 +71,21 @@ export function PartyLandingScreen({ id }: { id: PartyGame }) {
 								onPress={() => router.push("/join")}
 								testID="landing-join"
 							/>
-							<Button
-								variant="secondary"
-								label={copy.logInToHost}
-								onPress={() => router.push("/sign-in")}
-								testID="landing-log-in"
-							/>
+							{guests === "full" ? (
+								<Button
+									variant="secondary"
+									label={copy.signInToHostNow}
+									onPress={() => router.push("/sign-in")}
+									testID="landing-log-in"
+								/>
+							) : (
+								<Button
+									variant="secondary"
+									label={copy.hostRoom}
+									onPress={() => router.push(NEW_ROOM[id])}
+									testID="landing-host"
+								/>
+							)}
 						</>
 					)}
 				</View>

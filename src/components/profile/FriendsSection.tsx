@@ -1,16 +1,22 @@
 /**
  * My games' friends: requests to answer, friends with the room they're in
- * (Join while its lobby still takes players), the switch for sharing daily
- * times, and invites to rooms. An account with no friends and no requests
- * sees why to add some and its friend link.
+ * (Join while its lobby still takes players; "Your turn", which opens the
+ * game, while a game you share with them waits on your move), the switch for sharing daily
+ * times, invites to rooms, and the players it blocked with Unblock. An
+ * account with no friends and no requests sees why to add some and its
+ * friend link.
  */
-import { liveFriendRoom } from "@arcadeclub/core/friends";
+import {
+	friendRoomInvite,
+	liveFriendRoom,
+	turnPath,
+} from "@arcadeclub/core/friends";
 import { recentGameName } from "@arcadeclub/core/profile-text";
 import { buildInviteUrl } from "@arcadeclub/core/sessions";
-import { useMutation, useQuery } from "convex/react";
+import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { Ellipsis, UserPlus } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useErrorMessage } from "#/lib/games/errors";
 import { useAccountName } from "#/lib/games/use-host-session";
 import { usePresenceNow } from "#/lib/games/use-presence-now";
@@ -24,7 +30,9 @@ import { Avatar } from "./Avatar";
 type Friends = NonNullable<FunctionReturnType<typeof api.friends.overview>>;
 type Invites = FunctionReturnType<typeof api.friends.invites>;
 
-const ROW = "club-panel flex items-center gap-3 rounded-xl px-4 py-3";
+/** Blocked players fetched per page (the server allows up to 50). */
+const BLOCKS_PAGE = 50;
+const ROW = "club-panel flex flex-wrap items-center gap-3 rounded-xl px-4 py-3";
 const PRIMARY =
 	"min-h-11 shrink-0 rounded-full bg-[var(--club-cyan)] px-4 text-sm font-extrabold text-[var(--club-on-accent)] no-underline disabled:opacity-45 inline-flex items-center";
 const SECONDARY =
@@ -63,7 +71,7 @@ export function FriendsSection() {
 				<InviteList invites={invites} onError={setError} />
 			) : null}
 			{empty ? (
-				<EmptyFriends code={friends.code} />
+				<EmptyFriends code={friends.code} playerId={friends.playerId} />
 			) : (
 				<ul className="space-y-2">
 					{friends.incoming.map((person) => (
@@ -90,8 +98,13 @@ export function FriendsSection() {
 				</ul>
 			)}
 			<ShareTimes share={friends.shareDailyTimes} onError={setError} />
+			<BlockedPlayers onError={setError} />
 			{adding ? (
-				<AddFriendDialog code={friends.code} onClose={() => setAdding(false)} />
+				<AddFriendDialog
+					code={friends.code}
+					playerId={friends.playerId}
+					onClose={() => setAdding(false)}
+				/>
 			) : null}
 		</section>
 	);
@@ -123,7 +136,7 @@ function Person({
 	detail,
 }: {
 	person: Friends["incoming"][number];
-	detail: string;
+	detail: ReactNode;
 }) {
 	return (
 		<>
@@ -133,11 +146,11 @@ function Person({
 				hue={person.hue}
 				size={40}
 			/>
-			<span className="min-w-0 flex-1">
+			<span className="min-w-0 flex-[1_0_calc(100%-52px)] sm:basis-32">
 				<span className="block truncate font-bold text-[var(--club-text)]">
 					{person.name}
 				</span>
-				<span className="block truncate text-sm text-[var(--club-muted)]">
+				<span className="block wrap-anywhere text-sm text-[var(--club-muted)]">
 					{detail}
 				</span>
 			</span>
@@ -218,6 +231,8 @@ function FriendRow({
 	const copy = messages.profile.friends;
 	const now = usePresenceNow();
 	const room = liveFriendRoom(friend.room, now);
+	const invite = friendRoomInvite(room);
+	const turn = friend.yourTurn;
 	return (
 		// Rows are their own stacking contexts: lift this one over the cards
 		// below while its menu is open.
@@ -225,18 +240,31 @@ function FriendRow({
 			<Person
 				person={friend}
 				detail={
-					room
-						? fmt(copy.playing, {
-								game: recentGameName(messages, room.gameType, null),
-							})
-						: copy.noRoom
+					turn ? (
+						// The status is the way into the game: tapping it opens the table.
+						<a
+							href={turnPath(turn)}
+							className="font-bold text-[var(--club-cyan)] underline-offset-2 hover:underline"
+						>
+							{fmt(copy.yourTurn, {
+								game: recentGameName(messages, turn.gameType, turn.variant),
+							})}
+						</a>
+					) : room ? (
+						fmt(copy.playing, {
+							game: recentGameName(
+								messages,
+								room.gameType,
+								room.variant ?? null,
+							),
+						})
+					) : (
+						copy.noRoom
+					)
 				}
 			/>
-			{room?.joinCode ? (
-				<a
-					href={buildInviteUrl("", { code: room.joinCode })}
-					className={PRIMARY}
-				>
+			{invite ? (
+				<a href={buildInviteUrl("", invite)} className={PRIMARY}>
 					{copy.join}
 				</a>
 			) : null}
@@ -285,7 +313,7 @@ function PersonMenu({
 		};
 	}, [open]);
 	return (
-		<div ref={menu} className="relative">
+		<div ref={menu} className="relative ml-auto">
 			<button
 				type="button"
 				aria-label={fmt(copy.more, { name: person.name })}
@@ -313,7 +341,7 @@ function PersonMenu({
 					) : null}
 					{confirming ? (
 						<div className="space-y-2 p-2">
-							<p className="max-w-60 text-sm text-[var(--club-text)]">
+							<p className="max-w-60 wrap-anywhere text-sm text-[var(--club-text)]">
 								{fmt(copy.blockConfirm, { name: person.name })}
 							</p>
 							<button
@@ -340,9 +368,15 @@ function PersonMenu({
 	);
 }
 
-function EmptyFriends({ code }: { code: string | null }) {
+function EmptyFriends({
+	code,
+	playerId,
+}: {
+	code: string | null;
+	playerId: string | null;
+}) {
 	const copy = useMessages().profile.friends;
-	const { share, status } = useFriendLink(code);
+	const { share, status } = useFriendLink(code, playerId);
 	return (
 		<div className="club-panel rounded-xl px-4 py-6 text-center">
 			<p className="font-bold text-[var(--club-text)]">{copy.emptyTitle}</p>
@@ -373,7 +407,7 @@ function ShareTimes({
 	const { busy, run } = useAction(onError);
 	const id = useId();
 	return (
-		<div className="club-panel flex items-center gap-3 rounded-xl px-4 py-3">
+		<div className="club-panel flex flex-wrap items-center gap-3 rounded-xl px-4 py-3">
 			<span className="min-w-0 flex-1">
 				<span
 					id={`${id}-label`}
@@ -407,6 +441,98 @@ function ShareTimes({
 	);
 }
 
+/**
+ * The players the caller blocked, behind a toggle that shows only while
+ * someone is blocked. Unblocking the last one leaves the empty state, which
+ * shows only once every page is in.
+ */
+function BlockedPlayers({ onError }: { onError: (message: string) => void }) {
+	const messages = useMessages();
+	const copy = messages.profile.friends.blocked;
+	const {
+		results: blocked,
+		status,
+		loadMore,
+	} = usePaginatedQuery(
+		api.friends.blocked,
+		{},
+		{ initialNumItems: BLOCKS_PAGE },
+	);
+	const unblock = useMutation(api.friends.unblock);
+	const { busy, run } = useAction(onError);
+	const [open, setOpen] = useState(false);
+	const id = useId();
+	// Nobody blocked only once paging is done, not on an empty page with more
+	// to come.
+	const none = blocked.length === 0 && status === "Exhausted";
+	if (status === "LoadingFirstPage" || (none && !open)) return null;
+	return (
+		<div className="space-y-2">
+			<button
+				type="button"
+				aria-expanded={open}
+				aria-controls={id}
+				onClick={() => setOpen((value) => !value)}
+				className="min-h-11 text-sm font-bold text-[var(--club-muted)] hover:text-[var(--club-text)]"
+			>
+				{open ? copy.hide : copy.show}
+			</button>
+			{open ? (
+				<div id={id} className="space-y-2">
+					<h3 className="text-sm font-bold text-[var(--club-muted)]">
+						{copy.title}
+					</h3>
+					{none ? (
+						<p className="club-panel rounded-xl px-4 py-6 text-center text-sm text-[var(--club-muted)]">
+							{copy.empty}
+						</p>
+					) : blocked.length === 0 ? null : (
+						<>
+							<p className="text-sm text-[var(--club-muted)]">{copy.note}</p>
+							<ul className="space-y-2">
+								{blocked.map((person) => (
+									<li key={person.blockId} className={ROW}>
+										<Avatar
+											name={person.name}
+											avatar={person.avatar}
+											hue={person.hue}
+											size={40}
+										/>
+										<span className="min-w-0 flex-[1_0_calc(100%-52px)] truncate font-bold text-[var(--club-text)] sm:basis-32">
+											{person.name}
+										</span>
+										<button
+											type="button"
+											disabled={busy}
+											aria-label={fmt(copy.unblockLabel, { name: person.name })}
+											onClick={() =>
+												run(() => unblock({ blockId: person.blockId }))
+											}
+											className="club-btn-outline ml-auto min-h-11 shrink-0 rounded-full px-4 text-sm font-bold text-[var(--club-text)] disabled:opacity-45"
+										>
+											{copy.unblock}
+										</button>
+									</li>
+								))}
+							</ul>
+						</>
+					)}
+					{status === "CanLoadMore" || status === "LoadingMore" ? (
+						<button
+							type="button"
+							disabled={status === "LoadingMore"}
+							onClick={() => loadMore(BLOCKS_PAGE)}
+							className={SECONDARY}
+						>
+							{status === "LoadingMore" ? messages.profile.loading : copy.more}
+						</button>
+					) : null}
+				</div>
+			) : null}
+		</div>
+	);
+}
+
 function InviteList({
 	invites,
 	onError,
@@ -435,10 +561,14 @@ function InviteList({
 								hue={invite.from.hue}
 								size={40}
 							/>
-							<span className="min-w-0 flex-1 font-bold text-[var(--club-text)]">
+							<span className="min-w-0 flex-[1_0_calc(100%-52px)] sm:basis-36 wrap-anywhere font-bold text-[var(--club-text)]">
 								{fmt(copy.from, {
 									name: invite.from.name,
-									game: recentGameName(messages, invite.gameType, null),
+									game: recentGameName(
+										messages,
+										invite.gameType,
+										invite.variant ?? null,
+									),
 								})}
 							</span>
 							<button

@@ -3,7 +3,11 @@ import {
 	type CoachGame,
 	coachGameOf,
 } from "@arcadeclub/core/coach";
-import { seatsCarrySecret } from "@arcadeclub/core/games";
+import {
+	GAME_SESSION_POLICY,
+	type SessionGameType,
+	seatsCarrySecret,
+} from "@arcadeclub/core/games";
 import {
 	isJoinCodeLike,
 	MAX_TITLE_LENGTH,
@@ -13,6 +17,7 @@ import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import { getOptionalUserId } from "./lib/auth";
+import { needsCubeUpdate } from "./lib/duel";
 import { gameError } from "./lib/errors";
 import {
 	cancelSession,
@@ -26,6 +31,7 @@ import {
 	publicSession,
 	requireHost,
 } from "./lib/gameSession";
+import { trackGuestHost } from "./lib/guestRooms";
 import { createHostedSession } from "./lib/hostedSession";
 import { findOpenSession, joinSession } from "./lib/join";
 import { literals } from "./lib/validators";
@@ -51,6 +57,16 @@ export const create = mutation({
 		// moment, so only its own `createTable` creates one.
 		if (seatsCarrySecret(args.gameType)) {
 			throw gameError("gameUnavailable");
+		}
+		// Installed builds host only signed in here; a guest only plays a solo
+		// game, never a room of a game without its state (APP-1285).
+		if (
+			!(await getOptionalUserId(ctx)) &&
+			(args.joinMode !== "solo" ||
+				GAME_SESSION_POLICY[args.gameType as SessionGameType]?.joinMode !==
+					"solo")
+		) {
+			throw gameError("signInToHost");
 		}
 		const { session, participantId } = await createHostedSession(ctx, args);
 		return {
@@ -134,6 +150,8 @@ export const joinByToken = mutation({
 		displayName: v.string(),
 		guestId: v.optional(v.string()),
 		asSpectator: v.optional(v.boolean()),
+		// Left out by installed builds that predate the cube: they are not seated in a cube game.
+		supportsDoublingCube: v.optional(v.boolean()),
 	},
 	handler: async (ctx, { shareToken, ...args }) =>
 		await joinSession(ctx, { shareToken }, args),
@@ -159,7 +177,8 @@ export const getBundle = query({
  * wins while it is provably the caller's; otherwise a signed-in caller gets
  * their account's own row back, so signing out and in, a new tab or another
  * account joining on this device does not cost them their seat. Null when
- * neither: a guest's seat is only ever the one their client holds.
+ * neither: a guest's seat is only ever the one their client holds. Also null
+ * for a player's seat in a game the client cannot play (`needsCubeUpdate`).
  */
 export const ownSeat = query({
 	args: {
@@ -167,21 +186,32 @@ export const ownSeat = query({
 		// A string, not an id: a client's stored value may be anything.
 		participantId: v.optional(v.string()),
 		guestId: v.optional(v.string()),
+		// Left out by installed builds that predate the cube: they get no
+		// player's seat in a cube game, and the join flow asks them to update.
+		supportsDoublingCube: v.optional(v.boolean()),
 	},
-	handler: async (ctx, { sessionId, participantId, guestId }) => {
+	handler: async (
+		ctx,
+		{ sessionId, participantId, guestId, supportsDoublingCube },
+	) => {
 		const held =
 			participantId && ctx.db.normalizeId("sessionParticipants", participantId);
+		const own =
+			(held &&
+				(await findOwnParticipant(ctx, {
+					sessionId,
+					participantId: held,
+					guestId,
+				}))) ||
+			(await findAccountParticipant(ctx, sessionId));
 		if (
-			held &&
-			(await findOwnParticipant(ctx, {
-				sessionId,
-				participantId: held,
-				guestId,
-			}))
+			own &&
+			own.role !== "watcher" &&
+			(await needsCubeUpdate(ctx, sessionId, { supportsDoublingCube }))
 		) {
-			return held;
+			return null;
 		}
-		return (await findAccountParticipant(ctx, sessionId))?._id ?? null;
+		return own?._id ?? null;
 	},
 });
 
@@ -365,6 +395,11 @@ export const transferHost = mutation({
 			hostParticipantId: args.targetParticipantId,
 			hostUserId: target.userId ?? session.hostUserId,
 		});
+		// A guest who takes over hosting takes the guest limits with it (APP-1285).
+		const moved = await ctx.db.get(session._id);
+		if (moved) {
+			await trackGuestHost(ctx, moved);
+		}
 	},
 });
 

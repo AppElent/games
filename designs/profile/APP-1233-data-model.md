@@ -201,7 +201,8 @@ All rules live in `convex/friends.ts`; the shared numbers and code helpers in
 
 - **`playerProfiles` gains** `friendCode` (6 characters from the room-code
   alphabet, no look-alikes, unique, index `by_friend_code`, made by
-  `friends.ensureCode` on first need), `displayName` (the account name the
+  `friends.ensureFriendLink` on first need, which also returns the player id
+  the friend link carries), `displayName` (the account name the
   client last sent with a friends call; friends see it, else the latest seat's
   name) and `shareDailyTimes` (`v.optional(v.boolean())`, absent = on).
 - **`friendLinks` (new):** two rows per pair, one per side: `userId`,
@@ -209,11 +210,21 @@ All rules live in `convex/friends.ts`; the shared numbers and code helpers in
   `by_user_state`, `by_pair` (`["userId", "otherUserId"]`) and `by_other` (the
   mirror rows, for deletion). Request, accept, decline and remove write both rows
   in one transaction; a request to someone who already asked you accepts at once.
-- **`blocks` (new):** `userId`, `blockedUserId`, `createdAt`; indexes `by_pair`
-  and `by_blocked`. Blocking deletes both friend links and pending invites either
+- **`blocks` (new):** `userId`, `blockedUserId`, `createdAt`, optional
+  `liftingAt`; indexes `by_pair`, `by_blocked` and `by_user_lifting`
+  (`["userId", "liftingAt", "createdAt"]`). Blocking deletes both friend links and pending invites either
   way; afterwards the blocked player's code reads as unknown, and requests,
-  invites, recent players and daily times are refused or hidden either way. There
-  is no unblock yet.
+  invites, recent players and daily times are refused or hidden either way.
+  `friends.blocked` pages through the caller's own blocks, newest first, 50 at a
+  time, and `friends.unblock({ blockId })` lifts one of them (APP-2149); it
+  restores no friendship, request or invite. Unblock first deletes the invites
+  left between the two players, 100 per transaction. When more remain it sets
+  `liftingAt`, which keeps the block in force, and a scheduled `continueUnblock`
+  keeps clearing until none are left, then deletes the row. The list reads
+  `by_user_lifting` with `liftingAt` unset, so it never pages over rows it
+  hides (APP-2319). An unblock of a row already lifting is a no-op. Blocking
+  again while it lifts inserts a fresh row with a new id, so neither the lift
+  nor a stale unblock of the old id can touch the new block.
 - **`roomInvites` (new):** `sessionId`, `fromUserId`, `toUserId`, `createdAt`,
   `dismissedAt` (dismissing hides the invite but keeps it); indexes
   `by_to_open` (the recipient's undismissed invites, newest first; deletion's
@@ -229,6 +240,13 @@ All rules live in `convex/friends.ts`; the shared numbers and code helpers in
 - **`inviteSends` (new):** `userId`, `at`; index `by_user_at`. One row per invite
   sent, apart from `roomInvites` so dismissing or blocking frees no quota; the
   11th in an hour throws `inviteTooMany`. Pruned after a day, like the tries.
+- **Friend links name their sharer (APP-2244):** a shared link is
+  `/friend?code=…&from=<playerId>`. `friends.previewLink` returns the sharer's
+  name, avatar and hue only when the code and player id belong to the same
+  profile, so a short code alone never names anyone and there is still no
+  lookup by code. A mismatch, a dead code and a block either way all answer
+  `unknown`; each look spends a `friendCodeTries` row like a sent code. A link
+  without `from` asks by code alone.
 - **`friendCodeTries` (new):** `userId`, `at`; index `by_user_at`. Every entered
   code writes one row before it is checked, and a wrong code returns `unknown`
   and a full list `full` instead of throwing, so the try is kept; the 11th in an hour throws

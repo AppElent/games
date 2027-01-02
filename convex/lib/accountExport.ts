@@ -12,6 +12,7 @@
  * answers and moves.
  */
 import type { AccountExportCursor } from "@arcadeclub/core/account-export";
+import { removedBefore } from "@arcadeclub/core/sessions";
 import type { PaginationResult } from "convex/server";
 import type { Doc, Id, TableNames } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
@@ -25,6 +26,8 @@ type Exported = Record<string, unknown>;
 export type Mine = {
 	userId: string;
 	seats: ReadonlySet<ParticipantId | string>;
+	/** Removal affects the result, never ownership of the seat or its rows. */
+	resultSeats?: ReadonlySet<ParticipantId>;
 };
 
 /**
@@ -101,7 +104,11 @@ export const EXPORT: { [T in TableNames]: ExportTreatment<T> } = {
 				endedAt: session.endedAt,
 				completedReason: session.completedReason,
 				participantCount: session.participantCount,
-				won: session.winnerParticipantIds?.some((id) => isMine(mine, id)),
+				won: session.winnerParticipantIds?.some((id) =>
+					session.gameType === "live-quiz"
+						? mine.resultSeats?.has(id)
+						: isMine(mine, id),
+				),
 			};
 		},
 	},
@@ -177,6 +184,37 @@ export const EXPORT: { [T in TableNames]: ExportTreatment<T> } = {
 				.withIndex("by_user_at", (q) => q.eq("userId", userId)),
 		view: ({ at }) => ({ at }),
 	},
+	// Push notifications (APP-1238). A phone's token is left out: it is the
+	// address pushes are sent to, not something the player wrote or chose.
+	pushTokens: {
+		owned: (db, userId) =>
+			db
+				.query("pushTokens")
+				.withIndex("by_user", (q) => q.eq("userId", userId)),
+		view: ({ platform, locale, updatedAt }) => ({
+			platform,
+			locale,
+			updatedAt,
+		}),
+	},
+	pushEndedSessions: {
+		excluded:
+			"A Clerk session that ended, kept five minutes so its phone cannot register again (convex/push.ts `forgetSession`); nothing the player made or chose.",
+	},
+	pushSettings: {
+		owned: (db, userId) =>
+			db
+				.query("pushSettings")
+				.withIndex("by_user", (q) => q.eq("userId", userId)),
+		view: ({ userId: _owner, ...settings }) => settings,
+	},
+	pushSends: {
+		owned: (db, userId) =>
+			db
+				.query("pushSends")
+				.withIndex("by_user_at", (q) => q.eq("userId", userId)),
+		view: ({ sessionId, event, at }) => ({ sessionId, event, at }),
+	},
 	contentDrafts: {
 		owned: (db, userId) =>
 			db
@@ -248,6 +286,13 @@ export const EXPORT: { [T in TableNames]: ExportTreatment<T> } = {
 				.withIndex("by_session", (q) => q.eq("sessionId", sessionId)),
 		view: ({ solution: _solution, ...state }) => state,
 	},
+	sudokuInputSettings: {
+		owned: (db, userId) =>
+			db
+				.query("sudokuInputSettings")
+				.withIndex("by_user", (q) => q.eq("userId", userId)),
+		view: ({ userId: _owner, token: _token, ...settings }) => settings,
+	},
 	sudokuDailyResults: {
 		owned: (db, userId) =>
 			db
@@ -278,7 +323,10 @@ export const EXPORT: { [T in TableNames]: ExportTreatment<T> } = {
 				tokens: state.tokens.find((entry) => isMine(mine, entry.participantId))
 					?.tokens,
 				coopResult: state.coopResult,
-				won: isMine(mine, state.winnerParticipantId),
+				won: state.coopResult
+					? state.coopResult === "won" &&
+						state.turnOrder.some((id) => mine.resultSeats?.has(id))
+					: isMine(mine, state.winnerParticipantId),
 			};
 		},
 	},
@@ -400,6 +448,10 @@ export const EXPORT: { [T in TableNames]: ExportTreatment<T> } = {
 				.map(({ quantity, face }) => ({ quantity, face })),
 			won: isMine(mine, state.winnerParticipantId),
 		}),
+	},
+	guestRooms: {
+		excluded:
+			"Keyed by a guest id, never an account; the room itself is exported through the account's seat (convex/guestRooms.ts).",
 	},
 	jobFailureCursor: {
 		excluded:
@@ -531,13 +583,27 @@ async function addSession(
 			.collect()
 	).filter((participant) => participant.userId === userId);
 	if (own[0]?._id !== seat._id) return;
-	const mine: Mine = { userId, seats: new Set(own.map(({ _id }) => _id)) };
-	add(SESSION[0], SESSION[1].view(session, mine));
+	const mine: Mine = {
+		userId,
+		seats: new Set(own.map(({ _id }) => _id)),
+		resultSeats: new Set(
+			own
+				.filter((player) => !removedBefore(player, session.endedAt))
+				.map((player) => player._id),
+		),
+	};
+	const sessionView = SESSION[1].view(session, mine);
 	for (const [table, treatment] of IN_SESSION) {
 		for (const row of await treatment.inSession(db, session._id).collect()) {
-			add(table, treatment.view(row, mine));
+			const view = treatment.view(row, mine);
+			// A co-op finish stores the team's result only on the game state.
+			if (table === "hitsterGameStates" && view?.coopResult && sessionView) {
+				sessionView.won = view.won;
+			}
+			add(table, view);
 		}
 	}
+	add(SESSION[0], sessionView);
 	for (const [table, treatment] of OF_SEAT) {
 		for (const { _id } of own) {
 			for (const row of await treatment.ofSeat(db, _id).collect()) {

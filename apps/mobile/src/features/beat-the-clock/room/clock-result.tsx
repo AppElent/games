@@ -15,6 +15,7 @@ import { radius, spacing, type Tokens, useThemedStyles } from "../../../theme";
 import { Button } from "../../../ui/button";
 import { Card } from "../../../ui/card";
 import { AppText } from "../../../ui/text";
+import { useSpokenChange } from "../../../ui/use-spoken-change";
 import { ResultScreen } from "../../profile/results/result-screen";
 import { forgetSeat } from "../../sessions/session-seats";
 import { type ClockScreenProps, useClockCopy } from "./clock-bits";
@@ -95,6 +96,22 @@ export function ClockScore({ bundle, view, room }: ClockScreenProps) {
 	const guessed = turn ? turn.ticks.filter(Boolean).length : 0;
 	const leaders = leadingTeams(state);
 	const upcoming = view.upcoming;
+	const outcome =
+		state.roundOutcome === "none"
+			? null
+			: state.roundOutcome === "tie"
+				? fmt(copy.score.roundDoneTie, {
+						round: state.round,
+						teams: teams.list(leaders),
+						score: state.scores[leaders[0] ?? 0] ?? 0,
+					})
+				: fmt(copy.score.roundDone, {
+						round: state.round,
+						team: teams.team(leaders[0] ?? 0),
+						target: state.target,
+					});
+	// The score screen opens when the check lands, so its outcome is news.
+	useSpokenChange(outcome, { onMount: true });
 	return (
 		<>
 			{turn ? (
@@ -120,23 +137,13 @@ export function ClockScore({ bundle, view, room }: ClockScreenProps) {
 					</AppText>
 				</View>
 			) : null}
-			{state.roundOutcome !== "none" ? (
+			{outcome ? (
 				<AppText
 					variant="body"
 					style={s.centerText}
 					accessibilityLiveRegion="polite"
 				>
-					{state.roundOutcome === "tie"
-						? fmt(copy.score.roundDoneTie, {
-								round: state.round,
-								teams: teams.list(leaders),
-								score: state.scores[leaders[0] ?? 0] ?? 0,
-							})
-						: fmt(copy.score.roundDone, {
-								round: state.round,
-								team: teams.team(leaders[0] ?? 0),
-								target: state.target,
-							})}
+					{outcome}
 				</AppText>
 			) : null}
 			<Scoreboard scores={state.scores} target={state.target} bars />

@@ -32,51 +32,43 @@ function player(
 	};
 }
 
-function answer(
-	bundle: unknown,
-	roster: unknown,
-	details: Record<string, unknown> = {},
-) {
+function answer(bundle: unknown, roster: unknown, clockTeams?: string[][]) {
 	jest
 		.mocked(useQuery)
 		.mockImplementation(((fn: never) =>
 			getFunctionName(fn) === "profile:resultDetails"
-				? roster === null
-					? null
-					: { players: roster, ...details }
+				? roster && { players: roster, clockTeams }
 				: bundle) as never);
 }
 
 describe("ResultsScreen", () => {
-	it.each([
-		["sudoku", { elapsedSeconds: 588 }, /9:48/],
-		["backgammon", { off: { white: 15, black: 9 } }, /15 – 9/],
-		["beat-the-clock", { teamScores: [24, 31] }, /Rockets 31.*Comets 24/],
-		["hitster", { sharedCards: 17, coopResult: "lost" }, /17/],
-	] as const)("shows the saved %s result", async (game, details, score) => {
-		answer(session(game, "Friday"), [], details);
-		await renderScreen(<ResultsScreen />);
-		expect(screen.getByText(score)).toBeTruthy();
-	});
-	it("shows Music Timeline scores in placement order", async () => {
-		answer(session("hitster", "Music"), [
-			{ ...player("Ann"), rank: 2, score: 7 },
-			{ ...player("Bob", true), rank: 1, score: 10 },
-		]);
-		await renderScreen(<ResultsScreen />);
-		expect(
-			screen.getAllByText(/^(10|7)$/).map((node) => node.props.children),
-		).toEqual([10, 7]);
-	});
-
-	it("shares a solved puzzle even without a winner seat", async () => {
-		answer(session("sudoku", "Sudoku"), []);
-		await renderScreen(<ResultsScreen />);
-		expect(screen.getByTestId("results-winners")).toHaveTextContent(
-			"Solved! 🎉",
-		);
-		expect(screen.getByRole("button", { name: "Share result" })).toBeTruthy();
-	});
+	it.each([2, 3, 4])(
+		"groups %i teams including tied winners and former players",
+		async (count) => {
+			const names = ["Ava", "Bo", "Cal", "Dee"].slice(0, count);
+			answer(
+				session("beat-the-clock", "Clock"),
+				[
+					player("Quinn"),
+					player("Eli"),
+					...names.map((name, i) => player(name, i < 2)),
+				],
+				names.map((name) => [`p-${name}`, "p-Eli"]),
+			);
+			await renderScreen(<ResultsScreen />);
+			expect(
+				screen.getAllByRole("header").map((node) => node.props.children),
+			).toEqual([
+				"Clock",
+				...["Comets", "Rockets", "Meteors", "Satellites"].slice(0, count),
+				"Team unknown",
+			]);
+			for (const name of [...names, "Eli", "Quinn"])
+				expect(screen.getAllByText(name)).toHaveLength(1);
+			expect(screen.queryByTestId("results-winners")).toBeNull();
+			expect(screen.getAllByTestId("results-won")).toHaveLength(2);
+		},
+	);
 	it("lists everyone who played and who won", async () => {
 		answer(session("live-quiz", "Friday quiz"), [
 			player("Anna", true),

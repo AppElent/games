@@ -6,6 +6,7 @@ import { haptics } from "../../../feedback/haptics";
 import { fmt, useI18n } from "../../../i18n";
 import { cardColors, metrics, opacity, radius, spacing } from "../../../theme";
 import { Icon } from "../../../ui/icon";
+import { useSpokenChange } from "../../../ui/use-spoken-change";
 import { FeltText, TableButton } from "./felt-ui";
 
 export function BidPicker({
@@ -20,6 +21,8 @@ export function BidPicker({
 	const { t } = useI18n();
 	const tt = t.games.cards.tricks;
 	const [draft, setDraft] = useState(view.legalBids[0] ?? 0);
+	const valueLabel = `${tt.bidValue}: ${draft}`;
+	useSpokenChange(valueLabel);
 
 	const step = (delta: number, label: string, disabled: boolean) => (
 		<Pressable
@@ -53,7 +56,7 @@ export function BidPicker({
 				{step(-1, tt.bidLess, draft <= 0)}
 				<FeltText
 					variant="heading"
-					accessibilityLabel={`${tt.bidValue}: ${draft}`}
+					accessibilityLabel={valueLabel}
 					accessibilityLiveRegion="polite"
 					style={styles.value}
 					testID="cards-bid-value"

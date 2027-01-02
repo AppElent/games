@@ -165,6 +165,55 @@ export function hitsterPlayerView<
 	};
 }
 
+type HitsterTurnState = {
+	phase: (typeof HITSTER_PHASES)[number];
+	roundStartedAt?: number;
+	turnOrder: readonly string[];
+	activeIndex: number;
+	pendingGuess?: { dropIndex: number };
+	previewGap?: {
+		participantId: string;
+		turnStartedAt: number;
+		dropIndex: number;
+	};
+};
+
+/**
+ * The active player's tentative gap, while it still counts: this turn, this
+ * seat, before lock-in. Anything older (a reveal, a new turn or game, a late
+ * write) shows nothing.
+ */
+export function hitsterLivePreview<S extends HitsterTurnState>(
+	state: S,
+): S["previewGap"] | undefined {
+	const preview = state.previewGap;
+	if (
+		!preview ||
+		state.phase !== "nowPlaying" ||
+		state.pendingGuess ||
+		preview.turnStartedAt !== state.roundStartedAt ||
+		preview.participantId !== state.turnOrder[state.activeIndex]
+	) {
+		return undefined;
+	}
+	return preview;
+}
+
+/**
+ * The gap spectators see on the active timeline: the locked-in drop, else the
+ * live preview. `locked` says which, so the label never claims a guess.
+ */
+export function hitsterWatchedGap(
+	state: HitsterTurnState,
+): { dropIndex: number; locked: boolean } | undefined {
+	if (state.phase !== "nowPlaying") return undefined;
+	if (state.pendingGuess) {
+		return { dropIndex: state.pendingGuess.dropIndex, locked: true };
+	}
+	const preview = hitsterLivePreview(state);
+	return preview ? { dropIndex: preview.dropIndex, locked: false } : undefined;
+}
+
 /**
  * A drop at index i in a chronologically sorted list of years is correct when
  * the new year fits between its neighbours. Equal years are valid on either
@@ -296,6 +345,26 @@ function hitsterStealRequirementMet(
 ): boolean {
 	const config = getHitsterModeConfig(mode);
 	return config.stealsEnabled && meetsHitsterCardRequirement(config, flags);
+}
+
+/**
+ * How a steal ended. A correct steal can lose two ways: the active player was
+ * right too (`activeRight`), or an earlier correct steal took the card first
+ * (`beaten`).
+ */
+export type HitsterStealResult = "won" | "missed" | "activeRight" | "beaten";
+
+export function getHitsterStealResult(
+	steal: { correct: boolean; wonCard: boolean },
+	activeWonCard: boolean,
+): HitsterStealResult {
+	if (steal.wonCard) {
+		return "won";
+	}
+	if (!steal.correct) {
+		return "missed";
+	}
+	return activeWonCard ? "activeRight" : "beaten";
 }
 
 /**

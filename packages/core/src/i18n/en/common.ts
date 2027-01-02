@@ -172,6 +172,9 @@ export const common = {
 		heading: "Sign in to host",
 		body: "You need an account to start a game. Your players can join with a code or link — no account needed on their side.",
 		signIn: "Sign in",
+		fullHeading: "Sign in to host right now",
+		fullBody:
+			"Lots of guests are hosting at the moment. With an account you can host straight away, and your players still join without one.",
 	},
 	participants: {
 		heading: "Players",
@@ -204,6 +207,19 @@ export const common = {
 		makeHostTitle: "Make {name} the host?",
 		makeHostBody: "{name} gets the room controls and you lose them.",
 		makeHostConfirm: "Make host",
+	},
+	/** A host's way out of a room nobody has started yet (APP-2243). */
+	lobbyExit: {
+		close: "Close room",
+		closeHint: "Nobody can join it any more.",
+		closeTitle: "Close this room?",
+		closeBody:
+			"Nobody can join it any more, and it leaves everyone's Continue list.",
+		closeConfirm: "Close room",
+		keep: "Keep it",
+		closing: "Closing…",
+		signIn: "Sign in",
+		signInHint: "This room stays open and moves to your account.",
 	},
 	joinPanel: {
 		subtitle: "Enter the room code from the host's screen or invite.",
@@ -241,6 +257,7 @@ export const common = {
 		kicker: "Results",
 		participants: { one: "{count} participant", other: "{count} participants" },
 		durationMinutes: "{count} min",
+		unknownTeam: "Team unknown",
 		winnersAnnouncement: "{names} won",
 		scoreboard: "Scoreboard",
 		players: "Players",

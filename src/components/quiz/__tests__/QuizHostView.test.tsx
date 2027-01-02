@@ -2,6 +2,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import type { ComponentProps, ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { useHeartbeat } from "#/lib/games/use-heartbeat";
 import { LocaleProvider } from "#/lib/i18n";
 import { QuizHostView } from "../QuizHostView";
 
@@ -9,7 +10,10 @@ vi.mock("convex/react", () => ({
 	useMutation: () => vi.fn(),
 	useConvexAuth: () => ({ isLoading: false, isAuthenticated: false }),
 }));
-vi.mock("#/lib/games/seat", () => ({ useSeat: () => "wim" }));
+vi.mock("#/lib/games/seat", () => ({
+	useSeat: () => ({ participantId: "wim", refused: false }),
+}));
+vi.mock("#/lib/games/use-heartbeat", () => ({ useHeartbeat: vi.fn() }));
 vi.mock("#/lib/games/sessions", () => ({ useGuestId: () => "guest" }));
 vi.mock("@tanstack/react-router", () => ({
 	Link: ({ children, to }: { children: ReactNode; to: string }) => (
@@ -83,5 +87,7 @@ describe("QuizHostView once the quiz is over", () => {
 		expect(rows[1]).toContain("Pim");
 		// The finished quiz's hosting stays where it is.
 		expect(screen.queryByRole("button", { name: /the host/ })).toBeNull();
+		// The host's screen keeps their seat warm, so friends see the room.
+		expect(useHeartbeat).toHaveBeenLastCalledWith("wim");
 	});
 });

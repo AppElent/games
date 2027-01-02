@@ -23,8 +23,9 @@ export const reanimatedMock = {
 	interpolate: (_value: number, _input: number[], output: number[]) =>
 		output[0],
 	Easing: { bezier: () => () => 0, out: instant, cubic: () => 0 },
-	FadeIn: {},
-	FadeOut: {},
+	// Layout animations chain builders (`FadeIn.duration(150)`); each returns itself.
+	FadeIn: { duration: () => ({}) },
+	FadeOut: { duration: () => ({}) },
 };
 
 export const workletsMock = {

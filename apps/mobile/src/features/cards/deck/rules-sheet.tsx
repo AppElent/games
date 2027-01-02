@@ -11,6 +11,7 @@ import {
 } from "@arcadeclub/core/cards/engine";
 import type { CardPower } from "@arcadeclub/core/cards/shedding";
 import {
+	ginTurnRules,
 	powerEffect,
 	tricksRuleLines,
 	tricksRuleSections,
@@ -173,18 +174,7 @@ export function RulesSheet({
 						/>
 					</Section>
 					<Section heading={r.turnHeading}>
-						<Lines
-							lines={[
-								r.gin.turnDraw,
-								r.gin.turnDiscard,
-								fmt(r.gin.knock, { limit: resolved.rules.knockLimit }),
-								fmt(r.gin.gin, { bonus: resolved.rules.ginBonus }),
-								r.gin.layoff,
-								r.gin.score,
-								fmt(r.gin.undercut, { bonus: resolved.rules.undercutBonus }),
-								fmt(r.gin.void, { count: resolved.rules.stockFloor }),
-							]}
-						/>
+						<Lines lines={ginTurnRules(resolved.rules, r.gin, fmt)} />
 					</Section>
 					<Section heading={r.meldsHeading}>
 						<Lines lines={[r.gin.set, r.gin.run]} />
@@ -205,13 +195,18 @@ export function RulesSheet({
 					<Section heading={r.turnHeading}>
 						<Lines
 							lines={[
-								resolved.rules.takeFromDiscard
-									? r.rummy.turnDraw
-									: r.rummy.turnDrawStock,
+								!resolved.rules.takeFromDiscard
+									? r.rummy.turnDrawStock
+									: resolved.rules.discardMustBeUsed
+										? r.rummy.turnDrawUse
+										: r.rummy.turnDraw,
 								r.rummy.turnLay,
 								r.rummy.turnDiscard,
 								r.rummy.noEarlyOut,
 								fmt(r.rummy.opening, { points: resolved.rules.openingPoints }),
+								...(resolved.rules.outInOneMultiplier > 1
+									? [r.rummy.outInOne]
+									: []),
 							]}
 						/>
 					</Section>

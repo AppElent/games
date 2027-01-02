@@ -22,7 +22,9 @@ const pauses = vi.hoisted(() => [] as unknown[]);
 const completed = vi.hoisted(() => [] as unknown[]);
 vi.mock("@clerk/react", () => ({ useAuth: () => ({ isSignedIn: false }) }));
 vi.mock("convex/react", () => ({
-	useQuery: () => null,
+	useConvex: () => ({ mutation: async () => null }),
+	useConvexAuth: () => ({ isAuthenticated: false, isLoading: false }),
+	useQuery: () => undefined,
 	useMutation: (ref: Parameters<typeof getFunctionName>[0]) => {
 		const name = getFunctionName(ref);
 		return (args: Save["args"]) => {

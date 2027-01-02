@@ -193,10 +193,15 @@
 	justify-content: center;
 	width: calc(var(--yc-size) * 0.6);
 	height: calc(var(--yc-size) * 1.25);
-	border: 4px dashed var(--tv-hue);
+	border: 4px solid var(--tv-hue);
 	border-radius: calc(var(--tv-u) * 0.75);
 	background: color-mix(in srgb, var(--tv-hue) 16%, transparent);
 	color: var(--tv-hue);
+}
+/* Still looking: an outline only, so the room can tell it from a lock-in. */
+.tv-gap[data-tentative] {
+	border-style: dashed;
+	background: transparent;
 }
 .tv-flip {
 	animation: tv-flip 400ms linear both;
@@ -306,6 +311,21 @@
 .party-bubbles[data-clear="join-card"] {
 	left: calc(var(--tv-u) * 25.15);
 	right: calc(var(--tv-u) * 4);
+}
+/*
+ * The lobby's waiting line sits above the reaction layer on the screen's own
+ * background, so a burst of reactions passes behind it and the line stays
+ * readable (APP-2113).
+ */
+.tv-lobby-wait {
+	position: relative;
+	z-index: 31;
+	align-self: flex-start;
+	padding: calc(var(--tv-u) * 0.2) calc(var(--tv-u) * 0.5);
+	margin-left: calc(var(--tv-u) * -0.5);
+	border-radius: 999px;
+	background: var(--club-bg);
+	box-shadow: 0 0 calc(var(--tv-u) * 0.6) calc(var(--tv-u) * 0.3) var(--club-bg);
 }
 .party-bubbles[data-scale="tv"] .party-bubble-emoji {
 	font-size: calc(var(--tv-u) * 2.25);

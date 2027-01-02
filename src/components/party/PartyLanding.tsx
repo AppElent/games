@@ -1,12 +1,14 @@
 import { gameArt } from "@arcadeclub/core/game-art";
 import { fmt } from "@arcadeclub/core/i18n/format";
-import { TV_ADDRESS } from "@arcadeclub/core/reactions";
+import { siteAddress } from "@arcadeclub/core/reactions";
 import { Show } from "@clerk/react";
 import { Link } from "@tanstack/react-router";
 import type { CSSProperties } from "react";
 import { authPageHref } from "#/lib/auth";
 import { authConfig } from "#/lib/auth-config";
+import { useGuestHosting } from "#/lib/games/use-guest-hosting";
 import { useMessages } from "#/lib/i18n";
+import { useSiteOrigin } from "#/lib/site-origin";
 
 export type PartyGame = "hitster" | "beat-the-clock";
 
@@ -90,12 +92,7 @@ export function PartyLanding({ game }: { game: PartyGame }) {
 							<Link to="/join" className={primary}>
 								{landing.joinWithCode}
 							</Link>
-							<a
-								href={authPageHref(authConfig.paths.signIn, settings)}
-								className={secondary}
-							>
-								{landing.logInToHost}
-							</a>
+							<GuestHostAction game={game} />
 						</Show>
 					</div>
 				</div>
@@ -151,6 +148,30 @@ export function PartyLanding({ game }: { game: PartyGame }) {
 	);
 }
 
+/**
+ * A guest hosts a party room too (APP-1285); at the hourly cap on guest rooms
+ * they are asked to sign in instead, back to the room settings afterwards.
+ */
+function GuestHostAction({ game }: { game: PartyGame }) {
+	const landing = useMessages().party.landing;
+	const settings = SETTINGS[game];
+	if (useGuestHosting(game, false) === "full") {
+		return (
+			<a
+				href={authPageHref(authConfig.paths.signIn, settings)}
+				className={secondary}
+			>
+				{landing.signInToHostNow}
+			</a>
+		);
+	}
+	return (
+		<Link to={settings} className={secondary}>
+			{landing.hostRoom}
+		</Link>
+	);
+}
+
 function ArtTile({ game, className }: { game: PartyGame; className: string }) {
 	return (
 		<span
@@ -170,6 +191,7 @@ function ArtTile({ game, className }: { game: PartyGame; className: string }) {
 function TvTeaser({ game }: { game: PartyGame }) {
 	const messages = useMessages();
 	const landing = messages.party.landing;
+	const tvAddress = siteAddress(useSiteOrigin(), "/tv");
 	const hitster = game === "hitster";
 	return (
 		<section className="grid items-center gap-5 rounded-[18px] border border-[var(--club-line)] bg-[var(--club-surface)] p-5 sm:p-7 md:grid-cols-2 md:gap-8">
@@ -202,7 +224,7 @@ function TvTeaser({ game }: { game: PartyGame }) {
 				</h2>
 				<p className="text-[17px] leading-snug text-[var(--club-muted)]">
 					{hitster
-						? fmt(landing.tvBodyTimeline, { address: TV_ADDRESS })
+						? fmt(landing.tvBodyTimeline, { address: tvAddress })
 						: landing.tvBodyClock}
 				</p>
 				{hitster ? (

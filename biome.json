@@ -26,6 +26,7 @@
 			"!scripts/baseline*.mjs",
 			"!scripts/breaking.mjs",
 			"!scripts/check-project.mjs",
+			"!scripts/check-ruleset.mjs",
 			"!scripts/env.mjs",
 			"!scripts/workspace.mjs",
 			"!scripts/sync-devtools.mjs",

@@ -104,7 +104,7 @@ function pushHotfix(base, { js = "hotfix", native } = {}) {
 }
 
 /** Runs one step; resolves with the exit code and what it wrote. */
-function run(mode, env = {}) {
+function run(mode, env = {}, channel = "production") {
 	const files = {
 		FAKE_EAS: join(dir, "eas.json"),
 		FAKE_LOG: join(dir, "pnpm.log"),
@@ -132,7 +132,7 @@ function run(mode, env = {}) {
 		},
 	};
 	return new Promise((resolve) => {
-		execFile("node", [SCRIPT, mode, "production"], options, (error) =>
+		execFile("node", [SCRIPT, mode, channel], options, (error) =>
 			resolve({
 				code: error ? error.code : 0,
 				output: readFileSync(files.GITHUB_OUTPUT, "utf8").trim(),
@@ -452,6 +452,32 @@ describe("daily gate", () => {
 		shipped("preview", commit("after the store build"), "p2");
 		const resumed = await gateSteps();
 		expect(resumed).toMatchObject({ code: 0, output: "publish=true" });
+	});
+});
+
+describe("preview", () => {
+	it("asks the tag job to push, and pushes nothing itself", async () => {
+		const head = commit("merged");
+		const env = { EXPO_TOKEN: "fake" };
+		const gate = await run("gate", env, "preview");
+		expect(gate).toMatchObject({ code: 0, output: "publish=true" });
+		const result = await run("publish", env, "preview");
+		expect(result).toMatchObject({ code: 0, output: `tag=${head}` });
+		expect(git("tag", "--list", "ota-preview")).toBe("");
+		expect(git("ls-remote", "origin", "refs/tags/ota-preview")).toBe("");
+	});
+
+	it("leaves the tag when EAS did not publish", async () => {
+		commit("merged");
+		const env = { EXPO_TOKEN: "fake" };
+		await run("gate", env, "preview");
+		const result = await run(
+			"publish",
+			{ ...env, FAKE_FAILS: "publish" },
+			"preview",
+		);
+		expect(result.code).not.toBe(0);
+		expect(result.output).toBe("");
 	});
 });
 

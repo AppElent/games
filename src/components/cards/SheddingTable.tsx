@@ -12,6 +12,7 @@ import { pestenSituations } from "@arcadeclub/core/coach";
 import { RotateCcw, RotateCw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { CoachTip } from "#/components/games/CoachTip";
+import { ActionButton } from "#/components/table/ActionButton";
 import { useCoach } from "#/lib/games/coach";
 import { fmt, plural, useI18n, useMessages } from "#/lib/i18n";
 import { Sheet } from "./Chrome";
@@ -188,6 +189,7 @@ export function SheddingTable({
 			center={
 				<>
 					<Piles
+						pending={controls.pending}
 						stockCount={view.stockCount}
 						top={view.top}
 						underTop={view.underTop}
@@ -255,48 +257,45 @@ export function SheddingTable({
 					hint={hint}
 				>
 					{view.canCallLast ? (
-						<button
-							type="button"
+						<ActionButton
 							className="btn-gold call-pulse"
+							pending={controls.pending}
 							onClick={() => controls.act({ type: "callLast" })}
 						>
 							{cards.shedding.callLast}
-						</button>
+						</ActionButton>
 					) : null}
 					{callable ? (
-						<button
-							type="button"
+						<ActionButton
 							className="btn-ghost toggle-chip"
 							aria-pressed={armed}
 							title={cards.shedding.callLastHint}
 							onClick={() => setArmed((current) => !current)}
 						>
 							{armed ? cards.shedding.callLastArmed : cards.shedding.callLast}
-						</button>
+						</ActionButton>
 					) : null}
 					{canDraw ? (
-						<button
-							type="button"
+						<ActionButton
 							className={
 								view.legal.length === 0 || view.pendingDraw > 0
 									? "btn-gold"
 									: "btn-ghost"
 							}
-							disabled={controls.pending}
+							pending={controls.pending}
 							onClick={() => controls.act({ type: "draw" })}
 						>
 							{drawLabel()}
-						</button>
+						</ActionButton>
 					) : null}
 					{mine && view.canPass ? (
-						<button
-							type="button"
+						<ActionButton
 							className="btn-ghost"
-							disabled={controls.pending}
+							pending={controls.pending}
 							onClick={() => controls.act({ type: "pass" })}
 						>
 							{cards.shedding.pass}
-						</button>
+						</ActionButton>
 					) : null}
 				</TurnStatus>
 			}

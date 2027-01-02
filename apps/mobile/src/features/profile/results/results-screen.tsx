@@ -1,5 +1,3 @@
-import { historyResult } from "@arcadeclub/core/game-result";
-import { ResultScreen } from "../../profile/results/result-screen";
 /**
  * A finished game from Profile's recent games: what it was, when, who won,
  * and everyone who played, the computer at a card or dice table too.
@@ -7,13 +5,13 @@ import { ResultScreen } from "../../profile/results/result-screen";
 
 import {
 	namedRecentPlayers,
-	recentGameName,
+	resultGroups,
 } from "@arcadeclub/core/profile-text";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { StyleSheet, View } from "react-native";
 import { api, type Id } from "../../../convex/api";
 import { useQuery } from "../../../convex/query-cache";
-import { plural, useI18n } from "../../../i18n";
+import { fmt, plural, useI18n } from "../../../i18n";
 import { spacing } from "../../../theme";
 import { Card } from "../../../ui/card";
 import { CenteredState } from "../../../ui/centered-state";
@@ -60,16 +58,14 @@ export function ResultsScreen() {
 	}
 	const { session } = bundle;
 	const players = namedRecentPlayers(t, details.players);
-	players.sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity));
+	const winners = players.filter((player) => player.won);
 	const date = new Date(session.endedAt ?? session._creationTime);
 	return (
 		<Screen inTabs>
 			{header}
 			<View style={styles.head}>
 				<AppText variant="title" accessibilityRole="header">
-					{details.variant
-						? recentGameName(t, session.gameType, details.variant)
-						: session.title}
+					{session.title}
 				</AppText>
 				<AppText variant="secondary">
 					{t.catalog[session.gameType].title} ·{" "}
@@ -80,19 +76,31 @@ export function ResultsScreen() {
 					})}{" "}
 					· {plural(locale, players.length, copy.participants)}
 				</AppText>
+				{!details.clockTeams && winners.length > 0 ? (
+					<AppText variant="heading" testID="results-winners">
+						{fmt(copy.winnersAnnouncement, {
+							names: winners.map((winner) => winner.name).join(", "),
+						})}
+					</AppText>
+				) : null}
 			</View>
-			<ResultScreen
-				result={historyResult(t, session.gameType, players, details)}
-			>
-				<Card>
-					{players.map((player, index) => (
+			{resultGroups(
+				players,
+				details.clockTeams,
+				t.games.beatTheClock.teams,
+				copy.unknownTeam,
+			).map((group) => (
+				<Card key={group.title}>
+					{group.title && (
+						<AppText variant="heading" accessibilityRole="header">
+							{group.title}
+						</AppText>
+					)}
+					{group.players.map((player, index) => (
 						<View
 							key={player.participantId ?? `bot-${index}`}
 							style={styles.player}
 						>
-							{player.rank !== undefined && (
-								<AppText variant="secondary">{player.rank}</AppText>
-							)}
 							<Avatar
 								name={player.name}
 								avatar={player.avatar}
@@ -102,9 +110,6 @@ export function ResultsScreen() {
 							<AppText variant="body" style={styles.name} numberOfLines={1}>
 								{player.name}
 							</AppText>
-							{player.score !== undefined && (
-								<AppText variant="heading">{player.score}</AppText>
-							)}
 							{player.won ? (
 								<AppText variant="secondary" testID="results-won">
 									{t.profile.me.result.won}
@@ -113,7 +118,7 @@ export function ResultsScreen() {
 						</View>
 					))}
 				</Card>
-			</ResultScreen>
+			))}
 		</Screen>
 	);
 }

@@ -3,6 +3,7 @@ import { diceSeatName } from "@arcadeclub/core/dice/table-view";
 import { buildInviteUrl } from "@arcadeclub/core/sessions";
 import { seatIsSilent } from "@arcadeclub/core/table-engine";
 import { ScrollText } from "lucide-react";
+import { ActionButton } from "#/components/table/ActionButton";
 import { Sheet } from "#/components/table/Chrome";
 import { useBotStrengthLabel } from "#/lib/games/bot-strength-label";
 import { fmt, useMessages } from "#/lib/i18n";
@@ -146,13 +147,13 @@ export function AutopilotNote({
 	return (
 		<div className="dice-actions">
 			<p className="text-sm">{dice.table.autopilotActive}</p>
-			<button
-				type="button"
+			<ActionButton
 				className="btn-gold"
+				pending={controls.pending}
 				onClick={() => controls.setAutopilot(you, false)}
 			>
 				{dice.table.autopilotBack}
-			</button>
+			</ActionButton>
 		</div>
 	);
 }

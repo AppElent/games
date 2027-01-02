@@ -4,6 +4,7 @@ import type { Meld } from "@arcadeclub/core/cards/melds";
 import type { RummyView } from "@arcadeclub/core/cards/rummy";
 import {
 	meldCardNames,
+	onAutopilot,
 	rummyHint,
 	rummyMeldAction,
 	rummyTurn,
@@ -12,6 +13,7 @@ import {
 } from "@arcadeclub/core/cards/table-view";
 import { ArrowDownUp, ListOrdered } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ActionButton } from "#/components/table/ActionButton";
 import { fmt, plural, useI18n, useMessages } from "#/lib/i18n";
 import { Sheet } from "./Chrome";
 import { EndOverlay } from "./EndOverlay";
@@ -84,7 +86,14 @@ export function RummyTable({
 	const rules = rummyRules;
 	const name = cards.games[game.id].name;
 	const you = table.you;
-	const turn = rummyTurn({ view, rules, you, selected, staged });
+	const turn = rummyTurn({
+		view,
+		rules,
+		you,
+		selected,
+		staged,
+		autopilot: onAutopilot(table),
+	});
 	const {
 		live,
 		mine,
@@ -277,6 +286,7 @@ export function RummyTable({
 			center={
 				<div className="rummy-board">
 					<Piles
+						pending={controls.pending}
 						stockCount={view.stockCount}
 						top={view.top}
 						underTop={view.underTop}
@@ -318,9 +328,8 @@ export function RummyTable({
 								/>
 							));
 							return action ? (
-								<button
+								<ActionButton
 									key={meld.id}
-									type="button"
 									className="meld"
 									{...meldTargetAttr}
 									{...zoneAttr(meldZone(meld.id))}
@@ -330,10 +339,11 @@ export function RummyTable({
 											: cards.rummy.swapOnMeld,
 										{ kind },
 									)}: ${faces.join(", ")}`}
+									pending={controls.pending}
 									onClick={() => runMeldAction(meld, action)}
 								>
 									{content}
-								</button>
+								</ActionButton>
 							) : (
 								<section
 									key={meld.id}
@@ -392,73 +402,63 @@ export function RummyTable({
 						hint={hint}
 					>
 						{canOpenNow ? (
-							<button
-								type="button"
+							<ActionButton
 								className="btn-gold"
-								disabled={controls.pending}
+								pending={controls.pending}
 								onClick={openWithSelection}
 							>
 								{fmt(cards.rummy.openingConfirm, {
 									points: openingWithShape,
 								})}
-							</button>
+							</ActionButton>
 						) : null}
 						{playing && !opened && shape ? (
-							<button
-								type="button"
+							<ActionButton
 								className={canOpenNow ? "btn-ghost" : "btn-gold"}
 								onClick={stage}
 							>
 								{fmt(cards.rummy.stageMeld, { points: shapePoints })}
-							</button>
+							</ActionButton>
 						) : null}
 						{playing && opened && shape && keepsOne ? (
-							<button
-								type="button"
+							<ActionButton
 								className="btn-gold"
-								disabled={controls.pending}
+								pending={controls.pending}
 								onClick={layNow}
 							>
 								{fmt(cards.rummy.layMeld, { points: shapePoints })}
-							</button>
+							</ActionButton>
 						) : null}
 						{canOpen ? (
-							<button
-								type="button"
+							<ActionButton
 								className="btn-gold"
-								disabled={controls.pending}
+								pending={controls.pending}
 								onClick={openWithStaged}
 							>
 								{fmt(cards.rummy.openingConfirm, { points: stagedPoints })}
-							</button>
+							</ActionButton>
 						) : null}
 						{staged.length > 0 ? (
-							<button
-								type="button"
-								className="btn-ghost"
-								onClick={() => setStaged([])}
-							>
+							<ActionButton className="btn-ghost" onClick={() => setStaged([])}>
 								{cards.rummy.openingCancel}
-							</button>
+							</ActionButton>
 						) : null}
 						{canDiscard ? (
-							<button
-								type="button"
+							<ActionButton
 								className="btn-gold"
-								disabled={controls.pending}
+								pending={controls.pending}
 								onClick={discard}
 							>
 								{cards.rummy.discardCard}
-							</button>
+							</ActionButton>
 						) : null}
 						{playing && liveSelection.length > 1 ? (
-							<button
-								type="button"
+							<ActionButton
 								className="btn-ghost"
 								onClick={() => setSelected([])}
 							>
 								{cards.rummy.clearSelection}
-							</button>
+							</ActionButton>
 						) : null}
 					</TurnStatus>
 				</>
@@ -533,6 +533,11 @@ export function RummyTable({
 											name: seatName(cards, table, view.roundWinner),
 										})}
 						</p>
+						{view.roundMultiplier > 1 ? (
+							<p className="mb-3 text-sm font-semibold">
+								{cards.rummy.roundInOne}
+							</p>
+						) : null}
 						<div className="mb-4">
 							<ScoreBoard
 								table={table}
@@ -575,10 +580,9 @@ export function RummyTable({
 						) : null}
 						{finished || you !== null ? (
 							<div className="sheet-foot">
-								<button
-									type="button"
+								<ActionButton
 									className="btn-gold w-full"
-									disabled={controls.pending}
+									pending={controls.pending}
 									onClick={() =>
 										finished
 											? setResultShown(true)
@@ -588,7 +592,7 @@ export function RummyTable({
 									{finished
 										? cards.rummy.seeResult
 										: fmt(cards.rummy.nextRound, { round: view.round + 1 })}
-								</button>
+								</ActionButton>
 							</div>
 						) : null}
 					</Sheet>

@@ -70,6 +70,7 @@ describe("publish job", () => {
 	it("gives each other step only the secrets it needs", () => {
 		const names = steps("publish").map((s) => s.name);
 		expect(names).toEqual([
+			"Guard ref",
 			"actions/checkout",
 			"./.github/actions/setup",
 			"./.github/actions/require-expo-token",
@@ -82,6 +83,7 @@ describe("publish job", () => {
 			steps("publish").map((s) => [s.name, secretsOf(s.block)]),
 		);
 		expect(secrets).toEqual({
+			"Guard ref": [],
 			"actions/checkout": [],
 			"./.github/actions/setup": [],
 			"./.github/actions/require-expo-token": ["PREVIEW_EXPO_TOKEN"],

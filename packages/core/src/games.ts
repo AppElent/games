@@ -34,6 +34,8 @@ type SessionPolicy = {
 	readonly authPolicy: AuthPolicy;
 	/** A seat is proven by a secret the player's device keeps: participant ids are public. */
 	readonly seatSecret?: true;
+	/** A guest without an account may host a room, within the guest limits (APP-1285). */
+	readonly guestHost?: true;
 };
 
 /**
@@ -46,7 +48,7 @@ export const GAME_SESSION_POLICY = {
 	backgammon: { joinMode: "challenge", authPolicy: "guestAllowed" },
 	sudoku: { joinMode: "solo", authPolicy: "guestAllowed" },
 	chess: { joinMode: "challenge", authPolicy: "guestAllowed" },
-	hitster: { joinMode: "room", authPolicy: "hostChoice" },
+	hitster: { joinMode: "room", authPolicy: "hostChoice", guestHost: true },
 	"connect-four": { joinMode: "challenge", authPolicy: "guestAllowed" },
 	"signal-words": { joinMode: "room", authPolicy: "guestAllowed" },
 	"bluff-dice": { joinMode: "room", authPolicy: "guestAllowed" },
@@ -60,8 +62,19 @@ export const GAME_SESSION_POLICY = {
 		authPolicy: "guestAllowed",
 		seatSecret: true,
 	},
-	"beat-the-clock": { joinMode: "room", authPolicy: "guestAllowed" },
+	"beat-the-clock": {
+		joinMode: "room",
+		authPolicy: "guestAllowed",
+		guestHost: true,
+	},
 } as const satisfies Record<SessionGameType, SessionPolicy>;
+
+/** Whether a guest without an account may host this game's rooms. */
+export function guestsCanHost(gameType: GameType) {
+	const policy: SessionPolicy | undefined =
+		GAME_SESSION_POLICY[gameType as SessionGameType];
+	return policy?.guestHost === true;
+}
 
 /** Whether this game's seats carry a secret the player's device must keep. */
 export function seatsCarrySecret(gameType: GameType) {

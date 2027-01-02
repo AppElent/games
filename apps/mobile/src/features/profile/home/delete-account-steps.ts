@@ -13,9 +13,11 @@ import {
 } from "@arcadeclub/core/account-deletion";
 import { GameRuleError, gameErrorData } from "@arcadeclub/core/errors";
 import { reportError } from "../../../observability/report";
+import { forgetPushRegistration } from "../../notifications/push-registration";
 import { forgetAccountHistory } from "../../sudoku/daily/daily-store";
 import { forgetAccountSaves } from "../../sudoku/saves/sudoku-save-store";
 import type { ReverifyOutcome } from "../reverify/use-reverify";
+import { forgetAccountProfile } from "./profile-cache";
 
 type Clerk = LiveClerk & {
 	readonly user?: { id: string; delete: () => Promise<unknown> } | null;
@@ -56,7 +58,17 @@ export function deletionSteps({
 			if (await hasRecentSignIn(clerk, account)) return true;
 			throw new GameRuleError("accountSignInFirst");
 		},
-		deleteBatch,
+		deleteBatch: async () => {
+			const batch = await deleteBatch();
+			// The profile is gone from the server: its copy goes now, even if
+			// confirming the login later stops the sheet before sign-out.
+			if (batch.done) {
+				forgetAccountProfile(account.userId);
+				// Its push tokens went with it: no release is left to send.
+				forgetPushRegistration();
+			}
+			return batch;
+		},
 		signOut: async () => {
 			// The account's puzzles and dailies are gone from the server; their
 			// copies on this phone go with them.

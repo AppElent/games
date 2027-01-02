@@ -15,7 +15,7 @@
 // fails the run. Steps hand state over in `$RUNNER_TEMP`.
 //
 // Preview: `gate` decides and sets the step output `publish=true|false`;
-// `publish` (run only when the gate said so) publishes, then moves the tag.
+// `publish` (run only when the gate said so) publishes and sets `tag=<commit>`.
 //
 // Production runs the commit's own install scripts, so it splits the gate
 // around them and keeps the secrets out of that step's environment (APP-1936;
@@ -34,8 +34,9 @@
 // Both channels:
 // - Skip when nothing the app bundles changed since the last CI publish,
 //   which the `ota-<channel>` tag marks, so the job needs a full-history
-//   checkout. The tag moves after publishing: preview's job pushes it (so it
-//   needs `contents: write`); production's separate tag job does.
+//   checkout. The tag moves after publishing, in a separate job on its own
+//   runner: the job that installs and publishes can only read the repository
+//   and only asks for the move with the output `tag` (APP-1937, APP-2375).
 // - Publish only for the platforms where a finished EAS build or an earlier
 //   update on the channel has the runtime fingerprint. Otherwise publish
 //   nothing and say in the run summary that a build is due. Never fail for
@@ -423,16 +424,11 @@ function loadablePlatforms(root) {
 }
 
 /**
- * Moves the channel's tag to `commit`. Production only asks for it with the
- * output `tag`: its job cannot push, the workflow's tag job does.
+ * Asks for the channel's tag on `commit` with the output `tag`: this job
+ * cannot push, the workflow's tag job does.
  */
 function moveTag(commit) {
-	if (channel === "production") {
-		setOutput("tag", commit);
-		return;
-	}
-	gitOrExit("tag", "-f", tag, commit);
-	gitOrExit("push", "-f", "origin", `refs/tags/${tag}`);
+	setOutput("tag", commit);
 }
 
 /** Runs `publish-update.mjs` from `root` (a checkout of the commit). */

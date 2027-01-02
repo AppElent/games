@@ -49,6 +49,7 @@ export const beatTheClock = {
 		emptyTitle: "Nobody has joined yet",
 		emptyBody:
 			"Share the code or show the QR code. Players join on their own phone.",
+		aloneHost: "You're in as the host. Teams open once someone joins.",
 		you: "{name} (you)",
 		teamCount: { one: "1 player", other: "{count} players" },
 		noTeam: "No team yet: {names}",

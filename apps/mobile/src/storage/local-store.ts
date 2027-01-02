@@ -24,6 +24,8 @@ export const STORAGE_KEYS = {
 	sudokuIndex: "arcade:sudoku:index",
 	sudokuSave: (id: string) => `arcade:sudoku:save:${id}`,
 	sudokuInputSettings: "arcade:sudoku:input-settings",
+	/** Which account those settings belong to, and whether a change waits to sync. */
+	sudokuInputSync: "arcade:sudoku:input-sync",
 	sudokuHidden: "arcade:sudoku:hidden",
 	sudokuDaily: "arcade:sudoku:daily",
 	sudokuDailyMoved: "arcade:sudoku:daily-moved",
@@ -32,6 +34,17 @@ export const STORAGE_KEYS = {
 	continueHidden: "arcade:continue:hidden",
 	/** The release "What's new" last showed after an update (`seenReleaseKey`). */
 	whatsNewSeen: "arcade:whats-new-seen",
+	/** The last profile Convex answered, for one identity (`profile-cache`). */
+	profile: "arcade:profile",
+	/** The push token this phone registered, and the Clerk session it used (`push-device`). */
+	pushRegistration: "arcade:push:registration",
+	/** A sign-out's push release the server has not confirmed yet. */
+	pushRelease: "arcade:push:release",
+	/** The line before iOS's notification sheet was shown once. */
+	pushExplained: "arcade:push:explained",
+	/** The daily Sudoku reminder: on or off, and its local time (`sudoku-reminder`). */
+	sudokuReminder: "arcade:sudoku:reminder",
+	sudokuReminderDue: "arcade:sudoku:reminder:due",
 } as const;
 
 /** What was stored under this key, or `null` if nothing readable was. */

@@ -5,7 +5,7 @@ export const party = {
 		eyebrow: "Partyspel",
 		eyebrowTeams: "Partyspel in teams",
 		hostRoom: "Start een kamer",
-		logInToHost: "Log in om te hosten",
+		signInToHostNow: "Log in om meteen te hosten",
 		joinWithCode: "Meedoen met een code",
 		howItWorks: "Zo gaat een spel",
 		howToPlay: "Hoe speel je het",
@@ -24,7 +24,7 @@ export const party = {
 		sampleTv: "Voorbeeld",
 		hitster: {
 			pitch:
-				"Hoor een nummer, raad het jaar en schuif het in je tijdlijn. Wie als eerste tien kaarten op volgorde heeft, wint de avond.",
+				"Hoor een nummer, raad het jaar en schuif het in je tijdlijn. Wie als eerste zijn tijdlijn vol heeft, wint de avond: standaard tien kaarten, of zoveel als de host kiest.",
 			players: "2–10 spelers",
 			length: "20–40 min",
 			steps: {

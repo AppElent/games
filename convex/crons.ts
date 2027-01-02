@@ -30,4 +30,12 @@ crons.interval(
 	viaScheduler(internal.reactions.cleanUp, {}),
 );
 
+// Closes guest rooms idle for six hours and forgets old ones (APP-1285).
+crons.interval(
+	"expire idle guest rooms",
+	{ minutes: 60 },
+	internal.jobFailures.runCron,
+	viaScheduler(internal.guestRooms.expire, {}),
+);
+
 export default crons;

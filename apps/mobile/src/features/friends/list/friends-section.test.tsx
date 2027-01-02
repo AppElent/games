@@ -10,7 +10,10 @@ const copy = messages.en.profile.friends;
 const mockRouter = { push: jest.fn() };
 const mockMutations: Record<string, jest.Mock> = {};
 
-jest.mock("expo-router", () => ({ useRouter: () => mockRouter }));
+jest.mock("expo-router", () => ({
+	useRouter: () => mockRouter,
+	useIsFocused: () => true,
+}));
 jest.mock("@clerk/expo", () => ({
 	useAuth: () => ({ isSignedIn: true, userId: "user_me" }),
 	useUser: () => ({ user: { firstName: "Eric" } }),
@@ -38,6 +41,7 @@ const person = (playerId: string, name: string) => ({
 
 const EMPTY = {
 	code: "K7QM2X",
+	playerId: "jd7a5k1m9x3c8v2b6n4q0w5e7r1t3y9u",
 	shareDailyTimes: true,
 	friends: [],
 	incoming: [],
@@ -91,14 +95,18 @@ describe("FriendsSection", () => {
 		);
 	});
 
-	it("shows what a friend plays and joins their room", async () => {
+	it.each([
+		{ variant: "pesten", name: "Pesten" },
+		{ variant: null, name: messages.en.catalog["card-games"].title },
+	])("opens a friend's $name room", async ({ variant, name }) => {
 		answer({
 			...EMPTY,
 			friends: [
 				{
 					...person("p_noor", "Noor"),
 					room: {
-						gameType: "beat-the-clock",
+						gameType: "card-games",
+						variant,
 						joinCode: "ABC234",
 						lastSeen: Date.now(),
 					},
@@ -108,14 +116,7 @@ describe("FriendsSection", () => {
 		});
 		await renderScreen(<FriendsSection />);
 		expect(screen.getByText("FRIENDS · 2")).toBeTruthy();
-		expect(
-			screen.getByText(
-				copy.playing.replace(
-					"{game}",
-					messages.en.catalog["beat-the-clock"].title,
-				),
-			),
-		).toBeTruthy();
+		expect(screen.getByText(copy.playing.replace("{game}", name))).toBeTruthy();
 		expect(screen.getByText(copy.noRoom)).toBeTruthy();
 		// Only the friend in an open room can be joined.
 		expect(screen.getAllByText(copy.join)).toHaveLength(1);
@@ -123,6 +124,83 @@ describe("FriendsSection", () => {
 		expect(mockRouter.push).toHaveBeenCalledWith({
 			pathname: "/join",
 			params: { code: "ABC234" },
+		});
+	});
+
+	it("says when a shared game waits on you, and opens it from there", async () => {
+		answer({
+			...EMPTY,
+			friends: [
+				{
+					...person("p_noor", "Noor"),
+					// Noor also hosts another lobby: its Join stays.
+					room: {
+						gameType: "beat-the-clock",
+						variant: null,
+						joinCode: "ABCD",
+						lastSeen: Date.now(),
+					},
+					yourTurn: {
+						sessionId: "s_1",
+						gameType: "dice-games",
+						variant: "yatzy",
+					},
+				},
+				{
+					...person("p_sam", "Sam"),
+					room: {
+						gameType: "dice-games",
+						variant: "yatzy",
+						joinCode: null,
+						lastSeen: Date.now(),
+					},
+				},
+				{
+					...person("p_tess", "Tess"),
+					// Chess is web-only: the phone leaves its turn unsaid.
+					yourTurn: { sessionId: "s_2", gameType: "chess", variant: null },
+				},
+			],
+		});
+		await renderScreen(<FriendsSection />);
+		const status = copy.yourTurn.replace("{game}", "Yatzy");
+		expect(screen.getAllByText(/Your turn|beurt/)).toHaveLength(1);
+		expect(
+			screen.getByText(copy.playing.replace("{game}", "Yatzy")),
+		).toBeTruthy();
+		expect(screen.getByTestId("friends-join-0")).toBeTruthy();
+		expect(screen.queryByTestId("friends-friend-1-open")).toBeNull();
+		expect(screen.queryByTestId("friends-friend-2-open")).toBeNull();
+		const open = screen.getByTestId("friends-friend-0-open");
+		expect(open.props.accessibilityLabel).toBe(`Noor, ${status}`);
+		await fireEvent.press(open);
+		expect(mockRouter.push).toHaveBeenCalledWith({
+			pathname: "/dice/table/[sessionId]",
+			params: { sessionId: "s_1" },
+		});
+	});
+
+	it("joins a friend's two-seat game through its share link", async () => {
+		answer({
+			...EMPTY,
+			friends: [
+				{
+					...person("p_noor", "Noor"),
+					room: {
+						gameType: "backgammon",
+						variant: null,
+						joinCode: null,
+						shareToken: "tok",
+						lastSeen: Date.now(),
+					},
+				},
+			],
+		});
+		await renderScreen(<FriendsSection />);
+		await fireEvent.press(screen.getByText(copy.join));
+		expect(mockRouter.push).toHaveBeenCalledWith({
+			pathname: "/join",
+			params: { token: "tok" },
 		});
 	});
 
@@ -148,18 +226,15 @@ describe("FriendsSection", () => {
 				{
 					inviteId: "i1",
 					from: { name: "Noor", avatar: null, hue: null },
-					gameType: "hitster",
+					gameType: "dice-games",
+					variant: "yatzy",
 					joinCode: "XYZ789",
 					createdAt: 1,
 				},
 			],
 		);
 		await renderScreen(<FriendsSection />);
-		expect(
-			screen.getByText(
-				`Noor invites you to ${messages.en.catalog.hitster.title}`,
-			),
-		).toBeTruthy();
+		expect(screen.getByText("Noor invites you to Yatzy")).toBeTruthy();
 		await fireEvent.press(screen.getByTestId("friends-invite-join-0"));
 		expect(mockRouter.push).toHaveBeenCalledWith({
 			pathname: "/join",

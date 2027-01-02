@@ -53,7 +53,9 @@ export function BackgammonRulesSheet({
 			<Section heading={rules.bearingOffHeading}>
 				<Lines lines={rules.bearingOff} />
 			</Section>
-			<p className="text-sm leading-snug text-slate-300">{rules.notHere}</p>
+			<Section heading={rules.cubeHeading}>
+				<Lines lines={rules.cube} />
+			</Section>
 			<ShowTipsAgain game="backgammon" />
 		</Sheet>
 	);

@@ -3,12 +3,14 @@
  * the phone so both say the same thing.
  */
 import {
+	type BackgammonColor,
 	type BackgammonDropOutcome,
 	type BackgammonTurnState,
 	remainingBackgammonDice,
 } from "./backgammon";
+import type { BackgammonOutcome } from "./backgammon-cube";
 import type { Messages } from "./i18n/en";
-import { fmt } from "./i18n/format";
+import { fmt, plural } from "./i18n/format";
 
 type BoardCopy = Pick<
 	Messages["games"]["backgammon"]["board"],
@@ -32,5 +34,28 @@ export function dropRejectionMessage(
 	}
 	return fmt(board.moveRejectedReach, {
 		dice: joinDice(remainingBackgammonDice(state), board.diceAnd),
+	});
+}
+
+type CubeCopy = Pick<
+	Messages["games"]["backgammon"]["cube"],
+	"points" | "result"
+>;
+
+/**
+ * The final points and why, the same sentence on both players' screens:
+ * "Black wins 4 points with a gammon." `names` says each side's name.
+ */
+export function cubeResultMessage(
+	locale: string,
+	copy: CubeCopy,
+	outcome: BackgammonOutcome,
+	names: Record<BackgammonColor, string>,
+) {
+	const loser = outcome.winner === "white" ? "black" : "white";
+	return fmt(copy.result[outcome.reason], {
+		winner: names[outcome.winner],
+		loser: names[loser],
+		points: plural(locale, outcome.points, copy.points),
 	});
 }

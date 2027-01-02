@@ -6,11 +6,13 @@ import { yatzySituations } from "@arcadeclub/core/coach";
 import { diceRules, type ScoresheetGame } from "@arcadeclub/core/dice/engine";
 import type { ScoresheetView } from "@arcadeclub/core/dice/scoresheet";
 import {
+	diceNewsSince,
 	diceSeatName,
 	latestNews,
 	standings,
 	turnStep,
 } from "@arcadeclub/core/dice/table-view";
+import type { TableNews } from "@arcadeclub/core/table-announce";
 import {
 	type ReactNode,
 	useCallback,
@@ -43,6 +45,8 @@ import { AppText } from "../../../ui/text";
 import { CoachTip } from "../../coach/coach-tip";
 import { useCoach } from "../../coach/use-coach";
 import { usePresenceNow } from "../../sessions/room/use-presence-now";
+import { useHeardSeq } from "../../table/use-heard-seq";
+import { useTableAnnouncer } from "../../table/use-table-announcer";
 import { DiceRulesSheet } from "../rules/dice-rules-sheet";
 import { DiceEndPanel } from "./dice-end-panel";
 import { DieFace } from "./die-face";
@@ -54,7 +58,6 @@ import {
 	SpectatorNote,
 	StrengthNote,
 	seatManagement,
-	useAnnounce,
 } from "./table-parts";
 import type { DiceTableBundle, DiceTableControls } from "./use-dice-table";
 
@@ -82,8 +85,9 @@ export function ScoresheetTable({
 	const text = dice.games[game.id];
 	const [rulesOpen, setRulesOpen] = useState(false);
 	const openRules = useCallback(() => setRulesOpen(true), []);
+	const heardSeq = useHeardSeq(view.events);
 	const news = latestNews({ dice, fmt }, table, view.events);
-	useAnnounce(news);
+	const spoken = diceNewsSince({ dice, fmt }, table, view.events, heardSeq);
 
 	// First-game tips: the player's first Yatzy game, with or without the computer.
 	const you = table.you;
@@ -118,7 +122,7 @@ export function ScoresheetTable({
 						controls={controls}
 					/>
 				) : null}
-				<DiceTray table={table} view={view} controls={controls} />
+				<DiceTray table={table} view={view} controls={controls} news={spoken} />
 				{coached ? (
 					<CoachTip
 						text={tipText}
@@ -146,8 +150,16 @@ export function ScoresheetTable({
 	);
 }
 
-/** Whose turn, the dice, and the roll button. Holds stay on this phone until the roll. */
-function DiceTray({ table, view, controls }: Omit<Props, "game">) {
+/**
+ * Whose turn, the dice, and the roll button, and the announcer that reads out
+ * the latest move before the turn. Holds stay on this phone until the roll.
+ */
+function DiceTray({
+	table,
+	view,
+	controls,
+	news,
+}: Omit<Props, "game"> & { news: TableNews }) {
 	const { t, locale } = useI18n();
 	const dice = t.games.dice;
 	const tokens = useTokens();
@@ -194,6 +206,16 @@ function DiceTray({ table, view, controls }: Omit<Props, "game">) {
 				: step === "score"
 					? dice.table.scoreHint
 					: null;
+	const turnText =
+		view.phase === "finished"
+			? null
+			: mine
+				? dice.table.yourTurn
+				: fmt(dice.table.theirTurn, {
+						name: diceSeatName(dice, table, view.turn),
+					});
+	useTableAnnouncer(news, turnText);
+
 	return (
 		<Card>
 			<View style={styles.tray}>
@@ -203,18 +225,13 @@ function DiceTray({ table, view, controls }: Omit<Props, "game">) {
 						rounds: view.rounds,
 					}).toUpperCase()}
 				</AppText>
-				{view.phase === "finished" ? null : (
+				{turnText === null ? null : (
 					<AppText
 						variant="heading"
-						accessibilityLiveRegion="polite"
 						style={mine ? { color: tokens.accent } : undefined}
 						testID="dice-turn"
 					>
-						{mine
-							? dice.table.yourTurn
-							: fmt(dice.table.theirTurn, {
-									name: diceSeatName(dice, table, view.turn),
-								})}
+						{turnText}
 					</AppText>
 				)}
 				{hint ? <AppText variant="secondary">{hint}</AppText> : null}
@@ -323,7 +340,7 @@ function DiceTray({ table, view, controls }: Omit<Props, "game">) {
 
 /** Every player's sheet side by side; your open boxes offer what the dice would score. */
 function ScoreSheet({ game, table, view, controls }: Props) {
-	const { t } = useI18n();
+	const { t, locale } = useI18n();
 	const dice = t.games.dice;
 	const tokens = useTokens();
 	const styles = useThemedStyles(createStyles);
@@ -376,10 +393,12 @@ function ScoreSheet({ game, table, view, controls }: Props) {
 						) : option ? (
 							<Pressable
 								accessibilityRole="button"
-								accessibilityLabel={fmt(dice.table.scoreFor, {
-									points: option.points,
-									category,
-								})}
+								accessibilityLabel={fmt(
+									plural(locale, option.points, dice.table.scoreFor),
+									{
+										category,
+									},
+								)}
 								accessibilityState={{ disabled: controls.pending }}
 								disabled={controls.pending}
 								onPress={() =>

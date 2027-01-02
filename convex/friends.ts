@@ -5,20 +5,31 @@
  * designs/profile/APP-1233-data-model.md.
  */
 
+import { duelTurn, occupant, type SeatColumns } from "@arcadeclub/core/duel";
 import {
 	FRIEND_CODE_TRIES_PER_HOUR,
+	friendLinkCode,
 	INVITES_PER_HOUR,
 	isFriendCode,
 	makeFriendCode,
 	normalizeFriendCode,
+	PHONE_TURN_GAME_TYPES,
 	RECENT_PLAYERS_LIMIT,
+	TURN_GAME_TYPES,
+	type TurnGameType,
 } from "@arcadeclub/core/friends";
 import { GAMES_WITH_HEARTBEAT } from "@arcadeclub/core/presence";
+import { PUSH_TURN_GAME_TYPES } from "@arcadeclub/core/push";
 import {
 	MAX_PLAYER_NAME_LENGTH,
 	trimToLength,
 } from "@arcadeclub/core/sessions";
+import {
+	paginationOptsValidator,
+	paginationResultValidator,
+} from "convex/server";
 import { v } from "convex/values";
+import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import {
 	internalMutation,
@@ -29,9 +40,14 @@ import {
 } from "./_generated/server";
 import { RATE_WINDOW_MS } from "./lib/accountDeletion";
 import { getOptionalUserId, requireUserId } from "./lib/auth";
+import { DUELS } from "./lib/duel";
 import { gameError } from "./lib/errors";
+import { findGameState } from "./lib/gameSession";
 import { findProfile } from "./lib/profiles";
+import { notifyFriendRequest, notifyInvite, turnSeats } from "./lib/push";
 import { dailyRow } from "./lib/sudokuDaily";
+import { occupiedSeatIndex, TABLE_ENGINES } from "./lib/tableSeats";
+import { literals } from "./lib/validators";
 import { playedSeats } from "./profile";
 import {
 	avatarMotifValidator,
@@ -41,6 +57,7 @@ import {
 
 type ReadCtx = QueryCtx | MutationCtx;
 type PlayerId = Id<"playerProfiles">;
+type ParticipantId = Id<"sessionParticipants">;
 
 const HOUR = RATE_WINDOW_MS;
 const DAY = 24 * HOUR;
@@ -52,6 +69,11 @@ const MAX_FRIENDS = 200;
 /** The latest seats a friend's live room is looked for in. */
 const LIVE_SEATS = 10;
 /**
+ * The latest seats the caller's turns are looked for in: enough that a long
+ * card game outlasts many quick games played beside it.
+ */
+const TURN_SEATS = 50;
+/**
  * The latest seats recent players are looked for in, solo games included:
  * someone who played 300 games alone since has no recent players.
  */
@@ -59,10 +81,15 @@ const RECENT_SEATS = 300;
 /** Open invites shown to their recipient, from at most `INVITES_READ` of theirs. */
 const INVITES_SHOWN = 20;
 const INVITES_READ = 200;
+/** Blocked players on one page of the blocked list. */
+const MAX_BLOCKS_PAGE = 50;
 /** Invites between two players a block deletes in one go. */
 const MAX_INVITES_DROPPED = 100;
 /** Bounds what a caller may send. */
 const MAX_CODE_INPUT = 32;
+const MAX_ID_INPUT = 64;
+/** Seats read per hosted lobby for the tab's count: one other player is enough. */
+const MAX_ROOM_SEATS_READ = 60;
 const MAX_DATE_LENGTH = 10;
 
 const person = {
@@ -73,15 +100,27 @@ const person = {
 
 const liveRoom = v.object({
 	gameType: gameTypeValidator,
-	// Only for a lobby that still takes players.
+	variant: v.union(v.string(), v.null()),
+	// Only for a lobby that still takes players: a room's code, or a
+	// two-seat game's share link while its second seat is open.
 	joinCode: v.union(v.string(), v.null()),
+	shareToken: v.union(v.string(), v.null()),
 	lastSeen: v.number(),
+});
+
+/** A game the caller shares with a friend and that waits on the caller to move. */
+const yourTurn = v.object({
+	sessionId: v.id("gameSessions"),
+	gameType: literals(TURN_GAME_TYPES),
+	/** The card or dice game at a table; none for a two-seat game. */
+	variant: v.union(v.string(), v.null()),
 });
 
 const friendRow = v.object({
 	playerId: v.id("playerProfiles"),
 	...person,
 	room: v.union(liveRoom, v.null()),
+	yourTurn: v.union(yourTurn, v.null()),
 });
 
 const requestRow = v.object({ playerId: v.id("playerProfiles"), ...person });
@@ -204,6 +243,25 @@ async function userOfPlayer(ctx: ReadCtx, playerId: PlayerId) {
 	return profile?.userId ?? null;
 }
 
+async function tableVariant(ctx: ReadCtx, session: Doc<"gameSessions">) {
+	if (session.gameType !== "card-games" && session.gameType !== "dice-games")
+		return null;
+	const table = await findGameState(ctx, session.gameType, session._id);
+	return table?.gameId ?? null;
+}
+
+/** Whether a two-seat game still has a seat for its share link to fill. */
+async function duelSeatFree(ctx: ReadCtx, session: Doc<"gameSessions">) {
+	const duel = DUELS.find(
+		(candidate) => candidate.gameType === session.gameType,
+	);
+	if (!duel) return false;
+	const state = await findGameState(ctx, duel.gameType, session._id);
+	if (!state) return false;
+	const row = state as unknown as SeatColumns<string, ParticipantId>;
+	return duel.seats.some((seat) => !occupant<string, ParticipantId>(row, seat));
+}
+
 /**
  * A friend's open room, from their latest seats: the lobby or game they
  * still sit in and were last seen at. The client decides from `lastSeen`
@@ -226,16 +284,127 @@ async function liveRoomOf(ctx: ReadCtx, userId: string) {
 			!GAMES_WITH_HEARTBEAT.has(session.gameType)
 		)
 			continue;
+		const open = session.status === "lobby" && !session.locked;
 		room = {
-			gameType: session.gameType,
-			joinCode:
-				session.status === "lobby" && !session.locked && session.joinCode
-					? session.joinCode
+			session,
+			joinCode: open ? (session.joinCode ?? null) : null,
+			shareToken:
+				open && session.shareToken && (await duelSeatFree(ctx, session))
+					? session.shareToken
 					: null,
 			lastSeen: seat.lastSeen,
 		};
 	}
-	return room;
+	if (!room) return null;
+	const { session, ...presence } = room;
+	return {
+		...presence,
+		gameType: session.gameType,
+		variant: await tableVariant(ctx, session),
+	};
+}
+
+/**
+ * The games, from the caller's latest seats, that wait on the caller to move,
+ * each with the accounts playing it: a table (`TableEngine.waitingOn`) or a
+ * two-seat game (`duelTurn`). Games without turns never wait on anyone. A
+ * table seat on autopilot is left out, since the computer moves for it.
+ */
+async function gamesWaitingOn(ctx: ReadCtx, userId: string) {
+	const seats = await ctx.db
+		.query("sessionParticipants")
+		.withIndex("by_user", (q) => q.eq("userId", userId))
+		.order("desc")
+		.take(TURN_SEATS);
+	const games = [];
+	for (const seat of seats) {
+		if (seat.kickedAt) continue;
+		const session = await ctx.db.get(seat.sessionId);
+		if (session?.status !== "active") continue;
+		const waiting = await waitingOnSeat(ctx, session, seat._id);
+		if (!waiting) continue;
+		const players = new Set<string>();
+		for (const id of waiting.participants) {
+			const participant = await ctx.db.get(id);
+			if (participant?.userId && !participant.kickedAt)
+				players.add(participant.userId);
+		}
+		games.push({
+			turn: {
+				sessionId: session._id,
+				gameType: waiting.gameType,
+				variant: waiting.variant,
+			},
+			players,
+		});
+	}
+	return games;
+}
+
+/**
+ * The game shared with this friend that waits on the caller, the newest
+ * first, one the phone offers too ahead of a web-only one.
+ */
+function turnWith(
+	games: Awaited<ReturnType<typeof gamesWaitingOn>>,
+	friendUserId: string,
+) {
+	const shared = games.filter(({ players }) => players.has(friendUserId));
+	return (
+		(
+			shared.find(({ turn }) => PHONE_TURN_GAME_TYPES.has(turn.gameType)) ??
+			shared[0]
+		)?.turn ?? null
+	);
+}
+
+/**
+ * The game in this session, when it waits on this seat to move, with the
+ * participants seated at it; null otherwise.
+ */
+async function waitingOnSeat(
+	ctx: ReadCtx,
+	session: Doc<"gameSessions">,
+	participantId: ParticipantId,
+): Promise<{
+	gameType: TurnGameType;
+	variant: string | null;
+	participants: ParticipantId[];
+} | null> {
+	const { gameType } = session;
+	if (gameType === "card-games" || gameType === "dice-games") {
+		const table = await findGameState(ctx, gameType, session._id);
+		if (table?.status !== "playing" || !table.game) return null;
+		const index = occupiedSeatIndex(table, participantId);
+		if (index < 0 || table.seats[index].autopilot) return null;
+		if (!TABLE_ENGINES[gameType].waitingOn(table.game).includes(index))
+			return null;
+		return {
+			gameType,
+			variant: table.gameId,
+			participants: table.seats.flatMap((other) =>
+				other.participantId ? [other.participantId] : [],
+			),
+		};
+	}
+	const duel = DUELS.find((candidate) => candidate.gameType === gameType);
+	if (!duel) return null;
+	const state = await findGameState(ctx, duel.gameType, session._id);
+	if (!state) return null;
+	const seats: readonly [string, string] = duel.seats;
+	const row = state as unknown as SeatColumns<string, ParticipantId> & {
+		phase: string;
+		activeColor: string;
+	};
+	if (!duelTurn(seats, row, participantId).ok) return null;
+	return {
+		gameType: duel.gameType,
+		variant: null,
+		participants: seats.flatMap((color) => {
+			const id = occupant<string, ParticipantId>(row, color);
+			return id ? [id] : [];
+		}),
+	};
 }
 
 // ---------------------------------------------------------------------------
@@ -345,7 +514,8 @@ async function dropInvites(
 	fromUserId: string,
 	toUserId: string,
 ) {
-	// Bounded: the block hides any left over (`invites` checks blocks).
+	// Bounded: a block hides any left over (`invites` checks blocks), and an
+	// unblock lifts the block only once none are left (`liftBlock`).
 	const invites = await ctx.db
 		.query("roomInvites")
 		.withIndex("by_pair", (q) =>
@@ -353,6 +523,29 @@ async function dropInvites(
 		)
 		.take(MAX_INVITES_DROPPED);
 	for (const invite of invites) await ctx.db.delete(invite._id);
+	/** Whether some may be left. */
+	return invites.length === MAX_INVITES_DROPPED;
+}
+
+/**
+ * Deletes a block once no invite from before it is left either way, so none
+ * comes back with the player. Past one batch it marks the block as lifting,
+ * which the blocked list hides, and goes on in a scheduled run.
+ */
+async function liftBlock(ctx: MutationCtx, row: Doc<"blocks">) {
+	const more =
+		(await dropInvites(ctx, row.userId, row.blockedUserId)) ||
+		(await dropInvites(ctx, row.blockedUserId, row.userId));
+	if (!more) {
+		await ctx.db.delete(row._id);
+		return;
+	}
+	if (row.liftingAt === undefined) {
+		await ctx.db.patch(row._id, { liftingAt: Date.now() });
+	}
+	await ctx.scheduler.runAfter(0, internal.friends.continueUnblock, {
+		blockId: row._id,
+	});
 }
 
 // ---------------------------------------------------------------------------
@@ -368,6 +561,8 @@ export const overview = query({
 		v.null(),
 		v.object({
 			code: v.union(v.string(), v.null()),
+			/** The caller's own player id, which their friend link carries. */
+			playerId: v.union(v.id("playerProfiles"), v.null()),
 			shareDailyTimes: v.boolean(),
 			friends: v.array(friendRow),
 			incoming: v.array(requestRow),
@@ -387,14 +582,17 @@ export const overview = query({
 			}
 			return rows;
 		};
+		const friendRows = await rowsOf("friends");
+		const waiting = friendRows.length ? await gamesWaitingOn(ctx, userId) : [];
 		const friends = [];
-		for (const { other, link, playerId } of await rowsOf("friends")) {
+		for (const { other, link, playerId } of friendRows) {
 			friends.push({
 				playerId,
 				name: other.name,
 				avatar: other.avatar,
 				hue: other.hue,
 				room: await liveRoomOf(ctx, link.otherUserId),
+				yourTurn: turnWith(waiting, link.otherUserId),
 			});
 		}
 		friends.sort((a, b) => a.name.localeCompare(b.name));
@@ -407,6 +605,7 @@ export const overview = query({
 			}));
 		return {
 			code: profile?.friendCode ?? null,
+			playerId: profile?._id ?? null,
 			shareDailyTimes: profile?.shareDailyTimes !== false,
 			friends,
 			incoming: await requests("incoming"),
@@ -547,6 +746,142 @@ export const friendsToday = query({
 	},
 });
 
+async function openInvites(ctx: QueryCtx, userId: string) {
+	// Dismissed invites stay for the limits; they are not read here.
+	const rows = ctx.db
+		.query("roomInvites")
+		.withIndex("by_to_open", (q) =>
+			q.eq("toUserId", userId).eq("dismissedAt", undefined),
+		)
+		.order("desc");
+	const shown = [];
+	let read = 0;
+	for await (const invite of rows) {
+		if (shown.length >= INVITES_SHOWN || ++read > INVITES_READ) break;
+		const session = await ctx.db.get(invite.sessionId);
+		if (
+			!session?.joinCode ||
+			session.locked ||
+			(session.status !== "lobby" && session.status !== "active")
+		)
+			continue;
+		// Already in the room, or removed from it: nothing to join.
+		if (await seatIn(ctx, session._id, userId)) continue;
+		if (await blockedEitherWay(ctx, userId, invite.fromUserId)) continue;
+		shown.push({ invite, session, joinCode: session.joinCode });
+	}
+	return shown;
+}
+
+/** Navigation needs no names, table states or subscriptions to friends' heartbeats. */
+export const pendingCount = query({
+	args: {},
+	returns: v.number(),
+	handler: async (ctx) => {
+		const userId = await getOptionalUserId(ctx);
+		if (!userId) return 0;
+		const incoming = await linksOf(ctx, userId, "incoming");
+		let count = (await openInvites(ctx, userId)).length;
+		// Match overview: only requests with a profile can be answered.
+		for (const link of incoming)
+			if (await profileOfUser(ctx, link.otherUserId)) count++;
+		return count;
+	},
+});
+
+/**
+ * Everything that waits on the caller, for the web tab's title and favicon
+ * (APP-1238): games waiting on their move, rooms they host where someone
+ * joined and the game has not started, open invites and friend requests.
+ * Null for a guest.
+ */
+export const attention = query({
+	args: {},
+	returns: v.union(
+		v.null(),
+		v.object({
+			turns: v.number(),
+			joins: v.number(),
+			invites: v.number(),
+			requests: v.number(),
+		}),
+	),
+	handler: async (ctx) => {
+		const userId = await getOptionalUserId(ctx);
+		if (!userId) return null;
+		let requests = 0;
+		// Match overview: only requests with a profile can be answered.
+		for (const link of await linksOf(ctx, userId, "incoming"))
+			if (await profileOfUser(ctx, link.otherUserId)) requests++;
+		return {
+			turns: await turnsWaitingOn(ctx, userId),
+			joins: await hostedLobbiesJoined(ctx, userId),
+			invites: (await openInvites(ctx, userId)).length,
+			requests,
+		};
+	},
+});
+
+/**
+ * The games among the caller's latest seats that wait on them. The games a
+ * turn push covers read the push's own waiting seats (`turnSeats`), so a
+ * double counts for the player who must answer it; the others read
+ * `waitingOnSeat`.
+ */
+async function turnsWaitingOn(ctx: ReadCtx, userId: string) {
+	const seats = await ctx.db
+		.query("sessionParticipants")
+		.withIndex("by_user", (q) => q.eq("userId", userId))
+		.order("desc")
+		.take(TURN_SEATS);
+	let count = 0;
+	for (const seat of seats) {
+		if (seat.kickedAt) continue;
+		const session = await ctx.db.get(seat.sessionId);
+		if (session?.status !== "active") continue;
+		let waits: boolean;
+		if (PUSH_TURN_GAME_TYPES.has(session.gameType as never)) {
+			// As the turn push: against bots alone nobody is waited for.
+			const { waiting, seated } = await turnSeats(ctx, session);
+			waits =
+				waiting.includes(seat._id) &&
+				seated.some((other) => other !== seat._id);
+		} else {
+			waits = (await waitingOnSeat(ctx, session, seat._id)) !== null;
+		}
+		if (waits) count++;
+	}
+	return count;
+}
+
+/** Lobbies among the caller's latest seats that they host and someone else joined. */
+async function hostedLobbiesJoined(ctx: ReadCtx, userId: string) {
+	const seats = await ctx.db
+		.query("sessionParticipants")
+		.withIndex("by_user", (q) => q.eq("userId", userId))
+		.order("desc")
+		.take(LIVE_SEATS);
+	let count = 0;
+	for (const seat of seats) {
+		if (seat.kickedAt) continue;
+		const session = await ctx.db.get(seat.sessionId);
+		if (session?.status !== "lobby" || session.hostParticipantId !== seat._id)
+			continue;
+		const others = await ctx.db
+			.query("sessionParticipants")
+			.withIndex("by_session", (q) => q.eq("sessionId", session._id))
+			.take(MAX_ROOM_SEATS_READ);
+		if (
+			others.some(
+				(other) =>
+					other._id !== seat._id && other.role !== "watcher" && !other.kickedAt,
+			)
+		)
+			count++;
+	}
+	return count;
+}
+
 /**
  * Open invites to rooms that still take players, newest first, from nobody
  * blocked. A locked room's invite shows again once the host unlocks it.
@@ -558,6 +893,7 @@ export const invites = query({
 			inviteId: v.id("roomInvites"),
 			from: v.object(person),
 			gameType: gameTypeValidator,
+			variant: v.union(v.string(), v.null()),
 			joinCode: v.string(),
 			createdAt: v.number(),
 		}),
@@ -565,33 +901,18 @@ export const invites = query({
 	handler: async (ctx) => {
 		const userId = await getOptionalUserId(ctx);
 		if (!userId) return [];
-		// Dismissed invites stay for the limits; they are not read here.
-		const rows = ctx.db
-			.query("roomInvites")
-			.withIndex("by_to_open", (q) =>
-				q.eq("toUserId", userId).eq("dismissedAt", undefined),
-			)
-			.order("desc");
 		const shown = [];
-		let read = 0;
-		for await (const invite of rows) {
-			if (shown.length >= INVITES_SHOWN || ++read > INVITES_READ) break;
-			const session = await ctx.db.get(invite.sessionId);
-			if (
-				!session?.joinCode ||
-				session.locked ||
-				(session.status !== "lobby" && session.status !== "active")
-			)
-				continue;
-			// Already in the room, or removed from it: nothing to join.
-			if (await seatIn(ctx, session._id, userId)) continue;
-			if (await blockedEitherWay(ctx, userId, invite.fromUserId)) continue;
+		for (const { invite, session, joinCode } of await openInvites(
+			ctx,
+			userId,
+		)) {
 			const from = await personOf(ctx, invite.fromUserId);
 			shown.push({
 				inviteId: invite._id,
 				from: { name: from.name, avatar: from.avatar, hue: from.hue },
 				gameType: session.gameType,
-				joinCode: session.joinCode,
+				joinCode,
+				variant: await tableVariant(ctx, session),
 				createdAt: invite.createdAt,
 			});
 		}
@@ -602,14 +923,82 @@ export const invites = query({
 // ---------------------------------------------------------------------------
 // Mutations
 
-/** The caller's friend code, made on first use, and the name friends see. */
+/**
+ * The caller's friend code, made on first use, and the name friends see.
+ * Phone builds from before APP-2244 still call it; current clients use
+ * `ensureFriendLink`. Remove it once no installed build calls it.
+ */
 export const ensureCode = mutation({
 	args: { displayName: v.string() },
 	returns: v.string(),
 	handler: async (ctx, { displayName }) => {
 		const userId = await requireUserId(ctx);
+		return await ensureCodeFor(ctx, await ownProfile(ctx, userId, displayName));
+	},
+});
+
+/**
+ * The caller's friend code, made on first use, with the player id their
+ * friend link carries (`friendLinkPath`), and the name friends see.
+ */
+export const ensureFriendLink = mutation({
+	args: { displayName: v.string() },
+	returns: v.object({ code: v.string(), playerId: v.id("playerProfiles") }),
+	handler: async (ctx, { displayName }) => {
+		const userId = await requireUserId(ctx);
 		const profile = await ownProfile(ctx, userId, displayName);
-		return await ensureCodeFor(ctx, profile);
+		return { code: await ensureCodeFor(ctx, profile), playerId: profile._id };
+	},
+});
+
+/**
+ * Who a friend link would send a request to, so the player can check before
+ * sending. It names someone only when `code` and `from` (the sharer's player
+ * id, which only their link carries) belong to the same player: a short code
+ * alone never reveals a name, and each look counts towards the same hourly
+ * limit as sending. A code or id that matches nobody, the two not matching,
+ * and a block either way all read as `unknown`, so a block never shows.
+ */
+export const previewLink = mutation({
+	args: { code: v.string(), from: v.string() },
+	returns: v.union(
+		v.object({ state: v.literal("unknown") }),
+		v.object({ state: v.literal("own") }),
+		v.object({
+			state: v.literal("person"),
+			...person,
+			/** Already friends: sending changes nothing. */
+			friends: v.boolean(),
+		}),
+	),
+	handler: async (ctx, { code, from }) => {
+		const userId = await requireUserId(ctx);
+		await spendTry(
+			ctx,
+			"friendCodeTries",
+			userId,
+			FRIEND_CODE_TRIES_PER_HOUR,
+			"friendCodeTooMany",
+			Date.now(),
+		);
+		const unknown = { state: "unknown" as const };
+		// A link's code is exactly a code: one with more in it names nobody.
+		const linkCode = code.length > MAX_CODE_INPUT ? null : friendLinkCode(code);
+		if (!linkCode || from.length > MAX_ID_INPUT) return unknown;
+		const playerId = ctx.db.normalizeId("playerProfiles", from);
+		const target = playerId ? await ctx.db.get(playerId) : null;
+		if (!target?.userId || target.friendCode !== linkCode) return unknown;
+		if (target.userId === userId) return { state: "own" as const };
+		if (await blockedEitherWay(ctx, userId, target.userId)) return unknown;
+		const other = await personOf(ctx, target.userId);
+		const link = await linkOf(ctx, userId, target.userId);
+		return {
+			state: "person" as const,
+			name: other.name,
+			avatar: other.avatar,
+			hue: other.hue,
+			friends: link?.state === "friends",
+		};
 	},
 });
 
@@ -669,6 +1058,14 @@ export const sendRequest = mutation({
 		}
 		await setLink(ctx, userId, otherUserId, "outgoing", now);
 		await setLink(ctx, otherUserId, userId, "incoming", now);
+		// Entering the same code again asks once.
+		if (mine?.state !== "outgoing") {
+			await notifyFriendRequest(
+				ctx,
+				otherUserId,
+				(await personOf(ctx, userId)).name,
+			);
+		}
 		return "sent";
 	},
 });
@@ -732,11 +1129,15 @@ export const block = mutation({
 		if (!otherUserId || otherUserId === userId) {
 			throw gameError("friendNotFound");
 		}
+		// A row an unblock is still lifting doesn't count: blocking again
+		// meanwhile adds a fresh row, so a stale unblock of the old id, or the
+		// lift's own scheduled runs, never touch the new block.
 		const existing = await ctx.db
 			.query("blocks")
 			.withIndex("by_pair", (q) =>
 				q.eq("userId", userId).eq("blockedUserId", otherUserId),
 			)
+			.filter((q) => q.eq(q.field("liftingAt"), undefined))
 			.first();
 		if (!existing) {
 			await ctx.db.insert("blocks", {
@@ -748,6 +1149,74 @@ export const block = mutation({
 		await dropLinks(ctx, userId, otherUserId);
 		await dropInvites(ctx, userId, otherUserId);
 		await dropInvites(ctx, otherUserId, userId);
+		return null;
+	},
+});
+
+/**
+ * The players the caller blocked, newest first, a page at a time. Never
+ * blocks others placed, on the caller or anyone else, and not one being
+ * unblocked. Empty for a guest.
+ */
+export const blocked = query({
+	args: { paginationOpts: paginationOptsValidator },
+	returns: paginationResultValidator(
+		v.object({ blockId: v.id("blocks"), ...person }),
+	),
+	handler: async (ctx, { paginationOpts }) => {
+		const userId = await getOptionalUserId(ctx);
+		if (!userId) return { page: [], isDone: true, continueCursor: "" };
+		const result = await ctx.db
+			.query("blocks")
+			.withIndex("by_user_lifting", (q) =>
+				q.eq("userId", userId).eq("liftingAt", undefined),
+			)
+			.order("desc")
+			.paginate({
+				...paginationOpts,
+				numItems: Math.min(paginationOpts.numItems, MAX_BLOCKS_PAGE),
+			});
+		const page = [];
+		for (const row of result.page) {
+			const other = await personOf(ctx, row.blockedUserId);
+			page.push({
+				blockId: row._id,
+				name: other.name,
+				avatar: other.avatar,
+				hue: other.hue,
+			});
+		}
+		return { ...result, page };
+	},
+});
+
+/**
+ * Lifts one of the caller's own blocks. The old friendship, requests and
+ * invites stay gone. A block that is already lifted, or that someone else
+ * placed, is left alone without an error.
+ */
+export const unblock = mutation({
+	args: { blockId: v.id("blocks") },
+	returns: v.null(),
+	handler: async (ctx, { blockId }) => {
+		const userId = await requireUserId(ctx);
+		const row = await ctx.db.get(blockId);
+		// Already lifting: its scheduled run finishes the job.
+		if (row?.userId === userId && row.liftingAt === undefined) {
+			await liftBlock(ctx, row);
+		}
+		return null;
+	},
+});
+
+/** The next batch of an unblock past `MAX_INVITES_DROPPED` invites. */
+export const continueUnblock = internalMutation({
+	args: { blockId: v.id("blocks") },
+	returns: v.null(),
+	handler: async (ctx, { blockId }) => {
+		const row = await ctx.db.get(blockId);
+		// Gone: nothing to lift. Blocking again since added its own row.
+		if (row?.liftingAt !== undefined) await liftBlock(ctx, row);
 		return null;
 	},
 });
@@ -828,6 +1297,13 @@ export const invite = mutation({
 			toUserId,
 			createdAt: now,
 		});
+		await notifyInvite(
+			ctx,
+			toUserId,
+			(await personOf(ctx, userId)).name,
+			session,
+			session.joinCode,
+		);
 		return "sent";
 	},
 });

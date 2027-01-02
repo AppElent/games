@@ -7,8 +7,8 @@ import { DICE_BOT_STRENGTH_GAMES } from "@arcadeclub/core/dice/engine";
 import { diceSeatName } from "@arcadeclub/core/dice/table-view";
 import { seatIsSilent } from "@arcadeclub/core/table-engine";
 import { Stack, useRouter } from "expo-router";
-import { useEffect, useMemo } from "react";
-import { AccessibilityInfo, StyleSheet, View } from "react-native";
+import { useMemo } from "react";
+import { StyleSheet, View } from "react-native";
 import { fmt, useI18n } from "../../../i18n";
 import { spacing, useTokens } from "../../../theme";
 import { Button, HeaderButton } from "../../../ui/button";
@@ -18,17 +18,6 @@ import { AppText } from "../../../ui/text";
 import { Avatar } from "../../profile/avatar/avatar";
 import { useBotStrengthLabel } from "../../table/bot-strength-label";
 import type { DiceTableBundle, DiceTableControls } from "./use-dice-table";
-
-/** Reads the latest news out once; keyed on `seq` too, so a second identical roll is still read. */
-export function useAnnounce(news: { seq: number; text: string } | null) {
-	const seq = news?.seq;
-	const text = news?.text;
-	useEffect(() => {
-		if (seq !== undefined && text) {
-			AccessibilityInfo.announceForAccessibility(text);
-		}
-	}, [seq, text]);
-}
 
 /** The screen title with the rules button beside it. */
 export function DiceTableHeader({

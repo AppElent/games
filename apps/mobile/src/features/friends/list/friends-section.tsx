@@ -1,11 +1,12 @@
 /**
  * Profile's Friends section for an account: requests to answer, requests
  * sent, friends with the room they are playing in (Join while it still takes
- * players), invites to rooms, and whether friends see this player's daily
- * times. With nobody yet, it asks to share the friend link.
+ * players, Play while a table shared with them waits on this player's move),
+ * invites to rooms, whether friends see this player's daily times, and the
+ * players it blocked. With nobody yet, it asks to share the friend link.
  */
 import { gameErrorMessage } from "@arcadeclub/core/errors";
-import { liveFriendRoom } from "@arcadeclub/core/friends";
+import { friendRoomInvite, liveFriendRoom } from "@arcadeclub/core/friends";
 import { recentGameName } from "@arcadeclub/core/profile-text";
 import { useMutation } from "convex/react";
 import { useRouter } from "expo-router";
@@ -22,12 +23,14 @@ import { SwitchRow } from "../../../ui/switch-row";
 import { AppText } from "../../../ui/text";
 import { usePlayerIdentity } from "../../players/identity/use-player-identity";
 import { usePresenceNow } from "../../sessions/room/use-presence-now";
+import { roomHref } from "../../sessions/session-routes";
 import { useSessionAction } from "../../sessions/use-session-action";
 import { AddFriendSheet } from "../add/add-friend-sheet";
 import { PeopleList } from "../components/people-list";
 import { PersonRow } from "../components/person-row";
 import { shareFriendLink } from "../friend-links";
 import { useFriendsOverview } from "../use-friends-overview";
+import { BlockedList } from "./blocked-list";
 import { InvitesList } from "./invites-list";
 
 type PlayerId = Id<"playerProfiles">;
@@ -45,7 +48,7 @@ export function FriendsSection() {
 	const remove = useMutation(api.friends.remove);
 	const block = useMutation(api.friends.block);
 	const setShare = useMutation(api.friends.setShareDailyTimes);
-	const ensureCode = useMutation(api.friends.ensureCode);
+	const ensureLink = useMutation(api.friends.ensureFriendLink);
 	const [adding, setAdding] = useState(false);
 
 	if (!overview) return null;
@@ -55,8 +58,13 @@ export function FriendsSection() {
 
 	const shareLink = () =>
 		void action.run(async () => {
-			const code = overview.code ?? (await ensureCode({ displayName }));
-			await shareFriendLink(t, code);
+			const { code, playerId } = overview;
+			await shareFriendLink(
+				t,
+				code && playerId
+					? { code, playerId }
+					: await ensureLink({ displayName }),
+			);
 		});
 
 	/** Block a friend or requester, or remove a friend (`removable`). */
@@ -198,17 +206,32 @@ export function FriendsSection() {
 					))}
 					{friends.map((friend, index) => {
 						const room = liveFriendRoom(friend.room, now);
-						const game = room ? recentGameName(t, room.gameType, null) : null;
-						const joinCode = room?.joinCode;
+						const turn = friend.yourTurn;
+						const turnRoute = turn
+							? roomHref(turn.gameType, turn.sessionId)
+							: null;
+						const game = room
+							? recentGameName(t, room.gameType, room.variant ?? null)
+							: null;
+						const invite = friendRoomInvite(room);
 						return (
 							<PersonRow
 								key={friend.playerId}
 								person={friend}
-								detail={game ? fmt(copy.playing, { game }) : copy.noRoom}
+								detail={
+									turn && turnRoute
+										? fmt(copy.yourTurn, {
+												game: recentGameName(t, turn.gameType, turn.variant),
+											})
+										: game
+											? fmt(copy.playing, { game })
+											: copy.noRoom
+								}
+								onOpen={turnRoute ? () => router.push(turnRoute) : undefined}
 								first={incoming.length === 0 && index === 0}
 								testID={`friends-friend-${index}`}
 							>
-								{joinCode ? (
+								{invite ? (
 									<Button
 										compact
 										variant="secondary"
@@ -216,7 +239,7 @@ export function FriendsSection() {
 										onPress={() =>
 											router.push({
 												pathname: "/join",
-												params: { code: joinCode },
+												params: invite,
 											})
 										}
 										testID={`friends-join-${index}`}
@@ -262,9 +285,11 @@ export function FriendsSection() {
 				onChange={(share) => void action.run(() => setShare({ share }))}
 				testID="friends-share-times"
 			/>
+			<BlockedList />
 			<AddFriendSheet
 				open={adding}
 				code={overview.code}
+				playerId={overview.playerId}
 				onClose={() => setAdding(false)}
 			/>
 		</View>

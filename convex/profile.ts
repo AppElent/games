@@ -5,23 +5,13 @@
  */
 
 import type { AvatarMotif, PlayerHue } from "@arcadeclub/core/avatars";
-import {
-	getCardGame,
-	isCardGameId,
-	resolvedRules,
-	viewCardGame,
-} from "@arcadeclub/core/cards/engine";
-import {
-	DICE_GAMES,
-	getDiceGame,
-	isDiceGameId,
-	viewDiceGame,
-} from "@arcadeclub/core/dice/engine";
-import { rankedResults } from "@arcadeclub/core/game-result";
+import { teamMembers } from "@arcadeclub/core/beat-the-clock";
+import { DICE_GAMES, viewDiceGame } from "@arcadeclub/core/dice/engine";
 import {
 	buildProfileStats,
 	type ProfileSeat,
 } from "@arcadeclub/core/profile-stats";
+import { summarizeScores } from "@arcadeclub/core/quiz";
 import {
 	isUnguessableGuestId,
 	removedBefore,
@@ -50,6 +40,7 @@ import {
 	listParticipants,
 } from "./lib/gameSession";
 import { finishedQuizOutcome } from "./lib/liveQuiz";
+import { type Placement, placement, tablePlacement } from "./lib/placement";
 import { findProfile, type ProfileOwner } from "./lib/profiles";
 import { dailyRow } from "./lib/sudokuDaily";
 import {
@@ -77,6 +68,11 @@ const CLAIM_BATCH = 100;
 const avatarChoice = v.object({
 	avatar: v.union(avatarMotifValidator, v.null()),
 	hue: v.union(playerHueValidator, v.null()),
+	/**
+	 * The account it answered for, null for a guest: the phone keeps an answer
+	 * only for the identity it belongs to, as Convex can lag a Clerk switch.
+	 */
+	userId: v.union(v.string(), v.null()),
 });
 
 function requireGuestId(guestId: string | undefined) {
@@ -102,7 +98,11 @@ export const get = query({
 				? { guestId }
 				: null;
 		const profile = owner ? await findProfile(ctx, owner) : null;
-		return { avatar: profile?.avatar ?? null, hue: profile?.hue ?? null };
+		return {
+			avatar: profile?.avatar ?? null,
+			hue: profile?.hue ?? null,
+			userId: userId ?? null,
+		};
 	},
 });
 
@@ -244,6 +244,8 @@ const sudokuBestValidator = v.object({
 const overviewValidator = v.union(
 	v.null(),
 	v.object({
+		/** The account it answered for, like `profile.get`'s. */
+		userId: v.string(),
 		/** The account's first seat, for "Playing since". */
 		since: v.union(v.number(), v.null()),
 		stats: v.object({
@@ -268,6 +270,9 @@ const overviewValidator = v.union(
 				/** Which game of a card or dice table it was, such as "mexen". */
 				variant: v.union(v.string(), v.null()),
 				endedAt: v.number(),
+				placement: v.optional(
+					v.object({ position: v.number(), count: v.number() }),
+				),
 				result: v.union(
 					v.literal("won"),
 					v.literal("lost"),
@@ -343,13 +348,15 @@ type LineupSeat = {
  * there `playedSeat` decides.
  */
 type Lineup = {
+	clockTeams?: string[][];
+	// Only compute standings for the recent rows, after filtering removed seats.
+	rank?: (
+		id: Id<"sessionParticipants">,
+		players: Set<string>,
+	) => Placement | null | Promise<Placement | null>;
 	seats: LineupSeat[];
 	winners: number[];
 	decided: boolean;
-	coopResult?: "won" | "lost";
-	timelineScores?: { participantId?: string; score: number }[];
-	teamScores?: number[];
-	off?: { white: number; black: number };
 	/** The card or dice table, for its game and Yatzy totals. */
 	table: Doc<"cardGameStates"> | null;
 };
@@ -385,6 +392,7 @@ async function lineupOf(
 			const winners = [...(table.game?.winners ?? [])];
 			return {
 				seats: table.seats,
+				rank: (id, kept) => tablePlacement(table, id, kept),
 				winners,
 				decided: winners.length > 0,
 				table,
@@ -394,22 +402,28 @@ async function lineupOf(
 			const state = await findGameState(ctx, "hitster", session._id);
 			if (!state) return null;
 			// A co-op team names no winner: its result is the whole team's.
-			return {
-				timelineScores: state.timelines.map((row) => ({
-					participantId: row.participantId,
-					score: row.cardIds.length,
-				})),
-				...(state.coopResult
-					? {
-							coopResult: state.coopResult,
-							...ofPlayers(
-								state.turnOrder,
-								() => state.coopResult === "won",
-								state.coopResult === "lost",
-							),
-						}
-					: ofPlayers(state.turnOrder, namedWinner)),
-			};
+			return state.coopResult
+				? ofPlayers(
+						state.turnOrder,
+						() => state.coopResult === "won",
+						state.coopResult === "lost",
+					)
+				: {
+						...ofPlayers(state.turnOrder, namedWinner),
+						rank: (id, players) => {
+							const rows = state.timelines.flatMap(
+								({ participantId, cardIds }) =>
+									participantId && players.has(participantId)
+										? [{ participantId, cardIds }]
+										: [],
+							);
+							// The deck-empty result compares cards only. Tokens do not break ties.
+							return placement(
+								rows.map((row) => row.cardIds.length),
+								rows.findIndex((row) => row.participantId === id),
+							);
+						},
+					};
 		}
 		case "backgammon":
 		case "chess":
@@ -419,22 +433,43 @@ async function lineupOf(
 				duel && (await findGameState(ctx, duel.gameType, session._id));
 			if (!duel || !state) return null;
 			const columns = state as unknown as Record<string, string | undefined>;
-			return {
-				off: "off" in state ? state.off : undefined,
-				...ofPlayers(
-					duel.seats.flatMap((seat) => columns[`${seat}ParticipantId`] ?? []),
-					namedWinner,
-				),
-			};
+			return ofPlayers(
+				duel.seats.flatMap((seat) => columns[`${seat}ParticipantId`] ?? []),
+				namedWinner,
+			);
 		}
 		case "live-quiz": {
 			// Who answered: its host only asks, also when the hosting moved.
+			const quiz = await findGameState(ctx, "live-quiz", session._id);
 			const { players, winners } = await finishedQuizOutcome(
 				ctx,
 				session,
-				await findGameState(ctx, "live-quiz", session._id),
+				quiz,
 			);
-			return ofPlayers(players, (id) => winners.includes(id));
+			return {
+				...ofPlayers(players, (id) => winners.includes(id)),
+				rank: async (id, kept) => {
+					if (!winners.length) return null;
+					let standings = quiz?.standings;
+					// Between saving the answering players and saving totals, quizzes
+					// only kept the roster. Bound this fallback across the 20 recent rows.
+					if (!standings && quiz?.players) {
+						const answers = await ctx.db
+							.query("liveQuizAnswers")
+							.withIndex("by_session", (q) => q.eq("sessionId", session._id))
+							.take(501);
+						if (answers.length > 500) return null;
+						standings = summarizeScores(answers).ranking;
+					}
+					const rows =
+						standings?.filter((row) => kept.has(row.participantId)) ?? [];
+					if (rows.length !== kept.size) return null;
+					return placement(
+						rows.map((row) => row.score),
+						rows.findIndex((row) => row.participantId === id),
+					);
+				},
+			};
 		}
 		case "bluff-dice": {
 			const state = await findGameState(ctx, "bluff-dice", session._id);
@@ -446,7 +481,15 @@ async function lineupOf(
 			// has only who was still on a team at the end.
 			return (
 				state && {
-					teamScores: state.scores,
+					clockTeams: Array.from({ length: state.teamCount }, (_, team) =>
+						teamMembers(state, team).map((member) => member.participantId),
+					),
+					rank: (id) =>
+						placement(
+							state.scores,
+							state.members.find((member) => member.participantId === id)
+								?.team ?? -1,
+						),
 					...ofPlayers(
 						[
 							...(state.played ?? []),
@@ -579,68 +622,27 @@ const rosterPlayerValidator = v.object({
 	won: v.boolean(),
 });
 
-/** Only public final totals leave the server. Use the same views as the live tables. */
-function tableStandings(table: Lineup["table"]) {
-	if (!table?.game || table.status !== "finished") return [];
-	const { gameId, options, game } = table;
-	let scores: number[];
-	let lowWins = false;
-	if (isDiceGameId(gameId)) {
-		const view = viewDiceGame(getDiceGame(gameId), options, game, null);
-		switch (view.family) {
-			case "scoresheet":
-				scores = view.sheets.map((sheet) => sheet.total);
-				break;
-			case "pushluck":
-				scores = view.scores;
-				break;
-			case "bidding":
-				// Eliminated players all have zero dice. The later round ranks higher.
-				return rankedResults(
-					view.outIn.map((round, seat) => ({ seat, score: round ?? Infinity })),
-				).map((row) => ({ ...row, score: view.diceCounts[row.seat] }));
-			case "mexen":
-				lowWins = view.scoring === "points";
-				if (!lowWins)
-					return rankedResults(
-						view.livesLeft.map((lives, seat) => ({
-							seat,
-							score: lives > 0 ? Infinity : view.eliminated.indexOf(seat),
-						})),
-					).map((row) => ({ ...row, score: view.livesLeft[row.seat] }));
-				scores = view.penalties;
-				break;
-		}
-	} else if (isCardGameId(gameId)) {
-		const definition = getCardGame(gameId);
-		const rules = resolvedRules(definition, options, table.seats.length);
-		const view = viewCardGame(definition, options, game, null);
-		scores = view.family === "shedding" ? view.handCounts : view.totals;
-		lowWins =
-			view.family === "shedding" ||
-			view.family === "rummy" ||
-			(rules.family === "tricks" && !rules.rules.highWins);
-	} else return [];
-	return rankedResults(
-		scores.map((score, seat) => ({ seat, score })),
-		lowWins,
-	);
-}
-
 /**
  * Who played a finished game and who won it, computers included, for its
  * results page. Null for a session that does not exist or is still on.
  * Deliberately public, as every game's own bundle: whoever holds the session
- * id sees only public game results.
+ * id sees its names, avatars and winners, nothing of anyone's account.
  */
 async function resultDetailsOf(ctx: QueryCtx, sessionId: Id<"gameSessions">) {
 	const session = await ctx.db.get(sessionId);
 	if (session?.status !== "completed") return null;
 	const lineup = await lineupOf(ctx, session);
+	const players = await rosterOf(ctx, session, lineup);
+	// Only expose team membership for people still visible in the roster.
+	const visible = new Set<string | null>(
+		players.map((player) => player.participantId),
+	);
 	return {
-		session,
-		lineup,
-		players: await rosterOf(ctx, session, lineup),
+		clockTeams: lineup?.clockTeams?.map((ids) =>
+			ids.filter((id) => visible.has(id)),
+		),
+		variant: lineup?.table?.gameId ?? null,
+		players,
 	};
 }
 
@@ -649,63 +651,12 @@ export const resultDetails = query({
 	returns: v.union(
 		v.null(),
 		v.object({
+			clockTeams: v.optional(v.array(v.array(v.string()))),
 			variant: v.union(v.string(), v.null()),
-			coopResult: v.union(v.literal("won"), v.literal("lost"), v.null()),
-			elapsedSeconds: v.optional(v.number()),
-			off: v.optional(v.object({ white: v.number(), black: v.number() })),
-			teamScores: v.optional(v.array(v.number())),
-			sharedCards: v.optional(v.number()),
-			players: v.array(
-				v.object({
-					...rosterPlayerValidator.fields,
-					rank: v.optional(v.number()),
-					score: v.optional(v.number()),
-				}),
-			),
+			players: v.array(rosterPlayerValidator),
 		}),
 	),
-	handler: async (ctx, { sessionId }) => {
-		const details = await resultDetailsOf(ctx, sessionId);
-		if (!details) return null;
-		const { players, lineup, session } = details;
-		const board =
-			session.gameType === "sudoku"
-				? await findGameState(ctx, "sudoku", sessionId)
-				: null;
-		const timelines = rankedResults(
-			(lineup?.timelineScores ?? []).filter((row) =>
-				players.some((player) => player.participantId === row.participantId),
-			),
-		);
-		const standings = tableStandings(lineup?.table ?? null);
-		return {
-			variant: lineup?.table?.gameId ?? null,
-			coopResult: lineup?.coopResult ?? null,
-			elapsedSeconds:
-				board?.status === "completed" ? board.elapsedSeconds : undefined,
-			off: lineup?.off,
-			teamScores: lineup?.teamScores,
-			sharedCards: lineup?.timelineScores?.find((row) => !row.participantId)
-				?.score,
-			players: players.map(
-				(player): RosterPlayer & { rank?: number; score?: number } => {
-					const place =
-						timelines.find(
-							(row) => row.participantId === player.participantId,
-						) ??
-						standings.find(({ seat }) => {
-							const entry = lineup?.seats[seat];
-							return player.participantId
-								? entry?.participantId === player.participantId
-								: entry?.botIndex === player.botIndex;
-						});
-					return place
-						? { ...player, rank: place.rank, score: place.score }
-						: player;
-				},
-			),
-		};
-	},
+	handler: (ctx, { sessionId }) => resultDetailsOf(ctx, sessionId),
 });
 
 // Installed phone builds consume the roster as an array.
@@ -810,11 +761,19 @@ export const overview = query({
 			.order("desc")
 			.first();
 		return {
+			userId,
 			since: first?._creationTime ?? null,
 			stats: buildProfileStats(rows, best?.streak ?? 0),
 			recent: await Promise.all(
 				recent.map(async ({ session, seat, lineup, won, hosted, seconds }) => {
 					const roster = await rosterOf(ctx, session, lineup);
+					const kept = new Set<string>(
+						roster.flatMap((player) => player.participantId ?? []),
+					);
+					const place =
+						hosted || roster.length < 3
+							? null
+							: await lineup?.rank?.(seat._id, kept);
 					const others = roster
 						.filter((player) => player.participantId !== seat._id)
 						.map(({ name, botIndex, avatar, hue }) => ({
@@ -827,6 +786,7 @@ export const overview = query({
 						sessionId: session._id,
 						gameType: session.gameType,
 						variant: lineup?.table?.gameId ?? null,
+						...(place ? { placement: place } : {}),
 						endedAt: finishedAt({ session }),
 						result: hosted
 							? ("hosted" as const)

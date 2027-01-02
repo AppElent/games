@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing sign-in, sign-up, account, theme sync, or how the Clerk session reaches Convex.
-version: 1.11.0
+version: 1.13.0
 status: current
 ---
 
@@ -205,8 +205,35 @@ every Convex call. The UI in `src/lib/auth` is copied from the shared
   stays, the purge deletes those too. It checks the Svix signature against
   `CLERK_WEBHOOK_SECRET` within five minutes of the delivery's timestamp
   (`convex/lib/clerkWebhook.ts`): missing headers get 400, a bad or stale signature
-  401, an unset secret 500, all with no side effects. Other event types and repeat
-  deliveries return 200 and do nothing. An open game does not hold back this purge.
+  401, an unset secret 500, all with no side effects. Event types it does not
+  handle, and repeat `user.deleted` deliveries, return 200 and do nothing (session
+  ends: next item). An open game does not hold back this purge.
+- The same route's `session.ended`, `session.removed` and `session.revoked` (APP-2328)
+  delete that account's push registrations (`pushTokens`) made under that Clerk
+  session (`push.forgetSession`), so a phone signed out on another device or revoked
+  in the account portal stops getting pushes even if the app never opens again. The
+  phone names its session when it registers (`push.registerDevice`'s `sessionId`;
+  the shared `convex` token carries none), and it only ever labels the caller's own
+  row. The server checks only its shape, not that it is the caller's real session:
+  a client that names another session id keeps its row past its own session's end.
+  That harms only the caller's own account, so no server-verified binding is built
+  (APP-2347): a JWT template such as `convex` cannot carry session-bound claims, so
+  it would need every AppElent app to send Clerk's session token (which has `sid`,
+  customised with Convex's audience) instead, or a Clerk Backend API call on each
+  registration. An ended session then stays closed for five minutes
+  (`pushEndedSessions`, `ENDED_SESSION_WINDOW_MS`, a little over Clerk's 60-second
+  token life plus clock skew): a registration naming it in that time, after the
+  webhook, stores nothing and gets a release key that matches no row. A
+  registration without a session (a build before APP-2328) is not held back.
+  `push.sweepEndedSession` deletes the marker when the window ends; the job takes
+  only the marker's id. A row from a build that sent no session goes on any session
+  end of its account; a phone still signed in registers again when it next opens. A
+  session event without `data.id` or `data.user_id` gets 400. Every other session
+  end, including one that matches no rows, another account's session id or a repeat,
+  writes the marker for that account and session or restarts its window; it deletes
+  no other account's rows, and a repeat deletes only a row an old build registered
+  without a session in between. The Clerk endpoint must be
+  subscribed to these three events besides `user.deleted`.
 - "Download my data" on `/account` (`src/components/account/ExportData.tsx`) and the
   app's Profile run the same steps, `@arcadeclub/core/account-export`: every page of
   `account.exportMyData` (what each table exports: `convex/lib/accountExport.ts`),

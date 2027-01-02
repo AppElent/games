@@ -1,7 +1,7 @@
 ---
 type: runbook
 description: Read when adding, changing or debugging an environment variable, or deploying to an Arcade Club environment.
-version: 4.3.0
+version: 4.5.0
 ---
 
 # Environment contract
@@ -109,15 +109,16 @@ Deployed environments read values from their destination, never from a
 - `dev`: the build values and the `dev:` Convex deploy key (`convex-deploy-key` in
   Infisical `dev`) land in the `dev` GitHub Environment, whose only deployment branch
   is `main`. `convex-dev.yml` reads the key to push `main`'s functions to
-  `zany-parakeet-507` ([deploy](deploy.md#workflows)); no workflow deploys the
-  `games-dev` Worker. The key never lands in `local`: a deploy key in `.env.local`
+  `zany-parakeet-507` ([deploy](deploy.md#workflows)); `worker-dev.yml` reads the
+  build values and the Cloudflare token and account id to publish `main`'s web app
+  to the `games-dev` Worker. The key never lands in `local`: a deploy key in `.env.local`
   makes the local Convex guard deny every Convex command.
 
 Local deploys and over-the-air publishes take their values from Infisical through
 `env:exec`, which writes nothing:
 
 ```sh
-pnpm deploy:dev          # fallback (CI keeps dev Convex on main): push Convex to zany-parakeet-507, build games-dev (CLOUDFLARE_ENV=dev), wrangler deploy
+pnpm deploy:dev          # fallback (CI keeps dev Convex and games-dev on main): push Convex to zany-parakeet-507, build games-dev (CLOUDFLARE_ENV=dev), wrangler deploy
 pnpm deploy:staging      # same as a merge: staging Convex + build (CLOUDFLARE_ENV=staging), wrangler deploy
 pnpm deploy:production   # same as a production run: convex deploy + build, wrangler deploy
 pnpm mobile:update:preview
@@ -139,7 +140,8 @@ it Convex never validates the Clerk JWT and `ctx.auth.getUserIdentity()` silentl
 returns `undefined`.
 
 `CLERK_WEBHOOK_SECRET` (Infisical `clerk-webhook-secret`, optional) is the Svix signing
-secret of the Clerk `user.deleted` endpoint at `<deployment>.convex.site/clerk/webhook`:
+secret of the Clerk endpoint at `<deployment>.convex.site/clerk/webhook`, subscribed to
+`user.deleted`, `session.ended`, `session.removed` and `session.revoked`:
 the development instance's endpoint for `dev`, the production instance's for
 `production`. Without it the route answers 500 and purges nothing. Production waits
 for Eric's go.

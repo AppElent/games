@@ -8,7 +8,7 @@ export const party = {
 		eyebrow: "Party game",
 		eyebrowTeams: "Team party game",
 		hostRoom: "Host a room",
-		logInToHost: "Log in to host",
+		signInToHostNow: "Sign in to host right now",
 		joinWithCode: "Join with a code",
 		howItWorks: "How a game goes",
 		howToPlay: "How to play",
@@ -28,7 +28,7 @@ export const party = {
 		sampleTv: "Example",
 		hitster: {
 			pitch:
-				"Hear a song, guess the year, and slot it into your timeline. The first to ten cards in the right order wins the night.",
+				"Hear a song, guess the year, and slot it into your timeline. The first to complete their timeline wins the night: ten cards by default, or as many as the host sets.",
 			players: "2–10 players",
 			length: "20–40 min",
 			steps: {

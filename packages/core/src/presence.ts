@@ -3,19 +3,24 @@
  * a heartbeat (`sessions.heartbeat`), and a seat that has sent none for a while
  * counts as away.
  */
-import type { GameType } from "./games";
+import { GAME_SESSION_POLICY, type GameType } from "./games";
 
 /**
- * The games whose screens send that heartbeat, on web and the phone. In the
- * others a seat's `lastSeen` is only when its player joined or came back, so
- * it says nothing about whether they are still there.
+ * The games whose screens send that heartbeat, on web and the phone: every
+ * game played with others online. A solo game's seat is never anyone's room.
+ * A new shared game's screens must send it too (`useRoomPresence` or `useDuel`
+ * on web, `useHeartbeat` on the phone), or friends see a stale room.
  */
-export const GAMES_WITH_HEARTBEAT: ReadonlySet<GameType> = new Set([
-	"hitster",
-	"card-games",
-	"dice-games",
-	"beat-the-clock",
-]);
+export const GAMES_WITH_HEARTBEAT: ReadonlySet<GameType> = new Set(
+	(
+		Object.entries(GAME_SESSION_POLICY) as [
+			keyof typeof GAME_SESSION_POLICY,
+			{ joinMode: string },
+		][]
+	)
+		.filter(([, policy]) => policy.joinMode !== "solo")
+		.map(([game]) => game),
+);
 
 /** How often an open screen says its player is still there. */
 export const HEARTBEAT_MS = 20_000;

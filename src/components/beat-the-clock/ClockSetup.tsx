@@ -65,7 +65,7 @@ export function ClockSetup() {
 						</h1>
 					</div>
 				</header>
-				<HostGate>
+				<HostGate game="beat-the-clock">
 					<fieldset className="flex flex-col gap-2">
 						<legend className="mb-2 text-xs font-bold uppercase tracking-wide text-[var(--club-muted)]">
 							{copy.settings.pack}

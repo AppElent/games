@@ -38,12 +38,16 @@ export const COUNT_KEYS: Partial<Record<TableNames, string>> = {
 	contentDrafts: "drafts",
 	quizSets: "quizSets",
 	sudokuDailyResults: "dailySudokus",
+	sudokuInputSettings: "sudokuInputSettings",
 	playerProfiles: "profile",
 	friendLinks: "friends",
 	blocks: "blocks",
 	roomInvites: "invites",
 	friendCodeTries: "friendCodeTries",
 	inviteSends: "inviteSends",
+	pushTokens: "pushDevices",
+	pushSettings: "notificationSettings",
+	pushSends: "notificationSends",
 };
 
 const countValidator = v.object({

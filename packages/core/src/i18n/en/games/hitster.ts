@@ -36,6 +36,10 @@ export const hitster = {
 		timeline: {
 			placeHereShort: "Place here",
 			selectedSpot: "Selected spot",
+			/** A spectator, before lock-in: the gap the active player is on. */
+			lookingHere: "{name} is looking here",
+			lockedHere: "{name} locked in here",
+			gapPosition: "position {position}",
 			placeHere: "Place here (position {position})",
 		},
 		tokens: {
@@ -87,7 +91,8 @@ export const hitster = {
 			wonByName: "{name} wins the card.",
 			nobodyWins: "Nobody wins the card.",
 			stealWonCard: "won the card",
-			stealCorrectTooLate: "correct, but too late",
+			stealCorrectActiveRight: "correct, but {name} was right too",
+			stealCorrectBeaten: "correct, but an earlier steal won",
 			stealMissed: "missed",
 			stealByLine: "Steal by {name}: {result} (−1 token)",
 		},
@@ -155,7 +160,7 @@ export const hitster = {
 		placementLocked: "Placement locked",
 		waitingForHostReveal: "Waiting for the host to reveal the year.",
 		nowPlayingHeading: "Now playing · answers hidden",
-		activePlacingSongLocked: "{name} is placing the song. Placement locked.",
+		activePlacingSongLocked: "{name} locked in their placement.",
 		activePlacingSongListen: "{name} is placing the song. Listen along.",
 		stealClaimLocked: "Steal claim locked. The reveal decides.",
 		stealButton: "Think they're wrong? Steal for 1 token",

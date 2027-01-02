@@ -2,7 +2,8 @@
  * How a player enters things on a Sudoku board, beyond the board itself:
  * which entry modes a second tap on the selected cell steps through, where
  * corner notes sit in a cell, and how far hints go. The web and the phone app keep these per
- * device and read them back through `normalizeSudokuInputSettings`.
+ * device and read them back through `normalizeSudokuInputSettings`; a signed-in
+ * player's also follow them across devices (`sudoku-input-sync.ts`).
  */
 import { digitsInMask } from "./sudoku";
 import type { SudokuInputMode } from "./sudoku-board";

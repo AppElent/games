@@ -1,4 +1,5 @@
 import type { AvatarMotif, PlayerHue } from "@arcadeclub/core/avatars";
+import { resultGroups } from "@arcadeclub/core/profile-text";
 import { useQuery } from "convex/react";
 import { Download, Trophy } from "lucide-react";
 import { Avatar } from "#/components/profile/Avatar";
@@ -21,19 +22,21 @@ export type ReportPlayer = {
 	avatar: AvatarMotif | null;
 	hue: PlayerHue | null;
 	won: boolean;
-	rank?: number;
-	score?: number;
 };
 
 /**
- * Quiz answers have their own report. Other games use the finished roster
- * with final scores when the game kept them.
+ * A finished session's report under the results header. Only the live quiz
+ * keeps scores, from its answers, and ranks them; every other game lists who
+ * played in seat order, the computer at a card or dice table too, and marks
+ * who won.
  */
 export function SessionReport({
 	session,
 	participants,
 	players,
+	clockTeams,
 }: {
+	clockTeams?: string[][];
 	session: Pick<Doc<"gameSessions">, "_id" | "gameType" | "endedAt">;
 	participants: ResultParticipant[];
 	players: ReportPlayer[];
@@ -45,13 +48,20 @@ export function SessionReport({
 			participants={participants}
 		/>
 	) : (
-		<PlayersSection players={players} />
+		<PlayersSection players={players} clockTeams={clockTeams} />
 	);
 }
 
-function PlayersSection({ players }: { players: ReportPlayer[] }) {
+/** Who played a game that keeps no scores, unranked, its winners marked. */
+function PlayersSection({
+	players,
+	clockTeams,
+}: {
+	players: ReportPlayer[];
+	clockTeams?: string[][];
+}) {
 	const messages = useMessages();
-	if (players.length === 0) {
+	if (!clockTeams && players.length === 0) {
 		return (
 			<section className="club-panel rounded-lg p-5 text-[var(--club-muted)]">
 				{messages.common.results.noScores}
@@ -63,34 +73,40 @@ function PlayersSection({ players }: { players: ReportPlayer[] }) {
 			<h2 className="mb-3 club-panel-heading">
 				{messages.common.results.players}
 			</h2>
-			<ul className="space-y-2">
-				{players.map((player, index) => (
-					<li
-						key={player.participantId ?? `bot-${index}`}
-						className="flex items-center justify-between gap-3 rounded-md bg-[var(--club-line)] px-4 py-2.5"
-					>
-						<span className="flex min-w-0 items-center gap-2 font-bold text-[var(--club-text)]">
-							{player.rank !== undefined && <span>{player.rank}</span>}
-							<Avatar
-								name={player.name}
-								avatar={player.avatar}
-								hue={player.hue}
-								size={24}
-							/>
-							<span className="truncate">{player.name}</span>
-						</span>
-						{player.score !== undefined && (
-							<strong className="ml-auto tabular-nums">{player.score}</strong>
-						)}
-						{player.won ? (
-							<span className="inline-flex shrink-0 items-center gap-1.5 text-sm font-bold text-[var(--club-amber)]">
-								<Trophy className="h-4 w-4" aria-hidden />
-								{messages.profile.me.result.won}
-							</span>
-						) : null}
-					</li>
-				))}
-			</ul>
+			{resultGroups(
+				players,
+				clockTeams,
+				messages.games.beatTheClock.teams,
+				messages.common.results.unknownTeam,
+			).map((group) => (
+				<div key={group.title} className="space-y-2 mb-3">
+					{group.title && <h3 className="font-bold">{group.title}</h3>}
+					<ul className="space-y-2">
+						{group.players.map((player, index) => (
+							<li
+								key={player.participantId ?? `bot-${index}`}
+								className="flex items-center justify-between gap-3 rounded-md bg-[var(--club-line)] px-4 py-2.5"
+							>
+								<span className="flex min-w-0 items-center gap-2 font-bold text-[var(--club-text)]">
+									<Avatar
+										name={player.name}
+										avatar={player.avatar}
+										hue={player.hue}
+										size={24}
+									/>
+									<span className="truncate">{player.name}</span>
+								</span>
+								{player.won ? (
+									<span className="inline-flex shrink-0 items-center gap-1.5 text-sm font-bold text-[var(--club-amber)]">
+										<Trophy className="h-4 w-4" aria-hidden />
+										{messages.profile.me.result.won}
+									</span>
+								) : null}
+							</li>
+						))}
+					</ul>
+				</div>
+			))}
 		</section>
 	);
 }

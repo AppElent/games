@@ -1,10 +1,14 @@
 /**
  * Whose turn it is, the dice, what to do next and the turn's actions. Sits
  * under the board in portrait and beside it in landscape.
+ *
+ * Beside the board on a landscape phone with large text, the message and the
+ * stake wrap over several lines and would push the actions below the fold, so
+ * the actions come straight after the heading there (APP-2325).
  */
 import type { BackgammonColor } from "@arcadeclub/core/backgammon";
 import { type ReactNode, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, useWindowDimensions, View } from "react-native";
 import {
 	backgammonColors as board,
 	radius,
@@ -13,14 +17,18 @@ import {
 	useThemedStyles,
 } from "../../../theme";
 import { AppText } from "../../../ui/text";
+import { useSpokenChange } from "../../../ui/use-spoken-change";
 import { DiceRow } from "../board/dice-row";
 
 const NARROW_WIDTH = 300;
+/** Above the largest standard iOS text size (1.35), from the first accessibility size. */
+const LARGE_TEXT_SCALE = 1.5;
 
 export function TurnPanel({
 	color,
 	heading,
 	message,
+	detail,
 	dice,
 	used,
 	children,
@@ -28,15 +36,27 @@ export function TurnPanel({
 	color: BackgammonColor;
 	heading: string;
 	message: string | null;
+	/** A standing fact under the message, such as the cube's stake and owner. */
+	detail?: string;
 	dice: number[];
 	used: boolean[];
 	children?: ReactNode;
 }) {
 	const styles = useThemedStyles(createStyles);
+	useSpokenChange(heading);
+	useSpokenChange(message);
 	const [narrow, setNarrow] = useState(false);
+	const window = useWindowDimensions();
+	const actionsFirst =
+		window.width > window.height && window.fontScale >= LARGE_TEXT_SCALE;
 	// Beside the heading, doubles (or any dice in a narrow column) would squeeze it onto two lines.
 	const diceOwnRow = dice.length > 2 || (narrow && dice.length > 0);
 	const diceRow = <DiceRow dice={dice} used={used} size={32} />;
+	const actions = children ? (
+		<View style={styles.actions} testID="bg-actions">
+			{children}
+		</View>
+	) : null;
 	return (
 		<View
 			style={styles.panel}
@@ -63,12 +83,18 @@ export function TurnPanel({
 				{diceOwnRow ? null : diceRow}
 			</View>
 			{diceOwnRow ? diceRow : null}
+			{actionsFirst ? actions : null}
 			{message ? (
 				<AppText variant="secondary" accessibilityLiveRegion="polite">
 					{message}
 				</AppText>
 			) : null}
-			{children ? <View style={styles.actions}>{children}</View> : null}
+			{detail ? (
+				<AppText variant="caption" testID="bg-cube">
+					{detail}
+				</AppText>
+			) : null}
+			{actionsFirst ? null : actions}
 		</View>
 	);
 }

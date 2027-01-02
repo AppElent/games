@@ -25,7 +25,7 @@ function HitsterNewPage() {
 			<p className="mb-6 max-w-2xl text-[var(--club-muted)]">
 				{hitster.newGame.intro}
 			</p>
-			<HostGate>
+			<HostGate game="hitster">
 				<HitsterSetupForm />
 			</HostGate>
 		</FullscreenGamePage>

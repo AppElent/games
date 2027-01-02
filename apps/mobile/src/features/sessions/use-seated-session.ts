@@ -26,6 +26,7 @@ export function useSeatedSession(sessionId: string) {
 		sessionId: id,
 		participantId: held,
 		guestId,
+		supportsDoublingCube: true,
 	});
 	// A seat the server turned away (a kick) stays the answer to "who was I".
 	const [known, setKnown] = useState(held);

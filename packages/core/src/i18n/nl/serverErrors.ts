@@ -23,6 +23,12 @@ export const serverErrors = {
 		"Eerst komt iedereen aan de beurt: houd twee kaarten over.",
 	cardsCannotReturnDiscard: "Je mag de kaart die je net pakte niet afleggen.",
 	cardsStockOnly: "In dit spel pak je alleen van de trekstapel.",
+	cardsDiscardMustBeUsed:
+		"Je mag de aflegkaart alleen pakken als je hem deze beurt in een groep of rij legt.",
+	cardsUseDiscardFirst:
+		"Leg de kaart die je van de aflegstapel pakte in een groep of rij voordat je aflegt.",
+	cardsKeepDiscardUsable:
+		"Dan kun je de kaart die je van de aflegstapel pakte nergens meer in een groep of rij kwijt.",
 	cardsDiscardEmpty: "De aflegstapel is leeg.",
 	cardsUnknownOption: "Die huisregel bestaat niet.",
 	cardsOptionsClash: "Kies maar één van die huisregels.",
@@ -40,6 +46,8 @@ export const serverErrors = {
 		"Kleur bekennen: je hebt nog een kaart van de gevraagde kleur.",
 	cardsMustOpenWith: "De ronde moet met de startkaart beginnen.",
 	cardsLeadNotBroken: "Met die kleur mag je pas uitkomen als hij gebroken is.",
+	cardsNoPointsFirstTrick:
+		"Geen strafkaarten in de eerste slag: speel een andere kaart.",
 	cardsNotPassing: "Er valt nu niets door te geven.",
 	cardsAlreadyPassed: "Je hebt je kaarten al doorgegeven.",
 	cardsPassCount: "Kies precies {count} kaarten om door te geven.",
@@ -56,6 +64,13 @@ export const serverErrors = {
 	cardsSwapTooLate: "Te laat: de eerste kaart is al gespeeld.",
 	cardsHandNotSwappable: "Deze hand mag je niet ruilen.",
 	cardsStockEmpty: "Er zijn geen kaarten meer voor een nieuwe hand.",
+	cardsLookFirst: "Bekijk eerst je kaarten.",
+	cardsAlreadyLooked: "Je hebt je kaarten al bekeken.",
+	cardsNotFourOfAKind: "Dat zijn geen vier gelijke.",
+	cardsWitteWasTooLate: "Te laat voor een witte was: de ronde is begonnen.",
+	cardsAlreadyShown: "Er is deze ronde al een hand getoond.",
+	cardsHandChanged:
+		"De kaarten zijn veranderd voordat je claim aankwam; kijk opnieuw.",
 	cardsNotCallingTrump: "De troef is al gekozen.",
 	cardsCallTrumpFirst: "Eerst moet de troef gekozen worden.",
 	cardsMustChooseTrump: "Je moet een troef kiezen.",
@@ -81,7 +96,15 @@ export const serverErrors = {
 	diceSpotOnOff: "Aan deze tafel speel je niet met precies goed.",
 	cardsKnockTooHigh:
 		"Kloppen mag met {limit} of minder; dit laat {deadwood} over.",
+	cardsGinOnly: "Deze ronde mag alleen gin; dit laat {deadwood} over.",
+	cardsNoBigGin: "Aan deze tafel wordt geen big gin gespeeld.",
+	cardsNotBigGin: "Voor big gin moeten alle elf kaarten in combinaties zitten.",
 	cardsAfterKnock: "Er is geklopt: alleen aanleggen kan nog.",
+	cardsNoUpcard: "De open kaart is niet meer te pakken.",
+	cardsUpcardFirst: "Pak eerst de open kaart of pas.",
+	cardsUpcardPassed:
+		"Jullie pasten allebei voor de open kaart: pak van de trekstapel.",
+	cardsKnockMeldsInvalid: "Die combinaties passen niet bij je hand.",
 	cardsNoKnock: "Er is nog niet geklopt.",
 	signInRequired: "Inloggen vereist.",
 	accountChanged:
@@ -107,6 +130,10 @@ export const serverErrors = {
 	accountDeleteAgain:
 		"Je Arcade Club-gegevens zijn verwijderd, maar je AppElent-account nog niet. Verwijder je account opnieuw om af te ronden.",
 	signInToHost: "Log in om een spel te hosten.",
+	guestRoomOpen:
+		"Je hebt als gast al een kamer open. Maak die eerst af, of log in om er nog een te starten.",
+	guestHostingFull:
+		"Er hosten nu veel gasten tegelijk. Log in om meteen te hosten.",
 	guestIdInvalid:
 		"Je gastprofiel op dit apparaat is ongeldig. Laad opnieuw en probeer het nog eens.",
 	friendCodeTooMany:
@@ -118,6 +145,8 @@ export const serverErrors = {
 		"Je kunt alleen vrienden uitnodigen en mensen met wie je speelde.",
 	inviteRemoved: "Die speler is uit deze kamer verwijderd.",
 	inviteTooMany: "Je stuurde dit uur al 10 uitnodigingen. Probeer het later.",
+	pushTokenInvalid:
+		"Deze telefoon kon niet worden ingesteld voor meldingen. Probeer het later.",
 	inviteNotHost: "Alleen de host kan spelers voor deze kamer uitnodigen.",
 	signInToJoin: "Log in om mee te doen met dit spel.",
 	sessionNotFound: "Dit spel bestaat niet meer.",
@@ -125,6 +154,7 @@ export const serverErrors = {
 	gameUnavailable: "Dit spel is niet meer beschikbaar.",
 	roomNotFound: "Kamer niet gevonden. Controleer de code.",
 	roomLocked: "Deze kamer is vergrendeld door de host.",
+	roomFull: "Deze kamer is vol.",
 	joinCodeFailed: "Kon geen deelnamecode maken.",
 	removedByHost: "De host heeft je uit dit spel verwijderd.",
 	participantNotFound: "Speler niet gevonden in dit spel.",
@@ -159,6 +189,17 @@ export const serverErrors = {
 	rollBeforeEndingTurn: "Gooi eerst voordat je je beurt beëindigt.",
 	movesRemaining: "Je kunt nog een zet doen.",
 	endTurnBeforeRolling: "Beëindig je beurt voordat je opnieuw gooit.",
+	cubeOff: "Dit spel wordt zonder verdubbelingskubus gespeeld.",
+	doublePending: "Er wacht een verdubbeling op antwoord.",
+	answerDoubleFirst: "Neem de verdubbeling eerst aan of geef op.",
+	doubleAfterOpening: "Je kunt verdubbelen zodra de openingsworp is gespeeld.",
+	doubleBeforeRolling: "Je kunt alleen verdubbelen voordat je gooit.",
+	cubeNotYours: "Je tegenstander heeft de kubus.",
+	cubeAtMaximum: "De kubus staat al op 64.",
+	doubleAlreadyAnswered: "Die verdubbeling is al beantwoord.",
+	updateToPlayCube:
+		"Dit spel speelt met de verdubbelingskubus. Werk de app bij om mee te spelen.",
+	noDouble: "Er is geen verdubbeling om op te antwoorden.",
 	enterFromBarFirst: "Breng eerst je schijf van de bar in het spel.",
 	choosePointWithChecker: "Kies een punt met een schijf van jou.",
 	invalidDestination: "Daar kun je niet heen.",

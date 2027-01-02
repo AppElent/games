@@ -3,6 +3,7 @@ import { tableResult } from "@arcadeclub/core/game-result";
 import { Link } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useRef } from "react";
 import { ResultScreen } from "#/components/games/ResultScreen";
+import { ActionButton } from "#/components/table/ActionButton";
 import { useMessages } from "#/lib/i18n";
 import type { CardTableBundle, CardTableControls } from "./useCardTable";
 
@@ -54,14 +55,13 @@ export function EndOverlay({
 					{children}
 					<div className="end-actions mt-2 flex flex-wrap items-center justify-center gap-2">
 						{table.you !== null ? (
-							<button
-								type="button"
+							<ActionButton
 								className="btn-gold"
-								disabled={controls.pending}
+								pending={controls.pending}
 								onClick={controls.rematch}
 							>
 								{cards.table.playAgain}
-							</button>
+							</ActionButton>
 						) : (
 							<p className="w-full text-sm text-[var(--ivory-muted)]">
 								{cards.table.waitingRematch}

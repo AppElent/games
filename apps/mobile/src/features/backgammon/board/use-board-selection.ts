@@ -27,7 +27,6 @@ import {
 } from "@arcadeclub/core/backgammon";
 import { dropRejectionMessage } from "@arcadeclub/core/backgammon-messages";
 import { useMemo, useRef, useState } from "react";
-import { AccessibilityInfo } from "react-native";
 import { haptics } from "../../../feedback/haptics";
 import { useI18n } from "../../../i18n";
 import { useResetOnChange } from "../../../ui/use-reset-on-change";
@@ -207,8 +206,8 @@ export function useBoardSelection({
 				outcome,
 				state,
 			);
+			// The turn panel shows it in a live region and reads it out on iOS.
 			setNotice(message);
-			AccessibilityInfo.announceForAccessibility(message);
 		}
 		return outcome;
 	};

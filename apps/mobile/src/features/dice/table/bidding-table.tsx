@@ -12,6 +12,7 @@ import {
 import type { BiddingGame } from "@arcadeclub/core/dice/engine";
 import {
 	biddingNews,
+	biddingNewsSince,
 	biddingStandings,
 	biddingStep,
 	bidText,
@@ -19,6 +20,7 @@ import {
 	diceSeatName,
 	revealSentences,
 } from "@arcadeclub/core/dice/table-view";
+import type { TableNews } from "@arcadeclub/core/table-announce";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { haptics } from "../../../feedback/haptics";
@@ -38,6 +40,8 @@ import { Screen } from "../../../ui/screen";
 import { AppText } from "../../../ui/text";
 import { usePresenceNow } from "../../sessions/room/use-presence-now";
 import { CountStepper } from "../../table/setup-fields";
+import { useHeardSeq } from "../../table/use-heard-seq";
+import { useTableAnnouncer } from "../../table/use-table-announcer";
 import { DiceRulesSheet } from "../rules/dice-rules-sheet";
 import { DiceEndPanel } from "./dice-end-panel";
 import { DieFace } from "./die-face";
@@ -49,7 +53,6 @@ import {
 	SpectatorNote,
 	StrengthNote,
 	seatManagement,
-	useAnnounce,
 } from "./table-parts";
 import type { DiceTableBundle, DiceTableControls } from "./use-dice-table";
 
@@ -73,8 +76,9 @@ export function BiddingTable({ game, table, view, controls }: Props) {
 	const text = dice.games[game.id];
 	const [rulesOpen, setRulesOpen] = useState(false);
 	const openRules = useCallback(() => setRulesOpen(true), []);
+	const heardSeq = useHeardSeq(view.events);
 	const news = biddingNews({ dice, locale }, table, view);
-	useAnnounce(news);
+	const spoken = biddingNewsSince({ dice, locale }, table, view, heardSeq);
 
 	return (
 		<>
@@ -95,7 +99,7 @@ export function BiddingTable({ game, table, view, controls }: Props) {
 						controls={controls}
 					/>
 				) : null}
-				<YourCup table={table} view={view} controls={controls} />
+				<YourCup table={table} view={view} controls={controls} news={spoken} />
 				<SpectatorNote table={table} />
 				<StrengthNote table={table} />
 				<Notice message={controls.error} />
@@ -117,7 +121,12 @@ export function BiddingTable({ game, table, view, controls }: Props) {
 }
 
 /** Your own dice and the bid or call you make with them. */
-function YourCup({ table, view, controls }: PanelProps) {
+function YourCup({
+	table,
+	view,
+	controls,
+	news,
+}: PanelProps & { news: TableNews }) {
 	const { t } = useI18n();
 	const dice = t.games.dice;
 	const bidding = dice.bidding;
@@ -156,6 +165,8 @@ function YourCup({ table, view, controls }: PanelProps) {
 							name: diceSeatName(dice, table, view.turn),
 						});
 
+	useTableAnnouncer(news, status);
+
 	return (
 		<Card>
 			<View style={styles.tray}>
@@ -165,7 +176,6 @@ function YourCup({ table, view, controls }: PanelProps) {
 				{status ? (
 					<AppText
 						variant="heading"
-						accessibilityLiveRegion="polite"
 						style={mine ? { color: tokens.accent } : undefined}
 						testID="dice-turn"
 					>

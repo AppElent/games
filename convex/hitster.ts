@@ -2,6 +2,7 @@ import {
 	getHitsterModeConfig,
 	HITSTER_SPARE_TRACKS,
 	HITSTER_TARGET_CARDS_RANGE,
+	hitsterLivePreview,
 	hitsterPlayerView,
 } from "@arcadeclub/core/hitster";
 import {
@@ -15,6 +16,7 @@ import {
 	advanceHitsterRound,
 	startHitsterGame,
 } from "@arcadeclub/core/hitster-round";
+import { isRemovedParticipant } from "@arcadeclub/core/sessions";
 import { type ObjectType, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
@@ -29,6 +31,7 @@ import {
 	loadSession,
 	reopenSession,
 	requireHost,
+	requireNotCancelled,
 	requireOwnParticipant,
 	seatArgs,
 	startSession,
@@ -47,6 +50,7 @@ async function getSessionAndState(
 	sessionId: Id<"gameSessions">,
 ) {
 	const session = await loadSession(ctx, "hitster", sessionId);
+	requireNotCancelled(session);
 	const state = await findGameState(ctx, "hitster", sessionId);
 	return { session, state };
 }
@@ -156,7 +160,12 @@ function dealGame(
 			players.map((player) => player._id),
 		),
 	);
-	return { ...dealt, roundStartedAt: now, updatedAt: now };
+	return {
+		...dealt,
+		previewGap: undefined,
+		roundStartedAt: now,
+		updatedAt: now,
+	};
 }
 
 export const start = mutation({
@@ -230,8 +239,66 @@ export const submitGuess = mutation({
 				yearGuess: args.yearGuess,
 				submittedAt: Date.now(),
 			},
+			previewGap: undefined,
 			updatedAt: Date.now(),
 		});
+	},
+});
+
+/**
+ * The active player, before lock-in: the gap they are considering, so
+ * spectators can follow it. Never a guess: it scores nothing and opens no
+ * steal. `turnStartedAt` names the turn (its `roundStartedAt`); a write for
+ * another turn, or after lock-in or the reveal, arrives late and is dropped.
+ * `dropIndex` left out clears the preview.
+ */
+export const previewGap = mutation({
+	args: {
+		...seatArgs,
+		turnStartedAt: v.number(),
+		dropIndex: v.optional(v.number()),
+	},
+	returns: v.null(),
+	handler: async (ctx, args) => {
+		const { state } = await getSessionAndState(ctx, args.sessionId);
+		await requireOwnParticipant(ctx, args);
+		if (
+			state?.phase !== "nowPlaying" ||
+			state.roundStartedAt === undefined ||
+			state.roundStartedAt !== args.turnStartedAt ||
+			state.pendingGuess
+		) {
+			return null;
+		}
+		const view = hitsterPlayerView(state, args.participantId);
+		if (!view.isActive) {
+			throw gameError("notYourTurn");
+		}
+		const timeline = requireTimeline(view);
+		const { dropIndex } = args;
+		if (
+			dropIndex !== undefined &&
+			(!Number.isInteger(dropIndex) ||
+				dropIndex < 0 ||
+				dropIndex > timeline.cardIds.length)
+		) {
+			throw gameError("invalidDropPosition");
+		}
+		if (hitsterLivePreview(state)?.dropIndex === dropIndex) {
+			return null;
+		}
+		await ctx.db.patch(state._id, {
+			previewGap:
+				dropIndex === undefined
+					? undefined
+					: {
+							participantId: args.participantId,
+							turnStartedAt: state.roundStartedAt,
+							dropIndex,
+							updatedAt: Date.now(),
+						},
+		});
+		return null;
 	},
 });
 
@@ -310,7 +377,7 @@ export const reveal = mutation({
 			),
 		);
 		const now = Date.now();
-		const patch = { ...revealed, updatedAt: now };
+		const patch = { ...revealed, previewGap: undefined, updatedAt: now };
 		if (revealed.phase === "finished") {
 			await finishSession(ctx, state, patch, {
 				now,
@@ -340,13 +407,14 @@ export const nextRound = mutation({
 			await finishSession(
 				ctx,
 				state,
-				{ ...next, updatedAt: now },
+				{ ...next, previewGap: undefined, updatedAt: now },
 				{ now, winners: [next.winnerParticipantId] },
 			);
 			return;
 		}
 		await ctx.db.patch(state._id, {
 			...next,
+			previewGap: undefined,
 			roundStartedAt: now,
 			updatedAt: now,
 		});
@@ -385,10 +453,20 @@ export const getBundle = query({
 
 		// Never ship the deck order; hide the mystery card and other players'
 		// written answers until reveal.
-		const { deck, ...shared } = state;
+		const { deck, previewGap: _stored, ...shared } = state;
+		const preview = hitsterLivePreview(state);
 		const publicState = {
 			...shared,
 			deckRemaining: deck.length,
+			// Only the live preview, and none for a removed player's turn.
+			previewGap:
+				preview && !isRemovedParticipant(participants, preview.participantId)
+					? {
+							participantId: preview.participantId,
+							turnStartedAt: preview.turnStartedAt,
+							dropIndex: preview.dropIndex,
+						}
+					: undefined,
 			currentCardId: revealed ? state.currentCardId : undefined,
 			pendingGuess: state.pendingGuess
 				? revealed || state.pendingGuess.participantId === participantId
@@ -399,12 +477,12 @@ export const getBundle = query({
 							submittedAt: state.pendingGuess.submittedAt,
 						}
 				: undefined,
+			// Others learn that someone stole, not where, until the reveal.
 			stealClaims: state.stealClaims.map((claim) =>
 				revealed || claim.participantId === participantId
 					? claim
 					: {
 							participantId: claim.participantId,
-							dropIndex: claim.dropIndex,
 							submittedAt: claim.submittedAt,
 						},
 			),

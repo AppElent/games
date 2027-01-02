@@ -12,6 +12,11 @@ const http = httpRouter();
  * endpoint's Svix signing secret is `CLERK_WEBHOOK_SECRET`; an unsigned or
  * badly signed request changes nothing. Other event types are acknowledged
  * and ignored, so Clerk stops retrying them.
+ *
+ * `session.ended`, `session.removed` and `session.revoked` forget the push
+ * registrations of the phone signed in with that session (APP-2328,
+ * `push.forgetSession`), so a phone signed out elsewhere or revoked in the
+ * account portal gets no more of that account's pushes.
  */
 http.route({
 	path: "/clerk/webhook",
@@ -38,6 +43,12 @@ http.route({
 		if (event.kind === "userDeleted") {
 			await ctx.runMutation(internal.account.purgeDeletedUser, {
 				userId: event.userId,
+			});
+		}
+		if (event.kind === "sessionEnded") {
+			await ctx.runMutation(internal.push.forgetSession, {
+				userId: event.userId,
+				sessionId: event.sessionId,
 			});
 		}
 		return new Response(null, { status: 200 });

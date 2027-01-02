@@ -27,6 +27,7 @@ export function ConfirmDialog({
 }) {
 	const id = useId();
 	const first = useRef<HTMLButtonElement>(null);
+	const box = useRef<HTMLDivElement>(null);
 	useEffect(() => {
 		const opener =
 			document.activeElement instanceof HTMLElement
@@ -35,15 +36,28 @@ export function ConfirmDialog({
 		first.current?.focus();
 		return () => opener?.focus();
 	}, []);
+	// Both buttons disable while it works; the dialog keeps focus meanwhile, so
+	// Escape and Tab still land here and not on a menu behind it.
+	// When it's done, focus goes back to the first choice so Tab still cycles.
+	useEffect(() => {
+		if (busy) box.current?.focus();
+		else if (document.activeElement === box.current) first.current?.focus();
+	}, [busy]);
 	return (
 		<div className="fixed inset-0 z-40 flex items-center justify-center bg-[rgba(2,6,23,0.7)] p-4 backdrop-blur-sm">
 			<div
+				ref={box}
+				tabIndex={-1}
 				role="alertdialog"
 				aria-modal="true"
 				aria-labelledby={`${id}-title`}
 				aria-describedby={`${id}-body`}
 				onKeyDown={(event) => {
-					if (event.key === "Escape" && !busy) onCancel();
+					if (event.key === "Escape") {
+						// Only this dialog answers Escape, not a menu it opened from.
+						event.stopPropagation();
+						if (!busy) onCancel();
+					}
 					if (event.key !== "Tab") return;
 					const buttons = [
 						...event.currentTarget.querySelectorAll<HTMLButtonElement>(
@@ -51,7 +65,11 @@ export function ConfirmDialog({
 						),
 					];
 					const edge = event.shiftKey ? buttons[0] : buttons.at(-1);
-					if (!edge || document.activeElement !== edge) return;
+					if (!edge) {
+						event.preventDefault();
+						return;
+					}
+					if (document.activeElement !== edge) return;
 					event.preventDefault();
 					(event.shiftKey ? buttons.at(-1) : buttons[0])?.focus();
 				}}
@@ -77,7 +95,9 @@ export function ConfirmDialog({
 					>
 						{confirm}
 					</button>
-					<SecondaryButton onClick={onCancel}>{cancel}</SecondaryButton>
+					<SecondaryButton disabled={busy} onClick={onCancel}>
+						{cancel}
+					</SecondaryButton>
 				</div>
 			</div>
 		</div>

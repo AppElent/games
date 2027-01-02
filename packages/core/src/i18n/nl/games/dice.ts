@@ -112,7 +112,10 @@ export const dice = {
 		extra: "Yahtzee-bonus",
 		total: "Totaal",
 		cellLabel: "{category}, {name}: {points}",
-		scoreFor: "{points} punten bij {category}",
+		scoreFor: {
+			one: "{count} punt bij {category}",
+			other: "{count} punten bij {category}",
+		},
 		empty: "Open",
 		winner: "{name} wint!",
 		youWin: "Jij wint!",
