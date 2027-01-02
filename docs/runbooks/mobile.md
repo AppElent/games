@@ -1,7 +1,7 @@
 ---
 type: runbook
 description: Read when running, verifying or building the Arcade Club mobile app (apps/mobile).
-version: 2.5.0
+version: 2.6.0
 ---
 
 # Mobile app
@@ -181,7 +181,7 @@ a skipped "Publish … update" step in the Actions run:
   `v*` tag are older than that commit (checked per platform, so a platform already on
   something newer is left out) (a hand hotfix or a store build is never downgraded), the
   production backend's `/version` reports that commit or a later one, and a
-  production build or update has its runtime. Each skip is a line in the run summary.
+  production build, a production update or a store-release tag has its runtime. Each skip is a line in the run summary.
   The commit's `pnpm install` runs in its own step, "Install production candidate",
   with no secrets in its environment. The job that runs the commit's code can only
   read the repository and persists no git credential; a separate `tag` job, on its
@@ -205,8 +205,21 @@ a skipped "Publish … update" step in the Actions run:
 - GitHub turns off a scheduled workflow after 60 days without repository activity;
   re-enable `Mobile production update` in the Actions tab if that happens. **Store build due**
   means a native change: propose a store release on Eric's decision card (changelog:
-  merged PR titles since the last `v` tag), tag `v<version>` on the build's commit,
-  and never submit without his yes. The release PR sets `expo.version` to the next
+  merged PR titles since the last `v` tag), and never submit without his yes.
+- **Release tag.** EAS never sees a build made on the Mac, so once Eric has released
+  one, tag it: `pnpm mobile:release-tag <build record>`, where the record is the JSON
+  `pnpm builds build` kept next to the build (for example
+  `~/Developer/.builds/games/production/ios/1.1.0(12)-7e210753.json`), then
+  `git push origin v<version>`. The script refuses a dirty build, one that isn't from
+  `origin/main`, or a version that doesn't match that commit's `app.json`. It writes
+  an annotated `v<version>` tag on the build's commit with the line
+  `runtime <platform> <fingerprint>`, and the daily run accepts that runtime when the
+  tag is named for the version in that commit's `app.json`, and the commit is on `main`
+  and at or before the candidate (APP-2260). Anyone who can push tags can make that
+  claim; Eric accepted that, as for a hotfix ref. From then on,
+  the next soaked commit with that runtime publishes. Push the tag only after the
+  release: it opens production updates for that runtime. A cloud build needs no
+  record, because EAS already knows it; tag it `v<version>` by hand. The release PR sets `expo.version` to the next
   `MINOR` after the newest `v` tag (after `v1.0.0`, the first store release is `1.1.0`);
   `fingerprint.config.js` ignores the version, so the bump keeps the runtime.
 - After a production publish, check Sentry for release

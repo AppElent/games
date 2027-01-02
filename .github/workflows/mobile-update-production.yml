@@ -4,7 +4,8 @@ name: Mobile production update
 # (developer-home toolkit/standards/releases.md): the newest commit published to the
 # preview channel at least 24 hours ago, when the app bundle changed since the
 # ota-production tag, the production backend runs that commit or later, and a
-# production build or update has its runtime fingerprint. Otherwise it
+# production build, update or store-release `v` tag has its runtime
+# fingerprint (docs/runbooks/mobile.md, "Release tag"). Otherwise it
 # publishes nothing and the run summary says why; "store build due" means a
 # native change needs a store release, which waits for the owner's decision
 # card. A manual run with `ref` publishes a hotfix branch instead; start it from
