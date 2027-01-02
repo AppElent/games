@@ -16,6 +16,7 @@ import type { ReactNode } from "react";
 import { haptics } from "../../../feedback/haptics";
 import { fmt, useI18n } from "../../../i18n";
 import { Button } from "../../../ui/button";
+import { useSpokenChange } from "../../../ui/use-spoken-change";
 import { ResultScreen } from "../../profile/results/result-screen";
 import { colorLabel } from "./color-label";
 import { TurnPanel } from "./turn-panel";
@@ -62,15 +63,21 @@ export function MatchPanel({
 }) {
 	const { t } = useI18n();
 	const copy = t.games.backgammon;
-	if (winner)
+	const winnerTitle = !winner
+		? null
+		: winner.isYou
+			? copy.waitingRoom.youWon
+			: fmt(copy.waitingRoom.winsTheMatch, { name: winner.name });
+	// The result replaces TurnPanel and has no live region.
+	useSpokenChange(winnerTitle, { liveRegion: false });
+	useSpokenChange(winner && cube ? message : null, { liveRegion: false });
+	if (winner && winnerTitle)
 		return (
 			<ResultScreen
 				result={{
 					game: "backgammon",
 					finalScore: cube && message ? message : backgammonScore(t, turn.off),
-					title: winner.isYou
-						? copy.waitingRoom.youWon
-						: fmt(copy.waitingRoom.winsTheMatch, { name: winner.name }),
+					title: winnerTitle,
 					winners: [winner],
 					celebrate: winner.isYou,
 				}}
