@@ -153,22 +153,23 @@ jobs:
           out="$RUNNER_TEMP/migrations.json"
           before="$RUNNER_TEMP/migrations-before.json"
           err="$RUNNER_TEMP/migrations.err"
-          # Why a call failed, from the CLI's stderr. Only lines that match
-          # known CLI and transport errors (auth, deploy key, missing function,
-          # network) are shown: stderr also carries server logs and thrown
-          # exceptions, which may hold user data.
+          # Why a call failed, as a fixed message per kind of CLI error.
+          # stderr also carries server logs and thrown exceptions, which may
+          # hold user data, so none of its text reaches the log.
           cli_error() {
-            local safe
-            safe=$(grep -aiE -m 5 \
-              'unauthori[sz]ed|forbidden|permission|deploy key|BadDeployKey|InvalidDeploymentName|Could not find (public |internal )?function|fetch failed|ECONN|ENOTFOUND|ETIMEDOUT|timed out|HTTP [0-9]{3}|status code [0-9]{3}' \
-              "$err" | cut -c1-300 || true)
-            if [ -n "$safe" ]; then
-              echo "::group::convex run error"
-              echo "$safe"
-              echo "::endgroup::"
-            else
-              echo "The CLI's error matched no known pattern and stays hidden ($(wc -l < "$err") lines)."
-            fi
+            local kinds=""
+            has() { grep -aqiE "$1" "$err"; }
+            has 'Could not find (public |internal )?function' &&
+              kinds+=" The function is not on this deployment."
+            has 'unauthori[sz]ed|BadDeployKey|invalid deploy key' &&
+              kinds+=" Convex refused the deploy key."
+            has 'forbidden|permission denied|insufficient permission' &&
+              kinds+=" Convex denied this call's permission."
+            has 'InvalidDeploymentName' &&
+              kinds+=" The deploy key names no deployment."
+            has 'fetch failed|ECONNRESET|ECONNREFUSED|ENOTFOUND|ETIMEDOUT' &&
+              kinds+=" The CLI could not reach Convex."
+            echo "::error::convex run error:${kinds:- unrecognised, hidden} ($(wc -l < "$err") stderr lines)"
           }
           status() {
             if ! pnpm exec convex run migrations:status > "$out" 2> "$err"; then
