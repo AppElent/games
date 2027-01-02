@@ -546,11 +546,22 @@ describe("store-release tag", () => {
 	});
 
 	it("ignores a tag on a commit after the candidate", async () => {
-		localStoreBuild();
+		// The newest tag is on the build, so the downgrade gate passes; only the
+		// older-versioned tag after the candidate carries the runtime line.
+		const { gitCommit } = localStoreBuild();
+		git("tag", "-a", "v1.1.0", "-m", "Store release 1.1.0", gitCommit);
 		shipped("preview", commit("after the release"), "p2");
-		git("tag", "-a", "v1.1.0", "-m", line, commit("later"));
+		write(
+			"apps/mobile/app.json",
+			readFileSync(join(repo, "apps/mobile/app.json"), "utf8").replace(
+				'"1.1.0"',
+				'"1.0.5"',
+			),
+		);
+		git("tag", "-a", "v1.0.5", "-m", line, commit("later"));
 		const result = await gateSteps();
-		expect(result.output).not.toContain("publish=true");
+		expect(result).toMatchObject({ code: 0, output: "publish=false" });
+		expect(result.summary).toContain("store build due");
 	});
 
 	it.each([
