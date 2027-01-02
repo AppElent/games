@@ -116,9 +116,18 @@ jobs:
         run: |
           out="$RUNNER_TEMP/migrations.json"
           before="$RUNNER_TEMP/migrations-before.json"
+          err="$RUNNER_TEMP/migrations.err"
+          # The CLI's own error for a failed call (auth, missing function),
+          # never a return value: those stay in $out or /dev/null.
+          cli_error() {
+            echo "::group::convex run error"
+            tail -n 20 "$err"
+            echo "::endgroup::"
+          }
           status() {
-            if ! pnpm exec convex run migrations:status > "$out" 2>/dev/null; then
+            if ! pnpm exec convex run migrations:status > "$out" 2> "$err"; then
               echo "::error::Could not read migrations:status. Check the backend logs."
+              cli_error
               exit 1
             fi
             jq -es 'length == 1 and (.[0] | type == "array" and all(.[];
@@ -157,8 +166,9 @@ jobs:
           # The CLI can print a first-batch error even on exit 0. Only
           # publish the status fields below, never the raw return value.
           start_series() {
-            if ! pnpm exec convex run migrations:runAll > /dev/null 2>&1; then
+            if ! pnpm exec convex run migrations:runAll > /dev/null 2> "$err"; then
               echo "::error::Could not start migrations:runAll. Check the backend logs."
+              cli_error
               exit 1
             fi
           }
