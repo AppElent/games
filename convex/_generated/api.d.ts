@@ -36,12 +36,15 @@ import type * as lib_hostedSession from "../lib/hostedSession.js";
 import type * as lib_join from "../lib/join.js";
 import type * as lib_liveQuiz from "../lib/liveQuiz.js";
 import type * as lib_placement from "../lib/placement.js";
+import type * as lib_playedGames from "../lib/playedGames.js";
 import type * as lib_profiles from "../lib/profiles.js";
 import type * as lib_push from "../lib/push.js";
+import type * as lib_roomInvites from "../lib/roomInvites.js";
 import type * as lib_sudokuDaily from "../lib/sudokuDaily.js";
 import type * as lib_tableGames from "../lib/tableGames.js";
 import type * as lib_tableSeats from "../lib/tableSeats.js";
 import type * as lib_validators from "../lib/validators.js";
+import type * as migrations from "../migrations.js";
 import type * as profile from "../profile.js";
 import type * as push from "../push.js";
 import type * as quiz from "../quiz.js";
@@ -88,12 +91,15 @@ declare const fullApi: ApiFromModules<{
   "lib/join": typeof lib_join;
   "lib/liveQuiz": typeof lib_liveQuiz;
   "lib/placement": typeof lib_placement;
+  "lib/playedGames": typeof lib_playedGames;
   "lib/profiles": typeof lib_profiles;
   "lib/push": typeof lib_push;
+  "lib/roomInvites": typeof lib_roomInvites;
   "lib/sudokuDaily": typeof lib_sudokuDaily;
   "lib/tableGames": typeof lib_tableGames;
   "lib/tableSeats": typeof lib_tableSeats;
   "lib/validators": typeof lib_validators;
+  migrations: typeof migrations;
   profile: typeof profile;
   push: typeof push;
   quiz: typeof quiz;
@@ -132,4 +138,6 @@ export declare const internal: FilterApi<
   FunctionReference<any, "internal">
 >;
 
-export declare const components: {};
+export declare const components: {
+  migrations: import("@convex-dev/migrations/_generated/component.js").ComponentApi<"migrations">;
+};

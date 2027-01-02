@@ -68,7 +68,7 @@ function InviteFriendsDialog({
 	const errorMessage = useErrorMessage();
 	const id = useId();
 	const close = useRef<HTMLButtonElement>(null);
-	const friends = useQuery(api.friends.overview, {});
+	const friends = useQuery(api.friends.list, {});
 	const recent = useQuery(api.friends.recentPlayers, {});
 	const invite = useMutation(api.friends.invite);
 	// What each invite answered: sent, or already in the room.

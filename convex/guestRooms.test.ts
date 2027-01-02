@@ -490,12 +490,25 @@ describe("handing over hosting", () => {
 			...CLOCK,
 		});
 		const joined = await joinWithCode(t, room.joinCode as string, GUEST);
+		// An invite the account sent while it hosted.
+		await t.run((ctx) =>
+			ctx.db.insert("roomInvites", {
+				sessionId: room.sessionId,
+				fromUserId: HOST_USER,
+				toUserId: "user_friend",
+				createdAt: Date.now(),
+			}),
+		);
 		await handOver(t, room.sessionId, room.participantId, joined.participantId);
 		expect(await guestRoomCount(t)).toBe(1);
 		await expectCode(hostClock(t), "guestRoomOpen");
 		advance(GUEST_ROOM_IDLE_MS);
 		await expire(t);
 		expect((await getDoc(t, room.sessionId))?.status).toBe("cancelled");
+		// Idling out ends the room, and its invites with it.
+		expect(await t.run((ctx) => ctx.db.query("roomInvites").collect())).toEqual(
+			[],
+		);
 	});
 
 	it("never counts a handed-over or reopened room toward the cap", async () => {

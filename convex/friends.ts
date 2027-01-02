@@ -45,6 +45,11 @@ import { gameError } from "./lib/errors";
 import { findGameState } from "./lib/gameSession";
 import { findProfile } from "./lib/profiles";
 import { notifyFriendRequest, notifyInvite, turnSeats } from "./lib/push";
+import {
+	deleteRoomInvites as deleteInvitesOf,
+	INVITE_RETENTION_MS,
+	INVITES_DELETED_PER_CALL,
+} from "./lib/roomInvites";
 import { dailyRow } from "./lib/sudokuDaily";
 import { occupiedSeatIndex, TABLE_ENGINES } from "./lib/tableSeats";
 import { literals } from "./lib/validators";
@@ -74,11 +79,19 @@ const LIVE_SEATS = 10;
  */
 const TURN_SEATS = 50;
 /**
- * The latest seats recent players are looked for in, solo games included:
- * someone who played 300 games alone since has no recent players.
+ * The latest finished games with other accounts recent players are looked
+ * for in (`playedGames`): solo games are not among them.
  */
-const RECENT_SEATS = 300;
-/** Open invites shown to their recipient, from at most `INVITES_READ` of theirs. */
+const RECENT_GAMES = 100;
+/** Seats `recentPeople` reads at most across those games. */
+const RECENT_SEAT_READS = 1000;
+/** The caller's latest seats `addFromSeats` looks in, as before `playedGames`. */
+const LEGACY_RECENT_SEATS = 300;
+/**
+ * Open invites shown to their recipient, from at most `INVITES_READ` of
+ * theirs. Ending a room deletes its invites, so the read skips only invites
+ * to locked rooms, rooms the recipient sits in and blocked hosts.
+ */
 const INVITES_SHOWN = 20;
 const INVITES_READ = 200;
 /** Blocked players on one page of the blocked list. */
@@ -116,7 +129,11 @@ const yourTurn = v.object({
 	variant: v.union(v.string(), v.null()),
 });
 
-const friendRow = v.object({
+/** A friend as `list` gives them; what is live about them is `live`. */
+const friendRow = v.object({ playerId: v.id("playerProfiles"), ...person });
+
+/** `overview`'s friend: the row with what is live about them. */
+const legacyFriendRow = v.object({
 	playerId: v.id("playerProfiles"),
 	...person,
 	room: v.union(liveRoom, v.null()),
@@ -551,111 +568,236 @@ async function liftBlock(ctx: MutationCtx, row: Doc<"blocks">) {
 // ---------------------------------------------------------------------------
 // Queries
 
+/** The caller's friend code, sharing switch, friends and requests both ways. */
+async function friendsOf(ctx: ReadCtx, userId: string) {
+	const profile = await profileOfUser(ctx, userId);
+	const rowsOf = async (state: Doc<"friendLinks">["state"]) => {
+		const rows = [];
+		for (const link of await linksOf(ctx, userId, state)) {
+			const other = await personOf(ctx, link.otherUserId);
+			if (!other.profile) continue;
+			rows.push({
+				userId: link.otherUserId,
+				playerId: other.profile._id,
+				name: other.name,
+				avatar: other.avatar,
+				hue: other.hue,
+			});
+		}
+		return rows;
+	};
+	const friends = await rowsOf("friends");
+	friends.sort((a, b) => a.name.localeCompare(b.name));
+	const strip = (rows: typeof friends) =>
+		rows.map(({ userId: _, ...row }) => row);
+	return {
+		code: profile?.friendCode ?? null,
+		playerId: profile?._id ?? null,
+		shareDailyTimes: profile?.shareDailyTimes !== false,
+		friends,
+		incoming: strip(await rowsOf("incoming")),
+		outgoing: strip(await rowsOf("outgoing")),
+	};
+}
+
 /**
- * The caller's friends with their open rooms, requests both ways, their own
- * code and sharing switch. Null for a guest.
+ * What is live about each friend: their open room (`liveRoomOf`) and the
+ * game shared with them that waits on the caller (`gamesWaitingOn`). Both
+ * read seats that heartbeats keep writing, so they stay out of `list`.
+ */
+async function liveFriends(
+	ctx: ReadCtx,
+	userId: string,
+	friends: { userId: string; playerId: PlayerId }[],
+) {
+	const waiting = friends.length ? await gamesWaitingOn(ctx, userId) : [];
+	const rows = new Map<
+		string,
+		{
+			room: Awaited<ReturnType<typeof liveRoomOf>>;
+			yourTurn: ReturnType<typeof turnWith>;
+		}
+	>();
+	for (const friend of friends) {
+		rows.set(friend.userId, {
+			room: await liveRoomOf(ctx, friend.userId),
+			yourTurn: turnWith(waiting, friend.userId),
+		});
+	}
+	return rows;
+}
+
+const overviewShape = {
+	code: v.union(v.string(), v.null()),
+	/** The caller's own player id, which their friend link carries. */
+	playerId: v.union(v.id("playerProfiles"), v.null()),
+	shareDailyTimes: v.boolean(),
+	incoming: v.array(requestRow),
+	outgoing: v.array(requestRow),
+};
+
+/**
+ * The caller's friends, requests both ways, their own code and sharing
+ * switch. Null for a guest. What is live about a friend is `live`, so their
+ * heartbeats never re-run this.
+ */
+export const list = query({
+	args: {},
+	returns: v.union(
+		v.null(),
+		v.object({ ...overviewShape, friends: v.array(friendRow) }),
+	),
+	handler: async (ctx) => {
+		const userId = await getOptionalUserId(ctx);
+		if (!userId) return null;
+		const { friends, ...rest } = await friendsOf(ctx, userId);
+		return { ...rest, friends: friends.map(({ userId: _, ...row }) => row) };
+	},
+});
+
+/**
+ * `list` with each friend's open room and turn, re-run by every heartbeat
+ * at a friend's seat. Kept for phone builds from before `list` and `live`
+ * (APP-2153); retired by APP-2299 once no supported build calls it.
  */
 export const overview = query({
 	args: {},
 	returns: v.union(
 		v.null(),
-		v.object({
-			code: v.union(v.string(), v.null()),
-			/** The caller's own player id, which their friend link carries. */
-			playerId: v.union(v.id("playerProfiles"), v.null()),
-			shareDailyTimes: v.boolean(),
-			friends: v.array(friendRow),
-			incoming: v.array(requestRow),
-			outgoing: v.array(requestRow),
-		}),
+		v.object({ ...overviewShape, friends: v.array(legacyFriendRow) }),
 	),
 	handler: async (ctx) => {
 		const userId = await getOptionalUserId(ctx);
 		if (!userId) return null;
-		const profile = await profileOfUser(ctx, userId);
-		const rowsOf = async (state: Doc<"friendLinks">["state"]) => {
-			const rows = [];
-			for (const link of await linksOf(ctx, userId, state)) {
-				const other = await personOf(ctx, link.otherUserId);
-				if (!other.profile) continue;
-				rows.push({ link, other, playerId: other.profile._id });
-			}
-			return rows;
-		};
-		const friendRows = await rowsOf("friends");
-		const waiting = friendRows.length ? await gamesWaitingOn(ctx, userId) : [];
-		const friends = [];
-		for (const { other, link, playerId } of friendRows) {
-			friends.push({
-				playerId,
-				name: other.name,
-				avatar: other.avatar,
-				hue: other.hue,
-				room: await liveRoomOf(ctx, link.otherUserId),
-				yourTurn: turnWith(waiting, link.otherUserId),
-			});
-		}
-		friends.sort((a, b) => a.name.localeCompare(b.name));
-		const requests = async (state: "incoming" | "outgoing") =>
-			(await rowsOf(state)).map(({ other, playerId }) => ({
-				playerId,
-				name: other.name,
-				avatar: other.avatar,
-				hue: other.hue,
-			}));
+		const { friends, ...rest } = await friendsOf(ctx, userId);
+		const live = await liveFriends(ctx, userId, friends);
 		return {
-			code: profile?.friendCode ?? null,
-			playerId: profile?._id ?? null,
-			shareDailyTimes: profile?.shareDailyTimes !== false,
-			friends,
-			incoming: await requests("incoming"),
-			outgoing: await requests("outgoing"),
+			...rest,
+			friends: friends.map(({ userId: friendId, ...row }) => {
+				const state = live.get(friendId);
+				return {
+					...row,
+					room: state?.room ?? null,
+					yourTurn: state?.yourTurn ?? null,
+				};
+			}),
 		};
 	},
 });
 
 /**
+ * What is live about each friend who has something: their open room and
+ * the game shared with them that waits on the caller, by player id. Apart
+ * from `list`, since every heartbeat at a seat it reads re-runs it.
+ */
+export const live = query({
+	args: {},
+	returns: v.array(
+		v.object({
+			playerId: v.id("playerProfiles"),
+			room: v.union(liveRoom, v.null()),
+			yourTurn: v.union(yourTurn, v.null()),
+		}),
+	),
+	handler: async (ctx) => {
+		const userId = await getOptionalUserId(ctx);
+		if (!userId) return [];
+		const friends = [];
+		for (const link of await linksOf(ctx, userId, "friends")) {
+			const profile = await profileOfUser(ctx, link.otherUserId);
+			if (profile)
+				friends.push({ userId: link.otherUserId, playerId: profile._id });
+		}
+		const live = await liveFriends(ctx, userId, friends);
+		const rows = [];
+		for (const { userId: friendId, playerId } of friends) {
+			const state = live.get(friendId);
+			if (state?.room || state?.yourTurn)
+				rows.push({
+					playerId,
+					room: state.room,
+					yourTurn: state.yourTurn,
+				});
+		}
+		return rows;
+	},
+});
+
+/**
  * The last people the caller finished a game with, the latest finished
- * game first: who played it (`playedSeats`: never watchers, a table's
- * unseated joiners or players removed during it), not removed since, and
- * nobody either side blocked. Each comes with the seat they had in the
- * latest such game, which names them for an invite.
+ * game first, from `playedGames` (topped up by `addFromSeats`): who played it (`playedSeats`: never
+ * watchers, a table's unseated joiners or players removed during it), not
+ * removed since, and nobody either side blocked. Each comes with the seat
+ * they had in the latest such game, which names them for an invite.
  */
 async function recentPeople(ctx: ReadCtx, userId: string) {
+	const games = await ctx.db
+		.query("playedGames")
+		.withIndex("by_user_ended", (q) => q.eq("userId", userId))
+		.order("desc")
+		.take(RECENT_GAMES);
+	const seen = new Set<string>([userId]);
+	const people: { seat: Doc<"sessionParticipants">; userId: string }[] = [];
+	const add = async (other: Doc<"sessionParticipants">) => {
+		if (!other.userId || other.kickedAt || seen.has(other.userId)) return;
+		seen.add(other.userId);
+		if (await blockedEitherWay(ctx, userId, other.userId)) return;
+		people.push({ seat: other, userId: other.userId });
+	};
+	let reads = 0;
+	read: for (const game of games) {
+		for (const id of game.players) {
+			if (people.length >= RECENT_PLAYERS_LIMIT) return people;
+			if (id === game.seatId) continue;
+			// Bounds a query over many large rooms of people already listed.
+			if (++reads > RECENT_SEAT_READS) break read;
+			const other = await ctx.db.get(id);
+			if (other) await add(other);
+		}
+	}
+	await addFromSeats(ctx, userId, people, add);
+	return people;
+}
+
+/**
+ * Tops `recentPeople` up from the caller's latest seats, as it read before
+ * `playedGames`, so nobody drops out while the backfill runs or if it
+ * fails. Retired by APP-2299 once every deployment ran it.
+ */
+async function addFromSeats(
+	ctx: ReadCtx,
+	userId: string,
+	people: unknown[],
+	add: (seat: Doc<"sessionParticipants">) => Promise<void>,
+) {
+	if (people.length >= RECENT_PLAYERS_LIMIT) return;
 	const seats = await ctx.db
 		.query("sessionParticipants")
 		.withIndex("by_user", (q) => q.eq("userId", userId))
 		.order("desc")
-		.take(RECENT_SEATS);
-	type Game = {
+		.take(LEGACY_RECENT_SEATS);
+	const games: {
 		seat: Doc<"sessionParticipants">;
 		session: Doc<"gameSessions">;
-	};
-	const games: Game[] = [];
+	}[] = [];
 	for (const seat of seats) {
 		const session = await ctx.db.get(seat.sessionId);
 		if (session?.status === "completed") games.push({ seat, session });
 	}
 	// Seats are in the order they were taken; a game joined early can
 	// finish last.
-	const finished = ({ session }: Game) =>
+	const finished = ({ session }: (typeof games)[number]) =>
 		session.endedAt ?? session._creationTime;
 	games.sort((a, b) => finished(b) - finished(a));
-	const seen = new Set<string>([userId]);
-	const people = [];
 	for (const { seat, session } of games) {
-		if (people.length >= RECENT_PLAYERS_LIMIT) break;
+		if (people.length >= RECENT_PLAYERS_LIMIT) return;
 		const played = await playedSeats(ctx, session);
 		if (!played.some((p) => p._id === seat._id)) continue;
 		for (const other of played) {
-			if (people.length >= RECENT_PLAYERS_LIMIT) break;
-			if (!other.userId || other.kickedAt || seen.has(other.userId)) continue;
-			seen.add(other.userId);
-			if (await blockedEitherWay(ctx, userId, other.userId)) continue;
-			people.push({ seat: other, userId: other.userId });
+			if (people.length >= RECENT_PLAYERS_LIMIT) return;
+			await add(other);
 		}
 	}
-	return people;
 }
 
 /** `recentPeople`, for the host's invite list. */
@@ -1356,6 +1498,38 @@ export const pruneRateLogs = internalMutation({
 				.withIndex("by_user_at", (q) => q.eq("userId", userId).lt("at", before))
 				.take(INVITES_PER_HOUR * 24);
 			for (const row of rows) await ctx.db.delete(row._id);
+		}
+		return null;
+	},
+});
+
+/** The rest of a room's invites once it ended (`deleteRoomInvites`). */
+export const deleteRoomInvites = internalMutation({
+	args: { sessionId: v.id("gameSessions"), before: v.number() },
+	returns: v.null(),
+	handler: async (ctx, { sessionId, before }) => {
+		await deleteInvitesOf(ctx, sessionId, before);
+		return null;
+	},
+});
+
+/**
+ * Deletes invites older than `INVITE_RETENTION_MS`: those to rooms that never
+ * ended. Daily; a backlog goes on in a scheduled call.
+ */
+export const pruneOldInvites = internalMutation({
+	args: {},
+	returns: v.null(),
+	handler: async (ctx) => {
+		const old = await ctx.db
+			.query("roomInvites")
+			.withIndex("by_creation_time", (q) =>
+				q.lt("_creationTime", Date.now() - INVITE_RETENTION_MS),
+			)
+			.take(INVITES_DELETED_PER_CALL);
+		for (const invite of old) await ctx.db.delete(invite._id);
+		if (old.length === INVITES_DELETED_PER_CALL) {
+			await ctx.scheduler.runAfter(0, internal.friends.pruneOldInvites, {});
 		}
 		return null;
 	},

@@ -58,8 +58,33 @@ function section() {
 	);
 }
 
-function show(overview: unknown, invites: unknown[] = []) {
-	results.set("friends:overview", overview);
+/**
+ * Answers `friends.list` and `friends.live` the way the server splits them:
+ * a fixture friend's `room` and `yourTurn` come from `live`, by player id.
+ */
+function show<
+	O extends {
+		friends: readonly {
+			playerId: string;
+			room?: unknown;
+			yourTurn?: unknown;
+		}[];
+	},
+>(overview: O, invites: unknown[] = []) {
+	results.set("friends:list", {
+		...overview,
+		friends: overview.friends.map(
+			({ room: _room, yourTurn: _turn, ...friend }) => friend,
+		),
+	});
+	results.set(
+		"friends:live",
+		overview.friends.flatMap(({ playerId, room, yourTurn }) =>
+			room || yourTurn
+				? [{ playerId, room: room ?? null, yourTurn: yourTurn ?? null }]
+				: [],
+		),
+	);
 	results.set("friends:invites", invites);
 	return render(
 		<LocaleProvider initialLocale="en">

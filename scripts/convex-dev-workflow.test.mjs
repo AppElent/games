@@ -140,6 +140,7 @@ describe("Convex dev workflow", () => {
 			"Guard stale re-run",
 			"./.github/actions/setup",
 			"Push functions to dev",
+			"Run migrations",
 			"Function spec",
 		]);
 	});
@@ -154,19 +155,24 @@ describe("Convex dev workflow", () => {
 		expect(withKey).toEqual([
 			"Check dev key",
 			"Push functions to dev",
+			"Run migrations",
 			"Function spec",
 		]);
-		expect(workflow.match(/secrets\./g)).toHaveLength(3);
+		expect(workflow.match(/secrets\./g)).toHaveLength(4);
 	});
 
 	it("cannot hold deploy-dev for hours", () => {
-		// 15 minutes: the app has no convex/migrations.ts, so no Run migrations step.
-		expect(jobHeader).toMatch(/\n {4}timeout-minutes: 15\n/);
-		expect(existsSync(join(root, "convex/migrations.ts"))).toBe(false);
-		expect(workflow).not.toContain("migrations:");
+		// The template's 45 minutes: the push, then the backfills in
+		// convex/migrations.ts (APP-2153).
+		expect(jobHeader).toMatch(/\n {4}timeout-minutes: 45\n/);
+		expect(existsSync(join(root, "convex/migrations.ts"))).toBe(true);
 		expect(step("Push functions to dev")).toMatch(
 			/\n {8}timeout-minutes: 10\n/,
 		);
+		const migrations = step("Run migrations");
+		expect(migrations).toMatch(/\n {8}timeout-minutes: 30\n/);
+		expect(migrations).toContain("pnpm exec convex run migrations:runAll");
+		expect(migrations).toContain("pnpm exec convex run migrations:status");
 	});
 
 	it("fails the function list on missing or bad function-spec output", () => {
