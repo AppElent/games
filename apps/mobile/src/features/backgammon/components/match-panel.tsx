@@ -10,10 +10,14 @@ import {
 	type BackgammonTurnState,
 	canEndBackgammonTurn,
 } from "@arcadeclub/core/backgammon";
+import type { ResultPlayer } from "@arcadeclub/core/game-result";
+import { backgammonScore } from "@arcadeclub/core/game-result";
 import type { ReactNode } from "react";
 import { haptics } from "../../../feedback/haptics";
 import { fmt, useI18n } from "../../../i18n";
 import { Button } from "../../../ui/button";
+import { useSpokenChange } from "../../../ui/use-spoken-change";
+import { ResultScreen } from "../../profile/results/result-screen";
 import { colorLabel } from "./color-label";
 import { TurnPanel } from "./turn-panel";
 
@@ -43,7 +47,7 @@ export function MatchPanel({
 }: {
 	turn: BackgammonTurnState;
 	/** Set once the match is over: who won and how to say it. */
-	winner: { color: BackgammonColor; name: string; isYou?: boolean } | null;
+	winner: (ResultPlayer & { color: BackgammonColor; isYou?: boolean }) | null;
 	/** The heading while the match is still on. */
 	heading: string;
 	message: string | null;
@@ -59,23 +63,39 @@ export function MatchPanel({
 }) {
 	const { t } = useI18n();
 	const copy = t.games.backgammon;
+	const winnerTitle = !winner
+		? null
+		: winner.isYou
+			? copy.waitingRoom.youWon
+			: fmt(copy.waitingRoom.winsTheMatch, { name: winner.name });
+	// The result replaces TurnPanel and has no live region.
+	useSpokenChange(winnerTitle, { liveRegion: false });
+	useSpokenChange(winner && cube ? message : null, { liveRegion: false });
+	if (winner && winnerTitle)
+		return (
+			<ResultScreen
+				result={{
+					game: "backgammon",
+					finalScore: cube && message ? message : backgammonScore(t, turn.off),
+					title: winnerTitle,
+					winners: [winner],
+					celebrate: winner.isYou,
+				}}
+			>
+				{finishedAction}
+				{children}
+			</ResultScreen>
+		);
 	return (
 		<TurnPanel
 			color={
-				winner?.color ??
-				(cube?.offeredBy
+				cube?.offeredBy
 					? cube.offeredBy === "white"
 						? "black"
 						: "white"
-					: turn.activeColor)
+					: turn.activeColor
 			}
-			heading={
-				winner
-					? winner.isYou
-						? copy.waitingRoom.youWon
-						: fmt(copy.waitingRoom.winsTheMatch, { name: winner.name })
-					: heading
-			}
+			heading={heading}
 			message={message}
 			detail={
 				cube &&
@@ -89,9 +109,7 @@ export function MatchPanel({
 			dice={turn.dice}
 			used={turn.used}
 		>
-			{winner ? (
-				finishedAction
-			) : cube?.onTake && cube.onPass ? (
+			{cube?.onTake && cube.onPass ? (
 				<>
 					<Button
 						label={copy.cube.takeButton}
@@ -125,7 +143,7 @@ export function MatchPanel({
 					testID="bg-end-turn"
 				/>
 			) : null}
-			{!winner && cube?.onDouble ? (
+			{cube?.onDouble ? (
 				<Button
 					variant="secondary"
 					label={fmt(copy.cube.doubleButton, { value: cube.value * 2 })}

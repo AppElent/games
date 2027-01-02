@@ -7,8 +7,10 @@ import {
 	leadingTeams,
 	rankedTeams,
 } from "@arcadeclub/core/beat-the-clock";
+import { rankedResults } from "@arcadeclub/core/game-result";
 import { fmt, plural } from "@arcadeclub/core/i18n/format";
 import { Trophy } from "lucide-react";
+import { ResultScreen } from "#/components/games/ResultScreen";
 import { useI18n, useMessages } from "#/lib/i18n";
 import {
 	Card,
@@ -36,17 +38,12 @@ function Scoreboard({
 }) {
 	const copy = useClockCopy();
 	const teams = useTeamNames();
-	const ranked = rankedTeams({ scores });
+	const ranked = rankedResults(scores.map((score, team) => ({ team, score })));
 	const leaders = leadingTeams({ scores });
 	const top = ranked[0]?.score ?? 0;
-	let place = 0;
-	let previous: number | undefined;
 	return (
 		<ol aria-label={label} className="flex flex-col gap-2">
-			{ranked.map(({ team, score }, index) => {
-				if (score !== previous) place = index + 1;
-				previous = score;
-				const tied = ranked.filter((r) => r.score === score).length > 1;
+			{ranked.map(({ team, score, rank }) => {
 				const leader = top > 0 && leaders.includes(team);
 				return (
 					<li
@@ -56,7 +53,7 @@ function Scoreboard({
 						<div className="flex items-center gap-3">
 							{players ? (
 								<span className="w-6 text-sm font-bold tabular-nums text-[var(--club-muted)]">
-									{tied ? "=" : place}
+									{rank}
 								</span>
 							) : null}
 							<span className="min-w-0 flex-1">
@@ -285,21 +282,27 @@ export function ClockWinner({ bundle, view, actions }: ClockScreenProps) {
 	};
 
 	return (
-		<>
+		<ResultScreen
+			result={{
+				game: "beat-the-clock",
+				title: title,
+				winners: state.winners.map((team) => ({ name: teams.team(team) })),
+				celebrate:
+					!tied &&
+					view.myTeam !== undefined &&
+					state.winners.includes(view.myTeam),
+			}}
+		>
 			{reason ? (
 				<p className="text-sm font-semibold text-[var(--club-muted)]">
 					{reason}
 				</p>
 			) : null}
-			<Headline
-				title={title}
-				body={
-					!tied && best
-						? `${body} ${fmt(copy.winner.best, { name: view.name(best) })}`
-						: body
-				}
-				trophy
-			/>
+			<p className="text-center">
+				{!tied && best
+					? `${body} ${fmt(copy.winner.best, { name: view.name(best) })}`
+					: body}
+			</p>
 			<Scoreboard
 				scores={state.scores}
 				target={state.target}
@@ -344,7 +347,7 @@ export function ClockWinner({ bundle, view, actions }: ClockScreenProps) {
 					{common.endScreen.backToArcade}
 				</SecondaryButton>
 			</div>
-		</>
+		</ResultScreen>
 	);
 }
 

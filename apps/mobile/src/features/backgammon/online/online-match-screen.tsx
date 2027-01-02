@@ -106,7 +106,9 @@ function OnlineMatchLoaded({
 	const viewer: BackgammonColor = match.myColor ?? "white";
 	const opponentColor = opponent(BACKGAMMON_COLORS, viewer);
 	const opponentSeatName = match.nameOf(occupant(state, opponentColor));
-	const opponentName = opponentSeatName ?? colorLabel(copy, opponentColor);
+	const winningPlayer = winner
+		? live.bundle.participants.find((p) => p._id === occupant(state, winner))
+		: undefined;
 	// While a double waits, the side that must answer it is the one to act.
 	const actorColor = pending
 		? opponent(BACKGAMMON_COLORS, pending)
@@ -190,7 +192,9 @@ function OnlineMatchLoaded({
 					winner={
 						winner && {
 							color: winner,
-							name: match.myColor ? opponentName : colorLabel(copy, winner),
+							name: winningPlayer?.displayName ?? colorLabel(copy, winner),
+							avatar: winningPlayer?.avatar,
+							hue: winningPlayer?.hue,
 							isYou: won,
 						}
 					}

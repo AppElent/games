@@ -7,6 +7,7 @@ import {
 	leadingTeams,
 	rankedTeams,
 } from "@arcadeclub/core/beat-the-clock";
+import { rankedResults } from "@arcadeclub/core/game-result";
 import { useRouter } from "expo-router";
 import { StyleSheet, View } from "react-native";
 import { fmt, plural } from "../../../i18n";
@@ -15,6 +16,7 @@ import { Button } from "../../../ui/button";
 import { Card } from "../../../ui/card";
 import { AppText } from "../../../ui/text";
 import { useSpokenChange } from "../../../ui/use-spoken-change";
+import { ResultScreen } from "../../profile/results/result-screen";
 import { forgetSeat } from "../../sessions/session-seats";
 import { type ClockScreenProps, useClockCopy } from "./clock-bits";
 
@@ -31,17 +33,22 @@ function Scoreboard({
 }) {
 	const s = useThemedStyles(createStyles);
 	const { copy, teams } = useClockCopy();
-	const ranked = rankedTeams({ scores });
+	const ranked = rankedResults(scores.map((score, team) => ({ team, score })));
 	const leaders = leadingTeams({ scores });
 	const top = ranked[0]?.score ?? 0;
 	return (
 		<View style={s.gapSm} accessibilityLabel={copy.score.list}>
-			{ranked.map(({ team, score }) => (
+			{ranked.map(({ team, score, rank }) => (
 				<View
 					key={team}
 					style={[s.row, top > 0 && leaders.includes(team) && s.leader]}
 				>
 					<View style={s.between}>
+						{players ? (
+							<AppText variant="secondary" testID="clock-place">
+								{rank}
+							</AppText>
+						) : null}
 						<View style={s.flex}>
 							<AppText variant="heading">{teams.team(team)}</AppText>
 							{players ? (
@@ -255,20 +262,21 @@ export function ClockWinner({ bundle, view, room }: ClockScreenProps) {
 	};
 
 	return (
-		<>
+		<ResultScreen
+			result={{
+				game: "beat-the-clock",
+				title: tied
+					? fmt(copy.winner.tieTitle, { score: topScore })
+					: fmt(copy.winner.title, { team: teams.team(state.winners[0] ?? 0) }),
+				winners: state.winners.map((team) => ({ name: teams.team(team) })),
+				celebrate:
+					!tied &&
+					view.myTeam !== undefined &&
+					state.winners.includes(view.myTeam),
+			}}
+		>
 			{reason ? <AppText variant="label">{reason}</AppText> : null}
 			<View style={s.center}>
-				<AppText
-					variant="display"
-					accessibilityRole="header"
-					style={s.centerText}
-				>
-					{tied
-						? fmt(copy.winner.tieTitle, { score: topScore })
-						: fmt(copy.winner.title, {
-								team: teams.team(state.winners[0] ?? 0),
-							})}
-				</AppText>
 				<AppText variant="secondary" style={s.centerText}>
 					{!tied && best
 						? `${body} ${fmt(copy.winner.best, { name: view.name(best) })}`
@@ -315,7 +323,7 @@ export function ClockWinner({ bundle, view, room }: ClockScreenProps) {
 				busy={room.pending === "leave"}
 				onPress={() => void backToArcade()}
 			/>
-		</>
+		</ResultScreen>
 	);
 }
 

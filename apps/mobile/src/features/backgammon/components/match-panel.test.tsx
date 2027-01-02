@@ -15,11 +15,12 @@ function panel(
 	cube: Parameters<typeof MatchPanel>[0]["cube"],
 	canAct = true,
 	message: string | null = null,
+	winner: Parameters<typeof MatchPanel>[0]["winner"] = null,
 ) {
 	return (
 		<MatchPanel
 			turn={turn}
-			winner={null}
+			winner={winner}
 			heading={copy.board.blackToMove}
 			message={message}
 			canAct={canAct}
@@ -106,6 +107,34 @@ describe("match panel actions on a landscape phone", () => {
 });
 
 describe("match panel with VoiceOver", () => {
+	it.each([null, "Anna passed. You win 2 points."])(
+		"queues the winner once when play ends (%s)",
+		async (message) => {
+			const announce = jest
+				.spyOn(AccessibilityInfo, "announceForAccessibilityWithOptions")
+				.mockImplementation(() => {});
+			try {
+				const cube = message ? { value: 2 } : undefined;
+				const view = await renderScreen(panel(cube));
+				announce.mockClear();
+				const finished = () =>
+					panel(cube, false, message, {
+						name: "Bob",
+						color: "black",
+						isYou: true,
+					});
+				await view.rerender(finished());
+				await view.rerender(finished());
+				expect(announce.mock.calls).toEqual([
+					[copy.waitingRoom.youWon, { queue: true }],
+					...(message ? [[message, { queue: true }]] : []),
+				]);
+			} finally {
+				announce.mockRestore();
+			}
+		},
+	);
+
 	it("reads a new message on iOS once, and not the one it opens with", async () => {
 		const announce = jest
 			.spyOn(AccessibilityInfo, "announceForAccessibilityWithOptions")

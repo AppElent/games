@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { Pause, Play, Timer } from "lucide-react";
 import type { ReactNode } from "react";
+import { ResultScreen } from "#/components/games/ResultScreen";
 import { fmt, useMessages } from "#/lib/i18n";
 import type { PuzzleStateDoc } from "./useSoloPuzzleSession";
 
@@ -59,13 +60,21 @@ export function CompletedBanner({ elapsedLabel }: { elapsedLabel: string }) {
 	const sudoku = useMessages().games.sudoku;
 	return (
 		<div className="w-full rounded-lg border border-emerald-400/50 bg-emerald-500/15 px-4 py-3 text-emerald-200">
-			<p className="font-bold">{sudoku.game.solvedTitle}</p>
-			<p className="text-sm">
-				{fmt(sudoku.game.completedIn, { time: elapsedLabel })}{" "}
-				<Link to="/sudoku/new" className="underline hover:text-white">
-					{sudoku.game.startAnotherPuzzle}
-				</Link>
-			</p>
+			<ResultScreen
+				result={{
+					game: "sudoku",
+					celebrate: true,
+					title: sudoku.game.solvedTitle,
+					shareText: `Sudoku · ${elapsedLabel}`,
+				}}
+			>
+				<p className="text-sm">
+					{fmt(sudoku.game.completedIn, { time: elapsedLabel })}{" "}
+					<Link to="/sudoku/new" className="underline hover:text-white">
+						{sudoku.game.startAnotherPuzzle}
+					</Link>
+				</p>
+			</ResultScreen>
 		</div>
 	);
 }

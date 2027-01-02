@@ -1,7 +1,8 @@
 import { dailyCompletion } from "@arcadeclub/core/sudoku-daily-view";
 import { Link, Navigate, useRouterState } from "@tanstack/react-router";
-import { Check, Copy, UserRound } from "lucide-react";
+import { Copy, UserRound } from "lucide-react";
 import { useEffect, useState } from "react";
+import { ResultScreen } from "#/components/games/ResultScreen";
 import { Toast } from "#/components/games/Toast";
 import { authPageHref, returnTarget } from "#/lib/auth";
 import { authConfig } from "#/lib/auth-config";
@@ -11,7 +12,6 @@ import {
 	CARD,
 	DailyPage,
 	DailyStrip,
-	GREEN,
 	LABEL,
 	NOTICE,
 	NOTICE_ACTION,
@@ -41,79 +41,70 @@ export function DailyCompletionPage({ date }: { date: string }) {
 	}
 	return (
 		<DailyPage title={daily.navTitle}>
-			<div className="flex items-center gap-3">
-				<span
-					className={`flex size-12 shrink-0 items-center justify-center rounded-[14px] ${GREEN}`}
-				>
-					<Check className="size-6" strokeWidth={2.6} aria-hidden="true" />
-				</span>
-				<div className="min-w-0">
-					<h2 className="m-0 text-2xl font-bold text-white">
-						{daily.doneTitle}
-					</h2>
-					<p className="m-0 text-[15px] text-slate-400">{view.subtitle}</p>
+			<ResultScreen
+				result={{ game: "sudoku", daily: true, title: daily.doneTitle }}
+			>
+				<p className="text-center">{view.subtitle}</p>
+				<dl className="m-0 grid grid-cols-3 gap-2">
+					{view.stats.map(({ label, value }) => (
+						<div
+							key={label}
+							className="rounded-lg border border-slate-600/70 bg-slate-900 p-3"
+						>
+							<dt className="text-[13px] text-slate-400">{label}</dt>
+							<dd className="m-0 text-[22px] font-bold tabular-nums text-white">
+								{value}
+							</dd>
+						</div>
+					))}
+				</dl>
+
+				{view.streak ? (
+					<section aria-label={daily.streakLabel} className={CARD}>
+						<div className="flex items-center justify-between gap-2">
+							<span className="flex items-center gap-2 text-xl font-bold text-[var(--club-orange)]">
+								<StreakFlame />
+								{view.streak.label}
+							</span>
+							{view.streak.newBest ? (
+								<span className="rounded-full border border-[var(--club-orange)] px-2.5 py-0.5 text-[13px] font-bold text-[var(--club-orange)]">
+									{daily.newBest}
+								</span>
+							) : (
+								<span className="text-sm text-slate-400">
+									{view.streak.bestLabel}
+								</span>
+							)}
+						</div>
+						<DailyStrip strip={view.streak.strip} />
+					</section>
+				) : (
+					<section aria-label={daily.streakLabel} className={CARD}>
+						<span className="flex items-center gap-2 text-[17px] font-bold text-white">
+							<span className="text-slate-400">
+								<StreakFlame />
+							</span>
+							{view.staysLabel}
+						</span>
+						<span className="text-sm leading-snug text-slate-400">
+							{daily.archiveNoCount}
+						</span>
+					</section>
+				)}
+
+				{signedIn ? <FriendsToday date={date} /> : <GuestNotice />}
+
+				<ShareText text={view.shareText} />
+
+				<div className="grid grid-cols-2 gap-2">
+					<Link to="/sudoku/daily" className={SECONDARY}>
+						{daily.archiveTitle}
+					</Link>
+					<Link to="/sudoku/new" className={SECONDARY}>
+						{daily.done}
+					</Link>
 				</div>
-			</div>
-
-			<dl className="m-0 grid grid-cols-3 gap-2">
-				{view.stats.map(({ label, value }) => (
-					<div
-						key={label}
-						className="rounded-lg border border-slate-600/70 bg-slate-900 p-3"
-					>
-						<dt className="text-[13px] text-slate-400">{label}</dt>
-						<dd className="m-0 text-[22px] font-bold tabular-nums text-white">
-							{value}
-						</dd>
-					</div>
-				))}
-			</dl>
-
-			{view.streak ? (
-				<section aria-label={daily.streakLabel} className={CARD}>
-					<div className="flex items-center justify-between gap-2">
-						<span className="flex items-center gap-2 text-xl font-bold text-[var(--club-orange)]">
-							<StreakFlame />
-							{view.streak.label}
-						</span>
-						{view.streak.newBest ? (
-							<span className="rounded-full border border-[var(--club-orange)] px-2.5 py-0.5 text-[13px] font-bold text-[var(--club-orange)]">
-								{daily.newBest}
-							</span>
-						) : (
-							<span className="text-sm text-slate-400">
-								{view.streak.bestLabel}
-							</span>
-						)}
-					</div>
-					<DailyStrip strip={view.streak.strip} />
-				</section>
-			) : (
-				<section aria-label={daily.streakLabel} className={CARD}>
-					<span className="flex items-center gap-2 text-[17px] font-bold text-white">
-						<span className="text-slate-400">
-							<StreakFlame />
-						</span>
-						{view.staysLabel}
-					</span>
-					<span className="text-sm leading-snug text-slate-400">
-						{daily.archiveNoCount}
-					</span>
-				</section>
-			)}
-
-			{signedIn ? <FriendsToday date={date} /> : <GuestNotice />}
-
-			<ShareText text={view.shareText} />
-
-			<div className="grid grid-cols-2 gap-2">
-				<Link to="/sudoku/daily" className={SECONDARY}>
-					{daily.archiveTitle}
-				</Link>
-				<Link to="/sudoku/new" className={SECONDARY}>
-					{daily.done}
-				</Link>
-			</div>
+			</ResultScreen>
 		</DailyPage>
 	);
 }
