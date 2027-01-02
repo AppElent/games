@@ -18,13 +18,22 @@ not before. Build to this file and record every deviation here.
   creation and start, the game state's `updatedAt` and the seats' `lastSeen`
   (which `sessions.heartbeat` stamps while a screen is open). The index gives
   the sweep the seat seen last in one read, however crowded the room.
-- **Signing in mid-session needs no change:** `profile.claimGuest` already
-  gives the account the guest's open seats and sets `hostUserId` when the seat
-  hosts. From then on the host seat has an account and no limit applies.
+- **Signing in mid-session:** `profile.claimGuest` gives the account the
+  guest's open seats and sets `hostUserId` when the seat hosts. From then on
+  the host seat has an account and no limit applies. When the account already
+  sits in the room, the claim skips that seat (nothing counts twice) but moves
+  hosting to the account's own seat, as a handover does; the guest's seat
+  plays on as a player (APP-2218). This holds in every game, not only the two
+  a guest can open: a Live Quiz handed to a signed-out player who then signs
+  in with an account already seated there moves to that account's seat too,
+  which is what the player means by signing in. A removed account seat
+  (`kickedAt`) never takes over.
 - **Which games:** `guestHost: true` on `GAME_SESSION_POLICY` (`hitster`,
   `beat-the-clock`). Every other multiplayer game still refuses a guest host
   (`signInToHost`).
-- **Nothing is backfilled.** Existing rooms all have an account host.
+- **One backfill:** the migration `trackHandedGuestRooms` gives an open room
+  handed to a guest before this shipped its `opened: false` row (APP-2218,
+  see Expiry).
 
 ## `guestRooms` (new)
 
@@ -38,16 +47,26 @@ Indexes:
 
 | Index | Fields | Serves |
 | --- | --- | --- |
-| `by_guest` | `["guestId"]` | Whether a room already has its guest's row. |
+| `by_guest_session` | `["guestId", "sessionId"]` | The guest's open room (the one-room check, `guestRooms.openRoom`) and whether a room already has its guest's row. |
 | `by_opened` | `["opened"]` (+ `_creationTime`) | The hourly cap: `take(cap)` over the last hour's opened rooms. |
 | built-in `by_creation_time` | `["_creationTime"]` | The expiry sweep. |
 
 A room is **an open guest room** while its session is `lobby` or `active`,
 its game sets `guestHost`, and its host seat is a guest's seat without an
 account. The host seat decides, not `hostUserId`, so a host transfer moves the
-limit with it. The one-room check reads the guest's own seats
-(`sessionParticipants.by_guest`, newest 500), not `guestRooms`, so a room
-handed to a guest before this shipped counts too.
+limit with it. The one-room check reads the guest's `guestRooms` rows, each
+checked against its session, so a row left from a closed or claimed room never
+blocks. A guest holds at most `GUEST_ROWS_MAX` (100) rows: a new one past it
+is refused with `guestHostingFull` until the sweep deletes old ones an hour
+after their rooms closed. Only a script handing rooms to one guest over and
+over reaches the bound. Every way to become a guest host writes a row, and
+the backfill writes one for rooms from before. Until the backfill has reached
+a deployment's old rooms, the check also reads the guest's seats from before
+guest hosting shipped (`UNTRACKED_SEATS_BEFORE`, newest 500) for a room
+hosted without a row; that fallback goes with the migration. Each read is
+bounded, and a read that stops before it can rule out an open room (more
+than 100 rows, or 500 old seats) refuses hosting with `guestHostingFull`
+rather than allowing a second room.
 
 Every way a guest can become a room's host keeps a row (`trackGuestHost`):
 
@@ -73,10 +92,29 @@ the Beat the Clock turn timer stops on it.
 | New guest rooms per hour, all guests | `GUEST_ROOMS_PER_HOUR = 200` | `createHostedSession`, error `guestHostingFull`; `guestRooms.hosting` tells the landing pages |
 | Idle time before a guest room closes | `GUEST_ROOM_IDLE_MS = 6 h` | `guestRooms.expire`, hourly cron |
 
-An account host is never counted or limited. The join rate limit the original
-text mentions does not exist; instead every room, guest-hosted or not, admits at
-most `MAX_ROOM_PARTICIPANTS` (50) participant rows and answers `roomFull` past
-it (APP-2292, [sessions contract](../../docs/contracts/game-sessions.md)).
+An account host is never counted or limited. A guest refused by either limit
+is offered "Back to your room" (`guestRooms.openRoom`, for `guestRoomOpen`)
+and sign-in instead of a retry (APP-2218).
+
+## Joining
+
+The "existing join rate limit" the original text mentions never existed
+(checked for APP-2218):
+
+- Joining again as the same account or guest id returns the same row
+  (`admitParticipant` reclaims it, `convex/sessions.test.ts` "reclaims a
+  guest's row"), so a repeated join adds nothing.
+- Each new guest id adds a seat. Joins have no rate limit, but every room,
+  guest-hosted or not, admits at most `MAX_ROOM_PARTICIPANTS` (50) participant
+  rows and answers `roomFull` past it (APP-2292,
+  [sessions contract](../../docs/contracts/game-sessions.md)). A room code is 6
+  characters from a 32-letter alphabet (about a billion codes), and a cancelled
+  or finished room refuses joins.
+- The host's defences are the lock (`roomLocked`) and removing a player, who
+  cannot rejoin (`removedByHost`).
+
+Guest hosting adds no join path: anyone could already join any room as a
+guest, so it needs no throttle of its own.
 
 ## Expiry
 
@@ -94,8 +132,15 @@ transaction read limit. Each page schedules the next before it works:
   Continue list and never counts as a played game on a profile.
 
 So the table holds at most the open guest rooms plus the last hour's closed
-ones. A room handed to a guest before this shipped has no row, so the sweep
-never closes it, as before; Play again or another handover tracks it.
+ones. A room handed to a guest before this shipped had no row. The
+`@convex-dev/migrations` migration `trackHandedGuestRooms` in
+`convex/migrations.ts` (APP-2218) walks `gameSessions` and gives each such
+open room an `opened: false` row, so it counts once toward its guest's one
+room, never toward the cap, and the sweep closes it after six idle hours like
+any other. The deploy runs it (Run migrations in `convex-dev.yml` and
+`deploy-target.yml`, staging and production each), and a second run changes
+nothing. It is removed from the series once every deployment's run shows it
+`success`.
 
 ## The landing pages at the cap
 
@@ -122,5 +167,8 @@ again with `signInToHost`, and open guest rooms play on until they finish.
 Keep `requireNotCancelled` in the Beat the Clock and Music Timeline moves and
 the turn timer's cancelled check too: without them a room the sweep closed
 mid-game could take a final move that overwrites `abandoned` with `finished`.
-Drop the table and the query in a later PR, once its rows are deleted and no
-supported phone build calls it.
+Keep `guestRooms.openRoom` too, returning null, since phone builds call it
+from the limit error, and keep the migrations component with an empty series
+so the deploy's Run migrations step still finds `status`. Drop the table and
+the queries in a later PR, once its rows are deleted and no supported phone
+build calls them.

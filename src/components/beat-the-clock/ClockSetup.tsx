@@ -19,6 +19,10 @@ import { useMutation } from "convex/react";
 import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
 import { FullscreenGamePage } from "#/components/games/FullscreenGamePage";
+import {
+	GuestLimitActions,
+	useGuestRoomLimit,
+} from "#/components/games/GuestLimitActions";
 import { HostGate } from "#/components/games/HostGate";
 import { useHostSession } from "#/lib/games/use-host-session";
 import { useI18n } from "#/lib/i18n";
@@ -29,7 +33,11 @@ export function ClockSetup() {
 	const copy = useClockCopy();
 	const { locale, messages } = useI18n();
 	const create = useMutation(api.beatTheClock.create);
-	const { busy, error, host } = useHostSession("beat-the-clock");
+	const hosting = useHostSession("beat-the-clock");
+	const { busy, errorCode, host } = hosting;
+	const limit = useGuestRoomLimit(errorCode);
+	// A refusal for a room that has since closed is stale: hide it (APP-2218).
+	const error = limit.stale ? "" : hosting.error;
 	const [packId, setPackId] = useState<ClockPackId>("everyday");
 	const [turnSeconds, setTurnSeconds] = useState<number>(
 		CLOCK_DEFAULTS.turnSeconds,
@@ -132,28 +140,32 @@ export function ClockSetup() {
 					</p>
 					<div className="mt-auto flex flex-col gap-3">
 						<ErrorNotice message={error} />
-						<PrimaryButton
-							busy={busy}
-							busyLabel={copy.settings.creating}
-							onClick={() =>
-								host(
-									({ displayName, guestId }) =>
-										create({
-											title: copy.title,
-											displayName,
-											guestId,
-											packId,
-											locale,
-											turnSeconds,
-											target,
-											teamCount,
-										}),
-									copy.settings.createError,
-								)
-							}
-						>
-							{error ? copy.settings.retry : copy.settings.create}
-						</PrimaryButton>
+						{limit.blocked ? (
+							<GuestLimitActions room={limit.room} />
+						) : (
+							<PrimaryButton
+								busy={busy}
+								busyLabel={copy.settings.creating}
+								onClick={() =>
+									host(
+										({ displayName, guestId }) =>
+											create({
+												title: copy.title,
+												displayName,
+												guestId,
+												packId,
+												locale,
+												turnSeconds,
+												target,
+												teamCount,
+											}),
+										copy.settings.createError,
+									)
+								}
+							>
+								{error ? copy.settings.retry : copy.settings.create}
+							</PrimaryButton>
+						)}
 					</div>
 				</HostGate>
 			</div>

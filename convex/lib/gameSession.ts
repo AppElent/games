@@ -497,3 +497,33 @@ export async function requireHost(ctx: ReadCtx, seat: SeatArgs) {
 	await requireOwnParticipant(ctx, seat, "hostOnly");
 	return session;
 }
+
+/**
+ * Moves hosting from one seat to another of the same session: the role, the
+ * creator's `seat: "host"` (a game seat such as a team stays put) and the
+ * session's host. The guest limits follow the new host (`trackGuestHost`).
+ */
+export async function moveHost(
+	ctx: MutationCtx,
+	session: Doc<"gameSessions">,
+	former: Doc<"sessionParticipants">,
+	target: Doc<"sessionParticipants">,
+) {
+	const movesSeat = former.seat === "host";
+	await ctx.db.patch(target._id, {
+		role: "host",
+		...(movesSeat && target.seat === undefined ? { seat: "host" } : {}),
+	});
+	await ctx.db.patch(former._id, {
+		role: "player",
+		...(movesSeat ? { seat: undefined } : {}),
+	});
+	await ctx.db.patch(session._id, {
+		hostParticipantId: target._id,
+		hostUserId: target.userId ?? session.hostUserId,
+	});
+	const moved = await ctx.db.get(session._id);
+	if (moved) {
+		await trackGuestHost(ctx, moved);
+	}
+}

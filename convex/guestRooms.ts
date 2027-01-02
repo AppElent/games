@@ -3,16 +3,24 @@
  * right now, and the hourly sweep that closes an idle guest room
  * (designs/guest-hosting/APP-1285-data-model.md).
  */
+
+import { GAME_TYPES } from "@arcadeclub/core/games";
 import {
 	GUEST_ROOM_CAP_WINDOW_MS,
 	GUEST_ROOM_IDLE_MS,
 } from "@arcadeclub/core/guest-hosting";
+import { isUnguessableGuestId } from "@arcadeclub/core/sessions";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation, query } from "./_generated/server";
 import { lastActivityAt } from "./lib/gameSession";
-import { guestHostingFullUntil, isOpenGuestRoomOf } from "./lib/guestRooms";
+import {
+	findOpenGuestRoom,
+	guestHostingFullUntil,
+	isOpenGuestRoomOf,
+} from "./lib/guestRooms";
 import { deleteRoomInvites } from "./lib/roomInvites";
+import { literals } from "./lib/validators";
 
 /** Rooms the sweep reads per run; it schedules itself for the rest. */
 export const EXPIRE_BATCH = 10;
@@ -28,6 +36,34 @@ export const hosting = query({
 	handler: async (ctx) => ({
 		fullUntil: await guestHostingFullUntil(ctx, Date.now()),
 	}),
+});
+
+/**
+ * The open room this guest hosts, so a guest refused a second room
+ * (`guestRoomOpen`) can go back to it (APP-2218). Null for anyone else: the
+ * guest id is the proof, as for the seat itself.
+ */
+export const openRoom = query({
+	args: { guestId: v.string() },
+	returns: v.union(
+		v.null(),
+		v.object({
+			sessionId: v.id("gameSessions"),
+			participantId: v.id("sessionParticipants"),
+			gameType: literals(GAME_TYPES),
+		}),
+	),
+	handler: async (ctx, { guestId }) => {
+		if (!isUnguessableGuestId(guestId)) return null;
+		const room = await findOpenGuestRoom(ctx, guestId);
+		return room && room !== "unknown"
+			? {
+					sessionId: room.session._id,
+					participantId: room.hostParticipantId,
+					gameType: room.session.gameType,
+				}
+			: null;
+	},
 });
 
 /**

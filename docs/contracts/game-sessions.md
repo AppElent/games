@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing how online games create, join, seat, start, finish or reopen a session, or how a game route renders.
-version: 1.12.0
+version: 1.13.0
 status: current
 ---
 
@@ -67,9 +67,25 @@ skill.
   handover nor Play again counts toward the cap. Handing a room of another
   game to a signed-out player is unchanged and unlimited. Signing in
   mid-session hands the room to the account through `profile.claimGuest`, and
-  no limit applies from then on. Signed out, `guestRooms.hosting` tells the
+  no limit applies from then on. When the account already has a seat in the
+  room, hosting moves to that seat (`moveHost`, as `sessions.transferHost`
+  does) and the guest's seat plays on as a player with its team and progress,
+  in any game and unless the host removed that seat (APP-2218). A room handed
+  to a guest before guest hosting shipped gets its row from the deploy-run
+  migration `trackHandedGuestRooms` (`convex/migrations.ts`). Signed out, `guestRooms.hosting` tells the
   party landing pages and room settings (web `HostGate`, phone
   `useHostSession`) to show "Sign in to host right now" while the cap is full.
+  A guest refused a second room (`guestRoomOpen`) gets no retry: the room
+  settings (web `GuestLimitActions`, phone `guest-limit-actions`) offer "Back
+  to your room" through `guestRooms.openRoom` (its guest id is the proof) and
+  sign-in, until that room closes; then the refusal clears and Create returns
+  (`useGuestRoomLimit`). At the hourly cap `HostGate` shows sign-in instead.
+- Joining has no limit of its own, apart from hosting's: the same identity
+  joining again gets its own row back (`admitParticipant`), so repeats add
+  nothing; each new guest id adds a seat up to `MAX_ROOM_PARTICIPANTS`, with no
+  rate limit. The host's defences are the lock and removing a player.
+  Guest hosting adds no new join path, so it needs no throttle of its own
+  (APP-2218, [data model](../../designs/guest-hosting/APP-1285-data-model.md#joining)).
 - Participant ids are public, so every call acting for a seat takes `seatArgs` and
   proves the seat is the caller's with `requireOwnParticipant` (or `requireHost`) from
   `convex/lib/gameSession.ts`: the same account, or for a guest, the same guest id.

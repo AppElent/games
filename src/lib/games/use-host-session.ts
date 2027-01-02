@@ -21,7 +21,7 @@ type CreatedSession = {
 };
 
 /** This tab takes the seat and reloads into where the host plays. */
-function reloadIntoSession(gameType: GameType, created: CreatedSession) {
+export function reloadIntoSession(gameType: GameType, created: CreatedSession) {
 	rememberSeat(created.sessionId, created.participantId);
 	const path = getHostPath(gameType, created.sessionId, created.participantId);
 	if (path) {
@@ -52,7 +52,7 @@ export function useHostSession(
 	{ open }: { open?: (created: CreatedSession) => Promise<unknown> } = {},
 ) {
 	const accountName = useAccountName();
-	const { error, run } = useGameAction();
+	const { error, errorCode, run } = useGameAction();
 	const [busy, setBusy] = useState(false);
 
 	const host = useCallback(
@@ -80,5 +80,5 @@ export function useHostSession(
 		[accountName, gameType, open, run],
 	);
 
-	return { busy, error, host };
+	return { busy, error, errorCode, host };
 }
