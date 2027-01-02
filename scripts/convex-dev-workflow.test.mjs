@@ -92,8 +92,11 @@ describe("Convex dev workflow", () => {
 	});
 
 	it("never blocks, delays or cancels the staging or production deploy", () => {
-		expect(workflow).toMatch(
-			/\nconcurrency:\n {2}group: deploy-dev\n {2}cancel-in-progress: false\n/,
+		// Main joins deploy-dev; any other ref, a branch named Main included,
+		// gets a group of its own (APP-2331).
+		expect(workflow).toContain(
+			"\nconcurrency:\n  group: $" +
+				"{{ github.ref == 'refs/heads/main' && github.ref_protected && 'deploy-dev' || format('dev-refused-{0}', github.run_id) }}\n  cancel-in-progress: false\n",
 		);
 		expect(deploy).toMatch(/\nconcurrency:\n {2}group: deploy\n/);
 		expect(workflow).not.toMatch(/^\s+needs:/m);
@@ -103,7 +106,11 @@ describe("Convex dev workflow", () => {
 	it("pushes from the dev Environment with the shared dev key, checked before anything installs, never from a stale re-run", () => {
 		expect(workflow).toMatch(/\n {4}environment: dev\n/);
 		expect(devDeployment).toBeTruthy();
-		const guard = workflow.indexOf("github.ref != 'refs/heads/main'");
+		// In the shell: an `if:` compares ignoring case (APP-2331).
+		const guard = workflow.indexOf(
+			'if [ "$GITHUB_REF" != refs/heads/main ]; then',
+		);
+		expect(workflow).not.toContain("github.ref != 'refs/heads/main'");
 		const keyCheck = workflow.indexOf(`"dev:${devDeployment}|"*) ;;`);
 		const keyStep = step("Check dev key");
 		expect(keyStep).toContain(`"dev:${devDeployment}|"*) ;;`);

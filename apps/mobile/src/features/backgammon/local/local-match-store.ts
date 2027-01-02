@@ -5,11 +5,11 @@ import { rememberFinished } from "../../../storage/welcome";
  * survives a restart and works offline.
  */
 
-import { getBackgammonWinner } from "@arcadeclub/core/backgammon";
 import {
 	COMPUTER_COLOR,
 	hasLocalMatchMoved,
 	type LocalMatch,
+	localMatchWinner,
 	newLocalMatch,
 	parseLocalMatch,
 } from "@arcadeclub/core/backgammon-local";
@@ -51,7 +51,7 @@ export function readLocalMatch(
 /** Saves the match in the slot of its kind. */
 export function writeLocalMatch(match: LocalMatch) {
 	writeJson(KEYS[modeOf(match)], match);
-	if (getBackgammonWinner(match.state.off))
+	if (localMatchWinner(match))
 		rememberFinished([
 			`backgammon:${modeOf(match)}:${match.startedAt ?? match.updatedAt}`,
 		]);
@@ -75,9 +75,7 @@ export function startComputerMatch(strength: BotStrength) {
 
 /** The Play tab lists the match only once someone has moved, not just rolled. */
 export function playHomeListsMatch(match: LocalMatch) {
-	return (
-		getBackgammonWinner(match.state.off) === null && hasLocalMatchMoved(match)
-	);
+	return localMatchWinner(match) === null && hasLocalMatchMoved(match);
 }
 
 /** The matches the Play tab lists. Removing one deletes it. */

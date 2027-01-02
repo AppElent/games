@@ -9,8 +9,11 @@ import {
 	formatFriendCode,
 	friendLinkPath,
 	isFriendCode,
+	namedFriendLinkOf,
 	normalizeFriendCode,
+	refusesFriendCodeEdit,
 } from "@arcadeclub/core/friends";
+import { useNavigate } from "@tanstack/react-router";
 import { useMutation } from "convex/react";
 import { Check, Copy, Share2 } from "lucide-react";
 import QRCode from "qrcode";
@@ -26,33 +29,44 @@ import { Sheet } from "./Sheet";
 
 /**
  * The account's friend code, made on first use, and a way to share its link:
- * the share sheet where the browser has one, else the clipboard.
+ * the share sheet where the browser has one, else the clipboard. The link
+ * carries the account's player id, so whoever opens it sees who sent it.
  */
-export function useFriendLink(known: string | null) {
+export function useFriendLink(
+	knownCode: string | null,
+	knownPlayer: string | null,
+) {
 	const copy = useMessages().profile.friends;
-	const ensureCode = useMutation(api.friends.ensureCode);
+	const ensureLink = useMutation(api.friends.ensureFriendLink);
 	const displayName = useAccountName() ?? "";
-	const [code, setCode] = useState(known);
+	const [own, setOwn] = useState(
+		knownCode && knownPlayer
+			? { code: knownCode, playerId: knownPlayer }
+			: null,
+	);
 	const [status, setStatus] = useState("");
-	useEffect(() => setCode((current) => known ?? current), [known]);
-	const getCode = useCallback(async () => {
-		if (code) return code;
-		const made = await ensureCode({ displayName });
-		setCode(made);
+	useEffect(() => {
+		if (knownCode && knownPlayer)
+			setOwn({ code: knownCode, playerId: knownPlayer });
+	}, [knownCode, knownPlayer]);
+	const getOwn = useCallback(async () => {
+		if (own) return own;
+		const made = await ensureLink({ displayName });
+		setOwn(made);
 		return made;
-	}, [code, ensureCode, displayName]);
-	const url = (value: string) =>
-		`${window.location.origin}${friendLinkPath(value)}`;
+	}, [own, ensureLink, displayName]);
+	const urlOf = (link: { code: string; playerId: string }) =>
+		`${window.location.origin}${friendLinkPath(link.code, link.playerId)}`;
 	return {
-		code,
-		getCode,
-		url,
+		code: own?.code ?? null,
+		getOwn,
+		url: own ? urlOf(own) : null,
 		status,
 		share: async () => {
 			setStatus("");
 			try {
-				// A code already known keeps the tap's gesture for the share sheet.
-				const link = url(await getCode());
+				// A link already known keeps the tap's gesture for the share sheet.
+				const link = urlOf(await getOwn());
 				const shared = canShareLinks()
 					? await shareLink(link, fmt(copy.sheet.shareText, { url: link }))
 					: "unavailable";
@@ -107,18 +121,66 @@ function FriendQr({ url }: { url: string }) {
 	);
 }
 
+type Selection = readonly [start: number, end: number];
+
+/**
+ * Puts a refused edit back: the field's value as it was, with the caret or
+ * selection where it was before the edit (`before`, from `beforeinput`).
+ * React would restore the value itself, but that moves the caret to the
+ * end, so a following Backspace deletes the last character. Without
+ * `before`, the caret goes where the edit started: what follows the caret
+ * now is what followed it then.
+ */
+function keepRefusedEdit(
+	input: HTMLInputElement,
+	old: string,
+	before: Selection | null,
+) {
+	const edited = input.value;
+	const caret = input.selectionEnd ?? edited.length;
+	const at = Math.max(0, old.length - (edited.length - caret));
+	const [start, end] = before ?? [at, at];
+	input.value = old;
+	input.setSelectionRange(
+		Math.min(start, old.length),
+		Math.min(end, old.length),
+	);
+}
+
+/**
+ * The code field's selection just before each edit, which `onChange` no
+ * longer has. React's `onBeforeInput` is not the native event, so this
+ * listens itself.
+ */
+function useSelectionBeforeInput() {
+	const before = useRef<Selection | null>(null);
+	const attach = useCallback((input: HTMLInputElement | null) => {
+		if (!input) return;
+		const record = () => {
+			const start = input.selectionStart;
+			before.current =
+				start === null ? null : [start, input.selectionEnd ?? start];
+		};
+		input.addEventListener("beforeinput", record);
+		return () => input.removeEventListener("beforeinput", record);
+	}, []);
+	return { attach, before };
+}
+
 export function AddFriendDialog({
-	code: known,
+	code: knownCode,
+	playerId: knownPlayer,
 	onClose,
 }: {
 	code: string | null;
+	playerId: string | null;
 	onClose: () => void;
 }) {
 	const copy = useMessages().profile.friends;
 	const errorMessage = useErrorMessage();
 	const id = useId();
 	const close = useRef<HTMLButtonElement>(null);
-	const link = useFriendLink(known);
+	const link = useFriendLink(knownCode, knownPlayer);
 	const sendRequest = useMutation(api.friends.sendRequest);
 	const displayName = useAccountName() ?? "";
 	const [theirs, setTheirs] = useState("");
@@ -126,11 +188,13 @@ export function AddFriendDialog({
 	const [result, setResult] = useState("");
 	const [error, setError] = useState("");
 	const [copied, setCopied] = useState(false);
-	const { code, getCode } = link;
+	const selection = useSelectionBeforeInput();
+	const navigate = useNavigate();
+	const { code, url, getOwn } = link;
 
 	useEffect(() => {
-		if (!code) void getCode().catch(() => setError(copy.failed));
-	}, [code, getCode, copy.failed]);
+		if (!code) void getOwn().catch(() => setError(copy.failed));
+	}, [code, getOwn, copy.failed]);
 
 	async function send() {
 		setResult("");
@@ -185,11 +249,11 @@ export function AddFriendDialog({
 				<p className="club-title mt-2 text-4xl font-bold tracking-widest text-[var(--club-text)] tabular-nums">
 					{code ? formatFriendCode(code) : "··· ···"}
 				</p>
-				{code ? <FriendQr url={link.url(code)} /> : null}
+				{url ? <FriendQr url={url} /> : null}
 				<div className="mt-4 flex justify-center gap-2">
 					<button
 						type="button"
-						disabled={!code}
+						disabled={!url}
 						onClick={() => void link.share()}
 						className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--club-cyan)] px-4 text-sm font-extrabold text-[var(--club-on-accent)] disabled:opacity-45"
 					>
@@ -198,10 +262,10 @@ export function AddFriendDialog({
 					</button>
 					<button
 						type="button"
-						disabled={!code}
+						disabled={!url}
 						onClick={async () => {
-							if (!code) return;
-							setCopied(await copyToClipboard(link.url(code)));
+							if (!url) return;
+							setCopied(await copyToClipboard(url));
 						}}
 						className="club-btn-outline inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-bold text-[var(--club-text)] disabled:opacity-45"
 					>
@@ -229,11 +293,29 @@ export function AddFriendDialog({
 					{copy.sheet.theirCode}
 				</label>
 				<input
+					ref={selection.attach}
 					id={`${id}-code`}
 					value={formatFriendCode(theirs)}
-					onChange={(event) =>
-						setTheirs((current) => editFriendCode(current, event.target.value))
-					}
+					onChange={(event) => {
+						const typed = event.target.value;
+						// A pasted link that names its sharer opens the page that
+						// shows who it is, and sends only once the player confirms.
+						const named = namedFriendLinkOf(typed);
+						if (named) {
+							onClose();
+							void navigate({ to: "/friend", search: named });
+							return;
+						}
+						const before = selection.before.current;
+						selection.before.current = null;
+						if (refusesFriendCodeEdit(typed))
+							keepRefusedEdit(
+								event.currentTarget,
+								formatFriendCode(theirs),
+								before,
+							);
+						else setTheirs(editFriendCode(theirs, typed));
+					}}
 					placeholder={copy.sheet.codePlaceholder}
 					autoComplete="off"
 					autoCapitalize="characters"

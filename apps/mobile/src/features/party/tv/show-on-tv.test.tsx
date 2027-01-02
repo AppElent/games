@@ -1,8 +1,7 @@
 import { messages } from "@arcadeclub/core/messages";
-import { TV_ADDRESS } from "@arcadeclub/core/reactions";
 import { fireEvent, screen } from "@testing-library/react-native";
 import { renderScreen } from "../../../../test/render-screen";
-import { ShowOnTvButton, ShowOnTvLine } from "./show-on-tv";
+import { ShowOnTvButton, ShowOnTvLine, TV_ADDRESS } from "./show-on-tv";
 
 const copy = messages.en.party.showOnTv;
 
@@ -35,5 +34,23 @@ describe("Show on TV", () => {
 		expect(screen.getByTestId("show-on-tv-line")).toHaveTextContent(
 			"Go to arcade-club.appelent.nl/tv and enter K7Q 4MR",
 		);
+	});
+
+	it("points a staging build at the staging web", () => {
+		jest.isolateModules(() => {
+			jest.doMock("../../../env", () => ({
+				env: { webOrigin: "https://arcade-club-stg.appelent.nl" },
+			}));
+			const { TV_ADDRESS: staging } = require("./show-on-tv");
+			expect(staging).toBe("arcade-club-stg.appelent.nl/tv");
+		});
+	});
+
+	it("names the production site when the web origin is empty", () => {
+		jest.isolateModules(() => {
+			jest.doMock("../../../env", () => ({ env: { webOrigin: "" } }));
+			const { TV_ADDRESS: local } = require("./show-on-tv");
+			expect(local).toBe("arcade-club.appelent.nl/tv");
+		});
 	});
 });

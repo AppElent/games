@@ -129,6 +129,29 @@ const DELETION: { [T in TableNames]: Treatment<T> } = {
 	inviteSends: {
 		owned: (db, userId, fate) => rateRows(db, "inviteSends", userId, fate),
 	},
+	// Push notifications (APP-1238): the account's phones stop getting pushes.
+	pushTokens: {
+		owned: (db, userId) =>
+			db
+				.query("pushTokens")
+				.withIndex("by_user", (q) => q.eq("userId", userId)),
+	},
+	pushEndedSessions: {
+		excluded:
+			"A Clerk session that ended, kept five minutes so its phone cannot register again (convex/push.ts `forgetSession`); `push.sweepEndedSession` deletes it then.",
+	},
+	pushSettings: {
+		owned: (db, userId) =>
+			db
+				.query("pushSettings")
+				.withIndex("by_user", (q) => q.eq("userId", userId)),
+	},
+	pushSends: {
+		owned: (db, userId) =>
+			db
+				.query("pushSends")
+				.withIndex("by_user_at", (q) => q.eq("userId", userId)),
+	},
 	contentDrafts: {
 		owned: (db, userId) =>
 			db
@@ -171,6 +194,12 @@ const DELETION: { [T in TableNames]: Treatment<T> } = {
 			db
 				.query("sudokuStates")
 				.withIndex("by_session", (q) => q.eq("sessionId", sessionId)),
+	},
+	sudokuInputSettings: {
+		owned: (db, userId) =>
+			db
+				.query("sudokuInputSettings")
+				.withIndex("by_user", (q) => q.eq("userId", userId)),
 	},
 	sudokuDailyResults: {
 		owned: (db, userId) =>

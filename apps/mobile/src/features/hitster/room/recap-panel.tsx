@@ -1,5 +1,8 @@
 /** What happened in the round just revealed: the card, who got what. */
-import { hitsterTimelineFor } from "@arcadeclub/core/hitster";
+import {
+	getHitsterStealResult,
+	hitsterTimelineFor,
+} from "@arcadeclub/core/hitster";
 import { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, {
@@ -13,6 +16,7 @@ import { fmt, useI18n } from "../../../i18n";
 import { radius, spacing, useTokens } from "../../../theme";
 import { Icon } from "../../../ui/icon";
 import { AppText } from "../../../ui/text";
+import { useSpokenChange } from "../../../ui/use-spoken-change";
 import {
 	type HitsterBundle,
 	type HitsterState,
@@ -21,6 +25,8 @@ import {
 } from "./room-view";
 import { TimelineList } from "./timeline-list";
 
+type Recap = NonNullable<HitsterState["lastRecap"]>;
+
 export function RecapPanel({
 	bundle,
 	state,
@@ -28,20 +34,37 @@ export function RecapPanel({
 	bundle: HitsterBundle;
 	state: HitsterState;
 }) {
+	// Each round's recap is a fresh card: it flips in and is read out anew.
+	return state.lastRecap ? (
+		<RecapCard
+			key={state.lastRecap.roundNumber}
+			bundle={bundle}
+			state={state}
+			recap={state.lastRecap}
+		/>
+	) : null;
+}
+
+function RecapCard({
+	bundle,
+	state,
+	recap,
+}: {
+	bundle: HitsterBundle;
+	state: HitsterState;
+	recap: Recap;
+}) {
 	const { t } = useI18n();
 	const copy = t.games.hitster.bits.recap;
 	const colors = useTokens();
-	const recap = state.lastRecap;
 	const motion = useSharedValue(0);
 	const reduced = useReducedMotion();
-	const round = recap?.roundNumber;
 	useEffect(() => {
-		if (round === undefined) return;
 		motion.value = 0;
 		motion.value = reduced
 			? withTiming(1, { duration: 150 })
 			: withSpring(1, { duration: 400, dampingRatio: 0.72 });
-	}, [motion, reduced, round]);
+	}, [motion, reduced]);
 	const flip = useAnimatedStyle(() =>
 		reduced
 			? { opacity: motion.value }
@@ -52,7 +75,6 @@ export function RecapPanel({
 					],
 				},
 	);
-	if (!recap) return null;
 	const [card] = timelineCards(state, [recap.cardId]);
 	const timeline = hitsterTimelineFor(state, recap.activeParticipantId);
 	const neighbors = timelineCards(state, timeline?.cardIds ?? []).filter(
@@ -88,6 +110,14 @@ export function RecapPanel({
 		participantName(bundle, id, t.games.hitster.bits.participantFallbackPlayer);
 	const result = (correct: boolean) =>
 		correct ? copy.correctWord : copy.wrongWord;
+	const stealResultText = {
+		won: copy.stealWonCard,
+		missed: copy.stealMissed,
+		activeRight: fmt(copy.stealCorrectActiveRight, {
+			name: name(recap.activeParticipantId),
+		}),
+		beaten: copy.stealCorrectBeaten,
+	};
 	const lines = [
 		recap.activeRemoved
 			? fmt(copy.activeRemovedLine, { name: name(recap.activeParticipantId) })
@@ -114,14 +144,34 @@ export function RecapPanel({
 		...recap.stealResults.map((steal) =>
 			fmt(copy.stealByLine, {
 				name: name(steal.participantId),
-				result: steal.wonCard
-					? copy.stealWonCard
-					: steal.correct
-						? copy.stealCorrectTooLate
-						: copy.stealMissed,
+				result:
+					stealResultText[
+						getHitsterStealResult(
+							steal,
+							recap.cardWonByParticipantId === recap.activeParticipantId,
+						)
+					],
 			}),
 		),
 	].filter((line): line is string => Boolean(line));
+	const headline =
+		card && !recap.activeRemoved
+			? fmt(heading, { name: name(recap.activeParticipantId) })
+			: null;
+	// The card lands with the reveal, so what it says is news.
+	useSpokenChange(
+		[
+			fmt(copy.heading, { round: recap.roundNumber }),
+			headline,
+			card
+				? `${card.releaseYear}, ${card.title}, ${card.artistNames.join(", ")}`
+				: null,
+			...lines,
+		]
+			.filter(Boolean)
+			.join(". "),
+		{ onMount: true },
+	);
 
 	return (
 		<View style={styles.panel} accessibilityLiveRegion="polite">
@@ -139,7 +189,7 @@ export function RecapPanel({
 								size={26}
 							/>
 							<AppText variant="title" style={styles.grow}>
-								{fmt(heading, { name: name(recap.activeParticipantId) })}
+								{headline}
 							</AppText>
 						</View>
 					) : null}

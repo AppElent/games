@@ -1,5 +1,6 @@
 import { AwayLine } from "#/components/games/AwayLine";
 import { FullscreenGamePage } from "#/components/games/FullscreenGamePage";
+import { LobbyExitActions } from "#/components/games/LobbyExitActions";
 import { ReconnectingBanner } from "#/components/games/ReconnectingBanner";
 import { RoomClosedPage } from "#/components/games/RoomClosedPage";
 import { RoomReactions } from "#/components/party/RoomReactions";
@@ -18,13 +19,18 @@ import { HitsterStage } from "./HitsterStage";
 export function HitsterRoom({
 	bundle,
 	participantId,
+	refused,
 }: {
 	bundle: HitsterBundle;
 	participantId: Id<"sessionParticipants">;
+	/** The server says the seat is not this caller's (`useSeat`). */
+	refused: boolean;
 }) {
 	const messages = useMessages();
 	const title = messages.catalog.hitster.title;
-	const { removed } = useRoomPresence(bundle.participants, participantId);
+	const { removed } = useRoomPresence(bundle.participants, participantId, {
+		refused,
+	});
 	const away = useAwayPlayers(bundle.participants, participantId);
 	const guestId = useGuestId();
 	if (removed) {
@@ -39,6 +45,15 @@ export function HitsterRoom({
 			title={title}
 			kicker={isHost ? undefined : messages.games.hitster.musicTimelineKicker}
 			maxWidthClassName="max-w-5xl"
+			menuActions={
+				isHost ? (
+					<LobbyExitActions
+						sessionId={bundle.session._id}
+						sessionStatus={bundle.session.status}
+						hostParticipantId={participantId}
+					/>
+				) : undefined
+			}
 		>
 			<ReconnectingBanner />
 			{isHost ? (

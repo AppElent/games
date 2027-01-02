@@ -10,7 +10,10 @@ const copy = messages.en.profile.friends;
 const mockRouter = { push: jest.fn() };
 const mockMutations: Record<string, jest.Mock> = {};
 
-jest.mock("expo-router", () => ({ useRouter: () => mockRouter }));
+jest.mock("expo-router", () => ({
+	useRouter: () => mockRouter,
+	useIsFocused: () => true,
+}));
 jest.mock("@clerk/expo", () => ({
 	useAuth: () => ({ isSignedIn: true, userId: "user_me" }),
 	useUser: () => ({ user: { firstName: "Eric" } }),
@@ -38,6 +41,7 @@ const person = (playerId: string, name: string) => ({
 
 const EMPTY = {
 	code: "K7QM2X",
+	playerId: "jd7a5k1m9x3c8v2b6n4q0w5e7r1t3y9u",
 	shareDailyTimes: true,
 	friends: [],
 	incoming: [],
@@ -173,6 +177,30 @@ describe("FriendsSection", () => {
 		expect(mockRouter.push).toHaveBeenCalledWith({
 			pathname: "/dice/table/[sessionId]",
 			params: { sessionId: "s_1" },
+		});
+	});
+
+	it("joins a friend's two-seat game through its share link", async () => {
+		answer({
+			...EMPTY,
+			friends: [
+				{
+					...person("p_noor", "Noor"),
+					room: {
+						gameType: "backgammon",
+						variant: null,
+						joinCode: null,
+						shareToken: "tok",
+						lastSeen: Date.now(),
+					},
+				},
+			],
+		});
+		await renderScreen(<FriendsSection />);
+		await fireEvent.press(screen.getByText(copy.join));
+		expect(mockRouter.push).toHaveBeenCalledWith({
+			pathname: "/join",
+			params: { token: "tok" },
 		});
 	});
 

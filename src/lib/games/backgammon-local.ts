@@ -1,6 +1,6 @@
-import { getBackgammonWinner } from "@arcadeclub/core/backgammon";
 import {
 	type LocalMatch,
+	localMatchWinner,
 	parseLocalMatch,
 } from "@arcadeclub/core/backgammon-local";
 import { readStored, removeStored, writeJson } from "#/lib/games/local-store";
@@ -33,7 +33,7 @@ export function saveLocalBackgammonGame(
 	mode: LocalBackgammonMode = "local",
 ) {
 	writeJson(KEYS[mode], game);
-	if (getBackgammonWinner(game.state.off))
+	if (localMatchWinner(game))
 		rememberFinished([
 			`backgammon:${mode}:${game.startedAt ?? game.updatedAt}`,
 		]);

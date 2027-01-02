@@ -9,12 +9,16 @@ import {
 	BACKGAMMON_COLORS,
 	type BackgammonColor,
 	type BackgammonMovePlan,
-	getBackgammonWinner,
 } from "@arcadeclub/core/backgammon";
+import {
+	backgammonOutcome,
+	canOfferDouble,
+} from "@arcadeclub/core/backgammon-cube";
 import {
 	DEFAULT_ONLINE_OPTIONS,
 	type OnlineOptions,
 } from "@arcadeclub/core/backgammon-local";
+import { cubeResultMessage } from "@arcadeclub/core/backgammon-messages";
 import { occupant, opponent } from "@arcadeclub/core/duel";
 import { gameErrorMessage } from "@arcadeclub/core/errors";
 import { useState } from "react";
@@ -25,6 +29,7 @@ import { Button } from "../../../ui/button";
 import { Card } from "../../../ui/card";
 import { Notice } from "../../../ui/notice";
 import { AppText } from "../../../ui/text";
+import { useAskForPushOnStart } from "../../notifications/push-provider";
 import { OnlineScreenFrame } from "../../sessions/components/online-screen-frame";
 import { InviteQr } from "../../sessions/host/invite-qr";
 import { shareInvite } from "../../sessions/host/share-invite";
@@ -74,19 +79,24 @@ function OnlineMatchLoaded({
 	match: OnlineMatch;
 	live: LiveMatch;
 }) {
-	const { t } = useI18n();
+	const { t, locale } = useI18n();
 	const copy = t.games.backgammon;
 	const [options, setOptions] = useState<OnlineOptions>(DEFAULT_ONLINE_OPTIONS);
 	const [rulesOpen, setRulesOpen] = useState(false);
 	const { turn, state } = live;
 	const { session } = live.bundle;
-	const winner = getBackgammonWinner(turn.off);
+	// A watcher has no turn to be told of.
+	useAskForPushOnStart(session.status === "active" && !!match.myColor);
+	const { cube } = state;
+	const outcome = backgammonOutcome(turn, cube);
+	const winner = outcome?.winner ?? null;
+	const pending = cube?.offeredBy;
 
 	const onPlan = (plan: BackgammonMovePlan) =>
 		match.play(plan, { autoSwitchTurn: options.autoSwitchTurn });
 	const selection = useBoardSelection({
 		state: turn,
-		interactive: match.isMyTurn && !match.busy,
+		interactive: match.isMyTurn && !match.busy && !pending,
 		autoCombine: options.autoCombine,
 		onPlan,
 	});
@@ -96,11 +106,42 @@ function OnlineMatchLoaded({
 	const viewer: BackgammonColor = match.myColor ?? "white";
 	const opponentColor = opponent(BACKGAMMON_COLORS, viewer);
 	const opponentSeatName = match.nameOf(occupant(state, opponentColor));
-	const opponentName = opponentSeatName ?? colorLabel(copy, opponentColor);
+	const winningPlayer = winner
+		? live.bundle.participants.find((p) => p._id === occupant(state, winner))
+		: undefined;
+	// While a double waits, the side that must answer it is the one to act.
+	const actorColor = pending
+		? opponent(BACKGAMMON_COLORS, pending)
+		: turn.activeColor;
 	const activeName =
-		match.nameOf(occupant(state, turn.activeColor)) ??
-		colorLabel(copy, turn.activeColor);
+		match.nameOf(occupant(state, actorColor)) ?? colorLabel(copy, actorColor);
 	const waiting = state.phase === "waiting";
+	const nameFor = (color: BackgammonColor) =>
+		match.nameOf(occupant(state, color)) ?? colorLabel(copy, color);
+	const names = { white: nameFor("white"), black: nameFor("black") };
+	const answering = Boolean(
+		pending && match.myColor && match.myColor !== pending,
+	);
+	const cubeMessage =
+		cube && outcome
+			? cubeResultMessage(locale, copy.cube, outcome, names)
+			: cube && pending
+				? match.myColor === pending
+					? fmt(copy.cube.youOffered, {
+							value: cube.value * 2,
+							name: names[opponent(BACKGAMMON_COLORS, pending)],
+						})
+					: answering
+						? fmt(copy.cube.offeredToYou, {
+								value: cube.value * 2,
+								name: names[pending],
+							})
+						: fmt(copy.cube.offered, {
+								color: names[pending],
+								value: cube.value * 2,
+								other: names[opponent(BACKGAMMON_COLORS, pending)],
+							})
+				: null;
 
 	const hint = match.isMyTurn ? turnHint(turn, selection.selected) : null;
 	const invite = session.shareToken ? { token: session.shareToken } : null;
@@ -151,18 +192,21 @@ function OnlineMatchLoaded({
 					winner={
 						winner && {
 							color: winner,
-							name: match.myColor ? opponentName : colorLabel(copy, winner),
+							name: winningPlayer?.displayName ?? colorLabel(copy, winner),
+							avatar: winningPlayer?.avatar,
+							hue: winningPlayer?.hue,
 							isYou: won,
 						}
 					}
 					heading={
-						match.isMyTurn
+						actorColor === match.myColor
 							? t.common.session.yourTurn
 							: fmt(copy.waitingRoom.waitingForPlayerToPlay, {
 									name: activeName,
 								})
 					}
 					message={
+						cubeMessage ??
 						selection.notice ??
 						(hint
 							? copy.board[TURN_HINT_MESSAGE[hint]]
@@ -170,7 +214,31 @@ function OnlineMatchLoaded({
 								? null
 								: copy.waitingRoom.bothSeatsClaimed)
 					}
-					canAct={match.isMyTurn}
+					canAct={match.isMyTurn && !pending}
+					cube={
+						cube && {
+							value: cube.value,
+							owner: cube.owner,
+							offeredBy: cube.offeredBy,
+							onDouble:
+								match.isMyTurn &&
+								match.myColor &&
+								canOfferDouble(
+									turn,
+									cube,
+									match.myColor,
+									state.phase === "active",
+								)
+									? () => void match.double()
+									: undefined,
+							onTake: answering
+								? () => void match.answerDouble(true)
+								: undefined,
+							onPass: answering
+								? () => void match.answerDouble(false)
+								: undefined,
+						}
+					}
 					busy={match.busy}
 					onRoll={() => void match.roll()}
 					onEndTurn={() => void match.endTurn()}

@@ -36,5 +36,8 @@ export const toepen = {
 		{ id: "vuileWas", append: { swapHands: [["J", "Q", "K", "A"]] } },
 		{ id: "armoede", append: { swapHands: [["7", "8", "9", "10"]] } },
 		{ id: "lastLife", patch: { knocking: { lastLife: true } } },
+		{ id: "fourOfAKind", patch: { fourOfAKind: true } },
+		{ id: "blindKnock", patch: { blindKnock: true } },
+		{ id: "witteWas", patch: { witteWas: ["J", "Q", "K", "A"] } },
 	],
 } as const satisfies CardGameDefinition;

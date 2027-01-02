@@ -17,6 +17,7 @@ import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import { getOptionalUserId } from "./lib/auth";
+import { needsCubeUpdate } from "./lib/duel";
 import { gameError } from "./lib/errors";
 import {
 	cancelSession,
@@ -149,6 +150,8 @@ export const joinByToken = mutation({
 		displayName: v.string(),
 		guestId: v.optional(v.string()),
 		asSpectator: v.optional(v.boolean()),
+		// Left out by installed builds that predate the cube: they are not seated in a cube game.
+		supportsDoublingCube: v.optional(v.boolean()),
 	},
 	handler: async (ctx, { shareToken, ...args }) =>
 		await joinSession(ctx, { shareToken }, args),
@@ -174,7 +177,8 @@ export const getBundle = query({
  * wins while it is provably the caller's; otherwise a signed-in caller gets
  * their account's own row back, so signing out and in, a new tab or another
  * account joining on this device does not cost them their seat. Null when
- * neither: a guest's seat is only ever the one their client holds.
+ * neither: a guest's seat is only ever the one their client holds. Also null
+ * for a player's seat in a game the client cannot play (`needsCubeUpdate`).
  */
 export const ownSeat = query({
 	args: {
@@ -182,21 +186,32 @@ export const ownSeat = query({
 		// A string, not an id: a client's stored value may be anything.
 		participantId: v.optional(v.string()),
 		guestId: v.optional(v.string()),
+		// Left out by installed builds that predate the cube: they get no
+		// player's seat in a cube game, and the join flow asks them to update.
+		supportsDoublingCube: v.optional(v.boolean()),
 	},
-	handler: async (ctx, { sessionId, participantId, guestId }) => {
+	handler: async (
+		ctx,
+		{ sessionId, participantId, guestId, supportsDoublingCube },
+	) => {
 		const held =
 			participantId && ctx.db.normalizeId("sessionParticipants", participantId);
+		const own =
+			(held &&
+				(await findOwnParticipant(ctx, {
+					sessionId,
+					participantId: held,
+					guestId,
+				}))) ||
+			(await findAccountParticipant(ctx, sessionId));
 		if (
-			held &&
-			(await findOwnParticipant(ctx, {
-				sessionId,
-				participantId: held,
-				guestId,
-			}))
+			own &&
+			own.role !== "watcher" &&
+			(await needsCubeUpdate(ctx, sessionId, { supportsDoublingCube }))
 		) {
-			return held;
+			return null;
 		}
-		return (await findAccountParticipant(ctx, sessionId))?._id ?? null;
+		return own?._id ?? null;
 	},
 });
 

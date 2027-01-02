@@ -7,15 +7,22 @@ import {
 	rollBackgammonDice,
 	toTurnState,
 } from "@arcadeclub/core/backgammon";
+import {
+	answerDouble as answerCube,
+	type BackgammonCube,
+	newBackgammonCube,
+	offerDouble as offerCube,
+} from "@arcadeclub/core/backgammon-cube";
 import { opponent } from "@arcadeclub/core/duel";
 import { v } from "convex/values";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 import { mutation, query } from "./_generated/server";
 import {
 	BACKGAMMON_DUEL,
 	finishDuel,
 	rematchDuel,
+	requireSeat,
 	requireTurn,
 	seatHost,
 } from "./lib/duel";
@@ -36,11 +43,30 @@ import {
 	hostedSessionArgs,
 	hostGame,
 } from "./lib/hostedSession";
+import { scheduleTurnCheck } from "./lib/push";
+
+/**
+ * A backgammon seat call. Current clients say they play the doubling cube; the
+ * server accepts the flag now and will refuse a cube game's call without it
+ * once installed cube-capable phones send it too (APP-2322).
+ */
+const cubeSeatArgs = {
+	...seatArgs,
+	supportsDoublingCube: v.optional(v.boolean()),
+};
+
+/** Rolling and moving wait while a double is waiting for its answer. */
+function requireNoPendingDouble(state: Doc<"backgammonGameStates">) {
+	if (state.cube?.offeredBy) {
+		throw gameError("answerDoubleFirst");
+	}
+}
 
 async function insertState(
 	ctx: MutationCtx,
 	sessionId: Id<"gameSessions">,
 	hostParticipantId: Id<"sessionParticipants">,
+	doublingCube = false,
 ) {
 	const now = Date.now();
 	const initialState = createInitialBackgammonState();
@@ -55,17 +81,27 @@ async function insertState(
 		off: initialState.off,
 		dice: initialState.dice,
 		usedDice: [],
+		...(doublingCube ? { cube: newBackgammonCube() } : {}),
 		createdAt: now,
 		updatedAt: now,
 	});
 }
 
 export const create = mutation({
-	args: hostedSessionArgs,
+	args: {
+		...hostedSessionArgs,
+		// Optional, so installed builds that predate the cube still create games without it.
+		doublingCube: v.optional(v.boolean()),
+	},
 	returns: createdSessionValidator,
-	handler: async (ctx, args) => {
+	handler: async (ctx, { doublingCube, ...args }) => {
 		const hosted = await hostGame(ctx, "backgammon", args);
-		await insertState(ctx, hosted.session._id, hosted.participantId);
+		await insertState(
+			ctx,
+			hosted.session._id,
+			hosted.participantId,
+			doublingCube,
+		);
 		return createdSession(hosted);
 	},
 });
@@ -91,7 +127,7 @@ export const createState = mutation({
 });
 
 export const rollDice = mutation({
-	args: seatArgs,
+	args: cubeSeatArgs,
 	handler: async (ctx, args) => {
 		const { session, state } = await loadGame(
 			ctx,
@@ -100,6 +136,7 @@ export const rollDice = mutation({
 		);
 		await requireOwnParticipant(ctx, args);
 		const color = requireTurn(BACKGAMMON_DUEL, state, args.participantId);
+		requireNoPendingDouble(state);
 		if (state.dice.length > 0) {
 			throw gameError("endTurnBeforeRolling");
 		}
@@ -120,13 +157,14 @@ export const rollDice = mutation({
 			dice,
 			createdAt: now,
 		});
+		await scheduleTurnCheck(ctx, args.sessionId);
 		return dice;
 	},
 });
 
 export const applyMove = mutation({
 	args: {
-		...seatArgs,
+		...cubeSeatArgs,
 		from: v.union(v.number(), v.literal("bar")),
 		to: v.union(v.number(), v.literal("off")),
 	},
@@ -134,6 +172,7 @@ export const applyMove = mutation({
 		const { state } = await loadGame(ctx, "backgammon", args.sessionId);
 		await requireOwnParticipant(ctx, args);
 		const color = requireTurn(BACKGAMMON_DUEL, state, args.participantId);
+		requireNoPendingDouble(state);
 		const now = Date.now();
 		const result = rules(() =>
 			applyBackgammonMove(toTurnState(state), {
@@ -166,15 +205,17 @@ export const applyMove = mutation({
 			dice: [result.usedDie],
 			createdAt: now,
 		});
+		await scheduleTurnCheck(ctx, args.sessionId);
 	},
 });
 
 export const endTurn = mutation({
-	args: seatArgs,
+	args: cubeSeatArgs,
 	handler: async (ctx, args) => {
 		const { state } = await loadGame(ctx, "backgammon", args.sessionId);
 		await requireOwnParticipant(ctx, args);
 		const color = requireTurn(BACKGAMMON_DUEL, state, args.participantId);
+		requireNoPendingDouble(state);
 		if (state.dice.length === 0) {
 			throw gameError("rollBeforeEndingTurn");
 		}
@@ -196,11 +237,97 @@ export const endTurn = mutation({
 			dice: [],
 			createdAt: now,
 		});
+		await scheduleTurnCheck(ctx, args.sessionId);
+	},
+});
+
+/**
+ * The player to move offers to double before rolling. The game opens with the
+ * first roll (`phase: "active"`), so the opening roll is never doubled.
+ */
+export const offerDouble = mutation({
+	args: cubeSeatArgs,
+	returns: v.null(),
+	handler: async (ctx, args) => {
+		const { state } = await loadGame(ctx, "backgammon", args.sessionId);
+		await requireOwnParticipant(ctx, args);
+		const color = requireTurn(BACKGAMMON_DUEL, state, args.participantId);
+		const cube = rules(() =>
+			offerCube(
+				toTurnState(state),
+				state.cube,
+				color,
+				state.phase === "active",
+			),
+		);
+		const now = Date.now();
+		await ctx.db.patch(state._id, {
+			cube: { ...cube, offeredAt: now },
+			updatedAt: now,
+		});
+		await ctx.db.insert("backgammonMoves", {
+			sessionId: args.sessionId,
+			participantId: args.participantId,
+			moveType: "double",
+			color,
+			dice: [],
+			cubeValue: cube.value * 2,
+			createdAt: now,
+		});
+		await scheduleTurnCheck(ctx, args.sessionId);
+		return null;
+	},
+});
+
+/**
+ * The other player takes or passes the waiting double. A pass ends the game:
+ * the second answer finds it finished and is refused, so it ends once. The
+ * answer names the offer (`offeredAt`), so one sent for an earlier offer, say
+ * from a phone that was offline, is refused rather than settling a later one.
+ */
+export const answerDouble = mutation({
+	args: { ...cubeSeatArgs, take: v.boolean(), offeredAt: v.number() },
+	returns: v.null(),
+	handler: async (ctx, args) => {
+		const { state } = await loadGame(ctx, "backgammon", args.sessionId);
+		await requireOwnParticipant(ctx, args);
+		if (state.phase === "finished") {
+			throw gameError("gameAlreadyFinished");
+		}
+		const color = requireSeat(BACKGAMMON_DUEL, state, args.participantId);
+		if (state.cube?.offeredBy && state.cube.offeredAt !== args.offeredAt) {
+			throw gameError("doubleAlreadyAnswered");
+		}
+		const cube: BackgammonCube = rules(() =>
+			answerCube(state.cube, color, args.take),
+		);
+		const now = Date.now();
+		if (cube.passedBy) {
+			await finishDuel(
+				ctx,
+				state,
+				opponent(BACKGAMMON_COLORS, color),
+				{ cube },
+				now,
+			);
+		} else {
+			await ctx.db.patch(state._id, { cube, updatedAt: now });
+		}
+		await ctx.db.insert("backgammonMoves", {
+			sessionId: args.sessionId,
+			participantId: args.participantId,
+			moveType: args.take ? "take" : "pass",
+			color,
+			dice: [],
+			createdAt: now,
+		});
+		await scheduleTurnCheck(ctx, args.sessionId);
+		return null;
 	},
 });
 
 export const rematch = mutation({
-	args: seatArgs,
+	args: cubeSeatArgs,
 	handler: async (ctx, args) => {
 		const { state } = await loadGame(ctx, "backgammon", args.sessionId);
 		await requireOwnParticipant(ctx, args);
@@ -214,8 +341,11 @@ export const rematch = mutation({
 				off: initialState.off,
 				dice: initialState.dice,
 				usedDice: [],
+				// A rematch keeps the cube choice, with a fresh cube.
+				cube: state.cube ? newBackgammonCube() : undefined,
 			};
 		});
+		await scheduleTurnCheck(ctx, args.sessionId);
 	},
 });
 

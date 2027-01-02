@@ -5,6 +5,7 @@
 import type { MexenGame } from "@arcadeclub/core/dice/engine";
 import type { MexenView } from "@arcadeclub/core/dice/mexen";
 import {
+	diceNewsSince,
 	diceSeatName,
 	latestNews,
 	mexenLivesPerRow,
@@ -12,16 +13,11 @@ import {
 	mexenThrowLabel,
 	mexenTurnStep,
 } from "@arcadeclub/core/dice/table-view";
+import type { TableNews } from "@arcadeclub/core/table-announce";
 import { seatIsSilent } from "@arcadeclub/core/table-engine";
 import { Stack, useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-	AccessibilityInfo,
-	Pressable,
-	StyleSheet,
-	useWindowDimensions,
-	View,
-} from "react-native";
+import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { haptics } from "../../../feedback/haptics";
 import { fmt, plural, useI18n } from "../../../i18n";
 import {
@@ -39,6 +35,8 @@ import { Screen } from "../../../ui/screen";
 import { Sheet } from "../../../ui/sheet";
 import { AppText } from "../../../ui/text";
 import { usePresenceNow } from "../../sessions/room/use-presence-now";
+import { useHeardSeq } from "../../table/use-heard-seq";
+import { useTableAnnouncer } from "../../table/use-table-announcer";
 import { DiceRulesSheet } from "../rules/dice-rules-sheet";
 import { DiceEndPanel } from "./dice-end-panel";
 import { DieFace } from "./die-face";
@@ -62,16 +60,9 @@ export function MexenTable({ game, table, view, controls }: Props) {
 	const [rulesOpen, setRulesOpen] = useState(false);
 	const router = useRouter();
 	const you = table.you;
+	const heardSeq = useHeardSeq(view.events);
 	const news = latestNews({ dice, fmt }, table, view.events);
-	const newsSeq = news?.seq;
-	const newsText = news?.text;
-
-	useEffect(() => {
-		// Keyed on `seq` too, so a second identical throw is still read out.
-		if (newsSeq !== undefined && newsText) {
-			AccessibilityInfo.announceForAccessibility(newsText);
-		}
-	}, [newsSeq, newsText]);
+	const spoken = diceNewsSince({ dice, fmt }, table, view.events, heardSeq);
 
 	const headerOptions = useMemo(
 		() => ({
@@ -111,7 +102,8 @@ export function MexenTable({ game, table, view, controls }: Props) {
 					table={table}
 					view={view}
 					controls={controls}
-					news={news?.text ?? null}
+					news={news}
+					spoken={spoken}
 				/>
 				{you === null ? (
 					<View style={styles.spectator}>
@@ -149,7 +141,8 @@ function MexenTray({
 	view,
 	controls,
 	news,
-}: Omit<Props, "game"> & { news: string | null }) {
+	spoken,
+}: Omit<Props, "game"> & { news: TableNews; spoken: TableNews }) {
 	const { t, locale } = useI18n();
 	const dice = t.games.dice;
 	const words = dice.mexen;
@@ -205,7 +198,15 @@ function MexenTray({
 	const shownKind = kept ? kept.kind : view.current?.kind;
 	// The kept throw's dice stay on the table, read out by the latest news
 	// ("Cato keeps Mex. You lose a life").
-	const throwLine = current ?? (kept ? news : null);
+	const throwLine = current ?? (kept ? (news?.text ?? null) : null);
+
+	const turnText =
+		view.phase === "finished"
+			? null
+			: mine
+				? dice.table.yourTurn
+				: fmt(words.theirTurn, { name: name(view.turn) });
+	useTableAnnouncer(spoken, turnText);
 
 	return (
 		<Card>
@@ -216,16 +217,13 @@ function MexenTray({
 						: fmt(words.round, { round: view.round })
 					).toUpperCase()}
 				</AppText>
-				{view.phase === "finished" ? null : (
+				{turnText === null ? null : (
 					<AppText
 						variant="heading"
-						accessibilityLiveRegion="polite"
 						style={mine ? { color: tokens.accent } : undefined}
 						testID="dice-turn"
 					>
-						{mine
-							? dice.table.yourTurn
-							: fmt(words.theirTurn, { name: name(view.turn) })}
+						{turnText}
 					</AppText>
 				)}
 				{hint ? <AppText variant="secondary">{hint}</AppText> : null}
@@ -317,7 +315,7 @@ function MexenTray({
 				) : null}
 				{news && !kept && (!mine || view.rollsUsed === 0) ? (
 					<AppText variant="caption" testID="dice-last-score">
-						{news}
+						{news.text}
 					</AppText>
 				) : null}
 				{autopilot && you !== null ? (

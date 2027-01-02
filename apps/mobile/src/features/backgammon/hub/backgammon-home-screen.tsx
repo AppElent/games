@@ -12,12 +12,13 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useI18n } from "../../../i18n";
-import { spacing } from "../../../theme";
+import { metrics, spacing, useTokens } from "../../../theme";
 import { Button } from "../../../ui/button";
 import { Card } from "../../../ui/card";
 import { Notice } from "../../../ui/notice";
 import { Segmented } from "../../../ui/segmented";
 import { AppText } from "../../../ui/text";
+import { Toggle } from "../../../ui/toggle";
 import { onlineSessionHref } from "../../play/app-games";
 import { HostGate } from "../../sessions/host/host-gate";
 import { useHostSession } from "../../sessions/host/use-host-session";
@@ -41,10 +42,12 @@ export function BackgammonHomeScreen() {
 	const router = useRouter();
 	const { t } = useI18n();
 	const copy = t.games.backgammon;
+	const tokens = useTokens();
 	const hosting = useHostSession("backgammon");
 	const [inProgress, setInProgress] = useState(false);
 	const [computerInProgress, setComputerInProgress] = useState(false);
 	const [strength, setStrength] = useState<BotStrength>("normal");
+	const [doublingCube, setDoublingCube] = useState(false);
 	const [rulesOpen, setRulesOpen] = useState(false);
 	const openRules = useCallback(() => setRulesOpen(true), []);
 
@@ -74,7 +77,10 @@ export function BackgammonHomeScreen() {
 	};
 
 	const createChallenge = async () => {
-		const session = await hosting.host({ title: t.catalog.backgammon.title });
+		const session = await hosting.host({
+			title: t.catalog.backgammon.title,
+			doublingCube,
+		});
 		if (session)
 			router.push(onlineSessionHref("backgammon", session.sessionId));
 	};
@@ -144,6 +150,18 @@ export function BackgammonHomeScreen() {
 						<AppText variant="secondary">
 							{copy.newGame.onlineChallengeDescription}
 						</AppText>
+						<View style={styles.toggleRow}>
+							<AppText variant="secondary" tone="default" style={styles.grow}>
+								{copy.cube.challengeOption}
+							</AppText>
+							<Toggle
+								value={doublingCube}
+								onValueChange={setDoublingCube}
+								trackColor={{ true: tokens.accent, false: tokens.surface2 }}
+								accessibilityLabel={copy.cube.challengeOption}
+								testID="bg-challenge-cube"
+							/>
+						</View>
 						{hosting.isSignedIn ? (
 							<Button
 								label={copy.newGame.createChallengeLink}
@@ -185,4 +203,11 @@ export function BackgammonHomeScreen() {
 
 const styles = StyleSheet.create({
 	section: { gap: spacing.md },
+	toggleRow: {
+		flexDirection: "row",
+		alignItems: "center",
+		gap: spacing.md,
+		minHeight: metrics.hitTarget,
+	},
+	grow: { flex: 1 },
 });

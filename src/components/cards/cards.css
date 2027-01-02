@@ -241,11 +241,11 @@
 
 /* Touch screens keep :hover after a tap, so it only means something with a pointer. */
 @media (hover: hover) {
-	.btn-gold:hover:not(:disabled) {
+	.btn-gold:hover:not(:disabled, [aria-disabled="true"]) {
 		background: linear-gradient(180deg, #f8e0a0, #e2b65b);
 	}
 
-	.btn-ghost:hover:not(:disabled) {
+	.btn-ghost:hover:not(:disabled, [aria-disabled="true"]) {
 		background: rgba(0, 0, 0, 0.42);
 	}
 
@@ -254,13 +254,15 @@
 	}
 }
 
-.btn-gold:active:not(:disabled),
-.btn-ghost:active:not(:disabled) {
+.btn-gold:active:not(:disabled, [aria-disabled="true"]),
+.btn-ghost:active:not(:disabled, [aria-disabled="true"]) {
 	transform: translateY(1px);
 }
 
 .btn-gold:disabled,
-.btn-ghost:disabled {
+.btn-gold[aria-disabled="true"],
+.btn-ghost:disabled,
+.btn-ghost[aria-disabled="true"] {
 	opacity: 0.5;
 	cursor: not-allowed;
 }
@@ -808,7 +810,8 @@ button.pile {
 	cursor: pointer;
 }
 
-button.pile:disabled {
+button.pile:disabled,
+button.pile[aria-disabled="true"] {
 	cursor: default;
 }
 
@@ -1472,6 +1475,12 @@ button.meld[data-target="true"] {
 	cursor: pointer;
 }
 
+/* While the move is on its way. */
+button.meld[aria-disabled="true"] {
+	animation: none;
+	cursor: default;
+}
+
 .staged {
 	--card-w: clamp(32px, 9.5vw, 54px);
 	display: flex;
@@ -1664,30 +1673,6 @@ button.meld[data-target="true"] {
 	background: #17110f;
 }
 
-.cascade {
-	position: absolute;
-	inset: 0;
-	overflow: hidden;
-	pointer-events: none;
-}
-
-.cascade span {
-	position: absolute;
-	top: -2.5rem;
-	left: var(--x);
-	width: var(--s);
-	height: var(--s);
-	color: var(--c);
-	opacity: 0.9;
-	animation: cascade-fall var(--d) linear var(--w) infinite;
-}
-
-@keyframes cascade-fall {
-	to {
-		transform: translateY(110vh) rotate(var(--r));
-	}
-}
-
 /* Flights */
 .flight-layer {
 	position: absolute;
@@ -1830,10 +1815,6 @@ button.meld[data-target="true"] {
 	button.meld[data-target="true"] {
 		animation: none;
 		transition: none;
-	}
-
-	.cascade {
-		display: none;
 	}
 
 	/* The shake is the only answer to a card that can't be played. */

@@ -19,6 +19,7 @@ import { Button } from "../../../ui/button";
 import { Sheet } from "../../../ui/sheet";
 import { AppText } from "../../../ui/text";
 import { HostRoomControls } from "../../sessions/host/host-room-controls";
+import { LobbyExitActions } from "../../sessions/host/lobby-exit-actions";
 import { forgetSeat } from "../../sessions/session-seats";
 import { type ClockScreenProps, useClockCopy } from "./clock-bits";
 import { liveTurn, presentParticipants, teamAfterSkip } from "./room-text";
@@ -186,6 +187,14 @@ export function ClockMenu(
 					seat={room.seat}
 					session={session}
 					participants={presentParticipants(bundle)}
+				/>
+			) : null}
+			{view.isHost && room.seat && panel === "menu" && lobby ? (
+				<LobbyExitActions
+					game="beat-the-clock"
+					sessionStatus={session.status}
+					seat={room.seat}
+					onLeave={close}
 				/>
 			) : null}
 		</Sheet>

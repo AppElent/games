@@ -98,23 +98,23 @@ and sign-in instead of a retry (APP-2218).
 
 ## Joining
 
-There is no join limit, and the "existing join rate limit" the original text
-mentions never existed (checked for APP-2218):
+The "existing join rate limit" the original text mentions never existed
+(checked for APP-2218):
 
 - Joining again as the same account or guest id returns the same row
   (`admitParticipant` reclaims it, `convex/sessions.test.ts` "reclaims a
   guest's row"), so a repeated join adds nothing.
-- Each new guest id adds a seat. Seats per room have no cap and joins no rate
-  limit. A room code is 6 characters from a 32-letter alphabet (about a
-  billion codes), and a cancelled or finished room refuses joins.
+- Each new guest id adds a seat. Joins have no rate limit, but every room,
+  guest-hosted or not, admits at most `MAX_ROOM_PARTICIPANTS` (50) participant
+  rows and answers `roomFull` past it (APP-2292,
+  [sessions contract](../../docs/contracts/game-sessions.md)). A room code is 6
+  characters from a 32-letter alphabet (about a billion codes), and a cancelled
+  or finished room refuses joins.
 - The host's defences are the lock (`roomLocked`) and removing a player, who
   cannot rejoin (`removedByHost`).
 
 Guest hosting adds no join path: anyone could already join any room as a
-guest. More throttling is not warranted for this change. The one cheap guard
-worth adding is a cap on seats per room, so a script with fresh guest ids
-cannot grow a room until its reads fail; it is filed separately as leftover
-work, not part of the hosting limits.
+guest, so it needs no throttle of its own.
 
 ## Expiry
 

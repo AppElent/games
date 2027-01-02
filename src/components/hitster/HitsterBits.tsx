@@ -1,10 +1,14 @@
-import { getHitsterModeConfig } from "@arcadeclub/core/hitster";
+import {
+	getHitsterModeConfig,
+	getHitsterStealResult,
+} from "@arcadeclub/core/hitster";
 import {
 	getHitsterCard,
 	type HitsterCard,
 } from "@arcadeclub/core/hitster-packs";
 import { isRemovedParticipant } from "@arcadeclub/core/sessions";
 import type { FunctionReturnType } from "convex/server";
+import { useEffect, useRef } from "react";
 import { fmt, plural, useI18n, useMessages } from "#/lib/i18n";
 import type { api } from "../../../convex/_generated/api";
 
@@ -56,20 +60,62 @@ export function VinylDisc({ spinning }: { spinning: boolean }) {
 	);
 }
 
+/**
+ * A timeline, oldest first. Placing, a slot sits in every gap. Watching,
+ * `marker` labels the active player's gap: dashed while they are still
+ * looking, filled once locked in.
+ */
 export function TimelineRow({
 	cards,
 	selectedDrop,
 	onSelectDrop,
+	marker,
 	highlightCardId,
 }: {
 	cards: HitsterCard[];
 	selectedDrop?: number;
 	onSelectDrop?: (index: number) => void;
+	marker?: { dropIndex: number; label: string; locked: boolean };
 	highlightCardId?: string;
 }) {
 	const messages = useMessages();
+	// A long timeline scrolls sideways: keep the watched gap in view as it
+	// moves, scrolling only the row so a reader elsewhere on the page stays put.
+	const rowRef = useRef<HTMLDivElement>(null);
+	const markerRef = useRef<HTMLDivElement>(null);
+	const markerAt = onSelectDrop ? undefined : marker?.dropIndex;
+	useEffect(() => {
+		const row = rowRef.current;
+		const gap = markerRef.current;
+		if (markerAt === undefined || !row || !gap) return;
+		const left = gap.offsetLeft;
+		const right = left + gap.offsetWidth;
+		if (left >= row.scrollLeft && right <= row.scrollLeft + row.clientWidth) {
+			return;
+		}
+		row.scrollTo?.({
+			left: left - (row.clientWidth - gap.offsetWidth) / 2,
+			behavior: "smooth",
+		});
+	}, [markerAt]);
 	const slots: React.ReactNode[] = [];
 	for (let index = 0; index <= cards.length; index += 1) {
+		if (!onSelectDrop && marker?.dropIndex === index) {
+			slots.push(
+				<div
+					key="watched-gap"
+					ref={markerRef}
+					data-testid="watched-gap"
+					className={`flex h-24 w-28 shrink-0 items-center justify-center self-center rounded-xl border-2 px-2 text-center text-xs font-bold ${
+						marker.locked
+							? "border-blue-500 bg-blue-500/20 text-[var(--club-text)]"
+							: "border-dashed border-blue-500 text-[var(--club-text)]"
+					}`}
+				>
+					{marker.label}
+				</div>,
+			);
+		}
 		if (onSelectDrop) {
 			const selected = selectedDrop === index;
 			slots.push(
@@ -117,7 +163,12 @@ export function TimelineRow({
 		}
 	}
 	return (
-		<div className="flex items-stretch gap-2 overflow-x-auto pb-2">{slots}</div>
+		<div
+			ref={rowRef}
+			className="relative flex items-stretch gap-2 overflow-x-auto pb-2"
+		>
+			{slots}
+		</div>
 	);
 }
 
@@ -311,6 +362,14 @@ export function RecapPanel({ bundle }: { bundle: HitsterBundle }) {
 				messages.games.hitster.bits,
 			)
 		: undefined;
+	const activeWonCard =
+		recap.cardWonByParticipantId === recap.activeParticipantId;
+	const stealResultText = {
+		won: recapText.stealWonCard,
+		missed: recapText.stealMissed,
+		activeRight: fmt(recapText.stealCorrectActiveRight, { name: activeName }),
+		beaten: recapText.stealCorrectBeaten,
+	};
 	return (
 		<div className="rounded-3xl border border-[var(--club-line)] bg-[var(--club-panel)] p-6">
 			<p className="text-xs font-bold uppercase tracking-wide text-[var(--club-soft)]">
@@ -387,11 +446,8 @@ export function RecapPanel({ bundle }: { bundle: HitsterBundle }) {
 									steal.participantId,
 									messages.games.hitster.bits,
 								),
-								result: steal.wonCard
-									? recapText.stealWonCard
-									: steal.correct
-										? recapText.stealCorrectTooLate
-										: recapText.stealMissed,
+								result:
+									stealResultText[getHitsterStealResult(steal, activeWonCard)],
 							})}
 						</li>
 					))}

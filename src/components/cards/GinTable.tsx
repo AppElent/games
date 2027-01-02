@@ -1,15 +1,24 @@
 import type { CardId } from "@arcadeclub/core/cards/deck";
 import { type CardGame, familyRules } from "@arcadeclub/core/cards/engine";
-import type { GinHandResult, GinView } from "@arcadeclub/core/cards/gin";
+import type {
+	GinArrangement,
+	GinBonuses,
+	GinHandResult,
+	GinView,
+} from "@arcadeclub/core/cards/gin";
 import type { Meld } from "@arcadeclub/core/cards/melds";
 import {
+	ginBonusRows,
 	ginHint,
+	ginKnockLimitNote,
 	ginLayoffOrder,
 	ginMeldMarks,
 	ginResultText,
+	ginScoreBreakdown,
 	ginTurn,
 	groupGinHand,
 	meldCardNames,
+	onAutopilot,
 	seatName,
 	sortCards,
 } from "@arcadeclub/core/cards/table-view";
@@ -21,6 +30,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { ActionButton } from "#/components/table/ActionButton";
 import { fmt, plural, useI18n, useMessages } from "#/lib/i18n";
 import { Sheet } from "./Chrome";
 import { EndOverlay } from "./EndOverlay";
@@ -95,6 +105,44 @@ function ShownHand({
 	);
 }
 
+/** Each seat's match bonuses at match end, one line per kind. */
+function BonusBreakdown({
+	bonuses,
+	totals,
+	table,
+}: {
+	bonuses: GinBonuses;
+	totals: readonly number[];
+	table: CardTableBundle;
+}) {
+	const words = useCardWords();
+	const cards = words.cards;
+	return (
+		<section className="mt-4 text-left" aria-labelledby="gin-bonus-heading">
+			<h3 id="gin-bonus-heading" className="mb-2 text-sm font-bold">
+				{cards.gin.bonusHeading}
+			</h3>
+			<div className="flex flex-col gap-3">
+				{totals.map((total, seat) => (
+					// biome-ignore lint/suspicious/noArrayIndexKey: seats are fixed during a game.
+					<dl key={seat} className="text-sm">
+						<dt className="font-semibold">{seatName(cards, table, seat)}</dt>
+						{ginBonusRows(bonuses, total, seat, words).map((row) => (
+							<dd
+								key={row.label}
+								className={`flex justify-between gap-3${row.final ? " font-bold" : ""}`}
+							>
+								<span>{row.label}</span>
+								<span>{row.value}</span>
+							</dd>
+						))}
+					</dl>
+				))}
+			</div>
+		</section>
+	);
+}
+
 export function GinTable({
 	game,
 	table,
@@ -116,6 +164,8 @@ export function GinTable({
 	const [sortBy, setSortBy] = useState<Sort>("melds");
 	const [scoresOpen, setScoresOpen] = useState(false);
 	const [resultShown, setResultShown] = useState(false);
+	const [choosing, setChoosing] = useState(false);
+	const [choice, setChoice] = useState(0);
 	const melds = view.melds;
 	const meldCard = useMemo(
 		() => (id: number) => melds.find((m) => m.id === id)?.cards[0] ?? null,
@@ -136,7 +186,9 @@ export function GinTable({
 	const rules = ginRules;
 	const name = cards.games[game.id].name;
 	const you = table.you;
-	const turn = ginTurn({ view, rules, you, selected });
+	// A seat on autopilot offers no moves of its own.
+	const autopilot = onAutopilot(table);
+	const turn = ginTurn({ view, rules, you, selected, autopilot });
 	const { live, mine, drawing, playing, layingOff, selection, singleCard } =
 		turn;
 	const knocker = view.knock ? seatName(cards, table, view.knock.seat) : "";
@@ -153,6 +205,7 @@ export function GinTable({
 	// biome-ignore lint/correctness/useExhaustiveDependencies: clears when the step changes.
 	useEffect(() => {
 		setSelected([]);
+		setChoosing(false);
 	}, [step]);
 
 	const fresh = useFreshCards(view.hand, mine, view.events);
@@ -184,14 +237,28 @@ export function GinTable({
 		}
 	}
 
-	function finishTurn(type: "discard" | "knock") {
+	function finishTurn(type: "discard" | "knock", chosen?: GinArrangement) {
 		if (!singleCard) {
 			return;
 		}
+		const melds = chosen?.melds.map((meld) => meld.cards);
 		flights.playFrom(singleCard, findCard(document, singleCard), () =>
-			controls.act({ type, card: singleCard }),
+			controls.act(
+				type === "knock" && melds
+					? { type, card: singleCard, melds }
+					: { type, card: singleCard },
+			),
 		);
-		setSelected([]);
+		// A chosen knock keeps its picker and choice until the turn moves on,
+		// so a refused one can be fixed and sent again.
+		if (!chosen) {
+			setSelected([]);
+		}
+	}
+
+	function openChoice() {
+		setChoice(0);
+		setChoosing(true);
 	}
 
 	function layOff(meld: Meld, order: CardId[]) {
@@ -201,18 +268,22 @@ export function GinTable({
 		setSelected([]);
 	}
 
-	const hint = ginHint(turn, view, {
-		cards,
-		fmt,
-		serverErrors,
-		knocker,
-	});
+	// Autopilot plays this seat, so there is nothing to tell the player to do.
+	const hint = autopilot
+		? null
+		: ginHint(turn, view, {
+				cards,
+				fmt,
+				serverErrors,
+				knocker,
+			});
 	const meldKind = (meld: Meld) =>
 		meld.kind === "set" ? cards.rummy.meldSet : cards.rummy.meldRun;
 
 	const finished = view.phase === "finished";
 	const handDone = view.phase === "handOver" || finished;
 	const result = view.result;
+	const breakdown = result ? ginScoreBreakdown(result, words) : null;
 	const best = Math.max(...view.totals);
 	const standings = view.totals
 		.map((total, seat) => ({ total, seat }))
@@ -221,6 +292,7 @@ export function GinTable({
 		round: view.round,
 		target: view.targetScore,
 	});
+	const limitNote = ginKnockLimitNote(view, words);
 
 	return (
 		<TableFrame
@@ -273,15 +345,18 @@ export function GinTable({
 					flash={flights.flash}
 					controls={controls}
 					note={(seat) =>
-						view.scores.length > 0
-							? plural(locale, view.totals[seat], cards.rummy.totalPoints)
-							: " "
+						view.upcardPassed.includes(seat)
+							? cards.gin.upcardPassedNote
+							: view.scores.length > 0
+								? plural(locale, view.totals[seat], cards.rummy.totalPoints)
+								: " "
 					}
 				/>
 			}
 			center={
 				<div className="rummy-board">
 					<Piles
+						pending={controls.pending}
 						stockCount={view.stockCount}
 						top={view.top}
 						underTop={view.underTop}
@@ -309,7 +384,15 @@ export function GinTable({
 					/>
 					<div className="meld-area">
 						{view.knock === null ? (
-							<p className="meld-empty">{handLabel}</p>
+							<p className="meld-empty">
+								{handLabel}
+								{limitNote ? (
+									<>
+										<br />
+										<span data-testid="gin-knock-limit">{limitNote}</span>
+									</>
+								) : null}
+							</p>
 						) : null}
 						{view.melds.map((meld) => {
 							const order = ginLayoffOrder(turn, meld);
@@ -323,17 +406,17 @@ export function GinTable({
 								/>
 							));
 							return order ? (
-								<button
+								<ActionButton
 									key={meld.id}
-									type="button"
 									className="meld"
 									{...meldTargetAttr}
 									{...zoneAttr(meldZone(meld.id))}
 									aria-label={`${fmt(cards.gin.layOffOn, { kind })}: ${faces.join(", ")}`}
+									pending={controls.pending}
 									onClick={() => layOff(meld, order)}
 								>
 									{content}
-								</button>
+								</ActionButton>
 							) : (
 								<section
 									key={meld.id}
@@ -381,46 +464,71 @@ export function GinTable({
 							{fmt(cards.gin.deadwood, { points: turn.deadwood })}
 						</span>
 					) : null}
-					{turn.canKnock ? (
-						<button
-							type="button"
+					{turn.canBigGin ? (
+						<ActionButton
 							className="btn-gold"
-							disabled={controls.pending}
+							pending={controls.pending}
+							onClick={() => {
+								setSelected([]);
+								controls.act({ type: "bigGin" });
+							}}
+						>
+							{cards.gin.bigGin}
+						</ActionButton>
+					) : null}
+					{turn.canKnock ? (
+						<ActionButton
+							className={turn.canBigGin ? "btn-ghost" : "btn-gold"}
+							pending={controls.pending}
 							onClick={() => finishTurn("knock")}
 						>
 							{turn.gin
 								? cards.gin.goGin
 								: fmt(cards.gin.knock, { deadwood: turn.knockDeadwood ?? 0 })}
-						</button>
+						</ActionButton>
 					) : null}
-					{turn.canDiscard ? (
-						<button
-							type="button"
-							className={turn.canKnock ? "btn-ghost" : "btn-gold"}
-							disabled={controls.pending}
-							onClick={() => finishTurn("discard")}
-						>
-							{cards.gin.discardCard}
-						</button>
-					) : null}
-					{layingOff ? (
-						<button
-							type="button"
-							className="btn-gold"
-							disabled={controls.pending}
-							onClick={() => controls.act({ type: "finishLayoff" })}
-						>
-							{cards.gin.finishLayoff}
-						</button>
-					) : null}
-					{selection.length > 1 ? (
+					{turn.arrangements.length > 1 ? (
 						<button
 							type="button"
 							className="btn-ghost"
-							onClick={() => setSelected([])}
+							disabled={controls.pending}
+							onClick={openChoice}
 						>
-							{cards.rummy.clearSelection}
+							{cards.gin.chooseMelds}
 						</button>
+					) : null}
+					{turn.canPassUpcard ? (
+						<button
+							type="button"
+							className="btn-ghost"
+							disabled={controls.pending}
+							onClick={() => controls.act({ type: "passUpcard" })}
+						>
+							{cards.gin.passUpcard}
+						</button>
+					) : null}
+					{turn.canDiscard ? (
+						<ActionButton
+							className={turn.canKnock ? "btn-ghost" : "btn-gold"}
+							pending={controls.pending}
+							onClick={() => finishTurn("discard")}
+						>
+							{cards.gin.discardCard}
+						</ActionButton>
+					) : null}
+					{layingOff ? (
+						<ActionButton
+							className="btn-gold"
+							pending={controls.pending}
+							onClick={() => controls.act({ type: "finishLayoff" })}
+						>
+							{cards.gin.finishLayoff}
+						</ActionButton>
+					) : null}
+					{selection.length > 1 ? (
+						<ActionButton className="btn-ghost" onClick={() => setSelected([])}>
+							{cards.rummy.clearSelection}
+						</ActionButton>
 					) : null}
 				</TurnStatus>
 			}
@@ -463,6 +571,60 @@ export function GinTable({
 			overlays={
 				<>
 					<Sheet
+						open={choosing && turn.arrangements.length > 1}
+						title={cards.gin.chooseMelds}
+						onClose={() => setChoosing(false)}
+					>
+						<p className="mb-3 text-sm">{cards.gin.chooseMeldsHint}</p>
+						<fieldset className="mb-4 flex flex-col gap-2">
+							<legend className="sr-only">{cards.gin.chooseMelds}</legend>
+							{turn.arrangements.map((arrangement, index) => (
+								<label
+									// biome-ignore lint/suspicious/noArrayIndexKey: the options are fixed while the sheet is open.
+									key={index}
+									className="mode-option"
+								>
+									<input
+										type="radio"
+										name="gin-arrangement"
+										className="sr-only"
+										checked={choice === index}
+										disabled={controls.pending}
+										onChange={() => setChoice(index)}
+									/>
+									<span className="mb-1 block text-xs font-semibold">
+										{fmt(
+											plural(locale, arrangement.points, cards.gin.arrangement),
+											{ n: index + 1 },
+										)}
+									</span>
+									<ShownHand
+										shown={{
+											melds: arrangement.melds.map((meld) => meld.cards),
+											deadwood: arrangement.deadwood,
+										}}
+										deadwood={arrangement.points}
+									/>
+								</label>
+							))}
+						</fieldset>
+						{controls.error ? (
+							<p role="alert" className="status-hint mb-3">
+								{controls.error}
+							</p>
+						) : null}
+						<div className="sheet-foot">
+							<button
+								type="button"
+								className="btn-gold w-full"
+								disabled={controls.pending}
+								onClick={() => finishTurn("knock", turn.arrangements[choice])}
+							>
+								{cards.gin.knockWithMelds}
+							</button>
+						</div>
+					</Sheet>
+					<Sheet
 						open={scoresOpen}
 						title={cards.rummy.scoresHeading}
 						onClose={() => setScoresOpen(false)}
@@ -494,6 +656,11 @@ export function GinTable({
 								<p className="mb-3 text-base font-bold">
 									{ginResultText(result, words, table)}
 								</p>
+								{breakdown ? (
+									<p className="-mt-2 mb-3 text-sm text-[var(--ivory-muted)]">
+										{breakdown}
+									</p>
+								) : null}
 								<ul className="mb-4 flex flex-col gap-3">
 									{result.shown.map((shown, seat) => (
 										// biome-ignore lint/suspicious/noArrayIndexKey: seats are fixed during a game.
@@ -535,10 +702,9 @@ export function GinTable({
 							</p>
 						) : (
 							<div className="sheet-foot">
-								<button
-									type="button"
+								<ActionButton
 									className="btn-gold w-full"
-									disabled={controls.pending}
+									pending={controls.pending}
 									onClick={() =>
 										finished
 											? setResultShown(true)
@@ -548,7 +714,7 @@ export function GinTable({
 									{finished
 										? cards.rummy.seeResult
 										: fmt(cards.gin.nextHand, { round: view.round + 1 })}
-								</button>
+								</ActionButton>
 							</div>
 						)}
 					</Sheet>
@@ -580,11 +746,24 @@ export function GinTable({
 											{seatName(cards, table, seat)}
 										</span>
 										<span>
-											{plural(locale, total, cards.rummy.totalPoints)}
+											{plural(
+												locale,
+												total,
+												view.bonuses
+													? cards.gin.handPointsTotal
+													: cards.rummy.totalPoints,
+											)}
 										</span>
 									</li>
 								))}
 							</ol>
+							{view.bonuses ? (
+								<BonusBreakdown
+									bonuses={view.bonuses}
+									totals={view.totals}
+									table={table}
+								/>
+							) : null}
 						</EndOverlay>
 					) : null}
 				</>

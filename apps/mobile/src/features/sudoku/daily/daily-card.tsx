@@ -1,8 +1,12 @@
-/** Today's daily, at the top of the Sudoku screen. */
+/**
+ * Today's daily, at the top of the Sudoku screen. Opened with `?open=today`
+ * (a tapped daily reminder, APP-2225), it opens today's board, or today's
+ * result once solved: the day it is now, whenever the reminder came.
+ */
 import { dailyPuzzle } from "@arcadeclub/core/sudoku-daily";
 import { dailyCard } from "@arcadeclub/core/sudoku-daily-view";
-import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback } from "react";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { useCallback, useEffect, useRef } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { plural } from "../../../i18n";
 import {
@@ -32,8 +36,33 @@ export function DailyCard() {
 	const router = useRouter();
 	const tokens = useTokens();
 	const styles = useThemedStyles(createStyles);
-	const { daily } = useDailyCopy().sudoku;
+	const copy = useDailyCopy();
+	const { daily } = copy.sudoku;
 	const loaded = useSudokuDaily();
+	const { open } = useLocalSearchParams<{ open?: string }>();
+	const opened = useRef(false);
+
+	useEffect(() => {
+		if (open !== "today") {
+			opened.current = false;
+			return;
+		}
+		// Not on a stale copy: today may have been solved on the web since.
+		if (!loaded?.live || opened.current) return;
+		opened.current = true;
+		router.setParams({ open: undefined });
+		const { today, history, boardOf, play } = loaded;
+		if (!dailyPuzzle(today)) return;
+		const card = dailyCard(
+			copy,
+			history,
+			today,
+			boardOf(today)?.seconds ?? null,
+		);
+		if (card.action === "result") router.push(`/sudoku/daily/${today}`);
+		else play(today);
+	}, [open, loaded, router, copy]);
+
 	if (loaded && !dailyPuzzle(loaded.today)) return null;
 	return (
 		<>

@@ -33,6 +33,7 @@ import {
 	hostedSessionArgs,
 	hostGame,
 } from "./hostedSession";
+import { scheduleTurnCheck } from "./push";
 import {
 	appendHumanSeat,
 	humanSeat,
@@ -218,6 +219,7 @@ export function tableGameFunctions<State, Action, View>(config: {
 			updatedAt: now,
 		});
 		await scheduleBots(ctx, table, game, version);
+		await scheduleTurnCheck(ctx, table.sessionId);
 	}
 
 	async function deal(ctx: MutationCtx, table: TableRow, starter?: number) {
@@ -518,6 +520,7 @@ export function tableGameFunctions<State, Action, View>(config: {
 			await ctx.db.patch(table._id, { seats, version, updatedAt: Date.now() });
 			if (table.status === "playing") {
 				await scheduleBots(ctx, { ...table, seats }, stateOf(table), version);
+				await scheduleTurnCheck(ctx, table.sessionId);
 			}
 			return null;
 		},

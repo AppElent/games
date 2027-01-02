@@ -18,8 +18,14 @@ const mockCamera = {
 		Promise.resolve({ granted: false, canAskAgain: true }),
 	),
 };
-const mockEnsure = jest.fn(() => Promise.resolve("NEW234"));
+const ME = "jd7a5k1m9x3c8v2b6n4q0w5e7r1t3y9u";
+const mockEnsure = jest.fn(() =>
+	Promise.resolve({ code: "NEW234", playerId: ME }),
+);
 const mockSend = jest.fn();
+const mockRouter = { push: jest.fn() };
+
+jest.mock("expo-router", () => ({ useRouter: () => mockRouter }));
 
 jest.mock("@clerk/expo", () => ({
 	useAuth: () => ({ isSignedIn: true, userId: "user_me" }),
@@ -30,7 +36,9 @@ jest.mock("convex/react", () => {
 	return {
 		...jest.requireActual("convex/react"),
 		useMutation: (fn: never) =>
-			getFunctionName(fn) === "friends:ensureCode" ? mockEnsure : mockSend,
+			getFunctionName(fn) === "friends:ensureFriendLink"
+				? mockEnsure
+				: mockSend,
 	};
 });
 
@@ -73,7 +81,7 @@ describe("AddFriendSheet", () => {
 
 	it("shows the player's own code", async () => {
 		await renderScreen(
-			<AddFriendSheet open code="K7QM2X" onClose={jest.fn()} />,
+			<AddFriendSheet open code="K7QM2X" playerId={ME} onClose={jest.fn()} />,
 		);
 		expect(screen.getByTestId("add-friend-own-code")).toHaveTextContent(
 			"K7Q M2X",
@@ -84,20 +92,60 @@ describe("AddFriendSheet", () => {
 	it("shows the player's friend link as a QR code", async () => {
 		const encode = jest.spyOn(QRCode, "create");
 		await renderScreen(
-			<AddFriendSheet open code="K7QM2X" onClose={jest.fn()} />,
+			<AddFriendSheet open code="K7QM2X" playerId={ME} onClose={jest.fn()} />,
 		);
 		expect(screen.getByTestId("add-friend-qr")).toBeTruthy();
 		expect(screen.getByLabelText(sheet.qrAlt)).toBeTruthy();
 		expect(new Set(encode.mock.calls.map(([value]) => value))).toEqual(
-			new Set(["https://arcade.test/friend?code=K7QM2X"]),
+			new Set([`https://arcade.test/friend?code=K7QM2X&from=${ME}`]),
 		);
 		encode.mockRestore();
+	});
+
+	it("opens the friend link screen for a scanned link that names its sharer, sending nothing", async () => {
+		const BO = "k57b2n8m4q6w1e3r5t7y9u0i2o4p6a8s";
+		const onClose = jest.fn();
+		mockRouter.push.mockClear();
+		await renderScreen(
+			<AddFriendSheet open code="K7QM2X" playerId={ME} onClose={onClose} />,
+		);
+		await fireEvent.press(screen.getByTestId("add-friend-scan"));
+		await act(() =>
+			mockCamera.onScan?.({
+				data: `https://arcade.test/friend?code=wx2yz3&from=${BO}`,
+			}),
+		);
+		expect(mockSend).not.toHaveBeenCalled();
+		expect(onClose).toHaveBeenCalled();
+		expect(mockRouter.push).toHaveBeenCalledWith({
+			pathname: "/friend",
+			params: { code: "WX2YZ3", from: BO },
+		});
+	});
+
+	it("opens the friend link screen for a pasted link that names its sharer, sending nothing", async () => {
+		const BO = "k57b2n8m4q6w1e3r5t7y9u0i2o4p6a8s";
+		const onClose = jest.fn();
+		mockRouter.push.mockClear();
+		await renderScreen(
+			<AddFriendSheet open code="K7QM2X" playerId={ME} onClose={onClose} />,
+		);
+		await fireEvent.changeText(
+			screen.getByTestId("add-friend-code"),
+			`arcadeclub://friend?code=wx2yz3&from=${BO}`,
+		);
+		expect(mockSend).not.toHaveBeenCalled();
+		expect(onClose).toHaveBeenCalled();
+		expect(mockRouter.push).toHaveBeenCalledWith({
+			pathname: "/friend",
+			params: { code: "WX2YZ3", from: BO },
+		});
 	});
 
 	it("sends the code a scanned friend QR carries, as if it were typed", async () => {
 		mockSend.mockResolvedValue("sent");
 		await renderScreen(
-			<AddFriendSheet open code="K7QM2X" onClose={jest.fn()} />,
+			<AddFriendSheet open code="K7QM2X" playerId={ME} onClose={jest.fn()} />,
 		);
 		await fireEvent.press(screen.getByTestId("add-friend-scan"));
 		await act(() =>
@@ -118,11 +166,29 @@ describe("AddFriendSheet", () => {
 		expect(screen.queryByTestId("friend-scan-camera")).toBeNull();
 	});
 
+	it("takes the code from a pasted friend link, but not from a join link", async () => {
+		mockSend.mockResolvedValue("sent");
+		await renderScreen(
+			<AddFriendSheet open code="K7QM2X" playerId={ME} onClose={jest.fn()} />,
+		);
+		const field = screen.getByTestId("add-friend-code");
+		await fireEvent.changeText(field, "https://arcade.test/join?code=WX2YZ3");
+		expect(field.props.value).toBe("");
+		await sendCode(" arcadeclub://friend?code=wx2yz3 ");
+		await waitFor(() =>
+			expect(screen.getByText("Request sent to WX2 YZ3.")).toBeTruthy(),
+		);
+		expect(mockSend).toHaveBeenCalledWith({
+			code: "WX2YZ3",
+			displayName: "Eric",
+		});
+	});
+
 	it("falls back to typing when the camera is refused", async () => {
 		mockCamera.permission = { granted: false, canAskAgain: false };
 		try {
 			await renderScreen(
-				<AddFriendSheet open code="K7QM2X" onClose={jest.fn()} />,
+				<AddFriendSheet open code="K7QM2X" playerId={ME} onClose={jest.fn()} />,
 			);
 			await fireEvent.press(screen.getByTestId("add-friend-scan"));
 			expect(screen.getByText(scan.cameraDenied)).toBeTruthy();
@@ -139,7 +205,7 @@ describe("AddFriendSheet", () => {
 		mockCamera.request.mockClear();
 		try {
 			await renderScreen(
-				<AddFriendSheet open code="K7QM2X" onClose={jest.fn()} />,
+				<AddFriendSheet open code="K7QM2X" playerId={ME} onClose={jest.fn()} />,
 			);
 			await fireEvent.press(screen.getByTestId("add-friend-scan"));
 			expect(await screen.findByText(scan.cameraDenied)).toBeTruthy();
@@ -158,7 +224,7 @@ describe("AddFriendSheet", () => {
 		subscribe.mockClear();
 		try {
 			await renderScreen(
-				<AddFriendSheet open code="K7QM2X" onClose={jest.fn()} />,
+				<AddFriendSheet open code="K7QM2X" playerId={ME} onClose={jest.fn()} />,
 			);
 			await fireEvent.press(screen.getByTestId("add-friend-scan"));
 			expect(screen.getByText(scan.cameraDenied)).toBeTruthy();
@@ -181,7 +247,7 @@ describe("AddFriendSheet", () => {
 			}),
 		);
 		await renderScreen(
-			<AddFriendSheet open code="K7QM2X" onClose={jest.fn()} />,
+			<AddFriendSheet open code="K7QM2X" playerId={ME} onClose={jest.fn()} />,
 		);
 		await sendCode("ABC234");
 		await fireEvent.press(screen.getByTestId("add-friend-send"));
@@ -196,7 +262,7 @@ describe("AddFriendSheet", () => {
 	it("keeps a scanned code in the field when its request fails", async () => {
 		mockSend.mockRejectedValue(new ConvexError({ code: "friendCodeTooMany" }));
 		await renderScreen(
-			<AddFriendSheet open code="K7QM2X" onClose={jest.fn()} />,
+			<AddFriendSheet open code="K7QM2X" playerId={ME} onClose={jest.fn()} />,
 		);
 		await fireEvent.press(screen.getByTestId("add-friend-scan"));
 		// Typing is out of the way while the camera is open.
@@ -211,7 +277,9 @@ describe("AddFriendSheet", () => {
 	});
 
 	it("makes a code on first open", async () => {
-		await renderScreen(<AddFriendSheet open code={null} onClose={jest.fn()} />);
+		await renderScreen(
+			<AddFriendSheet open code={null} playerId={null} onClose={jest.fn()} />,
+		);
 		await waitFor(() =>
 			expect(screen.getByTestId("add-friend-own-code")).toHaveTextContent(
 				"NEW 234",
@@ -223,7 +291,7 @@ describe("AddFriendSheet", () => {
 
 	it("refuses an incomplete code without asking the server", async () => {
 		await renderScreen(
-			<AddFriendSheet open code="K7QM2X" onClose={jest.fn()} />,
+			<AddFriendSheet open code="K7QM2X" playerId={ME} onClose={jest.fn()} />,
 		);
 		await sendCode("AB2");
 		expect(await screen.findByText(sheet.invalid)).toBeTruthy();
@@ -233,7 +301,7 @@ describe("AddFriendSheet", () => {
 	it("takes a pasted code in its shown form", async () => {
 		mockSend.mockResolvedValue("sent");
 		await renderScreen(
-			<AddFriendSheet open code="K7QM2X" onClose={jest.fn()} />,
+			<AddFriendSheet open code="K7QM2X" playerId={ME} onClose={jest.fn()} />,
 		);
 		// A native length limit would cut "K7Q M2X" before it is normalized.
 		expect(
@@ -257,7 +325,7 @@ describe("AddFriendSheet", () => {
 	])("says what %s means", async (answer, text) => {
 		mockSend.mockResolvedValue(answer);
 		await renderScreen(
-			<AddFriendSheet open code="K7QM2X" onClose={jest.fn()} />,
+			<AddFriendSheet open code="K7QM2X" playerId={ME} onClose={jest.fn()} />,
 		);
 		await sendCode("abc-234");
 		expect(await screen.findByText(text)).toBeTruthy();
@@ -270,7 +338,7 @@ describe("AddFriendSheet", () => {
 	it("says when too many codes were tried", async () => {
 		mockSend.mockRejectedValue(new ConvexError({ code: "friendCodeTooMany" }));
 		await renderScreen(
-			<AddFriendSheet open code="K7QM2X" onClose={jest.fn()} />,
+			<AddFriendSheet open code="K7QM2X" playerId={ME} onClose={jest.fn()} />,
 		);
 		await sendCode("ABC234");
 		expect(

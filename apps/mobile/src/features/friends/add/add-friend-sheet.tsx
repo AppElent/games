@@ -1,17 +1,21 @@
 /**
  * Add a friend: this player's own code to share, with its link as a QR code
  * for a friend's phone to scan, or a friend's code to send a request to,
- * typed or scanned from their QR code. The code is made on first open
- * (`friends.ensureCode`).
+ * typed or scanned from their QR code; a scanned link that names its sharer
+ * opens the friend link screen instead (`app/friend.tsx`), which asks first.
+ * The code is made on first open
+ * (`friends.ensureFriendLink`).
  */
 import { gameErrorMessage } from "@arcadeclub/core/errors";
 import {
 	editFriendCode,
 	formatFriendCode,
 	isFriendCode,
+	namedFriendLinkOf,
 	normalizeFriendCode,
 } from "@arcadeclub/core/friends";
 import { useMutation } from "convex/react";
+import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { api } from "../../../convex/api";
@@ -27,7 +31,11 @@ import { AppText } from "../../../ui/text";
 import { TextField } from "../../../ui/text-field";
 import { usePlayerIdentity } from "../../players/identity/use-player-identity";
 import { useSessionAction } from "../../sessions/use-session-action";
-import { shareFriendLink, webFriendUrl } from "../friend-links";
+import {
+	type OwnFriendLink,
+	shareFriendLink,
+	webFriendUrl,
+} from "../friend-links";
 import { FriendScanner } from "./friend-scanner";
 
 type Result = { tone: "info" | "error"; message: string };
@@ -35,27 +43,31 @@ type Result = { tone: "info" | "error"; message: string };
 export function AddFriendSheet({
 	open,
 	code,
+	playerId,
 	onClose,
 }: {
 	open: boolean;
 	/** This player's code, or null before one was made. */
 	code: string | null;
+	/** This player's id, which their link carries; null before they have one. */
+	playerId: string | null;
 	onClose: () => void;
 }) {
 	const { t } = useI18n();
 	const copy = t.profile.friends;
 	const sheet = copy.sheet;
 	const tokens = useTokens();
+	const router = useRouter();
 	const { displayName } = usePlayerIdentity();
-	const ensureCode = useMutation(api.friends.ensureCode);
+	const ensureLink = useMutation(api.friends.ensureFriendLink);
 	const sendRequest = useMutation(api.friends.sendRequest);
 	const making = useSessionAction();
 	const sending = useSessionAction();
-	const [made, setMade] = useState<string | null>(null);
+	const [made, setMade] = useState<OwnFriendLink | null>(null);
 	const [theirs, setTheirs] = useState("");
 	const [result, setResult] = useState<Result | null>(null);
 	const [scanning, setScanning] = useState(false);
-	const own = code ?? made;
+	const own = code && playerId ? { code, playerId } : made;
 	const ownUrl = own ? webFriendUrl(own) : null;
 	// Asked once per opening, so a failure is shown rather than retried in a loop.
 	const asked = useRef(false);
@@ -64,10 +76,10 @@ export function AddFriendSheet({
 	useEffect(() => {
 		if (!open || own || asked.current) return;
 		asked.current = true;
-		void runMaking(() => ensureCode({ displayName })).then((next) => {
+		void runMaking(() => ensureLink({ displayName })).then((next) => {
 			if (next) setMade(next);
 		});
-	}, [open, own, runMaking, ensureCode, displayName]);
+	}, [open, own, runMaking, ensureLink, displayName]);
 
 	const close = () => {
 		asked.current = false;
@@ -77,6 +89,13 @@ export function AddFriendSheet({
 		setScanning(false);
 		sending.reset();
 		onClose();
+	};
+
+	// A link that names its sharer, scanned or pasted, opens its own screen,
+	// which shows who it is and sends only once the player confirms.
+	const openNamed = (link: { code: string; from: string }) => {
+		close();
+		router.push({ pathname: "/friend", params: link });
 	};
 
 	// One request at a time, whether typed or scanned: a second press before
@@ -125,7 +144,7 @@ export function AddFriendSheet({
 			<Card>
 				<AppText variant="label">{sheet.yourCode.toUpperCase()}</AppText>
 				<AppText variant="code" selectable testID="add-friend-own-code">
-					{own ? formatFriendCode(own) : "…"}
+					{own ? formatFriendCode(own.code) : "…"}
 				</AppText>
 				{ownUrl ? (
 					<View style={styles.qr} testID="add-friend-qr">
@@ -160,8 +179,12 @@ export function AddFriendSheet({
 			<View style={styles.form}>
 				{scanning ? (
 					<FriendScanner
-						onCode={(scanned) => {
+						onCode={(scanned, from) => {
 							setScanning(false);
+							if (from) {
+								openNamed({ code: scanned, from });
+								return;
+							}
 							// Kept in the field, so a failed request can be sent again.
 							setTheirs(scanned);
 							void send(scanned);
@@ -193,6 +216,11 @@ export function AddFriendSheet({
 							value={theirs}
 							placeholder={sheet.codePlaceholder}
 							onChangeText={(text) => {
+								const named = namedFriendLinkOf(text);
+								if (named) {
+									openNamed(named);
+									return;
+								}
 								setTheirs((current) => editFriendCode(current, text));
 								setResult(null);
 							}}

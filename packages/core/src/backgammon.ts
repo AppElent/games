@@ -10,7 +10,14 @@ export const BACKGAMMON_PHASES = [
 	"active",
 	"finished",
 ] as const;
-export const BACKGAMMON_MOVE_TYPES = ["roll", "move", "endTurn"] as const;
+export const BACKGAMMON_MOVE_TYPES = [
+	"roll",
+	"move",
+	"endTurn",
+	"double",
+	"take",
+	"pass",
+] as const;
 
 export type BackgammonMoveSource = number | "bar";
 export type BackgammonMoveDestination = number | "off";

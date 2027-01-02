@@ -1,14 +1,16 @@
 /** The end of any dice game: who won, everyone's final standing, and what next. */
+
 import { diceSeatName, winnerTitle } from "@arcadeclub/core/dice/table-view";
+import { tableResult } from "@arcadeclub/core/game-result";
 import { useRouter } from "expo-router";
 import { useEffect } from "react";
 import { AccessibilityInfo, StyleSheet, View } from "react-native";
-import { haptics } from "../../../feedback/haptics";
 import { useI18n } from "../../../i18n";
 import { metrics, spacing } from "../../../theme";
 import { Button } from "../../../ui/button";
 import { Card } from "../../../ui/card";
 import { AppText } from "../../../ui/text";
+import { ResultScreen } from "../../profile/results/result-screen";
 import type { DiceTableBundle, DiceTableControls } from "./use-dice-table";
 
 export function DiceEndPanel({
@@ -30,46 +32,51 @@ export function DiceEndPanel({
 	const { t } = useI18n();
 	const dice = t.games.dice;
 	const you = table.you;
-	const won = you !== null && winners.includes(you);
 	const title = winnerTitle(dice, table, winners);
 
 	useEffect(() => {
 		AccessibilityInfo.announceForAccessibility(title);
-		if (won) haptics.gameWon();
-	}, [title, won]);
+	}, [title]);
 
 	return (
 		<Card testID="dice-end">
-			<AppText variant="title" accessibilityRole="header">
-				{title}
-			</AppText>
-			<AppText variant="label">
-				{(heading ?? dice.table.standings).toUpperCase()}
-			</AppText>
-			{rows.map(({ seat, value }) => (
-				<View key={seat} style={styles.standing}>
-					<AppText variant="body" numberOfLines={1} style={styles.flex}>
-						{diceSeatName(dice, table, seat)}
-					</AppText>
-					<AppText variant="heading">{value}</AppText>
-				</View>
-			))}
-			{you !== null ? (
+			<ResultScreen
+				result={tableResult({
+					game: "dice-games",
+					title,
+					table,
+					winners,
+					nameOf: (seat) => diceSeatName(dice, { ...table, you: null }, seat),
+				})}
+			>
+				<AppText variant="label">
+					{(heading ?? dice.table.standings).toUpperCase()}
+				</AppText>
+				{rows.map(({ seat, value }) => (
+					<View key={seat} style={styles.standing}>
+						<AppText variant="body" numberOfLines={1} style={styles.flex}>
+							{diceSeatName(dice, table, seat)}
+						</AppText>
+						<AppText variant="heading">{value}</AppText>
+					</View>
+				))}
+				{you !== null ? (
+					<Button
+						label={dice.table.playAgain}
+						busy={controls.pending}
+						onPress={controls.rematch}
+						testID="dice-rematch"
+					/>
+				) : (
+					<AppText variant="secondary">{dice.table.waitingRematch}</AppText>
+				)}
 				<Button
-					label={dice.table.playAgain}
-					busy={controls.pending}
-					onPress={controls.rematch}
-					testID="dice-rematch"
+					variant="secondary"
+					label={dice.table.newGame}
+					onPress={() => router.dismissTo("/dice")}
+					testID="dice-new-game"
 				/>
-			) : (
-				<AppText variant="secondary">{dice.table.waitingRematch}</AppText>
-			)}
-			<Button
-				variant="secondary"
-				label={dice.table.newGame}
-				onPress={() => router.dismissTo("/dice")}
-				testID="dice-new-game"
-			/>
+			</ResultScreen>
 		</Card>
 	);
 }

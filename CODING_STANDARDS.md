@@ -32,8 +32,10 @@ Read only what the task needs; never preload every standard.
 | Creating, preparing, or cleaning a worktree | [Workspaces](docs/standards/workspaces.md) |
 | Authentication | [Auth](docs/standards/auth.md) |
 | Convex functions, schema, migrations, seeds, tests, or account deletion and export | [Convex backend](docs/standards/convex.md) |
+| In-app test data, its Settings section, or `TEST_DATA_EMAILS` | [Test data](docs/standards/test-data.md) |
 | The central account portal: `convex/accountPortal.ts` or the portal that calls it | [Account portal](docs/standards/account-portal.md) |
 | Convex query reads, subscription retention, or local read caches | [Convex query caching](docs/standards/convex-query-caching.md) |
+| Writes made without signal, a write queue, or a durable outbox | [Offline writes](docs/standards/convex-query-caching/offline-writes.md) |
 | Localization | [i18n](docs/standards/i18n.md) |
 | Error reporting and source maps | [Sentry monitoring](docs/standards/sentry-monitoring.md) |
 | In-app problem reports | [Issue reporting](docs/standards/issue-reporting.md) |
@@ -82,6 +84,7 @@ free-form strings ([validators](https://docs.convex.dev/database/types)).
 | Biome fragment ([baseline](docs/standards/baseline.md)) | `apps/mobile` | The query-hook import ban covers all of `apps/mobile`, tests included, except `query-cache.tsx`. | Stricter than the fragment, which leaves tests and files outside `src` and `app` unchecked. |
 | CI template ([baseline](docs/standards/baseline.md)) | `.github/workflows/ci.yml` | Job `check`, triggered by `pull_request` and `workflow_call` instead of `push`; one `pnpm verify` step (lint, typecheck and tests) plus the build, Node `22`. | The `main` ruleset requires `check`; `deploy.yml` reruns CI on main before shipping; root scripts already filter into core and mobile. |
 | Cooldown exemption ([baseline](docs/standards/baseline.md)) | `pnpm-workspace.yaml` | `@appelent/*` is permanently exempt from `minimumReleaseAge`, without a date. | Our own registry packages. |
+| Convex query caching, offline writes ([offline writes](docs/standards/convex-query-caching/offline-writes.md)) | Sudoku input settings (`@arcadeclub/core/sudoku-input-sync`, `convex/sudokuSettings.ts`) | One durable, versioned unsent change per device, compare-and-set on the row's `revision` with a change token for lost answers; the account wins a conflict; no pending signal or sign-out warning. Everything else keeps the default: no write queue. | [ADR 0004](docs/adr/0004-sudoku-input-settings-sync-offline.md): settings change mid-puzzle without signal and must survive an app kill. |
 | CI update publish ([mobile distribution](docs/standards/mobile-distribution.md)) | `preview` and `production` channels | `deploy.yml` publishes `preview` after each merge's production deploy, not after its staging deploy. `production` follows the [releases standard](docs/standards/releases.md): a daily, gated publish (`mobile-update-production.yml`). | Preview is the daily driver and calls the production backend. |
 
 ### Deferred

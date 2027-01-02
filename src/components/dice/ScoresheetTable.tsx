@@ -2,16 +2,20 @@ import { yatzySituations } from "@arcadeclub/core/coach";
 import { diceRules, type ScoresheetGame } from "@arcadeclub/core/dice/engine";
 import type { ScoresheetView } from "@arcadeclub/core/dice/scoresheet";
 import {
+	diceNewsSince,
 	diceSeatName,
-	latestNews,
 	standings,
 	turnStep,
 } from "@arcadeclub/core/dice/table-view";
+import type { TableNews } from "@arcadeclub/core/table-announce";
 import { Bot, MoreHorizontal } from "lucide-react";
-import { useState } from "react";
+import { type RefObject, useRef, useState } from "react";
 import { CoachTip } from "#/components/games/CoachTip";
 import { Toast } from "#/components/games/Toast";
 import { Avatar } from "#/components/profile/Avatar";
+import { FOCUS_HOME } from "#/components/table/ActionButton";
+import { TableAnnouncer } from "#/components/table/TableAnnouncer";
+import { useHeardSeq } from "#/components/table/useHeardSeq";
 import { useCoach } from "#/lib/games/coach";
 import { usePresenceNow } from "#/lib/games/use-presence-now";
 import { fmt, plural, useI18n, useMessages } from "#/lib/i18n";
@@ -46,7 +50,10 @@ export function ScoresheetTable({
 	const dice = useMessages().games.dice;
 	const text = dice.games[game.id];
 	const [rulesOpen, setRulesOpen] = useState(false);
-	const news = latestNews({ dice, fmt }, table, view.events);
+	// Scoring ends the turn and removes the score buttons, so focus moves here.
+	const statusRef = useRef<HTMLParagraphElement>(null);
+	const heardSeq = useHeardSeq(view.events);
+	const news = diceNewsSince({ dice, fmt }, table, view.events, heardSeq);
 
 	// First-game tips: the player's first Yatzy game, with or without the computer.
 	const you = table.you;
@@ -96,12 +103,21 @@ export function ScoresheetTable({
 				/>
 			) : null}
 			<div className="dice-layout">
-				<DiceTray table={table} view={view} controls={controls} />
-				<ScoreSheet game={game} table={table} view={view} controls={controls} />
+				<DiceTray
+					table={table}
+					view={view}
+					controls={controls}
+					news={news}
+					statusRef={statusRef}
+				/>
+				<ScoreSheet
+					game={game}
+					table={table}
+					view={view}
+					controls={controls}
+					onScored={() => statusRef.current?.focus()}
+				/>
 			</div>
-			<p className="sr-only" aria-live="polite">
-				{news ? <span key={news.seq}>{news.text}</span> : null}
-			</p>
 			{controls.error ? (
 				<Toast className="dice-error">{controls.error}</Toast>
 			) : null}
@@ -126,8 +142,20 @@ export function ScoresheetTable({
 	);
 }
 
-/** Whose turn, the dice, and the roll button. Holds stay on this device until the roll. */
-function DiceTray({ table, view, controls }: Omit<Props, "game">) {
+/**
+ * Whose turn, the dice, and the roll button, and the announcer that reads out
+ * the latest move before the turn. Holds stay on this device until the roll.
+ */
+function DiceTray({
+	table,
+	view,
+	controls,
+	news,
+	statusRef,
+}: Omit<Props, "game"> & {
+	news: TableNews;
+	statusRef: RefObject<HTMLParagraphElement | null>;
+}) {
 	const { locale } = useI18n();
 	const dice = useMessages().games.dice;
 	const you = table.you;
@@ -147,7 +175,14 @@ function DiceTray({ table, view, controls }: Omit<Props, "game">) {
 		!controls.pending &&
 		!(step === "hold" && held.every(Boolean));
 	const mine = step === "start" || step === "hold" || step === "score";
-	const turnName = diceSeatName(dice, table, view.turn);
+	const turnText =
+		view.phase === "finished"
+			? null
+			: mine
+				? dice.table.yourTurn
+				: fmt(dice.table.theirTurn, {
+						name: diceSeatName(dice, table, view.turn),
+					});
 	const hint =
 		step === "start"
 			? dice.table.startHint
@@ -161,13 +196,16 @@ function DiceTray({ table, view, controls }: Omit<Props, "game">) {
 			className="cards-panel dice-tray"
 			aria-label={dice.table.diceLabel}
 		>
-			<p className="dice-status" data-mine={mine} aria-live="polite">
-				{view.phase === "finished"
-					? null
-					: mine
-						? dice.table.yourTurn
-						: fmt(dice.table.theirTurn, { name: turnName })}
+			<p
+				ref={statusRef}
+				className="dice-status"
+				data-mine={mine}
+				tabIndex={-1}
+				{...FOCUS_HOME}
+			>
+				{turnText}
 			</p>
+			<TableAnnouncer news={news} turn={turnText} />
 			{hint ? <p className="dice-hint">{hint}</p> : null}
 			{view.rollsUsed === 0 ? (
 				<p className="dice-empty">{dice.table.noDice}</p>
@@ -223,16 +261,20 @@ function DiceTray({ table, view, controls }: Omit<Props, "game">) {
 					<button
 						type="button"
 						className="btn-gold min-h-12 text-lg"
-						disabled={!canRoll}
-						onClick={() =>
+						// Not `disabled`: a disabled button drops focus to the page while the roll is pending.
+						aria-disabled={!canRoll}
+						onClick={() => {
+							if (!canRoll) {
+								return;
+							}
 							controls.act({
 								type: "roll",
 								keep:
 									step === "hold"
 										? held.flatMap((on, index) => (on ? [index] : []))
 										: [],
-							})
-						}
+							});
+						}}
 					>
 						{view.rollsUsed === 0 ? dice.table.roll : dice.table.rollAgain}
 					</button>
@@ -249,7 +291,14 @@ function DiceTray({ table, view, controls }: Omit<Props, "game">) {
 }
 
 /** Every player's sheet side by side; your open boxes offer what the dice would score. */
-function ScoreSheet({ game, table, view, controls }: Props) {
+function ScoreSheet({
+	game,
+	table,
+	view,
+	controls,
+	onScored,
+}: Props & { onScored: () => void }) {
+	const { locale } = useI18n();
 	const dice = useMessages().games.dice;
 	const now = usePresenceNow();
 	const [menuSeat, setMenuSeat] = useState<number | null>(null);
@@ -282,14 +331,17 @@ function ScoreSheet({ game, table, view, controls }: Props) {
 									type="button"
 									className="score-option"
 									data-zero={option.points === 0}
-									aria-label={fmt(dice.table.scoreFor, {
-										points: option.points,
-										category,
-									})}
+									aria-label={fmt(
+										plural(locale, option.points, dice.table.scoreFor),
+										{
+											category,
+										},
+									)}
 									disabled={controls.pending}
-									onClick={() =>
-										controls.act({ type: "score", category: entry.id })
-									}
+									onClick={() => {
+										controls.act({ type: "score", category: entry.id });
+										onScored();
+									}}
 								>
 									{option.points}
 								</button>

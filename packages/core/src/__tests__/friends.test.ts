@@ -4,12 +4,18 @@ import {
 	FRIEND_CODE_ALPHABET,
 	formatFriendCode,
 	friendCodeFromLink,
+	friendLinkCode,
+	friendLinkFromOf,
 	friendLinkPath,
+	friendRoomInvite,
 	friendsTodayBoard,
 	isFriendCode,
+	isFriendLinkFrom,
 	liveFriendRoom,
 	makeFriendCode,
+	namedFriendLinkOf,
 	normalizeFriendCode,
+	refusesFriendCodeEdit,
 	turnPath,
 } from "../friends";
 import { SEAT_SILENT_AFTER_MS } from "../presence";
@@ -26,6 +32,54 @@ describe("friend codes", () => {
 	it("prints a code in two halves and links to it", () => {
 		expect(formatFriendCode("K7QM2X")).toBe("K7Q M2X");
 		expect(friendLinkPath("k7q m2x")).toBe("/friend?code=K7QM2X");
+	});
+
+	it("names the sharer in a link only with a player id's shape", () => {
+		const from = "jd7a5k1m9x3c8v2b6n4q0w5e7r1t3y9u";
+		expect(friendLinkPath("K7QM2X", from)).toBe(
+			`/friend?code=K7QM2X&from=${from}`,
+		);
+		expect(friendLinkPath("K7QM2X", null)).toBe("/friend?code=K7QM2X");
+		expect(friendLinkPath("K7QM2X", "x&code=AAAAAA")).toBe(
+			"/friend?code=K7QM2X",
+		);
+		expect(isFriendLinkFrom(from)).toBe(true);
+		expect(isFriendLinkFrom("short")).toBe(false);
+		expect(isFriendLinkFrom("JD7A5K1M9X3C8V2B6N4Q")).toBe(false);
+	});
+
+	it("takes a link's code only when it is exactly a code", () => {
+		expect(friendLinkCode("abc234")).toBe("ABC234");
+		expect(friendLinkCode("ABC234EXTRA")).toBeNull();
+		expect(friendLinkCode("ABC 234")).toBeNull();
+		expect(friendLinkCode("ABC23")).toBeNull();
+	});
+
+	it("reads the sharer of a scanned link, only beside a code that reads", () => {
+		const from = "jd7a5k1m9x3c8v2b6n4q0w5e7r1t3y9u";
+		expect(
+			friendLinkFromOf(`https://arcade.test/friend?code=ABC234&from=${from}`),
+		).toBe(from);
+		expect(
+			friendLinkFromOf("https://arcade.test/friend?code=ABC234"),
+		).toBeNull();
+		expect(
+			friendLinkFromOf("https://arcade.test/friend?code=ABC234&from=%2Fx"),
+		).toBeNull();
+		expect(
+			friendLinkFromOf(`https://arcade.test/friend?code=ABC2&from=${from}`),
+		).toBeNull();
+		expect(
+			friendLinkFromOf(`https://arcade.test/join?code=ABC234&from=${from}`),
+		).toBeNull();
+	});
+
+	it("still reads the code from a link that names the sharer", () => {
+		expect(
+			friendCodeFromLink(
+				"https://arcade-club.appelent.nl/friend?code=K7QM2X&from=jd7a5k1m9x3c8v2b6n4q0w5e7r1t3y9u",
+			),
+		).toBe("K7QM2X");
 	});
 
 	it("makes codes from the alphabet only", () => {
@@ -113,6 +167,19 @@ describe("liveFriendRoom", () => {
 	});
 });
 
+describe("friendRoomInvite", () => {
+	it("joins a room by code, a two-seat game by its share link, else not at all", () => {
+		expect(friendRoomInvite({ joinCode: "ABCD", shareToken: null })).toEqual({
+			code: "ABCD",
+		});
+		expect(friendRoomInvite({ joinCode: null, shareToken: "tok" })).toEqual({
+			token: "tok",
+		});
+		expect(friendRoomInvite({ joinCode: null, shareToken: null })).toBeNull();
+		expect(friendRoomInvite(null)).toBeNull();
+	});
+});
+
 describe("friendsTodayBoard", () => {
 	it("puts you among friends by time, ahead of a tie", () => {
 		const board = friendsTodayBoard(
@@ -144,5 +211,64 @@ describe("editFriendCode", () => {
 	it("follows edits that keep it a code or shorter", () => {
 		expect(editFriendCode("WX2YZ3", "WX2 YZ")).toBe("WX2YZ");
 		expect(editFriendCode("WX2YZ", "AWX2YZ")).toBe("AWX2YZ");
+	});
+
+	it("takes the code from a pasted friend link", () => {
+		expect(
+			editFriendCode(
+				"",
+				" https://arcade-club.appelent.nl/friend?code=k7qm2x ",
+			),
+		).toBe("K7QM2X");
+		expect(editFriendCode("WX2", "arcadeclub://friend?code=K7QM2X")).toBe(
+			"K7QM2X",
+		);
+	});
+
+	it("says which edits it refuses", () => {
+		expect(refusesFriendCodeEdit("WX2 YZ3A")).toBe(true);
+		expect(refusesFriendCodeEdit("https://arcade.test/join?code=WX2YZ3")).toBe(
+			true,
+		);
+		expect(
+			refusesFriendCodeEdit(" https://arcade.test/friend?code=wx2yz3 "),
+		).toBe(false);
+		expect(refusesFriendCodeEdit("WX2 YZ")).toBe(false);
+	});
+
+	it("refuses a join link or other long text as before", () => {
+		expect(
+			editFriendCode("WX2", "https://arcade-club.appelent.nl/join?code=K7QM2X"),
+		).toBe("WX2");
+		expect(
+			editFriendCode("WX2", "https://arcade-club.appelent.nl/friend?code=K7Q"),
+		).toBe("WX2");
+	});
+});
+
+describe("namedFriendLinkOf", () => {
+	const from = "k57b2n8m4q6w1e3r5t7y9u0i2o4p6a8s";
+	it("reads a link that names its sharer", () => {
+		expect(
+			namedFriendLinkOf(
+				` https://arcade.test/friend?code=abc234&from=${from} `,
+			),
+		).toEqual({ code: "ABC234", from });
+	});
+	it("is null for a code-only link, a bad from, or a code", () => {
+		expect(
+			namedFriendLinkOf("https://arcade.test/friend?code=ABC234"),
+		).toBeNull();
+		expect(
+			namedFriendLinkOf("https://arcade.test/friend?code=ABC234&from=%2Fx"),
+		).toBeNull();
+		expect(namedFriendLinkOf("ABC234")).toBeNull();
+	});
+	it("reads encoded keys as the routes do, so they can't skip the preview", () => {
+		expect(
+			namedFriendLinkOf(
+				`https://arcade.test/friend?c%6Fde=ABC234&fr%6Fm=${from}`,
+			),
+		).toEqual({ code: "ABC234", from });
 	});
 });

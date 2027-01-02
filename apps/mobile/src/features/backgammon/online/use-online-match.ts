@@ -14,12 +14,14 @@ import {
 	shouldAutoEndTurn,
 	toTurnState,
 } from "@arcadeclub/core/backgammon";
+import { withCubeClient } from "@arcadeclub/core/backgammon-cube";
 import { duelTurn, seatOf } from "@arcadeclub/core/duel";
 import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useCallback, useMemo } from "react";
 import { api, type Id } from "../../../convex/api";
 import { useQuery } from "../../../convex/query-cache";
+import { useHeartbeat } from "../../sessions/room/use-heartbeat";
 import { useRoomClosed } from "../../sessions/room/use-room-closed";
 import { useSeatedSession } from "../../sessions/use-seated-session";
 
@@ -41,10 +43,14 @@ export function useOnlineMatch(sessionId: string) {
 		bundle && { status: bundle.session.status },
 		seat?.participantId,
 	);
-	const rollDice = useMutation(api.backgammon.rollDice);
-	const applyMove = useMutation(api.backgammon.applyMove);
-	const endTurnMutation = useMutation(api.backgammon.endTurn);
-	const rematchMutation = useMutation(api.backgammon.rematch);
+	// A closed match is no seat to keep warm.
+	useHeartbeat(closed ? undefined : session.own);
+	const rollDice = withCubeClient(useMutation(api.backgammon.rollDice));
+	const applyMove = withCubeClient(useMutation(api.backgammon.applyMove));
+	const endTurnMutation = withCubeClient(useMutation(api.backgammon.endTurn));
+	const rematchMutation = withCubeClient(useMutation(api.backgammon.rematch));
+	const offerDouble = withCubeClient(useMutation(api.backgammon.offerDouble));
+	const answerDouble = withCubeClient(useMutation(api.backgammon.answerDouble));
 
 	const live = useMemo<LiveMatch | null>(() => {
 		const state = bundle?.state;
@@ -97,6 +103,13 @@ export function useOnlineMatch(sessionId: string) {
 		play,
 		endTurn: () => run((seat) => endTurnMutation(seat)),
 		rematch: () => run((seat) => rematchMutation(seat)),
+		double: () => run((seat) => offerDouble(seat)),
+		answerDouble: (take: boolean) => {
+			const offeredAt = server?.cube?.offeredAt;
+			return offeredAt === undefined
+				? Promise.resolve(undefined)
+				: run((seat) => answerDouble({ ...seat, take, offeredAt }));
+		},
 	};
 }
 

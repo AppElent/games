@@ -11,8 +11,9 @@ import {
 	sortCards,
 } from "@arcadeclub/core/cards/table-view";
 import { pestenSituations } from "@arcadeclub/core/coach";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
+	AccessibilityInfo,
 	type HostInstance,
 	Pressable,
 	StyleSheet,
@@ -30,7 +31,7 @@ import { SuitIcon } from "../deck/playing-card";
 import { useCardWords } from "../deck/use-card-words";
 import { FeltText, Pill, PillRow, TableButton } from "./felt-ui";
 import { useFlights } from "./flights";
-import { Hand } from "./hand";
+import { Hand, type HandHandle } from "./hand";
 import { Piles } from "./piles";
 import { EndPanel } from "./result-panel";
 import { SeatRow } from "./seat-row";
@@ -58,6 +59,14 @@ export function SheddingTable({
 	const words = useCardWords();
 	const { width: screen } = useWindowDimensions();
 	const [picking, setPicking] = useState<CardId | null>(null);
+	// Where VoiceOver focus goes once the suit picker closes: back to the jack
+	// on cancel, or into the hand once the played jack has left it.
+	const [refocus, setRefocus] = useState<{
+		card: CardId | null;
+		after: CardId | null;
+	} | null>(null);
+	const pickerHeading = useRef<HostInstance>(null);
+	const hand = useRef<HandHandle>(null);
 	const [armed, setArmed] = useState(false);
 	const flights = useFlights(
 		view.events,
@@ -92,15 +101,31 @@ export function SheddingTable({
 		if (!mine) setPicking(null);
 	}, [mine]);
 
+	// A blind player hears that a suit choice is waiting and lands on it.
+	useEffect(() => {
+		if (picking && pickerHeading.current) {
+			AccessibilityInfo.sendAccessibilityEvent(pickerHeading.current, "focus");
+		}
+	}, [picking]);
+
+	useEffect(() => {
+		if (!refocus || picking) return;
+		// Still held: wait for the play to land before leaving the jack.
+		if (refocus.after && view.hand.includes(refocus.after)) return;
+		setRefocus(null);
+		hand.current?.focus(refocus.card);
+	}, [refocus, picking, view.hand]);
+
 	function play(card: CardId, suit?: Suit) {
 		haptics.moveMade();
-		controls.act({
+		const sent = controls.act({
 			type: "play",
 			card,
 			suit,
 			callLast: callable && armed ? true : undefined,
 		});
 		setArmed(false);
+		return sent;
 	}
 
 	function tap(card: CardId, element: HostInstance) {
@@ -150,11 +175,21 @@ export function SheddingTable({
 	};
 	const pileWidth = Math.round(Math.min(112, Math.max(72, screen * 0.235)));
 
+	const turnText = !playing
+		? null
+		: mine
+			? cards.table.yourTurn
+			: fmt(cards.table.theirTurn, {
+					name: seatName(cards, table, view.turn),
+				});
+
 	return (
 		<TableFrame
 			game={game}
 			table={table}
 			name={name}
+			turn={turnText}
+			events={view.events}
 			mine={mine}
 			zones={flights.zones}
 			error={controls.error}
@@ -254,9 +289,18 @@ export function SheddingTable({
 				<View style={styles.status}>
 					{picking ? (
 						<View style={styles.picker}>
-							<FeltText variant="heading" accessibilityRole="header">
-								{cards.shedding.chooseSuit}
-							</FeltText>
+							{/* A View, not the Text: a Fabric paragraph can't take VoiceOver focus. */}
+							<View
+								ref={pickerHeading}
+								accessible
+								accessibilityRole="header"
+								accessibilityLabel={cards.shedding.chooseSuit}
+								testID="cards-suit-heading"
+							>
+								<FeltText variant="heading">
+									{cards.shedding.chooseSuit}
+								</FeltText>
+							</View>
 							<View style={styles.suits}>
 								{SUITS.map((suit) => (
 									<Pressable
@@ -264,8 +308,13 @@ export function SheddingTable({
 										accessibilityRole="button"
 										accessibilityLabel={cards.suits[suit]}
 										onPress={() => {
-											play(picking, suit);
+											const jack = picking;
+											setRefocus({ card: null, after: jack });
 											setPicking(null);
+											void play(jack, suit).then((taken) => {
+												// Refused, so the jack stays: land back on it.
+												if (!taken) setRefocus({ card: jack, after: null });
+											});
 										}}
 										testID={`cards-suit-${suit}`}
 										style={({ pressed }) => [
@@ -288,7 +337,10 @@ export function SheddingTable({
 							<TableButton
 								ghost
 								label={t.common.actions.cancel}
-								onPress={() => setPicking(null)}
+								onPress={() => {
+									setRefocus({ card: picking, after: null });
+									setPicking(null);
+								}}
 								testID="cards-suit-cancel"
 							/>
 						</View>
@@ -300,13 +352,7 @@ export function SheddingTable({
 								style={mine ? styles.mine : null}
 								testID="cards-turn"
 							>
-								{!playing
-									? " "
-									: mine
-										? cards.table.yourTurn
-										: fmt(cards.table.theirTurn, {
-												name: seatName(cards, table, view.turn),
-											})}
+								{turnText ?? " "}
 							</FeltText>
 							<FeltText
 								variant="secondary"
@@ -393,6 +439,7 @@ export function SheddingTable({
 			}
 			hand={
 				<Hand
+					ref={hand}
 					cards={sortCards(view.hand, "suit")}
 					handSize={view.hand.length}
 					fresh={fresh}

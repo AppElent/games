@@ -48,12 +48,28 @@ import {
 	SUDOKU_STATUSES,
 	SUDOKU_VARIANTS,
 } from "@arcadeclub/core/sudoku";
+import { HINT_LEVELS } from "@arcadeclub/core/sudoku-hints";
+import { CORNER_NOTE_LAYOUTS } from "@arcadeclub/core/sudoku-input";
 import { TABLE_STATUSES } from "@arcadeclub/core/table-engine";
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 import { literals } from "./lib/validators";
 
 export const gameTypeValidator = literals(GAME_TYPES);
+
+/** `SudokuInputSettings`, field by field; every field is required. */
+export const sudokuInputSettingsFields = {
+	tapCycle: v.object({
+		corner: v.boolean(),
+		center: v.boolean(),
+		color: v.boolean(),
+	}),
+	cornerLayout: literals(CORNER_NOTE_LAYOUTS),
+	hintsUpTo: literals(HINT_LEVELS),
+	showHintLevel: v.boolean(),
+};
+
+export const sudokuInputSettingsValidator = v.object(sudokuInputSettingsFields);
 
 export const avatarMotifValidator = literals(AVATAR_MOTIFS);
 
@@ -208,6 +224,15 @@ const backgammonCountersValidator = v.object({
 	black: v.number(),
 });
 
+/** Present only on a game played with the doubling cube (`@arcadeclub/core/backgammon-cube`). */
+const backgammonCubeValidator = v.object({
+	value: v.number(),
+	owner: v.optional(backgammonColorValidator),
+	offeredBy: v.optional(backgammonColorValidator),
+	passedBy: v.optional(backgammonColorValidator),
+	offeredAt: v.optional(v.number()),
+});
+
 export const sudokuDifficultyValidator = literals(SUDOKU_DIFFICULTIES);
 
 export const sudokuSourceValidator = literals(SUDOKU_SOURCES);
@@ -234,6 +259,19 @@ const hitsterGuessValidator = v.object({
 	titleGuess: v.optional(v.string()),
 	yearGuess: v.optional(v.number()),
 	submittedAt: v.number(),
+});
+
+/**
+ * The gap the active player is considering before lock-in, for spectators.
+ * It never scores: the bundle only shows it for its own turn and seat.
+ * `turnStartedAt` is the turn's `roundStartedAt`: round numbers restart with
+ * Play Again, so they cannot tell a rematch's turn from the last game's.
+ */
+const hitsterPreviewGapValidator = v.object({
+	participantId: v.id("sessionParticipants"),
+	turnStartedAt: v.number(),
+	dropIndex: v.number(),
+	updatedAt: v.number(),
 });
 
 const hitsterTimelineValidator = v.object({
@@ -379,13 +417,17 @@ export default defineSchema({
 		.index("by_other", ["otherUserId"]),
 
 	// `userId` blocked `blockedUserId`: no friendship, requests or invites
-	// either way.
+	// either way. `liftingAt`: an unblock is still clearing old invites; the
+	// block holds until it is done, and the list skips it (`by_user_lifting`
+	// reads only rows without it). Blocking again meanwhile adds a fresh row.
 	blocks: defineTable({
 		userId: v.string(),
 		blockedUserId: v.string(),
 		createdAt: v.number(),
+		liftingAt: v.optional(v.number()),
 	})
 		.index("by_pair", ["userId", "blockedUserId"])
+		.index("by_user_lifting", ["userId", "liftingAt", "createdAt"])
 		.index("by_blocked", ["blockedUserId"]),
 
 	// A host's invite to a room. Dismissing hides it but keeps it, so the
@@ -414,6 +456,57 @@ export default defineSchema({
 		userId: v.string(),
 		at: v.number(),
 	}).index("by_user_at", ["userId", "at"]),
+
+	// Push notifications (APP-1238, designs/notifications/APP-1238-data-model.md).
+	// One row per phone install an account allowed notifications on: its
+	// Expo push token, its language, and the release key the server handed
+	// the phone for this registration, which alone proves a signed-out
+	// phone's release (`push.releaseDevice`). `sessionId` is the Clerk
+	// session the phone registered under (APP-2328): when Clerk ends it
+	// anywhere, `POST /clerk/webhook` forgets the row. Absent on rows from
+	// builds before that.
+	pushTokens: defineTable({
+		userId: v.string(),
+		token: v.string(),
+		platform: v.union(v.literal("ios"), v.literal("android")),
+		locale: v.union(v.literal("en"), v.literal("nl")),
+		releaseKey: v.string(),
+		sessionId: v.optional(v.string()),
+		updatedAt: v.number(),
+	})
+		.index("by_user", ["userId"])
+		.index("by_token", ["token"]),
+
+	// A Clerk session that just ended (APP-2347): its phone can still call
+	// `push.registerDevice` while its last Convex token lives, after the
+	// webhook already forgot it, so nothing registers under it until `until`.
+	// `push.sweepEndedSession` deletes the row then.
+	pushEndedSessions: defineTable({
+		userId: v.string(),
+		sessionId: v.string(),
+		until: v.number(),
+	}).index("by_user_session", ["userId", "sessionId"]),
+
+	// An account's switches, one per event; absent (no row, or no field) is on.
+	pushSettings: defineTable({
+		userId: v.string(),
+		turn: v.optional(v.boolean()),
+		roomJoin: v.optional(v.boolean()),
+		invite: v.optional(v.boolean()),
+		friendRequest: v.optional(v.boolean()),
+		updatedAt: v.number(),
+	}).index("by_user", ["userId"]),
+
+	// The last turn or join push an account got for one session, for the
+	// 10-minute limit (`PUSH_REPEAT_MS`). Pruned a day after it was sent.
+	pushSends: defineTable({
+		userId: v.string(),
+		sessionId: v.id("gameSessions"),
+		event: v.union(v.literal("turn"), v.literal("roomJoin")),
+		at: v.number(),
+	})
+		.index("by_user_session_event", ["userId", "sessionId", "event"])
+		.index("by_user_at", ["userId", "at"]),
 
 	contentDrafts: defineTable({
 		ownerUserId: v.string(),
@@ -482,6 +575,7 @@ export default defineSchema({
 		off: backgammonCountersValidator,
 		dice: v.array(v.number()),
 		usedDice: v.array(v.number()),
+		cube: v.optional(backgammonCubeValidator),
 		winnerParticipantId: v.optional(v.id("sessionParticipants")),
 		createdAt: v.number(),
 		updatedAt: v.number(),
@@ -519,6 +613,25 @@ export default defineSchema({
 		createdAt: v.number(),
 		updatedAt: v.number(),
 	}).index("by_session", ["sessionId"]),
+
+	// A signed-in player's Sudoku input settings, one row per account, so they
+	// follow the player to every device (APP-2196). Shape: `SudokuInputSettings`
+	// in packages/core/src/sudoku-input.ts.
+	sudokuInputSettings: defineTable({
+		userId: v.string(),
+		...sudokuInputSettingsFields,
+		// Raised by each saved change, and first set to the creation time, so a
+		// row made again after a deletion never reuses an old revision. A device
+		// sends the revision its change was made on, so a change made before
+		// another device's, such as an offline one or a replay after a lost
+		// answer, does not replace it.
+		revision: v.number(),
+		// The device's token for the claim or change saved last (none from a
+		// claim by a build before APP-2341), so a device whose answer was lost
+		// knows the claim or change was its own.
+		token: v.optional(v.string()),
+		updatedAt: v.number(),
+	}).index("by_user", ["userId"]),
 
 	// A signed-in player's daily Sudokus: one row per date, from the moment
 	// they start it. The first solve stands (docs/contracts/sudoku-daily.md).
@@ -569,6 +682,7 @@ export default defineSchema({
 		tokens: v.array(hitsterTokensValidator),
 		coopTokens: v.optional(v.number()),
 		pendingGuess: v.optional(hitsterGuessValidator),
+		previewGap: v.optional(hitsterPreviewGapValidator),
 		stealClaims: v.array(hitsterGuessValidator),
 		lastRecap: v.optional(hitsterRecapValidator),
 		coopResult: v.optional(v.union(v.literal("won"), v.literal("lost"))),
@@ -705,6 +819,8 @@ export default defineSchema({
 		from: v.optional(v.union(v.number(), v.literal("bar"))),
 		to: v.optional(v.union(v.number(), v.literal("off"))),
 		dice: v.array(v.number()),
+		// The stake a double offers, on `double` rows.
+		cubeValue: v.optional(v.number()),
 		createdAt: v.number(),
 	}).index("by_session", ["sessionId"]),
 

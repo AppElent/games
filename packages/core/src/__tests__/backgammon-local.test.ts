@@ -171,7 +171,7 @@ describe("parseLocalMatch", () => {
 		};
 		expect(parseLocalMatch(JSON.stringify({ ...saved, options }))).toEqual({
 			...saved,
-			options: { ...options, autoRoll: false },
+			options: { ...options, autoRoll: false, doublingCube: false },
 		});
 	});
 

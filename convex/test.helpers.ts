@@ -376,7 +376,7 @@ export function joinWithToken(
 	t: T,
 	shareToken: string,
 	guestId: string,
-	options: { asSpectator?: boolean } = {},
+	options: { asSpectator?: boolean; supportsDoublingCube?: boolean } = {},
 ) {
 	return t.mutation(api.sessions.joinByToken, {
 		shareToken,

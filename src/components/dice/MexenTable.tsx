@@ -1,6 +1,7 @@
 import type { MexenGame } from "@arcadeclub/core/dice/engine";
 import type { MexenView } from "@arcadeclub/core/dice/mexen";
 import {
+	diceNewsSince,
 	diceSeatName,
 	latestNews,
 	mexenLivesPerRow,
@@ -9,12 +10,16 @@ import {
 	mexenTurnStep,
 } from "@arcadeclub/core/dice/table-view";
 import { buildInviteUrl } from "@arcadeclub/core/sessions";
+import type { TableNews } from "@arcadeclub/core/table-announce";
 import { seatIsSilent } from "@arcadeclub/core/table-engine";
 import { Bot, Heart, MoreHorizontal, ScrollText } from "lucide-react";
 import { useState } from "react";
 import { Toast } from "#/components/games/Toast";
 import { Avatar } from "#/components/profile/Avatar";
+import { ActionButton, FOCUS_HOME } from "#/components/table/ActionButton";
 import { Sheet } from "#/components/table/Chrome";
+import { TableAnnouncer } from "#/components/table/TableAnnouncer";
+import { useHeardSeq } from "#/components/table/useHeardSeq";
 import { useBotStrengthLabel } from "#/lib/games/bot-strength-label";
 import { usePresenceNow } from "#/lib/games/use-presence-now";
 import { fmt, plural, useI18n, useMessages } from "#/lib/i18n";
@@ -38,7 +43,9 @@ export function MexenTable({ game, table, view, controls }: Props) {
 	const text = dice.games[game.id];
 	const [rulesOpen, setRulesOpen] = useState(false);
 	const strength = useBotStrengthLabel(true, table);
+	const heardSeq = useHeardSeq(view.events);
 	const news = latestNews({ dice, fmt }, table, view.events);
+	const spoken = diceNewsSince({ dice, fmt }, table, view.events, heardSeq);
 	const you = table.you;
 	const standingValue = (seat: number) =>
 		view.scoring === "lives"
@@ -94,13 +101,11 @@ export function MexenTable({ game, table, view, controls }: Props) {
 					table={table}
 					view={view}
 					controls={controls}
-					news={news?.text ?? null}
+					news={news}
+					spoken={spoken}
 				/>
 				<MexenSeats table={table} view={view} controls={controls} />
 			</div>
-			<p className="sr-only" aria-live="polite">
-				{news ? <span key={news.seq}>{news.text}</span> : null}
-			</p>
 			{controls.error ? (
 				<Toast className="dice-error">{controls.error}</Toast>
 			) : null}
@@ -131,7 +136,8 @@ function MexenTray({
 	view,
 	controls,
 	news,
-}: Omit<Props, "game"> & { news: string | null }) {
+	spoken,
+}: Omit<Props, "game"> & { news: TableNews; spoken: TableNews }) {
 	const { locale } = useI18n();
 	const dice = useMessages().games.dice;
 	const words = dice.mexen;
@@ -169,19 +175,22 @@ function MexenTray({
 			? view.lastKept
 			: null;
 	const shown = kept ? kept.dice : view.dice;
+	const turnText =
+		view.phase === "finished"
+			? null
+			: mine
+				? dice.table.yourTurn
+				: fmt(words.theirTurn, { name: name(view.turn) });
 
 	return (
 		<section
 			className="cards-panel dice-tray"
 			aria-label={dice.table.diceLabel}
 		>
-			<p className="dice-status" data-mine={mine} aria-live="polite">
-				{view.phase === "finished"
-					? null
-					: mine
-						? dice.table.yourTurn
-						: fmt(words.theirTurn, { name: name(view.turn) })}
+			<p className="dice-status" data-mine={mine} tabIndex={-1} {...FOCUS_HOME}>
+				{turnText}
 			</p>
+			<TableAnnouncer news={spoken} turn={turnText} />
 			{hint ? <p className="dice-hint">{hint}</p> : null}
 			{shown.length === 0 ? (
 				<p className="dice-empty">{dice.table.noDice}</p>
@@ -210,7 +219,7 @@ function MexenTray({
 			) : kept && news ? (
 				// The kept throw's dice stay on the table, read out by the latest news.
 				<p className="mexen-throw" data-kind={kept.kind} aria-hidden="true">
-					{news}
+					{news.text}
 				</p>
 			) : null}
 			{view.rollsUsed > 0 ? (
@@ -223,23 +232,22 @@ function MexenTray({
 			) : null}
 			{mine ? (
 				<div className="dice-actions">
-					<button
-						type="button"
+					<ActionButton
 						className="btn-gold min-h-12 text-lg"
-						disabled={controls.pending || view.rollsUsed >= view.throwCap}
+						pending={controls.pending}
+						disabled={view.rollsUsed >= view.throwCap}
 						onClick={() => controls.act({ type: "roll", keep: [] })}
 					>
 						{view.rollsUsed === 0 ? words.throw : words.throwAgain}
-					</button>
+					</ActionButton>
 					{step === "decide" && current ? (
-						<button
-							type="button"
+						<ActionButton
 							className="btn-ghost min-h-12 w-full max-w-[16rem]"
-							disabled={controls.pending}
+							pending={controls.pending}
 							onClick={() => controls.act({ type: "stand" })}
 						>
 							{fmt(words.keep, { throw: current })}
-						</button>
+						</ActionButton>
 					) : null}
 				</div>
 			) : null}
@@ -256,19 +264,19 @@ function MexenTray({
 			) : null}
 			{news && !kept && (!mine || view.rollsUsed === 0) ? (
 				<p className="mexen-news" aria-hidden="true">
-					{news}
+					{news.text}
 				</p>
 			) : null}
 			{autopilot && you !== null ? (
 				<div className="dice-actions">
 					<p className="text-sm">{dice.table.autopilotActive}</p>
-					<button
-						type="button"
+					<ActionButton
 						className="btn-gold"
+						pending={controls.pending}
 						onClick={() => controls.setAutopilot(you, false)}
 					>
 						{dice.table.autopilotBack}
-					</button>
+					</ActionButton>
 				</div>
 			) : null}
 		</section>

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { CARD_ASPECT, cardBackArt, cardFaceArt } from "../cards/art";
 import type { BankView } from "../cards/bank";
 import { buildDeck, type CardId, parseCard } from "../cards/deck";
-import { getCardGame, resolvedRules } from "../cards/engine";
+import { CARD_ENGINE, getCardGame, resolvedRules } from "../cards/engine";
 import type { CardEvent } from "../cards/events";
 import {
 	applyGin,
@@ -13,13 +13,14 @@ import {
 } from "../cards/gin";
 import { buildMeld, type Meld } from "../cards/melds";
 import type { RummyRules, RummyView } from "../cards/rummy";
-import type { SheddingView } from "../cards/shedding";
+import type { SheddingState, SheddingView } from "../cards/shedding";
 import {
 	bankHint,
 	bankSeatNote,
 	bidTotal,
 	type CardWords,
 	cardName,
+	cardNewsSince,
 	cardTilt,
 	describeEvent,
 	eventsSince,
@@ -48,6 +49,7 @@ import {
 	startFreshCards,
 	tricksChoices,
 	tricksDealSummary,
+	tricksDealWinnerLine,
 	tricksHint,
 	tricksMatchTitle,
 	tricksRoundLabel,
@@ -62,6 +64,7 @@ import type { TricksRules, TricksView } from "../cards/tricks";
 import { en } from "../i18n/en";
 import { fmt } from "../i18n/format";
 import { nl } from "../i18n/nl";
+import { mulberry32 } from "../random";
 import { seatIsSilent } from "../table-engine";
 
 function wordsFor(cards: typeof en.games.cards): CardWords {
@@ -116,9 +119,11 @@ function rummyView(over: Partial<RummyView> = {}): RummyView {
 		handCounts: [5, 5],
 		hand: [],
 		takenDiscard: null,
+		discardToUse: null,
 		scores: [],
 		totals: [0, 0],
 		roundWinner: null,
+		roundMultiplier: 1,
 		revealed: null,
 		winners: [],
 		events: [],
@@ -296,6 +301,8 @@ describe("narration", () => {
 		{ seq: 94, type: "out", seat: 0 },
 		{ seq: 95, type: "out", seat: 1 },
 		{ seq: 96, type: "deal", round: 2, skipped: [1] },
+		{ seq: 97, type: "roundEnd", winner: 0, round: 1, inOne: true },
+		{ seq: 98, type: "roundEnd", winner: 1, round: 1, inOne: true },
 	];
 
 	it.each([
@@ -307,6 +314,134 @@ describe("narration", () => {
 			expect(text.length).toBeGreaterThan(0);
 			expect(text).not.toMatch(/[{}]|undefined/);
 		}
+	});
+
+	describe("news since the last heard event", () => {
+		const playLast = (
+			card: CardId,
+			options: string[] = [],
+			suit?: "S",
+		): { heardSeq: number | null; after: SheddingState } => {
+			const dealt = CARD_ENGINE.create(
+				"pesten",
+				options,
+				2,
+				mulberry32(7),
+				0,
+			) as SheddingState;
+			const before: SheddingState = {
+				...dealt,
+				turn: 0,
+				hands: [[card, "C3#0"], dealt.hands[1]],
+				discard: ["H5#0"],
+				activeSuit: null,
+				openTable: false,
+				pendingDraw: 0,
+				mustContinue: false,
+				drawnCard: null,
+			};
+			const heardSeq = heard(before);
+			const after = CARD_ENGINE.apply(
+				"pesten",
+				options,
+				before,
+				0,
+				{ type: "play", card, suit, callLast: true },
+				mulberry32(1),
+			) as SheddingState;
+			return { heardSeq, after };
+		};
+		const heard = (state: SheddingState) => state.events.at(-1)?.seq ?? null;
+
+		it.each([
+			["a jack", "HJ#0" as CardId, "S" as const],
+			["an ace", "HA#0" as CardId, undefined],
+			["an eight", "H8#0" as CardId, undefined],
+			["a seven", "H7#0" as CardId, undefined],
+		])(
+			"says every part of %s played with a last-card call",
+			(_, card, suit) => {
+				const { heardSeq, after } = playLast(card, [], suit);
+				const fresh = after.events.filter(
+					(event) => event.seq > (heardSeq ?? -1),
+				);
+				expect(fresh.map((event) => event.type)).toEqual(
+					expect.arrayContaining(["play", "lastCard"]),
+				);
+				expect(cardNewsSince(after.events, heardSeq, words, table)?.text).toBe(
+					fresh.map((event) => describeEvent(event, words, table)).join(" "),
+				);
+			},
+		);
+
+		it("says the card that a finish on a power card was penalised for", () => {
+			const dealt = CARD_ENGINE.create(
+				"pesten",
+				["noFinishOnPower"],
+				2,
+				mulberry32(7),
+				0,
+			) as SheddingState;
+			const before: SheddingState = {
+				...dealt,
+				turn: 0,
+				hands: [["H8#0"], dealt.hands[1]],
+				discard: ["H5#0"],
+				activeSuit: null,
+				openTable: false,
+				pendingDraw: 0,
+				mustContinue: false,
+				drawnCard: null,
+			};
+			const heardSeq = heard(before);
+			const after = CARD_ENGINE.apply(
+				"pesten",
+				["noFinishOnPower"],
+				before,
+				0,
+				{ type: "play", card: "H8#0" },
+				mulberry32(1),
+			) as SheddingState;
+			const text = cardNewsSince(after.events, heardSeq, words, table)?.text;
+			expect(text).toContain(cardName(cards, "H8#0"));
+			const penalty = after.events.find(
+				(event) => event.type === "finishPenalty",
+			);
+			expect(penalty).toBeDefined();
+			if (penalty) expect(text).toContain(describeEvent(penalty, words, table));
+		});
+
+		it("says only the call when the play was heard already", () => {
+			const play: CardEvent = { seq: 1, type: "play", seat: 0, card: "H9#0" };
+			const call: CardEvent = { seq: 2, type: "lastCard", seat: 0 };
+			expect(cardNewsSince([play, call], 1, words, table)).toEqual({
+				seq: 2,
+				text: describeEvent(call, words, table),
+			});
+		});
+
+		it("says only the latest move after a reconnect skipped events", () => {
+			const missed: CardEvent = { seq: 5, type: "play", seat: 1, card: "H9#0" };
+			const latest: CardEvent = { seq: 9, type: "play", seat: 0, card: "S8#0" };
+			expect(cardNewsSince([missed, latest], 3, words, table)).toEqual({
+				seq: 9,
+				text: latestEventText([missed, latest], words, table),
+			});
+		});
+
+		it("says the latest move of a rematch, whose count starts again", () => {
+			const play: CardEvent = { seq: 2, type: "play", seat: 1, card: "H9#0" };
+			expect(cardNewsSince([play], 40, words, table)).toEqual({
+				seq: 2,
+				text: latestEventText([play], words, table),
+			});
+		});
+
+		it("has no news when nothing happened since", () => {
+			const play: CardEvent = { seq: 1, type: "play", seat: 0, card: "H9#0" };
+			expect(cardNewsSince([play], 1, words, table)).toBeNull();
+			expect(cardNewsSince([], null, words, table)).toBeNull();
+		});
 	});
 
 	it("puts a skip after the play that caused it", () => {
@@ -342,6 +477,64 @@ describe("narration", () => {
 		expect(
 			describeEvent(settle([0, 3, 1]), words, { ...table, you: null }),
 		).toBe(words.fmt(cards.events.settle, { round: 3 }));
+	});
+
+	it("calls out going out in one go", () => {
+		const inOne = (winner: number): CardEvent => ({
+			seq: 1,
+			type: "roundEnd",
+			winner,
+			round: 1,
+			inOne: true,
+		});
+		expect(describeEvent(inOne(1), words, table)).toBe(
+			cards.events.youRoundEndInOne,
+		);
+		expect(describeEvent(inOne(0), words, table)).toBe(
+			words.fmt(cards.events.roundEndInOne, { name: "Hanna" }),
+		);
+	});
+
+	it("keeps a shown hand's cards on the line after the redeal or the deal's end", () => {
+		const shown = ["SJ#0", "HQ#0", "DK#0", "CA#0"];
+		const redeal = latestEventText(
+			[
+				{ seq: 1, type: "witteWas", seat: 1, cards: shown, valid: true },
+				{ seq: 2, type: "deal", round: 1 },
+			],
+			words,
+			table,
+		);
+		expect(redeal).toContain("J♠");
+		const four = ["S9#0", "H9#0", "D9#0", "C9#0"];
+		const won = latestEventText(
+			[
+				{ seq: 1, type: "fourOfAKind", seat: 1, cards: four },
+				{ seq: 2, type: "dealWon", seat: 1 },
+				{ seq: 3, type: "out", seat: 0 },
+				{ seq: 4, type: "win", seats: [1] },
+			],
+			words,
+			table,
+		);
+		expect(won).toContain("9♠");
+		// A false claim sets nothing off: a later deal stands alone.
+		const later = latestEventText(
+			[
+				{
+					seq: 1,
+					type: "witteWas",
+					seat: 1,
+					cards: shown,
+					valid: false,
+					cost: 1,
+				},
+				{ seq: 2, type: "deal", round: 2 },
+			],
+			words,
+			table,
+		);
+		expect(later).not.toContain("J♠");
 	});
 
 	it("has nothing to say about an empty log", () => {
@@ -604,6 +797,22 @@ describe("rummyMeldAction", () => {
 		expect(rummyMeldAction(turn, meld)).toEqual({ type: "swap" });
 	});
 
+	it("offers nothing on autopilot, though the turn is still yours", () => {
+		const meld = meldOf(["S5#0", "S6#0", "S7#0"]);
+		const turn = rummyTurn({
+			view: rummyView({ hand: ["S8#0", "H2#0"], opened, melds: [meld] }),
+			rules: rummyRules,
+			you: 0,
+			selected: ["S8#0"],
+			staged: [],
+			autopilot: true,
+		});
+		expect(turn.mine).toBe(true);
+		expect(turn.playing).toBe(false);
+		expect(turn.canDiscard).toBe(false);
+		expect(rummyMeldAction(turn, meld)).toBeNull();
+	});
+
 	it("offers nothing before opening or for a card that doesn't fit", () => {
 		const meld = meldOf(["S5#0", "S6#0", "S7#0"]);
 		const notOpened = rummyTurn({
@@ -655,6 +864,62 @@ describe("rummyHint", () => {
 			cards.rummy.openNowHint,
 		);
 		expect(hint({ turn: 1, hand })).toBeNull();
+	});
+
+	it("asks for the taken discard to be laid first when the rule is on", () => {
+		const using = { ...rummyRules, discardMustBeUsed: true };
+		const full = rummyView({
+			hand: [...hand, "SK#0"],
+			takenDiscard: "SK#0",
+			discardToUse: "SK#0",
+		});
+		const turnWith = (selected: CardId[]) =>
+			rummyTurn({ view: full, rules: using, you: 0, selected, staged: [] });
+		const say = (selected: CardId[]) =>
+			rummyHint(turnWith(selected), full, using, [], {
+				serverErrors: en.serverErrors,
+				words,
+			});
+		expect(say([])).toBe(en.serverErrors.cardsUseDiscardFirst);
+		expect(say(["H2#0"])).toBe(en.serverErrors.cardsUseDiscardFirst);
+		expect(turnWith(["H2#0"]).canDiscard).toBe(false);
+		const drawing = rummyView({ phase: "draw", hand });
+		expect(
+			rummyHint(
+				rummyTurn({
+					view: drawing,
+					rules: using,
+					you: 0,
+					selected: [],
+					staged: [],
+				}),
+				drawing,
+				using,
+				[],
+				{ serverErrors: en.serverErrors, words },
+			),
+		).toBe(cards.rummy.drawUseHint);
+		// Once the card is laid the turn ends as before.
+		expect(
+			rummyTurn({
+				view: { ...full, discardToUse: null },
+				rules: using,
+				you: 0,
+				selected: ["H2#0"],
+				staged: [],
+			}).canDiscard,
+		).toBe(true);
+		// A view from a server before the rule has no discardToUse at all.
+		const { discardToUse: _absent, ...older } = full;
+		expect(
+			rummyTurn({
+				view: older as typeof full,
+				rules: rummyRules,
+				you: 0,
+				selected: ["H2#0"],
+				staged: [],
+			}).canDiscard,
+		).toBe(true);
 	});
 
 	it("explains why the card just taken can't go back", () => {
@@ -713,6 +978,23 @@ describe("gin turns", () => {
 		expect(hint).toBe(cards.gin.drawHint);
 	});
 
+	it("offers no move on autopilot, though the turn is still yours", () => {
+		const game = state(`${KNOCKER} C9 SK`);
+		const view = viewGin(ginRules, game, 0);
+		const turn = ginTurn({
+			view,
+			rules: ginRules,
+			you: 0,
+			selected: ids("SK"),
+			autopilot: true,
+		});
+		expect(turn.mine).toBe(true);
+		expect(turn.playing).toBe(false);
+		expect(turn.canDiscard).toBe(false);
+		expect(turn.knockPossible).toBe(false);
+		expect(turn.deadwood).toBe(9);
+	});
+
 	it("counts the deadwood the best discard leaves, and offers the knock", () => {
 		const game = state(`${KNOCKER} C9 SK`);
 		const none = turnFor(game, 0);
@@ -748,6 +1030,51 @@ describe("gin turns", () => {
 		expect(hint).toBe(en.serverErrors.cardsCannotReturnDiscard);
 		// The best discard skips the taken card too.
 		expect(turn.deadwood).toBe(9 + 10 - 9);
+	});
+
+	it("offers the first upcard, then only the stock once both passed", () => {
+		const deciding = turnFor(
+			state(DEFENDER.replace("S5", "SA"), {
+				phase: "upcard",
+				upcardPassed: [],
+			}),
+			0,
+		);
+		expect(deciding.turn.canTakeDiscard).toBe(true);
+		expect(deciding.turn.canPassUpcard).toBe(true);
+		expect(deciding.turn.drawing).toBe(false);
+		expect(deciding.hint).toBe(cards.gin.upcardHint);
+
+		const passed = turnFor(
+			state(DEFENDER.replace("S5", "SA"), {
+				phase: "draw",
+				upcardPassed: [0, 1],
+			}),
+			0,
+		);
+		expect(passed.turn.drawing).toBe(true);
+		expect(passed.turn.canTakeDiscard).toBe(false);
+		expect(passed.turn.canPassUpcard).toBe(false);
+		expect(passed.hint).toBe(cards.gin.upcardPassedHint);
+	});
+
+	it("offers other melds to knock with only when there is a choice", () => {
+		// The nine of hearts fits the run or the set of nines.
+		const knockRules = { ...ginRules, knockLimit: 13 };
+		const game = state("H6 H7 H8 H9 C9 D9 S9 SA S2 CK DK");
+		const view = viewGin(knockRules, game, 0);
+		const pick = (selected: string) =>
+			ginTurn({ view, rules: knockRules, you: 0, selected: ids(selected) });
+		expect(pick("DK").arrangements.length).toBeGreaterThan(1);
+		expect(pick("DK").arrangements[0].points).toBe(13);
+		// One way only: no choice to offer.
+		expect(
+			turnFor(state(`${KNOCKER} C9 SK`), 0, "SK").turn.arrangements,
+		).toHaveLength(1);
+		// Gin has nothing to lay off on, so no choice either.
+		expect(
+			turnFor(state(`${KNOCKER} D8 CK`), 0, "CK").turn.arrangements,
+		).toEqual([]);
 	});
 
 	it("waits on the other player, and shows a spectator no count", () => {
@@ -1058,6 +1385,11 @@ function tricksView(over: Partial<TricksView> = {}): TricksView {
 		lastKnocker: null,
 		canKnock: false,
 		canSwap: false,
+		looked: [true, true, true],
+		canLook: false,
+		canShowFour: false,
+		canShowWitteWas: false,
+		shown: null,
 		dealWinner: null,
 		...over,
 	};
@@ -1124,6 +1456,27 @@ describe("tricksHint", () => {
 			legal: ["S2#0", "H4#0"],
 		});
 		expect(tricksHint(broken, 1, words, rules)).toBe(cards.tricks.lead);
+	});
+
+	it("says why points are held back on the first trick", () => {
+		const trick = [{ seat: 0, card: "C2#0" as CardId }];
+		const clean = { ...rules, cleanFirstTrick: true };
+		const view = tricksView({
+			trick,
+			hand: ["D2#0", "H4#0", "SQ#0"],
+			legal: ["D2#0"],
+		});
+		expect(tricksHint(view, 1, words, clean)).toBe(
+			"No clubs left: no penalty cards on the first trick.",
+		);
+		const onlyPoints = tricksView({
+			trick,
+			hand: ["H4#0", "SQ#0"],
+			legal: ["H4#0", "SQ#0"],
+		});
+		expect(tricksHint(onlyPoints, 1, words, clean)).toBe(
+			"No clubs left: play any card.",
+		);
 	});
 });
 
@@ -1254,7 +1607,38 @@ describe("toepen at the table", () => {
 			knock: true,
 			answer: false,
 			swap: true,
+			look: false,
+			four: false,
+			witteWas: false,
 		});
+	});
+
+	it("asks a blind seat to look, offers four of a kind, and notes blind and false claims", () => {
+		const blind = stakesView({
+			canLook: true,
+			canKnock: true,
+			looked: [false, true, false],
+		});
+		expect(tricksHint(blind, 0, words, rules)).toBe(cards.tricks.lookHint);
+		expect(tricksChoices(blind, 0)).toMatchObject({ look: true, knock: true });
+		expect(tricksSeatNote(blind, 2, words)).toBe("0 of 10 · Blind");
+		const four = stakesView({ canShowFour: true, canShowWitteWas: true });
+		expect(tricksHint(four, 0, words, rules)).toBe(cards.tricks.fourHint);
+		expect(tricksChoices(four, 0)).toMatchObject({
+			four: true,
+			witteWas: true,
+		});
+		const claimed = stakesView({
+			shown: {
+				seat: 1,
+				cards: ["S7#0", "H8#0"],
+				claim: "witteWas",
+				valid: false,
+			},
+		});
+		expect(tricksSeatNote(claimed, 1, words)).toBe(
+			"0 of 10 · False witte was (7♠ 8♥)",
+		);
 	});
 
 	it("notes each seat's penalty points and what it did", () => {
@@ -1416,6 +1800,34 @@ describe("team tables", () => {
 		);
 		expect(solo.map((row) => row.total)).toEqual([2, 4, 9]);
 		expect(solo[0].best).toBe(true);
+	});
+
+	it("puts the last one standing first, even on the same total as a seat that went out", () => {
+		const standings = tricksStandings(
+			tricksView({ totals: [10, 10, 12], winners: [1] }),
+			table,
+			cards,
+			false,
+		);
+		expect(standings.map((row) => [row.row, row.best])).toEqual([
+			[1, true],
+			[0, false],
+			[2, false],
+		]);
+	});
+
+	it("names the cards of a four of a kind that won the deal", () => {
+		const four = ["S9#0", "H9#0", "D9#0", "C9#0"];
+		const line = tricksDealWinnerLine(
+			{
+				dealWinner: 0,
+				shown: { seat: 0, cards: four, claim: "fourOfAKind", valid: true },
+			},
+			table,
+			words,
+		);
+		expect(line).toContain("9♠");
+		expect(line).not.toMatch(/[{}]/);
 	});
 
 	it("labels the round by deals or by target", () => {

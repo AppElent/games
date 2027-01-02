@@ -82,7 +82,9 @@ overrides:
   # node-forge GHSA-6889-vf6x-f3g5, GHSA-w4xr-hqv8-ch44, GHSA-6cv4-p8m7-4r25,
   # GHSA-j8rw-jp99-435v (<= 1.4.2), GHSA-w73w-hhm4-q25p (alert #203, <= 1.4.3,
   # APP-2033); @expo/cli, eas-cli and the Expo code signing packages.
-  "node-forge@>=1 <1.4.4": "^1.4.4"
+    # APP-2154: node-forge GHSA advisories up to 1.4.5 and below 1.5.0 (alerts on
+  # 28-30 Dec); 1.5.0 is the same major.
+  "node-forge@>=1 <1.5.0": "^1.5.0"
   # yaml GHSA-48c2-rrv3-qjmp (2.x < 2.8.3); eas-cli, @expo/steps.
   "yaml@>=2 <2.8.3": "^2.8.3"
   # ajv GHSA-2g4f-4pwh-qvx6 (8.x < 8.18.0); eas-cli.
@@ -147,7 +149,10 @@ overrides:
   # GHSA-c859-jr93-m5j4 (alert #199, 7.4.0 to 11.0.7); @expo/fingerprint,
   # @oclif/core and test-exclude call minimatch() and Minimatch#match, the
   # same in 11 (it drops makeRe, which none of them calls); glob 14 needs 11.
-  "minimatch@>=7 <11.0.8": "^11.0.8"
+  # APP-2154: raised to 11.0.25 for the 11.x advisory (< 11.0.25), same major.
+  "minimatch@>=7 <11.0.25": "^11.0.25"
+  # APP-2154: ua-parser-js <= 0.7.41 advisory; 0.7.42 is the same minor line.
+  "ua-parser-js@<0.7.42": "^0.7.42"
 
 patchedDependencies:
   expo-symbols@58.0.5: patches/expo-symbols@58.0.5.patch

@@ -6,7 +6,11 @@
  * Boerenbridge, Toepen and Klaverjassen are meant to fit.
  */
 
-import { randomOf } from "../bot-strength";
+import {
+	type BotStrength,
+	DEFAULT_BOT_STRENGTH,
+	randomOf,
+} from "../bot-strength";
 import { GameRuleError } from "../errors";
 import { type Rng, shuffle } from "../random";
 import type { BotMove } from "../table-engine";
@@ -98,6 +102,22 @@ export type TricksRules = {
 	 * one before the deal's first card. Absent or empty: no swapping.
 	 */
 	swapHands?: readonly (readonly Rank[])[];
+	/**
+	 * A seat dealt four cards of one rank may show them before the deal's first
+	 * card and win the deal on the spot (vier gelijke).
+	 */
+	fourOfAKind?: boolean;
+	/**
+	 * Hands are dealt face down: a seat looks at its cards when it chooses, and
+	 * may knock before it has (blind toepen). It must look before it plays.
+	 */
+	blindKnock?: boolean;
+	/**
+	 * Witte was: a hand made only of these ranks may be shown before the deal's
+	 * first card, and the whole table is dealt again. A false claim costs
+	 * `WITTE_WAS_PENALTY`. Absent or empty: no such claim.
+	 */
+	witteWas?: readonly Rank[];
 	/** Bids before play; absent or null for none. */
 	bidding?: TricksBidding | null;
 	/** The highest total wins instead of the lowest. */
@@ -134,6 +154,11 @@ export type TricksRules = {
 	roem?: boolean;
 	/** Extra roem for a team that takes every trick of a deal. */
 	pitBonus?: number;
+	/**
+	 * On a deal's first trick a seat that can't follow may not play a card
+	 * worth points (above 0), unless its hand holds nothing else.
+	 */
+	cleanFirstTrick?: boolean;
 };
 
 type TrickPlay = { seat: number; card: CardId };
@@ -239,7 +264,25 @@ export type TricksState = {
 	stock?: CardId[];
 	/** Folded and swapped-away cards, face down. Private. */
 	mucked?: CardId[];
+	/**
+	 * With `blindKnock`: which seats have looked at their hand this deal.
+	 * Absent: everyone sees their cards, as at tables dealt before it existed.
+	 */
+	looked?: boolean[];
+	/** A hand shown face up for a claim this deal; public. */
+	shown?: ShownHand | null;
 };
+
+/** A hand put face up for a claim: four of a kind, or witte was (true or false). */
+export type ShownHand = {
+	seat: number;
+	cards: CardId[];
+	claim: "fourOfAKind" | "witteWas";
+	valid: boolean;
+};
+
+/** What a false witte was claim costs: one point, a life in Toepen. */
+export const WITTE_WAS_PENALTY = 1;
 
 /** A raise waiting for answers. `by` is null for the last-life raise. */
 export type KnockState = {
@@ -258,6 +301,9 @@ export type TricksAction =
 	| { type: "stay" }
 	| { type: "fold" }
 	| { type: "swapHand" }
+	| { type: "look" }
+	| { type: "showFour" }
+	| { type: "showWitteWas"; hand: CardId[] }
 	| { type: "passTrump" }
 	| { type: "chooseTrump"; suit: Suit };
 
@@ -271,6 +317,9 @@ export const TRICKS_ACTIONS: Record<TricksAction["type"], true> = {
 	stay: true,
 	fold: true,
 	swapHand: true,
+	look: true,
+	showFour: true,
+	showWitteWas: true,
 	passTrump: true,
 	chooseTrump: true,
 };
@@ -336,6 +385,13 @@ export type TricksView = {
 	/** Whether this seat may knock, or swap its hand, right now. */
 	canKnock: boolean;
 	canSwap: boolean;
+	/** With `blindKnock`: which seats have looked at their cards; all true otherwise. */
+	looked: boolean[];
+	/** Whether this seat may look at its cards, show four of a kind, or claim witte was now. */
+	canLook: boolean;
+	canShowFour: boolean;
+	canShowWitteWas: boolean;
+	shown: ShownHand | null;
 	dealWinner: number | null;
 };
 
@@ -478,6 +534,19 @@ const isOut = (state: TricksState, seat: number) => state.out?.[seat] === true;
 const inDeal = (state: TricksState, seat: number) =>
 	!isOut(state, seat) && state.folded?.[seat] !== true;
 
+/** Has looked at its cards; always, unless the table plays `blindKnock`. */
+const seen = (state: TricksState, seat: number) =>
+	state.looked?.[seat] !== false;
+
+/** No card played yet this deal, while hands may still be swapped or shown. */
+function beforeFirstCard(state: TricksState) {
+	return (
+		(state.phase === "playing" || state.phase === "knocking") &&
+		state.trick.length === 0 &&
+		state.tricksTaken.every((count) => count === 0)
+	);
+}
+
 function nextWhere(
 	state: TricksState,
 	seat: number,
@@ -577,6 +646,15 @@ function refusal(
 		if (suit !== led && hand.some((held) => suitOf(held) === led)) {
 			return "cardsMustFollow";
 		}
+		if (
+			rules.cleanFirstTrick &&
+			tricksPlayed(state) === 0 &&
+			suit !== led &&
+			cardValue(rules, card, state.trump) > 0 &&
+			hand.some((held) => cardValue(rules, held, state.trump) <= 0)
+		) {
+			return "cardsNoPointsFirstTrick";
+		}
 		return rules.mustTrump && state.trump
 			? trumpRefusal(rules, state, seat, card, state.trump)
 			: null;
@@ -607,7 +685,7 @@ export function legalTricksCards(
 	state: TricksState,
 	seat: number,
 ) {
-	if (state.phase !== "playing" || state.turn !== seat) {
+	if (state.phase !== "playing" || state.turn !== seat || !seen(state, seat)) {
 		return [];
 	}
 	return state.hands[seat].filter(
@@ -793,6 +871,9 @@ function dealTricks(
 		state.knock = null;
 		state.dealWinner = null;
 	}
+	if (rules.blindKnock) {
+		state.looked = hands.map(() => false);
+	}
 	// While cards are being passed nobody has the turn, and naming the 2 of
 	// clubs' holder early would say who was dealt it: the exchange picks the
 	// opener. A trump call and bidding start left of the dealer, so the dealer
@@ -913,8 +994,13 @@ function scoreBids(rules: TricksRules, state: TricksState): DealScore {
  */
 function scoreLastTrick(_rules: TricksRules, state: TricksState): DealScore {
 	const playing = seatsInDeal(state);
+	const four =
+		state.shown?.claim === "fourOfAKind" && state.shown.valid
+			? state.shown.seat
+			: null;
 	const winner =
-		playing.length === 1 ? playing[0] : (state.lastTrick?.winner ?? -1);
+		four ??
+		(playing.length === 1 ? playing[0] : (state.lastTrick?.winner ?? -1));
 	const stake = state.stake ?? 1;
 	return {
 		points: state.hands.map(
@@ -1044,6 +1130,15 @@ function endByElimination(rules: TricksRules, state: TricksState) {
 	const dropped = totals.flatMap((total, seat) =>
 		!out[seat] && total >= limitOf(rules) ? [seat] : [],
 	);
+	// Only a penalty (a false witte was) can take the deal's winner over the
+	// limit too. When that would leave nobody, the deal's winner stays in.
+	const winner = state.dealWinner ?? -1;
+	if (
+		dropped.includes(winner) &&
+		out.every((gone, seat) => gone || dropped.includes(seat))
+	) {
+		dropped.splice(dropped.indexOf(winner), 1);
+	}
 	for (const seat of dropped) {
 		out[seat] = true;
 		pushEvent(state, { type: "out", seat });
@@ -1055,7 +1150,6 @@ function endByElimination(rules: TricksRules, state: TricksState) {
 		return;
 	}
 	state.phase = "finished";
-	// The deal's winner never loses points, so someone is always left.
 	state.winners = live;
 	pushEvent(state, { type: "win", seats: live });
 }
@@ -1242,6 +1336,9 @@ function playCard(
 	if (state.turn !== seat) {
 		throw new GameRuleError("notYourTurn");
 	}
+	if (!seen(state, seat)) {
+		throw new GameRuleError("cardsLookFirst");
+	}
 	const why = refusal(rules, state, seat, card);
 	if (why) {
 		throw new GameRuleError(why);
@@ -1340,7 +1437,9 @@ function knockRefusal(rules: TricksRules, state: TricksState, seat: number) {
 		return "cardsKnockedLast";
 	}
 	// Losing more than this would put the seat past the limit for nothing.
-	const total = totalsOf(state.scores, state.hands.length)[seat];
+	const total =
+		totalsOf(state.scores, state.hands.length)[seat] +
+		(state.paid?.[seat] ?? 0);
 	if (
 		rules.matchEnd === "lastStanding" &&
 		total + (state.stake ?? 1) >= limitOf(rules)
@@ -1365,7 +1464,12 @@ function knock(rules: TricksRules, state: TricksState, seat: number) {
 		next = nextInDeal(state, next);
 	}
 	state.knock = { by: seat, asked, answers: state.hands.map(() => null) };
-	pushEvent(state, { type: "raise", seat, stake: state.stake });
+	pushEvent(state, {
+		type: "raise",
+		seat,
+		stake: state.stake,
+		...(seen(state, seat) ? {} : { blind: true }),
+	});
 }
 
 function answerKnock(
@@ -1441,18 +1545,9 @@ function swapRefusal(rules: TricksRules, state: TricksState, seat: number) {
 	if (sets.length === 0) {
 		return "cardsWrongAction";
 	}
-	if (
-		(state.phase !== "playing" && state.phase !== "knocking") ||
-		state.trick.length > 0 ||
-		tricksPlayed(state) > 0
-	) {
-		return "cardsSwapTooLate";
-	}
-	if (isOut(state, seat)) {
-		return "cardsOutOfMatch";
-	}
-	if (!inDeal(state, seat)) {
-		return "cardsFolded";
+	const why = openingRefusal(state, seat);
+	if (why) {
+		return why;
 	}
 	const hand = state.hands[seat];
 	const fits = sets.some((ranks) =>
@@ -1465,6 +1560,159 @@ function swapRefusal(rules: TricksRules, state: TricksState, seat: number) {
 		return "cardsStockEmpty";
 	}
 	return null;
+}
+
+/**
+ * Why `seat` can't swap or show its hand now: the first card is down, it is
+ * not in the deal, or it hasn't looked at its cards yet.
+ */
+function openingRefusal(state: TricksState, seat: number) {
+	if (!beforeFirstCard(state)) {
+		return "cardsSwapTooLate";
+	}
+	if (isOut(state, seat)) {
+		return "cardsOutOfMatch";
+	}
+	if (!inDeal(state, seat)) {
+		return "cardsFolded";
+	}
+	if (!seen(state, seat)) {
+		return "cardsLookFirst";
+	}
+	return null;
+}
+
+/** Four cards of one rank. */
+function isFourOfAKind(hand: readonly CardId[]) {
+	return (
+		hand.length === 4 &&
+		hand.every((card) => parseCard(card).rank === parseCard(hand[0]).rank)
+	);
+}
+
+/** Why `seat` can't show four of a kind now, or null when it can. */
+function fourRefusal(rules: TricksRules, state: TricksState, seat: number) {
+	if (!rules.fourOfAKind) {
+		return "cardsWrongAction";
+	}
+	return (
+		openingRefusal(state, seat) ??
+		(isFourOfAKind(state.hands[seat]) ? null : "cardsNotFourOfAKind")
+	);
+}
+
+/** Show four of a kind: the deal ends and this seat wins it. */
+function showFour(rules: TricksRules, state: TricksState, seat: number) {
+	const why = fourRefusal(rules, state, seat);
+	if (why) {
+		throw new GameRuleError(why);
+	}
+	const cards = [...state.hands[seat]];
+	state.shown = { seat, cards, claim: "fourOfAKind", valid: true };
+	state.knock = null;
+	state.phase = "playing";
+	pushEvent(state, { type: "fourOfAKind", seat, cards });
+	scoreDeal(rules, state);
+}
+
+/** A hand made only of the witte was ranks. */
+function isWitteWas(rules: TricksRules, hand: readonly CardId[]) {
+	const ranks = rules.witteWas ?? [];
+	return (
+		hand.length > 0 &&
+		hand.every((card) => ranks.includes(parseCard(card).rank as Rank))
+	);
+}
+
+/**
+ * Why `seat` can't claim witte was now, or null when it can. Any hand may be
+ * claimed: a false claim is shown and costs a point. A claim waits for no
+ * knock: once stakes have moved, the deal is played out.
+ */
+function witteWasRefusal(rules: TricksRules, state: TricksState, seat: number) {
+	if ((rules.witteWas ?? []).length === 0) {
+		return "cardsWrongAction";
+	}
+	const why = openingRefusal(state, seat);
+	if (why) {
+		return why;
+	}
+	if (
+		state.phase !== "playing" ||
+		(state.stake ?? 1) !== 1 ||
+		(state.lastKnocker ?? null) !== null ||
+		state.folded?.some(Boolean) === true
+	) {
+		return "cardsWitteWasTooLate";
+	}
+	// One claim per deal: after a false one, the deal is played out.
+	if (state.shown) {
+		return "cardsAlreadyShown";
+	}
+	return null;
+}
+
+/**
+ * Claim witte was: the hand goes face up. A true claim deals every seat again;
+ * a false one costs a point and the deal goes on. `hand` is the hand the
+ * claimant saw: a claim sent just as someone else's redeal landed is refused
+ * rather than shown against cards it was never meant for.
+ */
+function showWitteWas(
+	rules: TricksRules,
+	state: TricksState,
+	seat: number,
+	hand: readonly CardId[],
+	random: Rng,
+): TricksState {
+	const held = state.hands[seat];
+	const same =
+		hand.length === held.length &&
+		new Set(hand).size === hand.length &&
+		hand.every((card) => held.includes(card));
+	// Checked first: a claim on a hand that has gone was never about this one.
+	if ((rules.witteWas ?? []).length > 0 && !same) {
+		throw new GameRuleError("cardsHandChanged");
+	}
+	const why = witteWasRefusal(rules, state, seat);
+	if (why) {
+		throw new GameRuleError(why);
+	}
+	const cards = [...state.hands[seat]];
+	const valid = isWitteWas(rules, cards);
+	pushEvent(state, {
+		type: "witteWas",
+		seat,
+		cards,
+		valid,
+		...(valid ? {} : { cost: WITTE_WAS_PENALTY }),
+	});
+	if (valid) {
+		// Nobody has lost points this deal yet: a fold or a false claim ends
+		// witte was, so a fresh deal drops nothing.
+		return dealTricks(rules, state.hands.length, random, state.dealer, {
+			round: state.round,
+			scores: state.scores,
+			events: state.events,
+			nextSeq: state.nextSeq,
+			out: state.out,
+		});
+	}
+	const paid = state.paid ?? state.hands.map(() => 0);
+	paid[seat] += WITTE_WAS_PENALTY;
+	state.paid = paid;
+	state.shown = { seat, cards, claim: "witteWas", valid };
+	return state;
+}
+
+function look(rules: TricksRules, state: TricksState, seat: number) {
+	if (!rules.blindKnock) {
+		throw new GameRuleError("cardsWrongAction");
+	}
+	if (!state.looked || seen(state, seat)) {
+		throw new GameRuleError("cardsAlreadyLooked");
+	}
+	state.looked[seat] = true;
 }
 
 function swapHand(rules: TricksRules, state: TricksState, seat: number) {
@@ -1507,6 +1755,14 @@ export function applyTricks(
 		case "swapHand":
 			swapHand(rules, state, seat);
 			return state;
+		case "look":
+			look(rules, state, seat);
+			return state;
+		case "showFour":
+			showFour(rules, state, seat);
+			return state;
+		case "showWitteWas":
+			return showWitteWas(rules, state, seat, action.hand, random);
 		case "passTrump":
 			passTrump(state, seat);
 			return state;
@@ -1565,7 +1821,7 @@ export function viewTricks(
 		handCounts: state.hands.map(
 			(hand, index) => hand.length + (state.passing[index]?.length ?? 0),
 		),
-		hand: seat === null ? [] : state.hands[seat],
+		hand: seat === null || !seen(state, seat) ? [] : state.hands[seat],
 		legal: seat === null ? [] : legalTricksCards(rules, state, seat),
 		passDirection: state.passDirection,
 		passCount: state.passDirection === "keep" ? 0 : (rules.passing?.count ?? 0),
@@ -1597,6 +1853,16 @@ export function viewTricks(
 		lastKnocker: state.lastKnocker ?? null,
 		canKnock: seat !== null && knockRefusal(rules, state, seat) === null,
 		canSwap: seat !== null && swapRefusal(rules, state, seat) === null,
+		looked: state.hands.map((_, index) => seen(state, index)),
+		canLook:
+			seat !== null &&
+			!seen(state, seat) &&
+			state.hands[seat].length > 0 &&
+			(state.phase === "playing" || state.phase === "knocking"),
+		canShowFour: seat !== null && fourRefusal(rules, state, seat) === null,
+		canShowWitteWas:
+			seat !== null && witteWasRefusal(rules, state, seat) === null,
+		shown: state.shown ?? null,
 		dealWinner: state.dealWinner ?? null,
 	};
 }
@@ -1611,21 +1877,57 @@ function risk(rules: TricksRules, card: CardId) {
 	);
 }
 
-/** The riskiest cards go: points and high cards, never a card worth having. */
-export function choosePass(rules: TricksRules, hand: readonly CardId[]) {
+/**
+ * The riskiest cards go: points and high cards, never a card worth having. A
+ * `bold` bot holding a moon hand passes its lowest cards instead, and keeps
+ * the high ones it needs to take every trick.
+ */
+export function choosePass(
+	rules: TricksRules,
+	hand: readonly CardId[],
+	bold = false,
+	seats = 4,
+) {
 	const count = rules.passing?.count ?? 0;
+	const lowest = [...hand].sort(
+		(a, b) => rankIndex(rules, a) - rankIndex(rules, b),
+	);
+	if (bold && playsForMoon(rules)) {
+		const kept = lowest.slice(count);
+		const outside = tricksDeck(rules, seats).filter(
+			(card) => !kept.includes(card),
+		);
+		if (isMoonHand(rules, kept, outside, seats, MOON_LOSERS.pass)) {
+			return lowest.slice(0, count);
+		}
+	}
 	return [...hand]
 		.sort((a, b) => risk(rules, b) - risk(rules, a))
 		.slice(0, count);
 }
 
-/** A sensible card: lead low, duck under the winner, dump points when void. */
+/**
+ * A sensible card: lead low, duck under the winner, dump points when void. A
+ * `bold` bot (above Easy) also shoots the moon on a strong hand and takes a
+ * point to stop someone else shooting it.
+ */
 export function chooseTricksCard(
 	rules: TricksRules,
 	state: TricksState,
 	seat: number,
+	bold = false,
 ) {
 	const legal = legalTricksCards(rules, state, seat);
+	if (bold && playsForMoon(rules)) {
+		const planned = shootsTheMoon(rules, state, seat)
+			? chooseMoonCard(rules, state, seat, legal)
+			: stopsTheMoon(rules, state, seat)
+				? chooseStopCard(rules, state, seat, legal)
+				: null;
+		if (planned) {
+			return planned;
+		}
+	}
 	if (rules.scoring === "lastTrick") {
 		// Only the last trick counts: spend the weakest card, keep the best for it.
 		return [...legal].sort(
@@ -1667,6 +1969,205 @@ export function chooseTricksCard(
 		return highest(safe.length > 0 ? safe : following) as CardId;
 	}
 	return spare(following).sort(byRisk)[0];
+}
+
+// Shooting the moon, and stopping someone else from shooting it.
+
+/** How many losing cards a hand may hold and still go for every penalty card. */
+const MOON_LOSERS = {
+	/** Keeping high cards back from the pass: the cards coming in are unknown. */
+	pass: 0,
+	/** Starting an attempt while nobody has taken a point. */
+	start: 1,
+	/** Carrying on once this seat holds every point taken so far. */
+	carry: 2,
+};
+
+/** Scoring where taking every penalty card turns them on everyone else. */
+function playsForMoon(rules: TricksRules) {
+	return rules.scoring === "penaltyCards" && rules.shootTheMoon;
+}
+
+function isPenalty(rules: TricksRules, card: CardId) {
+	return cardValue(rules, card) > 0;
+}
+
+/**
+ * Whether a hand should take every trick that matters. A card loses when more
+ * unseen cards of its suit beat it than the hand holds above it, unless the
+ * hand's higher cards would draw all the others out first. A losing penalty
+ * card is fatal; up to `limit` other losers are allowed.
+ */
+function isMoonHand(
+	rules: TricksRules,
+	hand: readonly CardId[],
+	outside: readonly CardId[],
+	seats: number,
+	limit: number,
+) {
+	let losers = 0;
+	for (const suit of SUITS) {
+		const theirs = outside.filter((card) => suitOf(card) === suit);
+		const mine = hand
+			.filter((card) => suitOf(card) === suit)
+			.sort((a, b) => rankIndex(rules, b) - rankIndex(rules, a));
+		for (const [above, card] of mine.entries()) {
+			const higher = theirs.filter(
+				(other) => rankIndex(rules, other) > rankIndex(rules, card),
+			).length;
+			if (higher > above && theirs.length > above * (seats - 1)) {
+				if (isPenalty(rules, card)) {
+					return false;
+				}
+				losers += 1;
+			}
+		}
+	}
+	return losers <= limit;
+}
+
+/** Seats that have taken a penalty card this deal. */
+function pointTakers(rules: TricksRules, state: TricksState) {
+	return state.taken.flatMap((cards, seat) =>
+		cards.some((card) => isPenalty(rules, card)) ? [seat] : [],
+	);
+}
+
+/**
+ * Whether this seat goes for every penalty card now. Nobody else may hold one,
+ * and the hand must be strong against the cards still out: strict to start,
+ * looser once the seat already holds every point taken, since dropping the
+ * attempt then costs those points.
+ */
+function shootsTheMoon(rules: TricksRules, state: TricksState, seat: number) {
+	const takers = pointTakers(rules, state);
+	if (takers.some((taker) => taker !== seat)) {
+		return false;
+	}
+	const hand = state.hands[seat];
+	const known = new Set([...playedCards(state), ...hand]);
+	const outside = tricksDeck(rules, state.hands.length).filter(
+		(card) => !known.has(card),
+	);
+	return isMoonHand(
+		rules,
+		hand,
+		outside,
+		state.hands.length,
+		takers.includes(seat) ? MOON_LOSERS.carry : MOON_LOSERS.start,
+	);
+}
+
+/** The seat holding every point taken so far, once half the deal is played. */
+function moonShooter(rules: TricksRules, state: TricksState, seat: number) {
+	const takers = pointTakers(rules, state);
+	const deal = tricksPlayed(state) + state.hands[seat].length;
+	return takers.length === 1 &&
+		takers[0] !== seat &&
+		tricksPlayed(state) * 2 >= deal
+		? takers[0]
+		: null;
+}
+
+function stopsTheMoon(rules: TricksRules, state: TricksState, seat: number) {
+	return moonShooter(rules, state, seat) !== null;
+}
+
+/** Whether `card` would take the trick as it stands. */
+function takesTrick(
+	rules: TricksRules,
+	state: TricksState,
+	seat: number,
+	card: CardId,
+) {
+	return (
+		trickWinner(rules, [...state.trick, { seat, card }], state.trump) === seat
+	);
+}
+
+function byRank(rules: TricksRules) {
+	return (a: CardId, b: CardId) => rankIndex(rules, a) - rankIndex(rules, b);
+}
+
+/**
+ * The shooter's card: lead a card nobody can beat (hearts first, to gather
+ * them), win every trick it can, and throw away low plain cards when void.
+ * Null gives the attempt up: a penalty card is going to someone else.
+ */
+function chooseMoonCard(
+	rules: TricksRules,
+	state: TricksState,
+	seat: number,
+	legal: readonly CardId[],
+): CardId | null {
+	const low = byRank(rules);
+	const length = (card: CardId) =>
+		state.hands[seat].filter((other) => suitOf(other) === suitOf(card)).length;
+	if (state.trick.length === 0) {
+		const tops = topCards(rules, state, seat).filter((card) =>
+			legal.includes(card),
+		);
+		const leads = tops.length > 0 ? tops : [...legal];
+		return leads.sort(
+			(a, b) =>
+				Number(isPenalty(rules, b)) - Number(isPenalty(rules, a)) ||
+				length(b) - length(a) ||
+				low(b, a),
+		)[0];
+	}
+	const pointsOut = state.trick.some((play) => isPenalty(rules, play.card));
+	const wins = legal.filter((card) => takesTrick(rules, state, seat, card));
+	if (wins.length > 0) {
+		const last = state.trick.length === state.hands.length - 1;
+		const sorted = wins.sort(low);
+		return (last ? sorted[0] : sorted.at(-1)) as CardId;
+	}
+	if (pointsOut) {
+		return null;
+	}
+	const plain = legal.filter((card) => !isPenalty(rules, card));
+	return plain.length > 0 ? (plain.sort(low)[0] as CardId) : null;
+}
+
+/**
+ * Against a shooter: take a trick with a penalty card in it, with a card
+ * nobody can beat if possible, and never feed the shooter a point when void.
+ * Null leaves the choice to the usual play.
+ */
+function chooseStopCard(
+	rules: TricksRules,
+	state: TricksState,
+	seat: number,
+	legal: readonly CardId[],
+): CardId | null {
+	const low = byRank(rules);
+	const tops = topCards(rules, state, seat);
+	if (state.trick.length === 0) {
+		const point = legal.filter(
+			(card) => isPenalty(rules, card) && tops.includes(card),
+		);
+		return point.length > 0 ? (point.sort(low).at(-1) as CardId) : null;
+	}
+	const pointsOut = state.trick.some((play) => isPenalty(rules, play.card));
+	const wins = legal.filter(
+		(card) =>
+			takesTrick(rules, state, seat, card) &&
+			(pointsOut || isPenalty(rules, card)),
+	);
+	if (wins.length > 0) {
+		const sure = wins.filter((card) => tops.includes(card));
+		return (
+			sure.length > 0 ? sure.sort(low)[0] : wins.sort(low).at(-1)
+		) as CardId;
+	}
+	const led = suitOf(state.trick[0].card);
+	const cannotFollow = legal.every((card) => suitOf(card) !== led);
+	const winner = trickWinner(rules, state.trick, state.trump);
+	if (cannotFollow && winner === moonShooter(rules, state, seat)) {
+		const plain = legal.filter((card) => !isPenalty(rules, card));
+		return plain.length > 0 ? (plain.sort(low).at(-1) as CardId) : null;
+	}
+	return null;
 }
 
 /** Cards nobody can see in a hand any more: taken in tricks or on the table. */
@@ -1750,7 +2251,9 @@ export function wantsToStay(
 	seat: number,
 ) {
 	const stake = state.stake ?? 1;
-	const total = totalsOf(state.scores, state.hands.length)[seat];
+	const total =
+		totalsOf(state.scores, state.hands.length)[seat] +
+		(state.paid?.[seat] ?? 0);
 	const elimination = rules.matchEnd === "lastStanding";
 	// Out either way: losing more changes nothing.
 	if (elimination && total + stake - 1 >= limitOf(rules)) {
@@ -1767,6 +2270,55 @@ export function wantsToStay(
 	return best >= STRONG_FROM;
 }
 
+/** How often the computer knocks before looking, with `blindKnock`. */
+const BLIND_KNOCK_CHANCE = 0.1;
+
+/**
+ * Opening moves at a table with Toepen's hand rules: look at the cards (now
+ * and then knocking blind first when it is this bot's turn), show four of a
+ * kind, or claim a true witte was. Null when none applies.
+ */
+function openingBotMove(
+	rules: TricksRules,
+	state: TricksState,
+	bots: readonly number[],
+	random: Rng,
+): BotMove<TricksAction> | null {
+	const turn = state.turn;
+	if (bots.includes(turn) && inDeal(state, turn) && !seen(state, turn)) {
+		const blind =
+			knockRefusal(rules, state, turn) === null &&
+			random() < BLIND_KNOCK_CHANCE;
+		return {
+			seat: turn,
+			action: { type: blind ? "knock" : "look" },
+			pace: "turn",
+		};
+	}
+	const blind = bots.find((bot) => inDeal(state, bot) && !seen(state, bot));
+	if (blind !== undefined) {
+		// Everyone picks up their cards at once; only the seat to play takes its time.
+		return { seat: blind, action: { type: "look" }, pace: "followUp" };
+	}
+	const four = bots.find((bot) => fourRefusal(rules, state, bot) === null);
+	if (four !== undefined) {
+		return { seat: four, action: { type: "showFour" }, pace: "turn" };
+	}
+	const witte = bots.find(
+		(bot) =>
+			witteWasRefusal(rules, state, bot) === null &&
+			isWitteWas(rules, state.hands[bot]),
+	);
+	if (witte !== undefined) {
+		return {
+			seat: witte,
+			action: { type: "showWitteWas", hand: [...state.hands[witte]] },
+			pace: "turn",
+		};
+	}
+	return null;
+}
+
 /** Swap a hand of only weak cards; a strong one stays. */
 function wantsSwap(rules: TricksRules, state: TricksState, seat: number) {
 	return (
@@ -1775,10 +2327,108 @@ function wantsSwap(rules: TricksRules, state: TricksState, seat: number) {
 	);
 }
 
+/** What each kind of card is worth in tricks, in a deal with trump. */
+type BidWeights = {
+	/** Added once, then once per card in the hand. */
+	base: number;
+	perCard: number;
+	/** Trumps by rank from the top, then any lower trump. */
+	trumps: readonly [number, number, number, number, number];
+	sideAce: number;
+	/** A king with another card of its suit, or alone. */
+	guardedKing: number;
+	bareKing: number;
+	/** A queen with two more of its suit, or fewer. */
+	guardedQueen: number;
+	shortQueen: number;
+	/** Each side card past the fourth in its suit. */
+	longCard: number;
+	/** A side suit held once or not at all, to trump with. */
+	shortSuit: number;
+};
+
 /**
- * How many tricks a hand should take: high trumps nearly always win, an ace
- * usually does, a guarded king sometimes. Side cards win less often at a
- * fuller table, where someone is more likely to be void and trump them.
+ * Fitted by playing bots against each other: the tricks each kind of card
+ * took, by player count. At three players nearly the whole deck is dealt, so
+ * queens and low trumps win far more often than at seven. The base sits 0.3
+ * below the fit, since rounding a little low hits the bid more often.
+ */
+const BID_WEIGHTS: Record<number, BidWeights> = {
+	3: {
+		base: -0.21,
+		perCard: 0.04,
+		trumps: [1.27, 1.05, 0.88, 0.76, 0.55],
+		sideAce: 0.69,
+		guardedKing: 0.75,
+		bareKing: 0.54,
+		guardedQueen: 0.74,
+		shortQueen: 0.47,
+		longCard: 0.06,
+		shortSuit: 0.01,
+	},
+	4: {
+		base: -1.44,
+		perCard: 0.13,
+		trumps: [1.2, 0.86, 0.68, 0.63, 0.37],
+		sideAce: 0.74,
+		guardedKing: 0.64,
+		bareKing: 0.4,
+		guardedQueen: 0.48,
+		shortQueen: 0.38,
+		longCard: -0.1,
+		shortSuit: 0.33,
+	},
+	5: {
+		base: -0.42,
+		perCard: -0.05,
+		trumps: [1.42, 1.19, 0.98, 0.92, 0.62],
+		sideAce: 0.67,
+		guardedKing: 0.43,
+		bareKing: 0.35,
+		guardedQueen: 0.23,
+		shortQueen: 0.29,
+		longCard: -0.01,
+		shortSuit: 0.04,
+	},
+	6: {
+		base: -0.27,
+		perCard: -0.07,
+		trumps: [1.47, 1.21, 0.91, 0.82, 0.59],
+		sideAce: 0.45,
+		guardedKing: 0.3,
+		bareKing: 0.3,
+		guardedQueen: 0.19,
+		shortQueen: 0.2,
+		longCard: 0.28,
+		shortSuit: -0.01,
+	},
+	7: {
+		base: -0.39,
+		perCard: -0.05,
+		trumps: [1.48, 1.2, 0.84, 0.85, 0.52],
+		sideAce: 0.32,
+		guardedKing: 0.24,
+		bareKing: 0.27,
+		guardedQueen: 0.08,
+		shortQueen: 0.17,
+		longCard: 0.06,
+		shortSuit: 0.03,
+	},
+};
+
+/** The weights for the nearest player count that has them. */
+function bidWeights(seats: number) {
+	const counts = Object.keys(BID_WEIGHTS).map(Number);
+	const nearest = counts.reduce((best, count) =>
+		Math.abs(count - seats) < Math.abs(best - seats) ? count : best,
+	);
+	return BID_WEIGHTS[nearest];
+}
+
+/**
+ * How many tricks a hand should take, counting each card's chance by player
+ * count. Without trump, aces, guarded kings and queens with two more of their
+ * suit take the tricks, and side cards win less often at a fuller table.
  */
 export function estimateBid(
 	rules: TricksRules,
@@ -1787,25 +2437,45 @@ export function estimateBid(
 	seats: number,
 ) {
 	const top = rules.ranks.length - 1;
+	const fromTop = (card: CardId) => top - rankIndex(rules, card);
 	const length = (suit: Suit) =>
 		hand.filter((card) => suitOf(card) === suit).length;
-	const crowd = Math.min(1.3, 4 / seats);
-	const TRUMP_ODDS = [1, 0.85, 0.65, 0.45, 0.45];
-	let expected = 0;
+	if (trump === null) {
+		const crowd = Math.min(1.3, 4 / seats);
+		const expected = hand.reduce((sum, card) => {
+			const suit = suitOf(card);
+			if (fromTop(card) === 0) {
+				return sum + (length(suit) <= 5 ? 0.85 : 0.6) * crowd;
+			}
+			if (fromTop(card) === 1 && length(suit) >= 2) {
+				return sum + 0.45 * crowd;
+			}
+			return fromTop(card) === 2 && length(suit) >= 3 ? sum + 0.2 * crowd : sum;
+		}, 0);
+		return Math.min(hand.length, Math.round(expected));
+	}
+	const weights = bidWeights(seats);
+	let expected = weights.base + weights.perCard * hand.length;
 	for (const card of hand) {
-		const fromTop = top - rankIndex(rules, card);
 		const suit = suitOf(card);
+		const rank = fromTop(card);
 		if (suit === trump) {
-			expected += TRUMP_ODDS[fromTop] ?? 0.25;
-		} else if (fromTop === 0) {
-			expected += (length(suit) <= 5 ? 0.85 : 0.6) * crowd;
-		} else if (fromTop === 1 && length(suit) >= 2) {
-			expected += 0.45 * crowd;
-		} else if (fromTop === 2 && length(suit) >= 3) {
-			expected += 0.2 * crowd;
+			expected += weights.trumps[Math.min(rank, 4)];
+		} else if (rank === 0) {
+			expected += weights.sideAce;
+		} else if (rank === 1) {
+			expected += length(suit) >= 2 ? weights.guardedKing : weights.bareKing;
+		} else if (rank === 2) {
+			expected += length(suit) >= 3 ? weights.guardedQueen : weights.shortQueen;
 		}
 	}
-	return Math.min(hand.length, Math.round(expected));
+	for (const suit of SUITS) {
+		if (suit !== trump) {
+			expected += weights.longCard * Math.max(0, length(suit) - 4);
+			expected += length(suit) <= 1 ? weights.shortSuit : 0;
+		}
+	}
+	return Math.max(0, Math.min(hand.length, Math.round(expected)));
 }
 
 /** The allowed bid nearest the hand's estimate, the lower one on a tie. */
@@ -2000,15 +2670,26 @@ const CARD_CHOOSERS = {
 	lastTrick: chooseTricksCard,
 } satisfies Record<
 	keyof typeof SCORERS,
-	(rules: TricksRules, state: TricksState, seat: number) => CardId
+	(
+		rules: TricksRules,
+		state: TricksState,
+		seat: number,
+		bold: boolean,
+	) => CardId
 >;
 
+/**
+ * The bot's move. Above Easy (`strength`) it plays bold: it shoots the moon
+ * and stops others shooting it; Easy plays as it always did.
+ */
 export function botTricksMove(
 	rules: TricksRules,
 	state: TricksState,
 	bots: readonly number[],
 	random: Rng = Math.random,
+	strength: BotStrength = DEFAULT_BOT_STRENGTH,
 ): BotMove<TricksAction> | null {
+	const bold = strength !== "easy";
 	if (state.phase === "trump") {
 		if (!bots.includes(state.turn)) {
 			return null;
@@ -2034,6 +2715,11 @@ export function botTricksMove(
 			: null;
 	}
 	if (state.phase === "knocking") {
+		// Pick up the cards and show four of a kind before answering the knock.
+		const opening = openingBotMove(rules, state, bots, random);
+		if (opening) {
+			return opening;
+		}
 		const pending = state.knock;
 		const seat = bots.find(
 			(bot) => pending?.asked.includes(bot) && pending.answers[bot] === null,
@@ -2056,7 +2742,12 @@ export function botTricksMove(
 					seat,
 					action: {
 						type: "passCards",
-						cards: choosePass(rules, state.hands[seat]),
+						cards: choosePass(
+							rules,
+							state.hands[seat],
+							bold,
+							state.hands.length,
+						),
 					},
 					pace: "turn",
 				};
@@ -2073,6 +2764,10 @@ export function botTricksMove(
 	if (state.phase !== "playing") {
 		return null;
 	}
+	const opening = openingBotMove(rules, state, bots, random);
+	if (opening) {
+		return opening;
+	}
 	const swapper = bots.find((bot) => wantsSwap(rules, state, bot));
 	if (swapper !== undefined) {
 		return { seat: swapper, action: { type: "swapHand" }, pace: "turn" };
@@ -2083,18 +2778,20 @@ export function botTricksMove(
 	if (wantsKnock(rules, state, state.turn, random)) {
 		return { seat: state.turn, action: { type: "knock" }, pace: "turn" };
 	}
-	// Before the first card, people may still swap their hands: give them time.
-	const opening =
-		(rules.swapHands?.length ?? 0) > 0 &&
+	// Before the first card, people may still swap or show their hands: give them time.
+	const firstCard =
+		((rules.swapHands?.length ?? 0) > 0 ||
+			rules.fourOfAKind === true ||
+			(rules.witteWas?.length ?? 0) > 0) &&
 		state.trick.length === 0 &&
 		tricksPlayed(state) === 0;
 	return {
 		seat: state.turn,
 		action: {
 			type: "play",
-			card: CARD_CHOOSERS[rules.scoring](rules, state, state.turn),
+			card: CARD_CHOOSERS[rules.scoring](rules, state, state.turn, bold),
 		},
-		pace: opening ? "reaction" : "turn",
+		pace: firstCard ? "reaction" : "turn",
 	};
 }
 

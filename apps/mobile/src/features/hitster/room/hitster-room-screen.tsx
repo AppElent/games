@@ -7,6 +7,7 @@ import { gameErrorMessage } from "@arcadeclub/core/errors";
 import {
 	hitsterAsksArtistTitle,
 	hitsterTimelineFor,
+	hitsterWatchedGap,
 } from "@arcadeclub/core/hitster";
 import { useKeepAwake } from "expo-keep-awake";
 import { useEffect, useState } from "react";
@@ -20,8 +21,14 @@ import { Notice } from "../../../ui/notice";
 import { Screen } from "../../../ui/screen";
 import { AppText } from "../../../ui/text";
 import { useResetOnChange } from "../../../ui/use-reset-on-change";
+import { useSpokenChange } from "../../../ui/use-spoken-change";
+import {
+	playsWithOthers,
+	useAskForPushOnStart,
+} from "../../notifications/push-provider";
 import { RoomHeader } from "../../party/components/room-header";
 import { ReactionsFrame } from "../../party/reactions/reactions-frame";
+import { ResultScreen } from "../../profile/results/result-screen";
 import { OnlineScreenFrame } from "../../sessions/components/online-screen-frame";
 import { AwayLine } from "../../sessions/room/away-line";
 import { RoomClosedScreen } from "../../sessions/room/room-closed-screen";
@@ -109,17 +116,21 @@ function HitsterRoomLoaded({
 	const tokens = useTokens();
 	const [stealOpen, setStealOpen] = useState(false);
 	const { config, state: live } = view;
+	useAskForPushOnStart(
+		live.phase !== "lobby" && playsWithOthers(bundle.participants, viewerId),
+	);
 	const remaining = useCountdown(
 		live.turnTimerSeconds,
 		live.roundStartedAt,
 		live.phase === "nowPlaying",
 	);
 
-	useResetOnChange(live.roundNumber, () => setStealOpen(false));
+	// A steal form belongs to one turn; round numbers restart with Play Again.
+	useResetOnChange(live.roundStartedAt, () => setStealOpen(false));
 
 	const phase = live.phase;
 	useEffect(() => {
-		if (phase === "reveal" || phase === "finished") haptics.answerRevealed();
+		if (phase === "reveal") haptics.answerRevealed();
 	}, [phase]);
 
 	const modeLabel = copy.modes[live.mode].label;
@@ -131,7 +142,32 @@ function HitsterRoomLoaded({
 	const myCards = view.myTimeline
 		? timelineCards(live, view.myTimeline.cardIds)
 		: [];
+	// Watching: the gap the active player is on, locked in or still looking.
+	const watched = view.isActive ? undefined : hitsterWatchedGap(live);
+	const watchedMarker = watched && {
+		label: fmt(
+			watched.locked
+				? copy.bits.timeline.lockedHere
+				: copy.bits.timeline.lookingHere,
+			{ name: activeName },
+		),
+		position: fmt(copy.bits.timeline.gapPosition, {
+			position: watched.dropIndex + 1,
+		}),
+		locked: watched.locked,
+	};
+	useWatchedGapAnnouncement(watchedMarker);
 
+	const winner = bundle.participants.find(
+		(player) => player._id === live.winnerParticipantId,
+	);
+	const winnerName = live.winnerParticipantId
+		? participantName(
+				bundle,
+				live.winnerParticipantId,
+				copy.bits.participantFallbackPlayer,
+			)
+		: null;
 	const status =
 		live.phase === "lobby"
 			? modeLabel
@@ -149,6 +185,13 @@ function HitsterRoomLoaded({
 		: config.tokenCap > 0 && view.isPlaying
 			? plural(locale, view.myTokens, copy.bits.tokens.count)
 			: null;
+
+	// Who plays, and the reveal: each is a new stage of the game, read out on
+	// both platforms because the header has no live region.
+	useSpokenChange(live.phase === "lobby" ? null : status, {
+		liveRegion: false,
+	});
+	useSpokenChange(tokenLine);
 
 	const reacting = live.phase !== "lobby";
 	return (
@@ -206,6 +249,7 @@ function HitsterRoomLoaded({
 						modeLabel={modeLabel}
 						target={live.targetCards}
 						isHost={view.isHost}
+						seat={room.seat}
 						busy={room.busy}
 						onStart={() => void room.start()}
 					/>
@@ -260,6 +304,9 @@ function HitsterRoomLoaded({
 											submitLabel={copy.stage.lockPlacement}
 											submitTestID="hitster-lock"
 											busy={room.busy}
+											onDropChange={(dropIndex) =>
+												room.preview(live.roundStartedAt, dropIndex)
+											}
 											onSubmit={(answer) => {
 												haptics.moveMade();
 												void room.guess(answer);
@@ -277,10 +324,11 @@ function HitsterRoomLoaded({
 											{ name: activeName },
 										)}
 									</AppText>
-									{!stealOpen && !config.shared ? (
+									{!(stealOpen && !view.hasClaimed) && !config.shared ? (
 										<TimelineList
 											testID="active-timeline"
-											selectedDrop={live.pendingGuess?.dropIndex}
+											selectedDrop={watched?.dropIndex}
+											marker={watchedMarker}
 											cards={timelineCards(
 												live,
 												hitsterTimelineFor(live, view.activeParticipantId)
@@ -338,38 +386,66 @@ function HitsterRoomLoaded({
 				{live.phase === "reveal" || live.phase === "finished" ? (
 					<Card>
 						<View style={styles.section}>
-							{live.coopResult ? (
-								<AppText variant="title">
-									{live.coopResult === "won"
-										? copy.stage.coopWon
-										: copy.stage.coopLost}
-								</AppText>
-							) : null}
-							<RecapPanel bundle={bundle} state={live} />
-							{live.phase === "reveal" && !view.isHost ? (
-								<AppText variant="caption">
-									{copy.stage.waitingForNextRound}
-								</AppText>
-							) : null}
 							{live.phase === "finished" ? (
-								view.isHost ? (
-									<Button
-										label={t.common.actions.playAgain}
-										busy={room.busy}
-										onPress={() => void room.playAgain()}
-										testID="hitster-play-again"
-									/>
-								) : (
-									<AppText variant="caption">
-										{copy.stage.waitingForPlayAgain}
-									</AppText>
-								)
-							) : null}
+								<ResultScreen
+									result={{
+										game: "hitster",
+										title: live.coopResult
+											? live.coopResult === "won"
+												? copy.stage.coopWon
+												: copy.stage.coopLost
+											: winnerName
+												? fmt(t.common.results.winnersAnnouncement, {
+														names: winnerName,
+													})
+												: copy.stage.statusGameOver,
+										winners: winnerName
+											? [
+													{
+														name: winnerName,
+														avatar: winner?.avatar,
+														hue: winner?.hue,
+													},
+												]
+											: [],
+										celebrate:
+											live.coopResult === "won"
+												? view.isPlaying
+												: Boolean(
+														viewerId && viewerId === live.winnerParticipantId,
+													),
+									}}
+								>
+									<RecapPanel bundle={bundle} state={live} />
+									<Scoreboard bundle={bundle} state={live} />
+									{view.isHost ? (
+										<Button
+											label={t.common.actions.playAgain}
+											busy={room.busy}
+											onPress={() => void room.playAgain()}
+											testID="hitster-play-again"
+										/>
+									) : (
+										<AppText variant="caption">
+											{copy.stage.waitingForPlayAgain}
+										</AppText>
+									)}
+								</ResultScreen>
+							) : (
+								<>
+									<RecapPanel bundle={bundle} state={live} />
+									{!view.isHost ? (
+										<AppText variant="caption">
+											{copy.stage.waitingForNextRound}
+										</AppText>
+									) : null}
+								</>
+							)}
 						</View>
 					</Card>
 				) : null}
 
-				{live.phase === "finished" || live.phase === "reveal" ? (
+				{live.phase === "reveal" ? (
 					<Card>
 						<Scoreboard bundle={bundle} state={live} />
 					</Card>
@@ -398,12 +474,33 @@ function HitsterRoomLoaded({
 									: copy.stage.yourTimelineHeading,
 							).toUpperCase()}
 						</AppText>
-						<TimelineList cards={myCards} testID="hitster-timeline" />
+						<TimelineList
+							cards={myCards}
+							testID="hitster-timeline"
+							// Co-op: the team's timeline is the one being placed on.
+							{...(config.shared && live.phase === "nowPlaying"
+								? { selectedDrop: watched?.dropIndex, marker: watchedMarker }
+								: {})}
+						/>
 					</View>
 				) : null}
 			</Screen>
 		</ReactionsFrame>
 	);
+}
+
+/**
+ * Says where the active player is looking as it moves: the marker remounts in
+ * each gap, so it cannot announce itself. It waits its turn behind the other
+ * announcements instead of cutting them off.
+ */
+function useWatchedGapAnnouncement(
+	marker: { label: string; position: string } | undefined,
+) {
+	useSpokenChange(marker ? `${marker.label}, ${marker.position}` : null, {
+		onMount: true,
+		liveRegion: false,
+	});
 }
 
 const styles = StyleSheet.create({

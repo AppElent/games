@@ -1,14 +1,17 @@
 /** A table for Gin Rummy: two players, melds kept in hand until someone knocks. */
 import type { CardId } from "@arcadeclub/core/cards/deck";
 import { type CardGame, familyRules } from "@arcadeclub/core/cards/engine";
-import type { GinView } from "@arcadeclub/core/cards/gin";
+import type { GinArrangement, GinView } from "@arcadeclub/core/cards/gin";
 import type { Meld } from "@arcadeclub/core/cards/melds";
 import {
 	cardName,
+	ginBonusRows,
 	ginHint,
+	ginKnockLimitNote,
 	ginLayoffOrder,
 	ginMeldMarks,
 	ginResultText,
+	ginScoreBreakdown,
 	ginTurn,
 	groupGinHand,
 	meldCardNames,
@@ -35,6 +38,7 @@ import { AppText } from "../../../ui/text";
 import { useCardWords } from "../deck/use-card-words";
 import { FeltText, TableButton } from "./felt-ui";
 import { useFlights } from "./flights";
+import { GinMeldChoice } from "./gin-meld-choice";
 import { Hand } from "./hand";
 import { DeadwoodView, Fan, MeldView } from "./melds";
 import { Piles } from "./piles";
@@ -69,6 +73,8 @@ export function GinTable({
 	const [sortBy, setSortBy] = useState<Sort>("melds");
 	const [scoresOpen, setScoresOpen] = useState(false);
 	const [resultShown, setResultShown] = useState(false);
+	const [choosing, setChoosing] = useState(false);
+	const [choice, setChoice] = useState(0);
 	const meldScroller = useRef<ScrollViewInstance>(null);
 	const meldTops = useRef(new Map<number, number>());
 	const melds = view.melds;
@@ -89,7 +95,9 @@ export function GinTable({
 	}
 	const name = cards.games[game.id].name;
 	const you = table.you;
-	const turn = ginTurn({ view, rules, you, selected });
+	// A seat on autopilot offers no moves of its own.
+	const autopilot = onAutopilot(table);
+	const turn = ginTurn({ view, rules, you, selected, autopilot });
 	const { live, mine, drawing, playing, layingOff, selection, singleCard } =
 		turn;
 	const knocker = view.knock ? seatName(cards, table, view.knock.seat) : "";
@@ -104,6 +112,7 @@ export function GinTable({
 	// biome-ignore lint/correctness/useExhaustiveDependencies: clears when the step changes.
 	useEffect(() => {
 		setSelected([]);
+		setChoosing(false);
 	}, [step]);
 
 	const fresh = useFreshCards(view.hand, mine, view.events);
@@ -152,11 +161,18 @@ export function GinTable({
 		return true;
 	}
 
-	function finishTurn(type: "discard" | "knock") {
+	function finishTurn(type: "discard" | "knock", chosen?: GinArrangement) {
 		if (!singleCard) return;
 		haptics.moveMade();
-		controls.act({ type, card: singleCard });
-		setSelected([]);
+		const melds = chosen?.melds.map((meld) => meld.cards);
+		controls.act(
+			type === "knock" && melds
+				? { type, card: singleCard, melds }
+				: { type, card: singleCard },
+		);
+		// A chosen knock keeps its picker and choice until the turn moves on,
+		// so a refused one can be fixed and sent again.
+		if (!chosen) setSelected([]);
 	}
 
 	function layOff(meld: Meld, order: CardId[]) {
@@ -165,13 +181,16 @@ export function GinTable({
 		setSelected([]);
 	}
 
+	// Autopilot plays this seat, so there is nothing to tell the player to do.
 	const hint =
-		ginHint(turn, view, {
-			cards,
-			fmt,
-			serverErrors: t.serverErrors,
-			knocker,
-		}) ??
+		(autopilot
+			? null
+			: ginHint(turn, view, {
+					cards,
+					fmt,
+					serverErrors: t.serverErrors,
+					knocker,
+				})) ??
 		(view.phase === "layoff" && !mine
 			? fmt(cards.gin.layoffWait, { name: seatName(cards, table, view.turn) })
 			: null);
@@ -180,8 +199,10 @@ export function GinTable({
 		meld.kind === "set" ? cards.rummy.meldSet : cards.rummy.meldRun;
 
 	const finished = view.phase === "finished";
+	const bonuses = view.bonuses;
 	const handDone = view.phase === "handOver" || finished;
 	const result = view.result;
+	const breakdown = result ? ginScoreBreakdown(result, words) : null;
 	const best = Math.max(...view.totals);
 	const standings = view.totals
 		.map((total, seat) => ({ total, seat }))
@@ -192,12 +213,23 @@ export function GinTable({
 		round: view.round,
 		target: view.targetScore,
 	});
+	const limitNote = ginKnockLimitNote(view, words);
+
+	const turnText = !live
+		? null
+		: mine
+			? cards.table.yourTurn
+			: fmt(cards.table.theirTurn, {
+					name: seatName(cards, table, view.turn),
+				});
 
 	return (
 		<TableFrame
 			game={game}
 			table={table}
 			name={name}
+			turn={turnText}
+			events={view.events}
 			mine={mine}
 			zones={flights.zones}
 			error={controls.error}
@@ -212,9 +244,11 @@ export function GinTable({
 					zones={flights.zones}
 					controls={controls}
 					note={(seat) =>
-						view.scores.length > 0
-							? plural(locale, view.totals[seat], cards.rummy.totalPoints)
-							: ""
+						view.upcardPassed.includes(seat)
+							? cards.gin.upcardPassedNote
+							: view.scores.length > 0
+								? plural(locale, view.totals[seat], cards.rummy.totalPoints)
+								: ""
 					}
 				/>
 			}
@@ -259,6 +293,15 @@ export function GinTable({
 							<FeltText variant="label" muted testID="cards-round">
 								{handLabel.toUpperCase()}
 							</FeltText>
+							{limitNote && view.knock === null ? (
+								<FeltText
+									variant="caption"
+									style={styles.limitNote}
+									testID="cards-knock-limit"
+								>
+									{limitNote}
+								</FeltText>
+							) : null}
 							{you !== null ? (
 								<Pressable
 									accessibilityRole="button"
@@ -340,13 +383,7 @@ export function GinTable({
 						style={mine ? styles.mine : null}
 						testID="cards-turn"
 					>
-						{!live
-							? " "
-							: mine
-								? cards.table.yourTurn
-								: fmt(cards.table.theirTurn, {
-										name: seatName(cards, table, view.turn),
-									})}
+						{turnText ?? " "}
 					</FeltText>
 					<FeltText
 						variant="secondary"
@@ -365,8 +402,21 @@ export function GinTable({
 					<View style={styles.actions}>
 						{onAutopilot(table) ? null : (
 							<>
+								{turn.canBigGin ? (
+									<TableButton
+										label={cards.gin.bigGin}
+										disabled={controls.pending}
+										onPress={() => {
+											haptics.moveMade();
+											setSelected([]);
+											controls.act({ type: "bigGin" });
+										}}
+										testID="cards-big-gin"
+									/>
+								) : null}
 								{turn.canKnock ? (
 									<TableButton
+										ghost={turn.canBigGin}
 										label={
 											turn.gin
 												? cards.gin.goGin
@@ -377,6 +427,30 @@ export function GinTable({
 										disabled={controls.pending}
 										onPress={() => finishTurn("knock")}
 										testID="cards-knock"
+									/>
+								) : null}
+								{turn.arrangements.length > 1 ? (
+									<TableButton
+										ghost
+										label={cards.gin.chooseMelds}
+										disabled={controls.pending}
+										onPress={() => {
+											setChoice(0);
+											setChoosing(true);
+										}}
+										testID="cards-choose-melds"
+									/>
+								) : null}
+								{turn.canPassUpcard ? (
+									<TableButton
+										ghost
+										label={cards.gin.passUpcard}
+										disabled={controls.pending}
+										onPress={() => {
+											haptics.valueEntered();
+											controls.act({ type: "passUpcard" });
+										}}
+										testID="cards-pass-upcard"
 									/>
 								) : null}
 								{turn.canDiscard ? (
@@ -470,22 +544,30 @@ export function GinTable({
 							<FeltText variant="body" style={styles.center}>
 								{ginResultText(result, words, table)}
 							</FeltText>
+							{breakdown ? (
+								<FeltText
+									variant="caption"
+									muted
+									style={styles.center}
+									testID="gin-score-breakdown"
+								>
+									{breakdown}
+								</FeltText>
+							) : null}
 							{result.shown.map((shown, seat) => (
 								// biome-ignore lint/suspicious/noArrayIndexKey: seats are fixed during a game.
 								<View key={seat} style={styles.revealed}>
-									<FeltText
-										variant="caption"
-										muted
-										numberOfLines={1}
-										style={styles.revealedName}
-									>
-										{seatName(cards, table, seat)}
+									<FeltText variant="caption" muted numberOfLines={1}>
+										{[
+											seatName(cards, table, seat),
+											plural(
+												locale,
+												result.deadwood[seat],
+												cards.gin.deadwoodPoints,
+											),
+										].join(" · ")}
 									</FeltText>
-									<ScrollView
-										horizontal
-										showsHorizontalScrollIndicator={false}
-										contentContainerStyle={styles.revealedCards}
-									>
+									<View style={styles.revealedCards}>
 										{shown.melds.map((meld) => (
 											<Fan
 												key={meld.join()}
@@ -506,7 +588,7 @@ export function GinTable({
 												)}
 											/>
 										) : null}
-									</ScrollView>
+									</View>
 								</View>
 							))}
 							{result.laidOff &&
@@ -553,12 +635,56 @@ export function GinTable({
 										{seatName(cards, table, seat)}
 									</FeltText>
 									<FeltText variant="body">
-										{plural(locale, total, cards.rummy.totalPoints)}
+										{plural(
+											locale,
+											total,
+											bonuses
+												? cards.gin.handPointsTotal
+												: cards.rummy.totalPoints,
+										)}
 									</FeltText>
 								</View>
 							))}
+							{bonuses ? (
+								<View style={styles.bonuses} testID="cards-match-bonuses">
+									<FeltText variant="label" muted>
+										{cards.gin.bonusHeading.toUpperCase()}
+									</FeltText>
+									{view.totals.map((total, seat) => (
+										// biome-ignore lint/suspicious/noArrayIndexKey: seats are fixed during a game.
+										<View key={seat} style={styles.bonusSeat}>
+											<FeltText variant="body" numberOfLines={1}>
+												{seatName(cards, table, seat)}
+											</FeltText>
+											{ginBonusRows(bonuses, total, seat, words).map((row) => (
+												<View key={row.label} style={styles.bonusRow}>
+													<FeltText
+														variant={row.final ? "body" : "secondary"}
+														style={styles.who}
+													>
+														{row.label}
+													</FeltText>
+													<FeltText variant={row.final ? "body" : "secondary"}>
+														{row.value}
+													</FeltText>
+												</View>
+											))}
+										</View>
+									))}
+								</View>
+							) : null}
 						</EndPanel>
 					) : null}
+					<GinMeldChoice
+						open={choosing && turn.arrangements.length > 1}
+						arrangements={turn.arrangements}
+						choice={choice}
+						onChoose={setChoice}
+						onKnock={() => finishTurn("knock", turn.arrangements[choice])}
+						onClose={() => setChoosing(false)}
+						pending={controls.pending}
+						error={controls.error}
+					/>
 					<Sheet
 						open={scoresOpen}
 						title={cards.rummy.scoresHeading}
@@ -592,6 +718,7 @@ const styles = StyleSheet.create({
 		paddingHorizontal: spacing.lg,
 	},
 	boardSide: { flexShrink: 1, alignItems: "flex-end", gap: spacing.sm },
+	limitNote: { textAlign: "right" },
 	sort: {
 		minHeight: metrics.hitTarget,
 		flexDirection: "row",
@@ -622,9 +749,13 @@ const styles = StyleSheet.create({
 		minHeight: metrics.hitTarget,
 		marginTop: spacing.xs,
 	},
-	revealed: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-	revealedName: { width: 76 },
-	revealedCards: { alignItems: "center", gap: spacing.sm },
+	revealed: { gap: spacing.xs },
+	revealedCards: {
+		flexDirection: "row",
+		flexWrap: "wrap",
+		alignItems: "center",
+		gap: spacing.sm,
+	},
 	standing: {
 		flexDirection: "row",
 		justifyContent: "space-between",
@@ -634,5 +765,12 @@ const styles = StyleSheet.create({
 		borderRadius: radius.sm,
 	},
 	best: { backgroundColor: cardColors.goldSoft },
+	bonuses: { gap: spacing.sm, marginTop: spacing.sm },
+	bonusSeat: { gap: spacing.xxs },
+	bonusRow: {
+		flexDirection: "row",
+		justifyContent: "space-between",
+		gap: spacing.md,
+	},
 	who: { flexShrink: 1 },
 });

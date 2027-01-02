@@ -6,6 +6,7 @@
 import type { PushluckGame } from "@arcadeclub/core/dice/engine";
 import type { PushluckView } from "@arcadeclub/core/dice/pushluck";
 import {
+	diceNewsSince,
 	diceSeatName,
 	lastBust,
 	latestNews,
@@ -14,6 +15,7 @@ import {
 	pushluckStep,
 	standings,
 } from "@arcadeclub/core/dice/table-view";
+import type { TableNews } from "@arcadeclub/core/table-announce";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { haptics } from "../../../feedback/haptics";
@@ -31,7 +33,10 @@ import { Card } from "../../../ui/card";
 import { Notice } from "../../../ui/notice";
 import { Screen } from "../../../ui/screen";
 import { AppText } from "../../../ui/text";
+import { useSpokenChange } from "../../../ui/use-spoken-change";
 import { usePresenceNow } from "../../sessions/room/use-presence-now";
+import { useHeardSeq } from "../../table/use-heard-seq";
+import { useTableAnnouncer } from "../../table/use-table-announcer";
 import { DiceRulesSheet } from "../rules/dice-rules-sheet";
 import { DiceEndPanel } from "./dice-end-panel";
 import { DieFace } from "./die-face";
@@ -43,7 +48,6 @@ import {
 	SpectatorNote,
 	StrengthNote,
 	seatManagement,
-	useAnnounce,
 } from "./table-parts";
 import type { DiceTableBundle, DiceTableControls } from "./use-dice-table";
 
@@ -70,8 +74,14 @@ export function PushluckTable({
 	const styles = useThemedStyles(createStyles);
 	const [rulesOpen, setRulesOpen] = useState(false);
 	const openRules = useCallback(() => setRulesOpen(true), []);
+	const heardSeq = useHeardSeq(view.events);
 	const news = latestNews({ dice, fmt, locale }, table, view.events);
-	useAnnounce(news);
+	const spoken = diceNewsSince(
+		{ dice, fmt, locale },
+		table,
+		view.events,
+		heardSeq,
+	);
 
 	return (
 		<>
@@ -98,7 +108,7 @@ export function PushluckTable({
 						</AppText>
 					</View>
 				) : null}
-				<PushTray table={table} view={view} controls={controls} />
+				<PushTray table={table} view={view} controls={controls} news={spoken} />
 				<SpectatorNote table={table} />
 				<StrengthNote table={table} />
 				<Notice message={controls.error} />
@@ -123,7 +133,12 @@ export function PushluckTable({
  * Whose turn, the dice just rolled, what is set aside, and the roll and bank
  * buttons. Picks stay on this phone until the player rolls or banks.
  */
-function PushTray({ table, view, controls }: Props) {
+function PushTray({
+	table,
+	view,
+	controls,
+	news,
+}: Props & { news: TableNews }) {
 	const { t, locale } = useI18n();
 	const dice = t.games.dice;
 	const words = dice.pushluck.table;
@@ -169,6 +184,17 @@ function PushTray({ table, view, controls }: Props) {
 				: words[pick.problem]
 			: null;
 
+	const turnText =
+		view.phase === "finished"
+			? null
+			: mine
+				? dice.table.yourTurn
+				: fmt(dice.table.theirTurn, {
+						name: diceSeatName(dice, table, view.turn),
+					});
+	useTableAnnouncer(news, turnText);
+	useSpokenChange(problem);
+
 	return (
 		<Card>
 			<View style={styles.tray}>
@@ -177,18 +203,13 @@ function PushTray({ table, view, controls }: Props) {
 						target: num(view.rules.target),
 					})}`.toUpperCase()}
 				</AppText>
-				{view.phase === "finished" ? null : (
+				{turnText === null ? null : (
 					<AppText
 						variant="heading"
-						accessibilityLiveRegion="polite"
 						style={mine ? { color: tokens.accent } : undefined}
 						testID="dice-turn"
 					>
-						{mine
-							? dice.table.yourTurn
-							: fmt(dice.table.theirTurn, {
-									name: diceSeatName(dice, table, view.turn),
-								})}
+						{turnText}
 					</AppText>
 				)}
 				{step === "start" ? (

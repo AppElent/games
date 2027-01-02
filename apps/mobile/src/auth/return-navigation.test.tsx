@@ -56,6 +56,8 @@ jest.mock("expo-router", () => {
 		useNavigation: () => mockNavigation,
 		useRouter: () => mockRouter,
 		useSegments: () => [],
+		usePathname: () => "/",
+		router: mockRouter,
 	};
 });
 jest.mock("expo-splash-screen", () => ({
@@ -84,6 +86,9 @@ jest.mock("../convex/query-cache", () => ({
 }));
 jest.mock("../features/sudoku/saves/use-sudoku-cloud-sync", () => ({
 	useSudokuCloudSync: jest.fn(),
+}));
+jest.mock("../features/sudoku/grid/use-sudoku-input-settings", () => ({
+	useSudokuInputSettingsSync: jest.fn(),
 }));
 
 const signedOut = { isLoaded: true, isSignedIn: false, userId: null };

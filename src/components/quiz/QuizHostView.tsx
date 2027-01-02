@@ -10,6 +10,7 @@ import { ParticipantList } from "#/components/games/ParticipantList";
 import { SessionHostControls } from "#/components/games/SessionHostControls";
 import { useSessionModeration } from "#/components/games/useSessionModeration";
 import { getGameRoute } from "#/lib/games/catalog";
+import { useRoomPresence } from "#/lib/games/use-room-presence";
 import { useSeatAction } from "#/lib/games/use-seat-action";
 import { fmt, plural, useI18n } from "#/lib/i18n";
 import { api } from "../../../convex/_generated/api";
@@ -21,9 +22,10 @@ type QuizBundle = NonNullable<FunctionReturnType<typeof api.quiz.getBundle>>;
 export function QuizHostView({ bundle }: { bundle: QuizBundle }) {
 	const { messages, locale } = useI18n();
 	const advancePhase = useMutation(api.quiz.advancePhase);
-	const { participantId, seatAction, error, run } = useSeatAction(
+	const { participantId, refused, seatAction, error, run } = useSeatAction(
 		bundle.session._id,
 	);
+	useRoomPresence(bundle.participants, participantId, { refused });
 	const actionFailed = messages.games.quiz.hostView.actionFailed;
 	const moderation = useSessionModeration(
 		bundle.session._id,

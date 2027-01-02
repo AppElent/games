@@ -4,6 +4,7 @@ import { CheckCircle2 } from "lucide-react";
 import { useState } from "react";
 import { useGuestId } from "#/lib/games/sessions";
 import { useGameAction } from "#/lib/games/use-game-action";
+import { useRoomPresence } from "#/lib/games/use-room-presence";
 import { fmt, useMessages } from "#/lib/i18n";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
@@ -13,15 +14,21 @@ type QuizBundle = NonNullable<FunctionReturnType<typeof api.quiz.getBundle>>;
 export function QuizPlayerView({
 	bundle,
 	participantId,
+	refused,
 }: {
 	bundle: QuizBundle;
 	participantId: Id<"sessionParticipants"> | "";
+	/** The server says the seat is not this caller's (`useSeat`). */
+	refused: boolean;
 }) {
 	const messages = useMessages();
 	const submitAnswer = useMutation(api.quiz.submitAnswer);
 	const [pendingChoice, setPendingChoice] = useState("");
 	const { error, run } = useGameAction();
 	const guestId = useGuestId();
+	useRoomPresence(bundle.participants, participantId || undefined, {
+		refused,
+	});
 	const state = bundle.quizState;
 	const question = state
 		? bundle.quizSet?.questions[state.currentQuestionIndex]

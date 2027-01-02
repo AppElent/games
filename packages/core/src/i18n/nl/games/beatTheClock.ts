@@ -48,6 +48,7 @@ export const beatTheClock = {
 		emptyTitle: "Nog niemand binnen",
 		emptyBody:
 			"Deel de code of laat de QR-code zien. Iedereen speelt op een eigen telefoon.",
+		aloneHost: "Jij bent de host. Teams kiezen kan zodra er iemand binnen is.",
 		you: "{name} (jij)",
 		teamCount: { one: "1 speler", other: "{count} spelers" },
 		noTeam: "Nog geen team: {names}",

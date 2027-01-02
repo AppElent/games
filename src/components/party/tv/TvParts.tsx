@@ -7,7 +7,7 @@
 import type { AvatarChoice } from "@arcadeclub/core/avatars";
 import { gameArt, type IllustratedGame } from "@arcadeclub/core/game-art";
 import { fmt } from "@arcadeclub/core/i18n/format";
-import { JOIN_ADDRESS, tvName } from "@arcadeclub/core/reactions";
+import { siteAddress, tvName } from "@arcadeclub/core/reactions";
 import { formatJoinCode } from "@arcadeclub/core/sessions";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
@@ -18,6 +18,7 @@ import { sessionInviteUrl } from "#/lib/games/invite";
 import { useClockSampling } from "#/lib/games/use-clock-sampling";
 import { useReconnecting } from "#/lib/games/use-reconnecting";
 import { plural, useI18n, useMessages } from "#/lib/i18n";
+import { useSiteOrigin } from "#/lib/site-origin";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { Avatar } from "../../profile/Avatar";
@@ -264,6 +265,7 @@ export function TvLobby({
 }) {
 	const { locale, messages } = useI18n();
 	const copy = messages.party.tv;
+	const joinAddress = siteAddress(useSiteOrigin(), "/join");
 	// The address stays on one line, so a friend can read it off the TV.
 	const [scanBefore, scanAfter = ""] = copy.scanOrType.split("{address}");
 	return (
@@ -302,7 +304,7 @@ export function TvLobby({
 						<span className="tv-caption tv-muted">
 							{scanBefore}
 							<span className="whitespace-nowrap font-extrabold text-[var(--club-text)]">
-								{JOIN_ADDRESS}
+								{joinAddress}
 							</span>
 							{scanAfter}
 						</span>
@@ -317,7 +319,7 @@ export function TvLobby({
 					</h2>
 					{children}
 					<p
-						className="tv-body tv-muted flex items-center"
+						className="tv-body tv-muted tv-lobby-wait flex items-center"
 						style={{ gap: tvSize(0.45), marginTop: tvSize(0.4) }}
 					>
 						<Clock

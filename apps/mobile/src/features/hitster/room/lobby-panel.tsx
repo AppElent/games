@@ -12,6 +12,8 @@ import { spacing } from "../../../theme";
 import { Button } from "../../../ui/button";
 import { Card } from "../../../ui/card";
 import { AppText } from "../../../ui/text";
+import { LobbyExitActions } from "../../sessions/host/lobby-exit-actions";
+import type { SeatArgs } from "../../sessions/use-seated-session";
 import { LobbyRoster } from "./lobby-roster";
 import { type HitsterBundle, lobbyPlayers } from "./room-view";
 import { RulesPanel } from "./rules-panel";
@@ -23,6 +25,7 @@ export function LobbyPanel({
 	modeLabel,
 	target,
 	isHost,
+	seat,
 	busy,
 	onStart,
 }: {
@@ -33,6 +36,8 @@ export function LobbyPanel({
 	/** Cards on a timeline to win. */
 	target: number;
 	isHost: boolean;
+	/** This phone's seat, for the host's Close room and Sign in. */
+	seat: SeatArgs | null;
 	busy: boolean;
 	onStart: () => void;
 }) {
@@ -54,6 +59,13 @@ export function LobbyPanel({
 						busy={busy}
 						testID="hitster-start"
 					/>
+					{seat ? (
+						<LobbyExitActions
+							game="hitster"
+							sessionStatus={bundle.session.status}
+							seat={seat}
+						/>
+					) : null}
 				</>
 			) : (
 				<AppText variant="secondary">

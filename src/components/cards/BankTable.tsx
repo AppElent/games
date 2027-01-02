@@ -10,6 +10,7 @@ import {
 } from "@arcadeclub/core/cards/table-view";
 import { ListOrdered } from "lucide-react";
 import { useRef, useState } from "react";
+import { ActionButton } from "#/components/table/ActionButton";
 import { fmt, plural, useI18n, useMessages } from "#/lib/i18n";
 import { Sheet } from "./Chrome";
 import { EndOverlay } from "./EndOverlay";
@@ -156,46 +157,42 @@ export function BankTable({
 				>
 					{view.canStake && !paused
 						? view.stakeOptions.map((amount) => (
-								<button
+								<ActionButton
 									key={amount}
-									type="button"
 									className="btn-gold"
-									disabled={controls.pending}
+									pending={controls.pending}
 									onClick={() => controls.act({ type: "stake", amount })}
 								>
 									{plural(locale, amount, cards.bank.stakeButton)}
-								</button>
+								</ActionButton>
 							))
 						: null}
 					{mine ? (
-						<button
-							type="button"
+						<ActionButton
 							className="btn-gold"
-							disabled={controls.pending}
+							pending={controls.pending}
 							onClick={() => controls.act({ type: "hit" })}
 						>
 							{cards.bank.hit}
-						</button>
+						</ActionButton>
 					) : null}
 					{mine ? (
-						<button
-							type="button"
+						<ActionButton
 							className="btn-ghost"
-							disabled={controls.pending}
+							pending={controls.pending}
 							onClick={() => controls.act({ type: "stand" })}
 						>
 							{cards.bank.stand}
-						</button>
+						</ActionButton>
 					) : null}
 					{view.canDouble ? (
-						<button
-							type="button"
+						<ActionButton
 							className="btn-ghost"
-							disabled={controls.pending}
+							pending={controls.pending}
 							onClick={() => controls.act({ type: "double" })}
 						>
 							{cards.bank.double}
-						</button>
+						</ActionButton>
 					) : null}
 				</TurnStatus>
 			}

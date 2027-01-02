@@ -184,6 +184,37 @@ export const EXPORT: { [T in TableNames]: ExportTreatment<T> } = {
 				.withIndex("by_user_at", (q) => q.eq("userId", userId)),
 		view: ({ at }) => ({ at }),
 	},
+	// Push notifications (APP-1238). A phone's token is left out: it is the
+	// address pushes are sent to, not something the player wrote or chose.
+	pushTokens: {
+		owned: (db, userId) =>
+			db
+				.query("pushTokens")
+				.withIndex("by_user", (q) => q.eq("userId", userId)),
+		view: ({ platform, locale, updatedAt }) => ({
+			platform,
+			locale,
+			updatedAt,
+		}),
+	},
+	pushEndedSessions: {
+		excluded:
+			"A Clerk session that ended, kept five minutes so its phone cannot register again (convex/push.ts `forgetSession`); nothing the player made or chose.",
+	},
+	pushSettings: {
+		owned: (db, userId) =>
+			db
+				.query("pushSettings")
+				.withIndex("by_user", (q) => q.eq("userId", userId)),
+		view: ({ userId: _owner, ...settings }) => settings,
+	},
+	pushSends: {
+		owned: (db, userId) =>
+			db
+				.query("pushSends")
+				.withIndex("by_user_at", (q) => q.eq("userId", userId)),
+		view: ({ sessionId, event, at }) => ({ sessionId, event, at }),
+	},
 	contentDrafts: {
 		owned: (db, userId) =>
 			db
@@ -254,6 +285,13 @@ export const EXPORT: { [T in TableNames]: ExportTreatment<T> } = {
 				.query("sudokuStates")
 				.withIndex("by_session", (q) => q.eq("sessionId", sessionId)),
 		view: ({ solution: _solution, ...state }) => state,
+	},
+	sudokuInputSettings: {
+		owned: (db, userId) =>
+			db
+				.query("sudokuInputSettings")
+				.withIndex("by_user", (q) => q.eq("userId", userId)),
+		view: ({ userId: _owner, token: _token, ...settings }) => settings,
 	},
 	sudokuDailyResults: {
 		owned: (db, userId) =>

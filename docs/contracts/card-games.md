@@ -1,7 +1,7 @@
 ---
 type: contract
 description: Read when changing card games (Pesten, Mau-Mau, Jokeren, Eenentwintigen, Hartenjagen, Klaverjassen, Gin Rummy, Boerenbridge, Toepen), the card engine, its stored state, seat claims or card art.
-version: 1.7.0
+version: 1.13.0
 status: current
 ---
 
@@ -36,11 +36,45 @@ seat claims, read [the decision](../adr/0001-card-games-use-rule-families-and-co
   screen knows the count and disables the switch below it; in a room it stays open
   with "Counts from N players", and the lobby names the count it waits for
   (`houseRuleLabel`). With `on`, such a rule is on by default from that many players. An option with `append` adds items to a
-  list field instead of replacing it, so two such options combine (Toepen's vuile
-  was and armoede each add a kind of hand that may be swapped). Options that share a
+  list field instead of replacing it, so two such options combine (Toepen's
+  `vuileWas`, shown as "Witte was ruilen", and armoede each add a kind of hand that may be swapped). Options that share a
   `group` exclude each other, such as match lengths or Boerenbridge's only up and
   only down;
   `toggleHouseRule` keeps the setup screens to one, and the server refuses two.
+- Jokeren (`rummy`) has two house rules with engine support. `outInOne`
+  (`outInOneMultiplier`) multiplies the others' penalty points when the winner
+  opened and went out on the same turn (`openedThisTurn`); the round summary and the
+  `roundEnd` caption (`inOne`) say so. `discardMustBeUsed` lets a seat take the top
+  discard only when `discardPlan` finds a way to lay it this turn: a new meld with it
+  (with the opening points if the seat has not opened), or, once open, a place on the
+  table, if need be after swapping other held cards for jokers there first,
+  refused with `cardsDiscardMustBeUsed`. Openings are searched over every legal
+  meld in the hand, either copy of a card alike, with up to two spare jokers
+  standing in for real cards of a run, and an opening may be followed by such
+  swaps. Other lay-downs may come first, but
+  none may leave the card without such a way (`cardsKeepDiscardUsable`), and the turn
+  cannot end on a discard until it is laid (`cardsUseDiscardFirst`, `discardUsed`;
+  the view's `discardToUse`). It shares the `discard` group with `stockOnly`. Bots
+  follow the same plan. With `outInOne` on, with or without the discard rule, a
+  bot that has not opened goes out in one go whenever one lay-down can leave it
+  a single card (`goOutPlan`), taking the discard for it when that helps. The new state
+  fields are optional.
+- Gin Rummy (`gin`) has four house rules with engine support (Oklahoma and big
+  gin are under [Gin](#gin-gin)) and one choice every knock offers. `upcardPass` deals into an `upcard` phase: the non-dealer
+  takes the upcard (`takeDiscard`) or passes (`passUpcard`, a public `pass`
+  event), then the dealer; the stock stays closed until someone took it or both
+  passed (`cardsUpcardFirst`). After two passes the non-dealer must draw from the
+  stock (`cardsUpcardPassed`); `upcardPassed` lists who passed and clears on
+  that draw. `matchBonuses` adds, at match end, `gameBonus` (100) for the winner,
+  `boxBonus` (25) per hand each seat won, and with `shutout` doubles the
+  winner's total when the other seat won no hand. The state and view keep them
+  apart in `bonuses` (`ginBonusRows` lists them); `totals` stay the hand points,
+  so placement and the winner don't move. A knock may carry `melds`: the server
+  checks they are valid, disjoint and in the hand (`cardsKnockMeldsInvalid`) and
+  within the hand's knock limit; without them it lays the least deadwood. The tables
+  knock with the best arrangement and offer "Choose melds" when
+  `knockArrangements` finds more than one real choice (none for gin). The new
+  state fields are optional.
 - A table's bot strength is stored among its options as `strength:<level>`; see
   [Dice games](dice-games.md), which owns the table machinery both share.
 - In the `bank` family every seat plays its own hand against a computer bank that is
@@ -68,6 +102,24 @@ seat claims, read [the decision](../adr/0001-card-games-use-rule-families-and-co
   same card art from `packages/core/src/cards/art.ts` and derive the same table logic
   (names, hints, fresh cards, flights) from `packages/core/src/cards/table-view.ts`.
 
+## Gin (`gin`)
+
+- `knockLimit` is the most deadwood a knock may leave; `straightGin` sets it to 0, so
+  only gin goes out (refused with `cardsGinOnly`).
+- `oklahoma` (shares group `knockLimit` with `straightGin`): each deal stores its own
+  limit in the optional state field `knockLimit`, from the first upcard's points; an
+  ace stores 0. The view carries it (null without Oklahoma) and the tables show it
+  until someone knocks (`ginKnockLimitNote`). The bot reads the same limit.
+- `bigGinBonus` (house rule `bigGin`): with all eleven cards in melds after drawing, the
+  `bigGin` action goes out without a discard and scores the defender's deadwood plus
+  this bonus. The result and its `handEnd` event keep `kind: "gin"` with `big: true`
+  (and `knock.big`), so builds that predate big gin read it as a gin. Refusals:
+  `cardsNoBigGin`, `cardsNotBigGin`. The bot always takes it, and takes the discard
+  that completes it.
+- A build that predates Oklahoma offers a knock by the rules' limit; the server
+  refuses one over the hand's limit. That build shows `cardsKnockTooHigh` as is and
+  `cardsGinOnly` (ace up) as its generic error; the hand stays as it was.
+
 ## Trick-taking (`tricks`)
 
 `packages/core/src/cards/tricks.ts` deals the hands, optionally has a seat call trump,
@@ -87,6 +139,7 @@ A game sets these `TricksRules` fields:
 | `passing` | Cards passed before a deal and the direction cycle; null for none | 3, left/right/across/keep | null | null |
 | `firstLead` | The face that opens each deal; null means left of the dealer leads | C2 | null | null |
 | `breaking` | A suit nobody leads until it has been played, and faces that also break it | hearts | null | null |
+| `cleanFirstTrick` | Optional. On a deal's first trick a seat that can't follow may not play a penalty card (one worth more than 0 points), unless its hand holds nothing else (refused with `cardsNoPointsFirstTrick`) | absent (on with house rule `cleanFirstTrick`) | absent | absent |
 | `schedule` | Which function in `SCHEDULES` sets each seat's hand size per deal; cards left over stay undealt, and a schedule with no next deal ends the match | `fullDeck` | `fourEach` | `upDown` (`up`, `down`) |
 | `maxHand` | Optional. No hand bigger than this for `up`, `down` and `upDown` (house rule `shortHands`: 7); nothing changes where the deck already deals fewer | absent | absent | absent (7 with `shortHands`) |
 | `trumpChoice` | Which function in `TRUMPS` picks a deal's trump suit from the undealt cards | `none` | `none` | `turnUp` |
@@ -98,6 +151,9 @@ A game sets these `TricksRules` fields:
 | `matchEnd` | Optional. `lowestAtTarget`: the match ends once someone reaches `target`; `lastStanding`: seats drop out at `target`, are dealt nothing, and the last one in wins | default | `lastStanding` | default |
 | `knocking` | Optional. Stakes: each deal starts at 1 and any seat may knock to raise it (below); `lastLife` starts a deal at 2 while someone is one point from out | absent | `{ lastLife: false }` | absent |
 | `swapHands` | Optional. Rank sets: a hand made only of one set's ranks may be swapped for undealt cards before the deal's first card | absent | empty; house rules append to it | absent |
+| `fourOfAKind` | Optional. A seat dealt four of one rank may show them before the first card and win the deal | absent | house rule `fourOfAKind` | absent |
+| `blindKnock` | Optional. Hands are dealt face down; a seat may knock before it looks and must look before it plays | absent | house rule `blindKnock` | absent |
+| `witteWas` | Optional. Ranks: a hand of only these may be shown before any knock or card for a new deal; a false claim costs 1 point | absent | house rule `witteWas`: J Q K A | absent |
 | `bidding` | Optional. A bidding phase before play, the dealer rule and the bid scores | absent | absent | dealer may not match; 10 + 2 a trick met, −2 a trick off |
 | `highWins` | Optional. The highest total wins instead of the lowest | absent | absent | on |
 
@@ -139,15 +195,30 @@ House rules are shallow patches on these fields, as in the other families.
   has. "Across" is skipped for an odd number of seats.
 - The bot picks its card through `CARD_CHOOSERS`, keyed by `scoring`. For penalty cards
   it ducks under the winning card, dumps its most dangerous card when it cannot follow,
-  and passes its most dangerous cards. Under `lastTrick` it spends its weakest legal
+  and passes its most dangerous cards. Above Easy, where `shootTheMoon` is on, it also
+  shoots the moon: with a hand that should take every trick that matters, judged
+  against the cards still out, it passes its lowest cards, leads cards nobody can
+  beat and wins every trick it can, and drops back to ducking once anyone else takes
+  a penalty card. Once half the deal is played and one other seat holds every
+  penalty card taken, it takes a trick with a point in it to stop that seat, and
+  never feeds it one when void. Easy plays as before (`botTricksMove`'s `strength`). Under `lastTrick` it spends its weakest legal
   card and keeps the best for the last trick. For points and roem it calls trump on a
   strong hand, draws trumps with the top trump, feeds points to a partner holding the
   trick and wins cheaply. A top side card counts as a sure winner only while no
   opponent known to be out of its suit (`voids`, filled from cards played face up) can
   still trump it. It never plays an illegal card.
-- In a bidding game the bot bids from its high trumps, aces and guarded kings (the
-  nearest allowed number), then wins as cheaply as it can while short of its bid and
-  loses with its highest losing card once it has it.
+- In a bidding game the bot bids the nearest allowed number to its estimate: each
+  trump by rank, side ace, king and queen (guarded or not), long and short side suit
+  adds the tricks it took in bot-against-bot play at that player count
+  (`BID_WEIGHTS`, rounded a little low because that meets more bids). Without trump
+  it counts aces, guarded kings and queens with two more of their suit, worth less
+  at a fuller table. It then wins as cheaply as it can while short of
+  its bid and loses with its highest losing card once it has it. Refitting the
+  weights: play whole bot matches per player count, regress tricks taken on those
+  counts, and check `bidsMet` in `boerenbridge.test.ts` does not drop.
+- Setup shows how long a growing-and-shrinking schedule runs at the chosen table
+  size (`matchLength`: rounds and the biggest hand), or the range over every table
+  size while friends are still joining.
 - The seat note "Passed" (`trumpPassed`) marks the seats that passed on the suit on offer;
   once everyone has and the first seat must name a suit, no seat is marked.
 - A trump call is two actions, `passTrump` and `chooseTrump`; refusals are
@@ -172,12 +243,34 @@ House rules are shallow patches on these fields, as in the other families.
 - Swapping (`swapHands`): before the deal's first card, a seat whose hand is made only
   of one set's ranks may swap it for undealt cards, face down. A new hand that
   qualifies again may be swapped again while undealt cards last.
-- `lastTrick` scoring: the winner of the last trick, or the last seat in, wins; every
-  other seat still in loses the stake.
+- Four of a kind (`fourOfAKind`, action `showFour`): before the deal's first card, a
+  seat holding four of one rank shows them (`shown`, public) and wins the deal at the
+  current stake, during a pending knock too. Any other hand is refused
+  (`cardsNotFourOfAKind`).
+- Blind knock (`blindKnock`): hands are dealt face down (`looked`, per seat). The view
+  holds a seat's hand back until it `look`s, and offers no swap or claim before then,
+  so nothing leaks. A knock before looking is a normal knock, marked `blind` on its
+  `raise` event. Playing, swapping and claiming need a look first (`cardsLookFirst`).
+- Witte was (`witteWas`, action `showWitteWas { hand }`): before any knock, fold or
+  card, while the stake is still 1, any seat may claim; the hand goes face up. A true
+  claim deals every seat again at the same round and dealer. A false one stays shown
+  (`shown`), adds `WITTE_WAS_PENALTY` (1) to the seat's `paid`, and the deal plays on;
+  after it nobody may claim this deal (`cardsAlreadyShown`). After a knock or a
+  last-life raise it is `cardsWitteWasTooLate`. `hand` is the hand the claimant saw:
+  a claim that no longer matches it (someone else's redeal landed first) is refused
+  (`cardsHandChanged`), unshown and free.
+- When a false witte was's point takes the deal's winner over the limit along with
+  everyone else, the deal's winner stays in and wins the match. Standings list the
+  match's winners first, as a winner can end level with a seat that went out.
+- `lastTrick` scoring: the winner of the last trick, the seat that showed four of a
+  kind, or the last seat in, wins; every other seat still in loses the stake.
 - The bot knocks with cards no unseen card of their suit can beat (now and then
   without, so a knock is not a tell), stays in with such a card or a strong rank,
   stays when folding would put it out anyway, and swaps a hand of only weak cards.
-- Privacy: `stock` and `mucked` never reach a view.
+  It looks at a face-down hand at once, now and then knocking blind first on its own
+  turn, always shows four of a kind (before answering a knock too), and claims witte
+  was only when it is true.
+- Privacy: `stock` and `mucked` never reach a view, nor a hand not looked at yet.
 - Older tables: the new state fields are optional, so Hartenjagen tables dealt before
   them still read.
 

@@ -3,8 +3,10 @@ import {
 	applyHitsterTokenDelta,
 	evaluateHitsterRound,
 	getHitsterCoopOutcome,
+	getHitsterStealResult,
 	HITSTER_MODES,
 	type HitsterMode,
+	hitsterWatchedGap,
 	matchesHitsterArtist,
 	matchesHitsterTitle,
 	normalizeHitsterAnswer,
@@ -144,9 +146,13 @@ describe("steal claims", () => {
 			[{ participantId: "p2", submittedAt: 1, flags: allCorrect }],
 			(claim) => claim.flags,
 		);
-		expect(judged.map(({ correct, wonCard }) => [correct, wonCard])).toEqual([
-			[true, false],
-		]);
+		expect(
+			judged.map((steal) => [
+				steal.correct,
+				steal.wonCard,
+				getHitsterStealResult(steal, true),
+			]),
+		).toEqual([[true, false, "activeRight"]]);
 	});
 
 	it("earliest qualifying claim wins", () => {
@@ -169,16 +175,29 @@ describe("steal claims", () => {
 			(claim) => claim.flags,
 		);
 		expect(
-			judged.map(({ claim, correct, wonCard }) => [
-				claim.participantId,
-				correct,
-				wonCard,
+			judged.map((steal) => [
+				steal.claim.participantId,
+				steal.correct,
+				steal.wonCard,
+				getHitsterStealResult(steal, false),
 			]),
 		).toEqual([
-			["wrong", false, false],
-			["early", true, true],
-			["late", true, false],
+			["wrong", false, false, "missed"],
+			["early", true, true, "won"],
+			["late", true, false, "beaten"],
 		]);
+	});
+
+	it("names why a correct steal lost: the active player, or an earlier steal", () => {
+		const correctLoss = { correct: true, wonCard: false };
+		expect(getHitsterStealResult(correctLoss, true)).toBe("activeRight");
+		expect(getHitsterStealResult(correctLoss, false)).toBe("beaten");
+		expect(getHitsterStealResult({ correct: true, wonCard: true }, false)).toBe(
+			"won",
+		);
+		expect(
+			getHitsterStealResult({ correct: false, wonCard: false }, true),
+		).toBe("missed");
 	});
 
 	it("pro steals require artist and title, expert also the year", () => {
@@ -369,5 +388,43 @@ describe("deck shuffle", () => {
 		const deck = shuffle([1, 2, 3, 4], () => 0);
 		expect([...deck].sort()).toEqual([1, 2, 3, 4]);
 		expect(HITSTER_MODES).toContain("coop");
+	});
+});
+
+describe("hitsterWatchedGap", () => {
+	const turn = {
+		phase: "nowPlaying" as const,
+		roundStartedAt: 300,
+		turnOrder: ["a", "b"],
+		activeIndex: 1,
+	};
+	const preview = { participantId: "b", turnStartedAt: 300, dropIndex: 2 };
+
+	it("shows the live preview as tentative", () => {
+		expect(hitsterWatchedGap({ ...turn, previewGap: preview })).toEqual({
+			dropIndex: 2,
+			locked: false,
+		});
+	});
+
+	it("puts the lock-in over the preview", () => {
+		expect(
+			hitsterWatchedGap({
+				...turn,
+				previewGap: preview,
+				pendingGuess: { dropIndex: 0 },
+			}),
+		).toEqual({ dropIndex: 0, locked: true });
+	});
+
+	it("shows nothing for another seat, another turn or outside the turn", () => {
+		for (const state of [
+			{ ...turn, previewGap: { ...preview, participantId: "a" } },
+			{ ...turn, previewGap: { ...preview, turnStartedAt: 200 } },
+			{ ...turn, phase: "reveal" as const, previewGap: preview },
+			turn,
+		]) {
+			expect(hitsterWatchedGap(state)).toBeUndefined();
+		}
 	});
 });

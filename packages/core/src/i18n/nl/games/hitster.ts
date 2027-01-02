@@ -35,6 +35,10 @@ export const hitster = {
 		timeline: {
 			placeHereShort: "Hier plaatsen",
 			selectedSpot: "Gekozen plek",
+			/** A spectator, before lock-in: the gap the active player is on. */
+			lookingHere: "{name} kijkt hier",
+			lockedHere: "{name} koos hier",
+			gapPosition: "positie {position}",
 			placeHere: "Hier plaatsen (positie {position})",
 		},
 		tokens: {
@@ -87,7 +91,8 @@ export const hitster = {
 			wonByName: "{name} wint de kaart.",
 			nobodyWins: "Niemand wint de kaart.",
 			stealWonCard: "won de kaart",
-			stealCorrectTooLate: "juist, maar te laat",
+			stealCorrectActiveRight: "juist, maar {name} had het ook goed",
+			stealCorrectBeaten: "juist, maar een eerdere diefstal won",
 			stealMissed: "gemist",
 			stealByLine: "Diefstal door {name}: {result} (−1 fiche)",
 		},
@@ -158,7 +163,7 @@ export const hitster = {
 		placementLocked: "Plaatsing vastgezet",
 		waitingForHostReveal: "Wachten tot de host het jaar onthult.",
 		nowPlayingHeading: "Nu bezig · antwoorden verborgen",
-		activePlacingSongLocked: "{name} plaatst het nummer. Plaatsing vastgezet.",
+		activePlacingSongLocked: "{name} heeft de plaatsing vastgezet.",
 		activePlacingSongListen: "{name} plaatst het nummer. Luister mee.",
 		stealClaimLocked: "Diefstalclaim vastgezet. De onthulling beslist.",
 		stealButton: "Denk je dat het fout is? Steel voor 1 fiche",

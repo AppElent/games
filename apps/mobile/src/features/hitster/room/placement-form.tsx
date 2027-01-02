@@ -22,6 +22,7 @@ export function PlacementForm({
 	submitLabel,
 	submitTestID,
 	busy,
+	onDropChange,
 	onSubmit,
 }: {
 	cards: HitsterCard[];
@@ -30,6 +31,8 @@ export function PlacementForm({
 	submitLabel: string;
 	submitTestID: string;
 	busy: boolean;
+	/** The chosen gap changed, before lock-in. */
+	onDropChange?: (dropIndex: number) => void;
 	onSubmit: (answer: Answer) => void;
 }) {
 	const { t } = useI18n();
@@ -48,7 +51,10 @@ export function PlacementForm({
 			<TimelineList
 				cards={cards}
 				selectedDrop={dropIndex}
-				onSelectDrop={setDropIndex}
+				onSelectDrop={(index) => {
+					setDropIndex(index);
+					onDropChange?.(index);
+				}}
 				testID="hitster-placement"
 			/>
 			{askArtistTitle ? (

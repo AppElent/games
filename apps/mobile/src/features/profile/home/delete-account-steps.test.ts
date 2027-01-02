@@ -4,6 +4,7 @@ import {
 } from "@arcadeclub/core/account-deletion";
 import { GameRuleError, gameErrorData } from "@arcadeclub/core/errors";
 import { reportError } from "../../../observability/report";
+import { forgetPushRegistration } from "../../notifications/push-registration";
 import { forgetAccountHistory } from "../../sudoku/daily/daily-store";
 import { forgetAccountSaves } from "../../sudoku/saves/sudoku-save-store";
 import type { ReverifyOutcome } from "../reverify/use-reverify";
@@ -18,6 +19,9 @@ jest.mock("../../sudoku/saves/sudoku-save-store", () => ({
 	forgetAccountSaves: jest.fn(),
 }));
 jest.mock("./profile-cache", () => ({ forgetAccountProfile: jest.fn() }));
+jest.mock("../../notifications/push-registration", () => ({
+	forgetPushRegistration: jest.fn(),
+}));
 
 const account = { userId: "user_1", sessionId: "sess_1" };
 
@@ -91,6 +95,8 @@ describe("deletionSteps", () => {
 		expect(forgetAccountHistory).toHaveBeenCalledTimes(1);
 		expect(forgetAccountProfile).toHaveBeenCalledWith("user_1");
 		expect(forgetAccountProfile).toHaveBeenCalledTimes(1);
+		// The server deleted its push tokens: no release is left to send.
+		expect(forgetPushRegistration).toHaveBeenCalledTimes(1);
 	});
 
 	it("deletes only Arcade Club's data and the phone's saves, keeps the Clerk user, then signs out", async () => {
